@@ -1,0 +1,122 @@
+/* The four-way repeat puts the full finial on each long edge. A corner
+   occupies 88 source units, with a rail occupying the outer 20. */
+:root {
+  --sherwood-frame: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='768' height='768' viewBox='0 0 768 768'>\
+<defs>\
+<linearGradient id='iron' x2='0' y2='1'>\
+ <stop stop-color='%23080604'/><stop offset='.09' stop-color='%23161316'/>\
+ <stop offset='.12' stop-color='%23bcaa8b'/><stop offset='.18' stop-color='%23676057'/>\
+ <stop offset='.24' stop-color='%23373435'/><stop offset='.30' stop-color='%23141617'/>\
+ <stop offset='.40' stop-color='%23121213'/><stop offset='.60' stop-color='%23443e36'/>\
+ <stop offset='.68' stop-color='%23191615'/><stop offset='.74' stop-color='%23070708'/>\
+ <stop offset='.76' stop-color='%23f4d993'/><stop offset='.82' stop-color='%23a07740'/>\
+ <stop offset='.89' stop-color='%23492f17'/><stop offset='.92' stop-color='%23120c07'/>\
+ <stop offset='1' stop-color='%23040303'/>\
+</linearGradient>\
+<linearGradient id='leaf' x1='0' y1='0' x2='.4' y2='1'>\
+ <stop stop-color='%2365441c'/><stop offset='.15' stop-color='%23e9b561'/>\
+ <stop offset='.28' stop-color='%23ffe8a7'/><stop offset='.48' stop-color='%23b88034'/>\
+ <stop offset='.68' stop-color='%23906027'/><stop offset='.8' stop-color='%23e3ae57'/>\
+ <stop offset='1' stop-color='%2356391b'/>\
+</linearGradient>\
+<linearGradient id='steel' x2='.72' y2='.85'>\
+ <stop stop-color='%23cab58c'/><stop offset='.09' stop-color='%23635c51'/>\
+ <stop offset='.26' stop-color='%23393636'/><stop offset='.39' stop-color='%23181516'/>\
+ <stop offset='.55' stop-color='%23524839'/><stop offset='.7' stop-color='%23231b17'/>\
+ <stop offset='1' stop-color='%23090b0d'/>\
+</linearGradient>\
+<radialGradient id='stud' cx='.3' cy='.24' r='.72'>\
+ <stop stop-color='%23fff8ca'/><stop offset='.22' stop-color='%23e5bd74'/>\
+ <stop offset='.54' stop-color='%23a17034'/><stop offset='.86' stop-color='%23352010'/>\
+ <stop offset='1' stop-color='%23110a05'/>\
+</radialGradient>\
+<radialGradient id='stone' cx='.28' cy='.25' r='.8'>\
+ <stop stop-color='%23ddffff'/><stop offset='.16' stop-color='%2367e1da'/>\
+ <stop offset='.42' stop-color='%23367469'/><stop offset='.75' stop-color='%23071c1b'/>\
+ <stop offset='1' stop-color='%23368f7c'/>\
+</radialGradient>\
+<pattern id='score' patternUnits='userSpaceOnUse' width='16' height='10'>\
+ <path d='M-3 9L5 1M5 9L13 1M13 9L21 1' stroke='%23030406' stroke-width='1.7'/>\
+ <path d='M-1 9L7 1M7 9L15 1M15 9L23 1' stroke='%23a3906d'/>\
+</pattern>\
+<g id='pin'>\
+ <circle r='4.3' fill='%230c0806' stroke='%23947348' stroke-width='.9'/>\
+ <circle r='3.4' fill='url(%23stud)'/>\
+</g>\
+<g id='rail'>\
+ <path d='M0 0H768L748 20H20Z' fill='url(%23iron)'/>\
+ <path d='M12 7H756V13H12Z' fill='url(%23score)' opacity='.55'/>\
+ <path d='M21 22H747' stroke='%23c69b59' stroke-opacity='.58' stroke-width='1.2'/>\
+ <path d='M298 10H470L417 14L401 19H367L351 14Z' fill='%23120e0b' stroke='%23594630' stroke-width='2'/>\
+ <path d='M310 10L353 8L366 4H402L415 8L458 10L412 12L400 16H368L356 12Z' fill='url(%23leaf)' stroke='%2328170e' stroke-width='1.6'/>\
+ <path d='M349 10L375 7H393L419 10L393 13H375Z' fill='%231d1c1b'/>\
+ <g transform='translate(384 10)'>\
+  <path d='M-17 0L0 -9L17 0L0 10Z' fill='url(%23leaf)' stroke='%23120e09' stroke-width='2'/>\
+  <path d='M-10 0L0 -5L10 0L0 5Z' fill='%233b2612'/>\
+  <use xlink:href='%23pin'/>\
+ </g>\
+ <use xlink:href='%23pin' x='151' y='10'/><use xlink:href='%23pin' x='617' y='10'/>\
+</g>\
+<g id='scroll' stroke-linejoin='round'>\
+ <path d='M5 4L46 4L56 9L86 12L64 15Q51 26 33 26L23 33L7 21Z' stroke='%230c0908' stroke-width='3' fill='url(%23steel)'/>\
+ <path d='M11 5L42 5C52 5 53 11 84 12L60 14Q43 24 32 22L25 30L10 17Z' fill='none' stroke='url(%23leaf)' stroke-width='2.2'/>\
+ <path d='M18 13C38 -1 47 25 74 13C51 31 27 5 21 21Z' fill='url(%23leaf)' stroke='%23271609' stroke-width='1'/>\
+ <path d='M32 15C47 32 51 15 45 16C42 16 42 21 46 20C40 28 33 21 32 15Z' fill='%23e7b262'/>\
+ <path d='M20 28C31 19 49 34 61 21C52 37 43 28 36 30Q30 30 26 37Z' fill='url(%23leaf)' stroke='%23281808' stroke-width='1.7'/>\
+ <path d='M26 37Q39 27 45 31Q40 31 38 35Q36 40 26 37Z' fill='url(%23leaf)' stroke='%23281808' stroke-width='1.5'/>\
+ <use xlink:href='%23pin' x='52' y='12'/>\
+</g>\
+<g id='corner'>\
+ <use xlink:href='%23scroll'/><use xlink:href='%23scroll' transform='matrix(0 1 1 0 0 0)'/>\
+ <path d='M2 2L32 4L29 10L34 20L30 30L20 34L10 29L4 32Z' fill='url(%23steel)' stroke='%23100905' stroke-width='2.5'/>\
+ <path d='M4 4L29 6L26 11L31 21L28 28L21 31L11 26L6 29Z' fill='none' stroke='url(%23leaf)' stroke-width='2'/>\
+ <path d='M15 15L23 18L24 24Q27 36 44 44Q36 27 24 24Z' fill='url(%23leaf)' stroke='%2325170c' stroke-width='1.5'/>\
+ <path d='M30 30L41 41L33 37Z' fill='%23f4c77d'/>\
+ <g transform='translate(17 17) rotate(45)'>\
+  <path d='M-15 0L-7 -7L6 -10L15 0L6 10L-7 7Z' fill='url(%23leaf)' stroke='%23170e07' stroke-width='2'/>\
+  <path d='M-10 0L-5 -5L5 -6L10 0L5 6L-5 5Z' fill='url(%23stone)' stroke='%230a0806' stroke-width='2'/>\
+ </g>\
+</g>\
+</defs>\
+<use xlink:href='%23rail'/><use xlink:href='%23rail' transform='rotate(90 384 384)'/>\
+<use xlink:href='%23rail' transform='rotate(180 384 384)'/><use xlink:href='%23rail' transform='rotate(270 384 384)'/>\
+<use xlink:href='%23corner'/><use xlink:href='%23corner' transform='rotate(90 384 384)'/>\
+<use xlink:href='%23corner' transform='rotate(180 384 384)'/><use xlink:href='%23corner' transform='rotate(270 384 384)'/>\
+</svg>");
+}
+#app #side, #shade #sheet, #intro #creation, .bounty, .doll .fig::after {
+  --moulding: 11px;
+  border: var(--moulding) solid transparent;
+  border-image: var(--sherwood-frame) 88 / 4.4 / 0 round;
+  border-radius: 0;
+}
+#app[data-dock] #side {border-radius:0}
+#shade #sheet {
+  --moulding:10px;
+  box-shadow:0 16px 60px #000c,inset 0 0 32px #0007;
+}
+#intro #creation {--moulding:12px}
+.bounty {
+  --moulding:7px;
+  padding:10px 12px;
+  box-shadow:0 2px 8px #0009,inset 0 1px 12px #0005;
+}
+.bounty.ready {
+  box-shadow:inset 0 0 16px #ffc36933,0 0 12px #fdac3340;
+}
+.bounty:focus-visible, .bounty:hover {filter:brightness(1.12)}
+.doll .fig {border-radius:0}
+.doll .fig::after {
+  --moulding:7px;
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  box-shadow:inset 0 2px 18px #0009;
+}
+@media (max-width:899px) {
+  #app #side {--moulding:7px}
+  #intro #creation, #shade #sheet {--moulding:8px}
+  .bounty,.doll .fig::after {--moulding:5px}
+  .bounty {padding:7px 9px}
+}

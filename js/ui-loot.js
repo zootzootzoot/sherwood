@@ -1,0 +1,159 @@
+// Read-only encounter window. Awards happen exactly once, in the simulation.
+{
+const G = globalThis.WI, U = G.ui, e = U.e, X = G.road;
+const popup = document.getElementById('loot');
+const quality = ['Poor','Common','Uncommon','Rare','Epic','Legendary'];
+const emblem = k => {
+  const i = G.RELICS[k].art;
+  return `<span class="ic q4"><span class="sprite relic" style="background-position:${i%2*100}% ${i>=2?100:0}%"></span></span>`;
+};
+const relicRow = (k, caption) => `<button class="dropRow q4" data-a="sheet" data-v="relics:${k}">${emblem(k)}<span>${G.RELICS[k].n}<small>${caption}</small></span></button>`;
+const itemRow = r => {
+  const it = G.item(r.id);
+  if (!it) return '';
+  const up = upgrade(r);
+  const prior = U.priorGear(r);
+  const gain = up ? `<small><strong>↑ ${e(r.outcome)} · ${typeof r.up === 'number' ? '+'+r.up+'% gear score' : e(r.up)}</strong></small>` : '';
+  const stats = up && (r.compare || r.old || r.up==='New slot') ? U.gearDiff(it,prior) : '';
+  const swap = up && prior.length ? `<small>${r.outcome==='Equipped'?'Replaced':'Compared with'} ${prior.map(x=>e(G.item(x.id)?.n || x.id)+(x.id===r.old && r.oldSold?' (sold)':'')).join(' + ')}${prior.some(x=>x.enchant)?' including enchants':''}</small>` : '';
+  const note = [r.source, !up && (r.outcome || (it.g==='meat' ? 'Bait or cooking' : it.kind)), it.slot && !r.lost && it.q >= 2 && quality[it.q]].filter(Boolean).map(e).join(' · ');
+  return `<button class="dropRow${r.source==='Patrol commission'||r.source==='Quest reward'?' questPrize':''} q${it.q}${r.lost?' passed':up?' upgrade':''}" data-a="item" data-v="${e(r.id)}">
+    <span class="ic q${it.q}">${G.icon(it)}${r.n>1?'<em>'+U.n(r.n)+'</em>':''}</span>
+    <span>${e(it.n)}<small>${note}</small>${gain}${stats?`<small class="gearStats">${stats}</small>`:''}${swap}</span>
+  </button>`;
+};
+const upgrade = r => !!r.up && !r.outcome?.startsWith('Sold');
+const contents = (d,history=false) => `
+  ${d.recovered ? '<small>Grave recovered</small>' : ''}
+  ${d.challenge ? `<strong class="${d.challenge==='won'?'gold':'bad'}">${d.challenge==='won'?'Double bounty won':'Challenge lost · Standard reward'}</strong>` : ''}
+  ${d.quest ? '<small>Quest complete · '+e(d.quest)+'</small>' : ''}
+  ${d.relic ? relicRow(d.relic,history ? 'Relic found' : 'Relic · Bank at an inn') : ''}
+  ${d.rows.slice().sort((a,b)=>upgrade(b)-upgrade(a)).map(itemRow).join('')}
+  ${d.gold ? `<div class="dropRow coins"><span class="ic">${G.icon({g:'coin',v:d.gold})}</span>${U.money(d.gold)}${d.xp?'<span>+'+U.n(d.xp)+' XP</span>':''}</div>` : ''}
+  ${d.home && !history ? '<small>Heading home with '+e(d.home)+'</small>' : ''}`;
+const recent = c => c.drops?.log || [];
+const find = d => d.relic || d.rows.some(r=>!r.lost && G.item(r.id)?.slot);
+const best = d => d.relic ? 4 : Math.max(0,...d.rows.map(r => r.lost ? 0 : G.item(r.id)?.q || 0));
+let mode = 'all', seen = '', until = 0;
+try { mode = localStorage.getItem('sherwood.loot') || mode; } catch {}
+U.acts.hideLoot = () => { until = 0; popup.hidden = true; };
+U.acts.lootMode = v => {
+  mode = v; U.acts.hideLoot();
+  try { localStorage.setItem('sherwood.loot',v); } catch {}
+};
+U.paintLoot = c => {
+  const d = recent(c).at(-1);
+  const active = d && c.trip && d.t >= c.trip.since && U.dock() && !U.fighting && !c.trip.hunted && !document.hidden;
+  const key = c.id + ':' + d?.t;
+  if (key !== seen) {
+    seen = key; until = 0; popup.hidden = true;
+    if (active && c.t-d.t < 4 && mode !== 'off' && (mode === 'all' || find(d) || d.boss)) {
+      until = Date.now() + (find(d) || d.boss ? 12500 : 5800);
+      popup.dataset.quality = best(d);
+      popup.dataset.challenge = d.challenge || '';
+      const paid = d.rows.find(r => r.source==='Patrol commission' || r.source==='Quest reward');
+      const extra = d.rows.filter(r => r!==paid);
+      popup.dataset.receipt = paid && d.gold && !d.relic && !d.challenge && !extra.some(r=>G.item(r.id)?.slot) ? 'paid' : '';
+      popup._h = null;
+      // On phones, give both prizes equal space above the fight. The
+      // original receipt (including secondary drops) stays in the ledger.
+      const prizes = d.challenge==='won' ? d.rows.filter(r=>r.source==='Bounty' || r.source==='Double bounty') : [];
+      const summary = prizes.length===2 ? `<div class="pairPrizes">
+        <button class="gold" data-a="sheet" data-v="drops">Double bounty won · Details ›</button>
+        <button data-a="hideLoot" aria-label="Close loot">×</button>
+        ${prizes.map(r=>{ const it=G.item(r.id); return `<button data-a="item" data-v="${e(r.id)}" class="q${it.q}">
+          <span class="ic q${it.q}">${G.icon(it)}</span><small>${e(r.outcome)}</small><b>${e(it.n)}</b>
+        </button>`; }).join('')}
+      </div>` : '';
+      U.put(popup,`${summary}<div class="dropTitle"><span>${e(d.name)}<small>Level ${d.level}${d.boss?' · Boss':''}</small></span>
+        <button data-a="hideLoot" aria-label="Close loot">×</button></div>
+        <div class="dropList">${contents(d)}</div>
+        <button class="dropFoot" data-a="sheet" data-v="drops">Loot history <span>›</span></button>`);
+      popup.scrollTop = 0;
+      if (!U.sheet && G.stage?.sound) Sound.play(find(d) ? 'loot' : 'coins',best(d));
+    }
+  }
+  const inspecting = popup.matches(':hover') && matchMedia('(hover:hover)').matches || popup.contains(document.activeElement);
+  popup.hidden = !active || !!U.sheet || !until || (Date.now() > until && !inspecting);
+};
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !popup.hidden) U.acts.hideLoot(); });
+U.autoEquip = c => `<label class="tog"><input type="checkbox" data-c="autoEquip" ${c.set.auto !== 0 ? 'checked' : ''}>Equip upgrades automatically</label>`;
+U.acts.autoEquip = (on,c) => { c.set.auto = on ? 1 : 0; U.save(); };
+U.sheets.drops = c => {
+  const list = recent(c).slice().reverse();
+  return U.head('Loot history', 'Last 20 encounters · Items are collected automatically') +
+    U.chips('lootMode',mode,[['all','Every kill'],['gear','Gear, relics & bosses'],['off','No pop-ups']]) + U.autoEquip(c) +
+    (list.map(d=>`<section class="ledger"><h3>${e(d.name)} <small>Lv ${d.level}</small></h3>${contents(d,true)}</section>`).join('') || '<p>Your first kill will appear here.</p>');
+};
+U.finds = t => {
+  const rows = (t.finds || []).slice().reverse().flatMap(d=>d.rows.filter(r=>!r.lost && G.item(r.id)?.slot).map(r=>itemRow({...r,source:d.name})));
+  return (t.relics || []).map(k=>relicRow(k,t.how?'Banked':'Carry to an inn')).join('') +
+    (rows.length ? '<h3>Recent gear</h3><div class="ledger">'+rows.join('')+'</div>' : '');
+};
+U.acts.attune = k => U.order('order',{orders:{relic:k}});
+const progress = (c,k) => c.trip?.relics?.includes(k) ? 'Unbanked' : c.relics?.[k] >= 3 ? 'Mastered' : (c.tracks?.[k] || 0) + ' / ' + G.relicLimit(c,k);
+// A one-trip hunt should never end at an intervening inn. Prefer safe
+// ground, then nearby targets that still give experience.
+const trailTo = (c,k) => {
+  let best;
+  for (const p of G.PLACE) {
+    if (p.k!=='wild' || !G.zoneOK(c,G.ZONE[p.z])) continue;
+    const mob = X.prey(c,p).filter(m=>G.relicFor(m[2])===k).sort((a,b)=>Math.abs(a[3]-c.lvl)-Math.abs(b[3]-c.lvl))[0];
+    if (!mob) continue;
+    const route = X.route(c,c.at,p.i);
+    if (!route || (!X.firstRide(c,p) && route.legs.some(l=>G.welcome(c,G.PLACE[l.to])))) continue;
+    const score = (G.risky(c,p.z)?600:0) + (X.firstRide(c,p)?5:route.sec) + 45*Math.abs(mob[3]-c.lvl);
+    if (!best || score<best.score) best={p,mob,score};
+  }
+  return best;
+};
+U.acts.trackRelic = (k,c) => {
+  const choice = trailTo(c,k);
+  if (!choice || c.trip || c.fly) throw Error('Check your route at the inn.');
+  U.f = {o:{...c.duty,goal:'hunt',place:choice.p.i,quarry:choice.mob[0],returnOn:'relic',again:0}};
+  U.show('out');
+};
+U.sheets.relics = (c,focus) => {
+  const keys = Object.keys(G.RELICS).sort((a,b)=>(b===focus)-(a===focus));
+  return U.head('Relics of Sherwood','Attune one at an inn') +
+    '<p class="lead">Each outdoor kill has a chance to drop its relic. The last kill on the counter guarantees it. Bank one rank per trip, up to three. Your first relic attunes automatically. Unbanked relics disappear if you lose your haul.</p>' +
+    keys.map(k=>{
+      const r = G.RELICS[k], rank = c.relics?.[k] || 0, active = c.duty.relic === k;
+      const held = c.trip?.relics?.includes(k);
+      const choice = rank<3 && !c.trip && !c.fly && trailTo(c,k);
+      return `<section class="relicCard"><div>${emblem(k)}<div><h3>${r.n}</h3><small>${active?'Attuned · ':''}Rank ${rank} / 3</small></div></div>
+        <p>${r.effect(rank || 1)}</p>
+        ${rank<3 ? U.bar(held?1:(c.tracks?.[k] || 0)/G.relicLimit(c,k),r.types.join(' or '),progress(c,k),'linear-gradient(#b384df,#693fa0)') : ''}
+        ${choice ? U.btn('trackRelic',k,'Plan a hunt<small>'+e(choice.mob[1])+' · '+e(choice.p.n)+'</small>','alt') : ''}
+        ${rank && !active && !c.trip && !c.fly ? U.btn('attune',k,'Attune','alt') : ''}
+      </section>`;
+    }).join('');
+};
+U.trail = c => {
+  const t = c.trip, d = recent(c).at(-1), goal = X.goal(c);
+  const k = t?.relics?.at(-1) || (t && G.relicFor(c.F?.m.type)) || c.duty?.relic || 'fang';
+  return `<div class="trail"><button data-a="sheet" data-v="relics:${k}">${emblem(k)}<span>${G.RELICS[k].n}<small>${progress(c,k)}</small></span></button>
+    <button data-a="sheet" data-v="drops">Loot history<small>${d ? e(d.name) : 'No kills yet'}</small></button></div>
+    ${goal && !t.home1 ? '<small>Head home with '+e(goal.label)+(goal.need?' · '+goal.count+' / '+goal.need:'')+'</small>' : ''}`;
+};
+const choices = [['','Normal route'],['relic','A relic'],['upgrade','An upgrade'],['rare','Rare or better'],['cloth10','10 cloth'],['cloth25','25 cloth'],['meat10','10 meat'],['meat25','25 meat']];
+U.huntOrders = (c,o,p,live) => {
+  const prey = o.goal === 'hunt' ? X.prey(c,p) : [], m = prey.find(x=>x[0]===o.quarry);
+  let target = '';
+  if (prey.length) {
+    target = `<label>Hunt in ${e(p.n)}<select data-c="${live?'huntLive':'huntPlan'}"><option value="">All local creatures</option>${prey.map(x=>`<option value="${x[0]}" ${x===m?'selected':''}>${e(x[1])} · ${x[3]}${x[3]!==x[4]?'–'+x[4]:''}</option>`).join('')}</select></label>`;
+    if (m) {
+      const k = G.relicFor(m[2]), loot = G.preyDrops(c,m);
+      target += `<div class="ledger">${k?relicRow(k,progress(c,k)+' · '+m[2]):''}
+        ${loot.ids.length ? `<p>${loot.source?e(loot.source)+' · ':''}${loot.chance}% for ${loot.ids.map(U.link).join(' or ')}</p>` : ''}
+        <p>Gear ${(2.2*(1+.25*G.attuned(c,'key'))).toFixed(2)}% before road bonuses · Tracking pauses quests.</p></div>`;
+    }
+  }
+  return target + `<label>Head home early with<select data-c="${live?'returnLive':'returnPlan'}">${choices.map(([id,label])=>`<option value="${id}" ${id===o.returnOn?'selected':''}>${label}</option>`).join('')}</select></label>` +
+    (o.returnOn==='rare'?'<small>Keep rare drops instead of disenchanting them. Leave a bag slot free.</small>':'');
+};
+U.acts.huntPlan = v => U.f.o.quarry = v===''?null:+v;
+U.acts.returnPlan = v => U.f.o.returnOn = v;
+U.acts.huntLive = (v,c) => U.order('order',{orders:{place:c.trip.at, quarry:v===''?null:+v}}).catch(x=>U.toast(x.message));
+U.acts.returnLive = v => U.order('order',{orders:{returnOn:v}}).catch(x=>U.toast(x.message));
+}

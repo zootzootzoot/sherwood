@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sherwood Idle</title>
+<meta name="claude:search" content="Sherwood Idle, an idle role-playing game. The player makes a character with one life, sends it out from an inn into a dangerous world drawn in 3D, and carries what it finds home before another player takes it. A real-scale map, quests, dungeons, crafting, an auction house and a weekly war sit in dark glass panels over the living picture.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071013">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500;1,800&family=Marcellus&display=swap">
+<link rel="stylesheet" href="css/game.css?v=c174734624f8">
+<link rel="stylesheet" href="css/duel.css?v=cb89b7a39e49">
+<link rel="stylesheet" href="css/online.css?v=4b249561495c">
+<link rel="stylesheet" href="css/loot.css?v=52682c2db224">
+<link rel="stylesheet" href="css/creation.css?v=e2447972f573">
+<link rel="stylesheet" href="css/hud.css?v=297c0a71b30f">
+<link rel="stylesheet" href="css/ornament.css?v=abd135743915">
+<link rel="stylesheet" href="css/field.css?v=ba460e80f6df">
+<link rel="stylesheet" href="css/appearance.css?v=8d1716a3d192">
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="flat" aria-hidden="true"></div>
+<div id="nums" aria-hidden="true"></div>
+<div id="app" hidden>
+  <header id="top"></header>
+  <nav id="tabs" aria-label="Main"></nav>
+  <main id="main"><div id="side"><div id="subs" role="group" aria-label="Sections"></div><section id="panel"></section></div></main>
+  <aside id="loot" aria-label="Loot" aria-live="polite" hidden></aside>
+</div>
+<div id="intro"><p class="wait">Loading your characters…</p></div>
+<div id="shade" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/three.min.js?v=3b3a1c97de3c"></script>
+<script src="js/data-classes.js?v=9866a2e1d239"></script>
+<script src="js/appearance.js?v=56d5191a686c"></script>
+<script src="js/data-talents.js?v=e09f8175e289"></script>
+<script src="js/data-world.js?v=5e475181daeb"></script>
+<script src="js/data-mobs.js?v=cb62e1cc594c"></script>
+<script src="js/data-prof.js?v=b17c23462e9d"></script>
+<script src="js/data-loot.js?v=cd33d99d708b"></script>
+<script src="js/data-map.js?v=6a071d0c7965"></script>
+<script src="js/data-names.js?v=73106f8e227d"></script>
+<script src="js/names.js?v=4b17cd7d58e7"></script>
+<script src="js/items.js?v=7d3ae6509500"></script>
+<script src="js/engine.js?v=401e39126603"></script>
+<script src="js/binding.js?v=f405267be6b1"></script>
+<script src="js/road.js?v=2e143fd2e3d2"></script>
+<script src="js/combat-names.js?v=c7fc15d1aa1c"></script>
+<script src="js/combat.js?v=a00c0d378463"></script>
+<script src="js/loadout.js?v=f2f120096edf"></script>
+<script src="js/fights.js?v=087b6106b9fd"></script>
+<script src="js/slots.js?v=aedf862e9475"></script>
+<script src="js/art.js?v=04c6ee2e534c"></script>
+<script src="js/scene/pace.js?v=c63bb2556b43"></script>
+<script src="js/scene/sound.js?v=f084fc80fea9"></script>
+<script src="js/scene/ink.js?v=73e3922c3586"></script>
+<script src="js/scene/land.js?v=42c666a74e19"></script>
+<script src="js/scene/moves.js?v=93f416a2ae65"></script>
+<script src="js/scene/arms.js?v=946583214d2b"></script>
+<script src="js/scene/sculpt.js?v=ed95e13f30b1"></script>
+<script src="js/scene/vestments.js?v=0dd5593689a7"></script>
+<script src="js/scene/beastfolk.js?v=32b3cfa98a13"></script>
+<script src="js/scene/groom.js?v=6a53acd96acb"></script>
+<script src="js/scene/outfit.js?v=3f749d6a2c67"></script>
+<script src="js/scene/fighters.js?v=87ea0eb510a7"></script>
+<script src="js/scene/creatures.js?v=077dd8673cc3"></script>
+<script src="js/scene/numbers.js?v=5d2f07027a4f"></script>
+<script src="js/scene/stage.js?v=fcc98bdd61be"></script>
+<script src="js/scene/wear.js?v=10af211002c2"></script>
+<script src="js/scene/duel.js?v=2157ed0dea87"></script>
+<script src="js/net.js?v=54522a29af84"></script>
+<script src="js/emblems.js?v=c4590a3c6298"></script>
+<script src="js/ui.js?v=33d6ef75eebf"></script>
+<script src="js/field.js?v=2aff6a59c10d"></script>
+<script src="js/ui-road.js?v=b6718b0fbae8"></script>
+<script src="js/ui-map.js?v=d89fa50d167e"></script>
+<script src="js/ui-character.js?v=8ec152147bed"></script>
+<script src="js/ui-plan.js?v=239e325fa14e"></script>
+<script src="js/ui-trade.js?v=6fb7aa967e15"></script>
+<script src="js/ui-social.js?v=c131d9428eda"></script>
+<script src="js/ui-loot.js?v=21e0860d175c"></script>
+<script src="js/ui-appearance.js?v=ac5b55cc806b"></script>
+<script src="js/main.js?v=c9cf4250054e"></script>
+<script src="js/solo.js?v=1"></script>
+</body>
+</html>

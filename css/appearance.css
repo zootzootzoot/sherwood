@@ -1,0 +1,58 @@
+#creation .customize,#panel .customize,#tailor button{
+  font:16px var(--head);text-shadow:0 1px 2px #000;color:#f3d9a1;min-height:39px;
+  border:1px solid #916f41;border-radius:3px;box-shadow:inset 0 0 0 2px #160e08,0 2px 3px #0006;
+  background:linear-gradient(#403022,#19130f);padding:5px 10px
+}
+#creation .customize,#panel .customize{width:100%;margin:5px 0}
+.customize:before{content:'✦';margin-right:8px;color:#efbe67}
+body.tailoring :is(#app,#intro,#nums){visibility:hidden;pointer-events:none}
+#tailor{position:fixed;inset:0;display:grid;grid-template-columns:1fr clamp(360px,32vw,448px);z-index:35;color:#f0d6ab}
+#tailor section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;align-self:stretch;
+  padding:clamp(16px,4vh,40px) 22px;background:radial-gradient(ellipse at top,#352519cc,transparent 75%),#100d0bea;
+  border-left:1px solid #a17c40;box-shadow:inset 3px 0 #0a0705,inset 4px 0 #775327,-10px 0 50px #10050088}
+#tailor header,#tailor footer,#tailor .trait,#tailor .lens{display:flex;align-items:center;gap:8px}
+#tailor header{justify-content:space-between;padding-bottom:15px;border-bottom:1px solid #805933}
+#tailor h2{font:27px var(--head);color:#ffe3a7;margin:0}
+#tailor footer{padding-top:15px;border-top:1px solid #805933}
+#tailor .traits{align-self:center;max-height:100%;overflow:auto;scrollbar-width:thin;padding:6px 4px}
+#tailor .trait{font:17px var(--head);padding:clamp(6px,1.5vh,16px) 0}
+#tailor .trait span{width:31%}
+#tailor .trait button,#tailor [data-edit=save]{flex:1}
+#tailor [data-edit=save],#tailor .trait button:not(.swatch)[aria-pressed=true]{background:linear-gradient(#9b3c22,#60170f);color:#ffedbf;border-color:#ffc56b}
+#tailor .trait button.swatch{background:radial-gradient(ellipse at top,#fff3,transparent 45%,#0005),var(--dye)}
+#tailor button[aria-pressed=true]{outline:1px solid #ffdf90;outline-offset:1px;box-shadow:inset 0 0 0 2px #160e08,0 0 10px #ffd47c88}
+#tailor button:hover,#creation .customize:hover,#panel .customize:hover{filter:brightness(1.32)}
+#tailor .turntable{display:grid;align-items:end;justify-content:center;touch-action:none;cursor:grab;user-select:none}
+#tailor .turntable:active{cursor:grabbing}
+#tailor .lens{margin-bottom:4vh}
+#tailor .lens button{min-width:44px}
+#tailor [data-edit=zoom]{min-width:110px}
+@media(max-width:760px) and (orientation:portrait){
+  #tailor{grid-template-columns:1fr;grid-template-rows:41% 59%}
+  #tailor section{padding:9px 14px max(10px,env(safe-area-inset-bottom));border:0;border-top:1px solid #be9b64;box-shadow:0 -6px 22px #13080370}
+  #tailor .trait{padding:4px 0}
+  #tailor .lens{margin-bottom:10px}
+  #tailor header{padding-bottom:7px}
+  #tailor footer{padding-top:7px}
+  #tailor h2{font-size:23px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #tailor{grid-template-columns:1fr min(56vw,355px)}
+  #tailor section{padding:8px 12px}
+  #tailor h2{font-size:20px}
+  #tailor button{font-size:14px;padding:4px 6px}
+  #tailor header{padding-bottom:6px}
+  #tailor footer{padding-top:6px}
+}
+body.tailoring #toast{z-index:40}
+#tailor button.swatch[aria-pressed=true]::after{
+  content:'';display:block;margin:auto;width:9px;height:9px;transform:rotate(45deg);
+  background:#ffedb4;border:1px solid #573a1c;box-shadow:0 1px 2px #0009
+}
+#tailor :focus-visible{outline:2px solid white;outline-offset:2px}
+#tailor button:disabled{opacity:.58}
+@media(max-width:355px){
+  #tailor .trait,#tailor button{font-size:14px}
+  #tailor .trait,#tailor footer{gap:6px}
+  #tailor button{padding-inline:6px}
+}

@@ -1,0 +1,208 @@
+/* Field view. Pinned instruments surround the fight and stay outside the camera's focus. */
+#tabs .ic svg{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);padding:0;border-radius:3px}
+#tabs .ic{isolation:isolate}
+#app[data-field] {display:block;--rail:clamp(272px,24vw,356px);background:linear-gradient(#05050480,transparent 20%,transparent 70%,#070503a6)}
+#app[data-field] #top,#app[data-field] #subs{display:none}
+#app[data-field] #main,#app[data-field] #side,#app[data-field] #panel{display:contents}
+#app[data-field] #panel>*{position:fixed;pointer-events:auto;text-shadow:0 1px 2px #000,0 1px 5px #000}
+#app[data-field] #tabs{left:50%}
+#app[data-field] #loot{left:20px;right:auto;bottom:24px;width:min(26vw,312px);max-height:48vh;box-shadow:0 6px 18px #000b,inset 0 0 5px #000;border:7px solid transparent;border-image:var(--sherwood-frame) 88/4.4/0 round}
+#app[data-field] #loot[data-quality="0"] .dropFoot{display:none}
+#app[data-field] .location{top:20px;left:50%;transform:translateX(-50%);text-align:center;min-width:244px;padding:4px 0 10px;pointer-events:none}
+.location small,.location h2{font:400 13px var(--head);letter-spacing:.16em;text-transform:uppercase;color:#e1c88f}
+.location h2{font-size:clamp(23px,2vw,31px);letter-spacing:.01em;text-transform:none}
+.location::after,.missions::before,.travelLinks::before{content:'';display:block;height:2px;background:linear-gradient(to right,transparent,#eaca88 47%,#fff6c5,#eaca88 53%,transparent);margin-top:6px}
+.unitPair{left:22px;top:24px;width:clamp(232px,22vw,302px);z-index:2}
+.unit{display:block;position:relative;text-align:left;padding:4px 10px 8px 66px;background:linear-gradient(90deg,transparent 0%,#120e09db 24%,#0d0e0ee0 85%,transparent);width:100%}
+.unitName{display:flex;align-items:baseline;justify-content:space-between;font:400 18px var(--head);color:#ffe7ac}
+.unitName em{font:600 13px Georgia;color:#ebd1a2}
+.unit .bar{display:block;height:19px;border-radius:1px;margin-top:2px;box-shadow:0 0 0 1px #070605,0 0 0 2px #988062,0 0 0 3px #110e09}
+.unit .bar.thin{height:6px;margin-top:4px}
+.unit .bar b,.unit #currentHP{position:absolute;inset:0;color:#fff8eb;text-align:center;font:700 14px/19px Georgia;text-shadow:0 1px 2px #000,1px 1px 1px #000;padding:0}
+.unit small{position:absolute;left:66px;top:100%;color:#ffd88b;font:16px var(--head)}
+.cameo{position:absolute;top:-2px;left:-3px;z-index:1;width:70px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#ffd262 var(--progress),#4a3826 0);padding:4px;box-shadow:0 0 0 1px #100802,0 0 0 3px #bc9859,0 0 0 5px #231a10,0 4px 9px #000}
+.cameo canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 2px #322616}
+.cameo b,.compass b{position:absolute;bottom:-7px;left:0;height:26px;min-width:26px;border-radius:50%;border:2px ridge #ffe4a3;background:#241a11;color:#ffe9a2;font:700 15px/22px Georgia;text-align:center}
+.target{margin-top:32px;padding:3px 12px 8px 22px;background:linear-gradient(90deg,#07060522,#140d09c7 15%,#20100c99 83%,transparent)}
+.target.engaged{background:linear-gradient(90deg,#08070738,#510706cd 15%,#280907b0 83%,transparent)}
+.target .unitName{font-size:16px}
+.target small{left:20px}
+.compass{width:clamp(108px,10vw,160px);top:23px;right:32px;box-shadow:0 0 0 2px #24170e,0 0 0 4px #978160,0 0 0 6px #3b2919,0 0 0 8px #b4945a,0 0 0 10px #19120e,0 6px 24px 9px #0007;border-radius:50%}
+.compass svg{border-radius:50%;width:100%}
+.compass b{left:50%;top:-14px;transform:translateX(-50%);font-size:13px}
+.missions,.traveller{display:grid;gap:8px;width:var(--rail);right:18px;padding:10px 12px;background:linear-gradient(90deg,transparent,#0808069c 18%,#090705bb 85%,transparent)}
+.missions{top:calc(clamp(108px,10vw,160px) + 50px);max-height:calc(100dvh - 355px);overflow:auto;scrollbar-width:thin}
+.missions::before{margin:0}
+#app .missions .bounty{padding:0 2px 4px;gap:7px 10px;border:none;box-shadow:none;background:none;text-shadow:0 2px 3px #000}
+.missions .bTitle{grid-column:1/-1;font-size:22px;color:#ffda77}
+.missions .bIcons{grid-row:2/4}
+.missions .bIcons .ic{width:36px;height:36px}
+.missions .bAction{grid-column:1/-1;grid-row:4;justify-self:start;color:#ffe6aa}
+.missions .bTarget,.missions .bootTrack{color:#fff8de}
+.missions .trail button{font-weight:600;font-size:15px}
+.missions .trail small{font-size:13px;color:#ece0c7}
+.missions .trail .ic{width:34px;height:34px}
+.traveller{bottom:15px;gap:4px}
+.traveller .roadBag{justify-content:space-between;min-height:34px;border:0}
+.traveller .roadActions .btn{min-height:40px;font-size:15px}
+.travelLinks{display:flex;justify-content:space-around;position:relative}
+.travelLinks::before{position:absolute;width:100%;bottom:0}
+.travelLinks button{color:#f6d594;font:15px var(--head);padding:8px 0;text-shadow:0 1px 2px #000}
+.travelLinks button:hover,.missions button:hover{color:white;filter:brightness(1.3)}
+@media(min-width:900px) and (max-width:1120px){
+ #app[data-field] #tabs button{width:54px;font-size:12px}
+ #app[data-field] #tabs{bottom:12px}
+ .traveller{bottom:90px}
+ #app .missions{max-height:calc(100dvh - 407px)}
+}
+@media(max-width:899px){
+ #app[data-field] #tabs{position:fixed;bottom:0;left:0;width:100%;padding-top:2px}
+ #app[data-field] .location,#app[data-field] .compass{display:none}
+ .unitPair{top:calc(var(--t) + 10px);left:8px;width:calc(100% - 16px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .unit{padding:1px 6px 5px 44px}
+ .unitName,.target .unitName{font-size:14px;white-space:nowrap;overflow:hidden}
+ .unitName em{font-size:11px}
+ .cameo{width:47px;left:1px;top:2px;padding:2px}
+ .cameo b{height:21px;min-width:21px;font-size:12px;line-height:17px}
+ .target{margin:0;padding:1px 6px 5px 12px}
+ .unit small,.target small{left:10px;font-size:13px}
+ .unit .bar{height:16px}
+ .unit .bar b,.unit #currentHP{font:700 11px/16px Georgia}
+ .missions,.traveller{left:0;right:0;width:auto;padding:4px 14px;background:linear-gradient(#0a080669,#100c09ef 45%)}
+ .missions{bottom:calc(var(--b) + 162px);max-height:32dvh;gap:5px}
+ .missions .bTitle{font-size:18px}
+ #app .missions .bounty{gap:4px 8px}
+ .missions .bIcons{grid-row:1/3}
+ .missions .bTitle{grid-column:1}
+ .missions .bAction{grid-row:3;grid-column:2}
+ .missions .trail{padding:3px 0 0}
+ .missions .trail button{min-height:34px}
+ .missions .trail .ic{width:29px;height:29px}
+ .missions .trail small{display:inline;margin-left:5px}
+ .missions .trail button:last-child small{display:none}
+ .traveller{bottom:calc(var(--b) + 66px);height:96px;background:#100c09f5;grid-template-columns:1.2fr 1fr;gap:4px 8px;grid-template-rows:35px 43px}
+ .traveller .roadBag{font-size:13px;gap:4px}
+ .traveller .roadActions{grid-row:2;grid-column:1/-1}
+ .travelLinks button{font:13px "Alegreya Sans",sans-serif;color:#ffdd8c}
+ .travelLinks::before{display:none}
+ #app[data-field] #loot{left:9px;bottom:auto;top:calc(var(--t) + 85px);max-height:28vh;width:min(238px,64vw)}
+ #app[data-field] #loot .dropRow{min-height:36px;padding:4px 0}
+ #app[data-field] #loot .dropTitle{padding:4px 8px;font-size:15px}
+ #app[data-field] #loot .dropTitle small{display:none}
+ #app[data-field] #loot .dropList{padding:0 8px}
+ #app[data-field] #loot .ic{width:30px;height:30px}
+}
+@media(max-width:899px) and (max-height:560px){
+ .missions{width:45%;left:auto;bottom:calc(68px + var(--b));max-height:49vh}
+ .traveller{width:54%;right:auto}
+}
+#app[data-field] .brace{left:50%;top:55%;transform:translate(-50%,-50%);z-index:5;min-width:170px;min-height:60px;font:22px var(--head);box-shadow:var(--socket),0 0 28px #ff4e1ba8}
+@media(max-width:899px){#app[data-field] .brace{top:40%}}
+@media(max-width:899px){
+ .missions{top:auto}
+ #app[data-field] .missions{bottom:calc(var(--b) + 162px);max-height:26dvh}
+ #app[data-field] #loot{max-height:23vh}
+ #app[data-field] .brace{top:37%}
+ .traveller .roadActions .btn{font-size:14px;font-weight:600}
+}
+@media(max-width:899px) and (max-height:560px){
+ #app[data-field] .missions{bottom:calc(68px + var(--b));max-height:49vh}
+}
+.traveller .roadActions .btn{font-weight:600;font-family:'Alegreya Sans','Trebuchet MS',sans-serif}
+#app[data-field] #panel{font-family:"Alegreya Sans","Trebuchet MS",sans-serif}
+#app[data-field] .unitName em{padding-left:6px}
+@media(min-width:900px){
+ .traveller .roadActions .btn{font-size:14px;padding:4px 8px}
+ .traveller .roadBag{font-size:15px}
+}
+/* Creation. Origin on the left, training on the right. */
+#creation .origin,#creation .profession,#creation .birth{display:contents}
+#creation .classes .ic,.faceTile{display:block;flex:none;width:30px;height:30px;box-shadow:0 0 0 1px #302819,0 0 0 2px #90805f;pointer-events:none}
+.faceTile{background:url('../art/faces.webp?v=9ed24465f15a') no-repeat;background-size:500% 400%;border-radius:50%;margin:2px auto 5px}
+#creation .classes button{padding-left:4px;gap:7px}
+#creation .classes .ic{width:25px;height:25px}
+#creation .classes .ic .sprite{inset:0}
+#creation .picks button:disabled .ic{filter:grayscale(.88)}
+@media(min-width:1000px) and (min-height:660px){
+ #intro.mk{display:block;background:linear-gradient(90deg,#060505bd,transparent 36%,transparent 64%,#060505bd)}
+ #intro.mk #creation{display:block;position:fixed;inset:0;width:100%;height:100%;padding:0;border:0;box-shadow:none;background:none;overflow:hidden;backdrop-filter:none;-webkit-backdrop-filter:none}
+ #intro.mk .crest{width:100%;height:100%;padding:4vh 0 21vh;background:linear-gradient(#06050499,transparent 22%,transparent 58%,#040403d9 95%)}
+ #intro.mk .crest h1{font-size:clamp(28px,3vw,54px);color:#ffe9b2;letter-spacing:.04em}
+ #intro.mk .lineage strong{font-size:clamp(19px,2vw,32px)}
+ #creation .origin,#creation .profession{display:grid;position:absolute;top:50%;transform:translateY(-50%);gap:19px;width:clamp(258px,24vw,356px);max-height:96vh;overflow:auto;padding:22px 18px;scrollbar-width:thin}
+ #creation .origin{left:2.4vw;background:linear-gradient(90deg,#0c0908d6,#100e0a7a,transparent)}
+ #creation .profession{right:2.4vw;background:linear-gradient(-90deg,#0c0908d6,#100e0a7a,transparent)}
+ #creation .birth{display:grid;position:absolute;bottom:3.2vh;left:50%;transform:translateX(-50%);gap:12px;width:clamp(310px,27vw,430px)}
+ #creation .birth .btn{width:82%;justify-self:center;min-height:44px}
+ #creation .birth label{text-align:center;text-shadow:0 2px 2px #000}
+ #creation .birth input{min-height:34px;text-align:center;font:17px var(--head)}
+ #creation .factions{grid-template-columns:1fr}
+ #creation .factions section{gap:6px}
+ #creation h2{font:26px var(--head)}
+ #intro #creation h3{font:17px var(--head);color:#ffe4a6;letter-spacing:.02em;text-transform:none;text-shadow:0 1px 3px #000}
+ #creation h3::after{content:'';height:1px;margin-top:5px;display:block;background:linear-gradient(90deg,#bf9654,transparent)}
+ #creation .heritage .picks,#creation .spec{grid-template-columns:1fr;grid-auto-flow:row;gap:3px}
+ #creation .heritage .picks button,#creation .spec button{display:flex;gap:14px;align-items:center;min-height:46px;text-align:left;padding:5px 12px;font:17px var(--head);background:linear-gradient(90deg,#17130fbb,transparent);box-shadow:none;text-shadow:0 1px 4px #000}
+ #creation .heritage .picks .faceTile{width:42px;height:42px;margin:0 4px}
+ #creation .spec button{min-height:34px;justify-content:space-between}
+ #creation .spec small{font:14px "Alegreya Sans",sans-serif}
+ #intro #creation .heritage button[aria-pressed=true],#intro #creation .spec button[aria-pressed=true]{background:linear-gradient(90deg,#852b16ce,#aa751e33,transparent);box-shadow:inset 2px 0 #ffd783}
+ #intro #creation .heritage button:hover,#intro #creation .spec button:hover{background-color:#cda15925}
+ #creation .classes .picks{gap:12px 4px}
+ #intro #creation .classes button{flex-direction:column;justify-content:center;gap:5px;color:#f8e2b5;text-shadow:0 2px 3px #000;background:transparent;box-shadow:none;font:14px var(--head);padding:0}
+ #creation .classes .ic{width:clamp(40px,5.8vh,62px);height:clamp(40px,5.8vh,62px)}
+ #creation .classes button[aria-pressed=true] .ic,#creation .classes button:hover .ic,#creation .heritage button[aria-pressed=true] .faceTile{box-shadow:0 0 0 2px #ffdf8a,0 0 0 4px #633911,0 0 14px 5px #ffc64f66}
+ #creation .startLevel{grid-template-columns:1fr}
+ #creation .startLevel p{font-size:13px;line-height:1.2}
+}
+@media(max-width:430px){
+ #creation .classes button{font-size:13px;gap:5px;padding-left:3px}
+ #creation .classes .ic{width:21px;height:21px}
+}
+@media(min-width:1000px) and (min-height:660px){
+ #intro.mk #creation .classes button[aria-pressed=true]{background:none;box-shadow:none;color:#ffdc8b}
+ #intro.mk #creation .origin,#intro.mk #creation .profession{mask-image:linear-gradient(transparent,black 4%,black 96%,transparent)}
+ #intro.mk #creation h2{color:#ffdc99}
+}
+@media(max-width:899px){
+ #app[data-field] .player{padding-left:49px}
+ #app[data-field] .player small{left:48px}
+ #app[data-field] .brace{top:auto;bottom:calc(27dvh + 172px + var(--b));transform:translateX(-50%)}
+ #app[data-field] .target .unitName{font-size:13px}
+ #app[data-field] #loot[data-quality="2"],#app[data-field] #loot[data-quality="3"],#app[data-field] #loot[data-quality="4"]{max-height:35dvh}
+ .missions .trail button:last-child{white-space:nowrap}
+ body:has(#app[data-field]) #toast{bottom:auto;top:calc(84px + var(--t));font-size:14px}
+}
+
+.patrol{display:grid;gap:5px;font-size:15px;line-height:1.16;color:#f2e3c6;text-shadow:0 1px 3px #100b08}
+.patrol .q3{color:#78c4ff}
+.patrol .q2{color:#82e06a}
+#app .reserveGear{display:flex;align-items:center;gap:9px;border:none;background:none;box-shadow:none;padding:3px 0;text-align:left;color:#ffdc93;line-height:1.15;font-size:16px}
+.reserveGear small{display:block;font-size:14px;color:#ffefcd}
+.reserveGear .ic{width:36px;height:36px}
+.huntOrders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,213px),1fr));gap:8px}
+.huntOrders .contract{display:flex;flex-direction:column;align-items:start;margin:0;padding:10px 12px;font-size:15px;line-height:1.22}
+.huntOrders .contract p{margin:5px 0 10px}
+.huntOrders .contract .btn{margin-top:auto;width:100%}
+@media(max-width:899px) and (orientation:portrait){
+ .missions .found{display:block;font-size:14px;line-height:1.12;padding:4px 7px}
+ .missions .found .bar{height:4px;margin-top:4px}
+ .missions:has(.found) .patrol{gap:2px;font-size:14px}
+ #app .missions:has(.found) .reserveGear{padding:0}
+}
+@media(max-width:899px) and (orientation:portrait) and (max-height:790px){
+ #app[data-field] .missions:has(.found){max-height:32dvh}
+}
+
+#sheet:has(.huntOrders){scrollbar-width:thin;scrollbar-color:#bc985a #191009}
+#sheet .baitJump{float:right;color:#ffd988;font:700 17px/1.3 "Alegreya Sans",sans-serif;padding:0 6px}
+@media(max-width:899px){
+ /* The tracker already holds the full quest prize. Keep incidental drops tappable. */
+ #app[data-field]:has(.reserveGear.paid) #loot[data-receipt=paid]{
+  width:min(294px,85vw);
+  & .questPrize,& .dropTitle span,& .dropFoot,& .dropList>small,& .dropRow small{display:none}
+  & .dropTitle{position:absolute;right:0;top:0;background:none;border:0;padding:0}
+  & .dropList{margin-right:34px}
+  & .dropRow{font-size:15px;min-height:40px}
+ }
+}

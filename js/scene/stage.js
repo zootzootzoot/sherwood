@@ -1,0 +1,357 @@
+// The living picture behind every screen: your character out on the road, at work, by a fire, or home at an inn.
+// It only looks at a character and never changes one. G.stage.look(c) is called with whoever is being played, many times a second.
+{
+const G = globalThis.WI, S = G.stage = {on:false, paused:false, look() {}, pause() {}, resize() {}, numbers:null, cover:{x:0, y:0}};
+const canvas = document.getElementById('view'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const T = globalThis.THREE; let R = null;
+if (T && globalThis.Land && globalThis.Fighter && globalThis.Creature && canvas) try { R = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'}); if (!R.capabilities.isWebGL2) R = null; } catch (x) { R = null; }
+if (!R) document.documentElement.classList.add('flat'); else {
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
+R.shadowMap.enabled = true; R.shadowMap.type = T.BasicShadowMap; R.outputColorSpace = T.LinearSRGBColorSpace;
+{ // eight spread samples: soft shadow edges for a fraction of the usual cost
+  const k = 'shadowmap_pars_fragment', c = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', o = [[-.33, -.94], [.94, -.34], [.34, .94], [-.94, .33], [-.4, -.2], [.2, -.45], [.45, .25], [-.2, .45]];
+  T.ShaderChunk[k] = T.ShaderChunk[k].replace(c, `vec2 px = vec2( 2.2 ) / shadowMapSize; shadow = ( ${o.map(([x, y]) => `texture2DCompare( shadowMap, shadowCoord.xy + px * vec2( ${x}, ${y} ), shadowCoord.z )`).join(' + ')} ) * .125;`)
+    .replace('return shadow;', 'vec2 rim = min( shadowCoord.xy, 1. - shadowCoord.xy ); return mix( 1., shadow, smoothstep( 0., .12, min( rim.x, rim.y ) ) );'); } // shadows fade out where the shadow map ends
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .05, 120);
+{ // something for metal to reflect
+  const e = new T.Scene(); e.add(new T.Mesh(new T.SphereGeometry(10, 24, 16), new T.ShaderMaterial({side:T.BackSide, vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader:'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.05,.045,.035),vec3(.2,.27,.3),smoothstep(-.1,.3,n.y));c=mix(c,vec3(.06,.1,.15),smoothstep(.3,1.,n.y));c+=vec3(2.6,3.,3.)*pow(max(dot(n,normalize(vec3(.13,.4,-1.))),0.),26.);c+=vec3(1.5,.7,.24)*pow(max(dot(n,normalize(vec3(-.5,-.15,.6))),0.),9.);gl_FragColor=vec4(c,1.);}'}))); scene.environment = new T.PMREMGenerator(R).fromScene(e, .02).texture; }
+const W = Land.build(scene), FX = Land.particles(scene), post = Land.finish(R), U = post.U;
+scene.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = .32; });
+
+// ---------- the people in it ----------
+const HEAVY = /warrior|paladin|shaman/, CAST = {mage:[.35, .75, 1.6], warlock:[.7, 1.5, .3], priest:[1.5, 1.35, .8], druid:[.6, 1.4, .5], hunter:[1.3, 1, .55]};
+let me = null, meKind = '', foe = null, foeOn = '', mob = null, mobKey = '', props = null, propKey = '';
+const hero = c => { const k = HEAVY.test(c.cls) ? 'hero' : 'foe', col = G.CLASSES[c.cls].col; if (k === meKind) return void me.dress(c).dye(col); if (me) { me.dispose(); } me = new Fighter(k, scene).dress(c); me.root.rotation.y = c.preview ? -.28 : Math.PI; me.dye(col); meKind = k; if (k === 'foe') me.u.uR.value.set(.34, .56, .66); };
+const rival = k => { if (foe && foeOn === k) return foe; if (foe) foe.dispose(); foe = new Fighter(k, scene); foeOn = k; foe.dis = foe.disTo = 1; return foe; };
+
+// ---------- camera ----------
+const C = {p:V(.5, 1.9, 4.6), l:V(.1, 1, -3), f:50, tp:V(), tl:V(), tf:50, k:1.6}; let shotName = '';
+const SHOT = { fitting:[[.7,1.39,3.5],[0,.99,0],40], walk:[[-.75, 2.25, 4.5], [.1, 1.05, -4], 50], fight:[[3.3, 1.48, 1.82], [.32, 1.04, -1.12], 48], work:[[1.5, 1.75, 3.0], [.4, .7, -1.8], 48], camp:[[-1.35, 1.6, 3.0], [-.5, .72, -1.9], 48], inn:[[2.3, 2.0, 5.6], [-.7, 1.75, -4.5], 48], hunted:[[-.4, 1.55, 3.4], [.1, 1.25, -5], 56], dungeon:[[3.6, 1.85, 2.4], [.3, 1.02, -1.35], 51], sit:[[.95, 1.45, 2.4], [0, 1.0, -.6], 40] };
+const shot = (n, cut) => { if (shotName === n && !cut) return; shotName = n; const [p, l, f] = SHOT[n]; C.tp.set(...p); C.tl.set(...l); C.tf = f; if (cut) { C.p.copy(C.tp); C.l.copy(C.tl); C.f = f; } };
+
+// ---------- quality: as sharp as stays smooth ----------
+const LEVELS = [1, 1.3, 1.6, 2, 2.5]; let level = 2, w = 1, h = 1;
+const pace = Pace(LEVELS, level, l => { level = l; size(); });
+const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
+const frame = () => { const {x, y} = S.cover; cam.aspect = w / h; cam.setViewOffset(w, h, w * x / 2, h * y / 2, w, h); }; // slides the picture out from under the panel
+S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < .004) return; S.cover = {x, y}; frame(); };
+
+// ---------- small effects ----------
+const spark = (p, n, c, sp = 4) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), e = rnd(-.3, 1), v = sp * rnd(.3, 1); FX.add(p.x, p.y, p.z, Math.cos(a) * v, e * v, Math.sin(a) * v * .6 + .6, {l:rnd(.18, .5), c, s:rnd(.016, .036), g:9, dr:1.5, glow:3}); } FX.add(p.x, p.y, p.z, 0, 0, 0, {l:.13, c, s:.7, glow:.7}); };
+const dust = (p, n) => { const L = W.look === 'snow' ? [.5, .55, .6] : [.13, .12, .1]; for (let i = 0; i < n; i++) FX.add(p.x + rnd(-.2, .2), .06, p.z + rnd(-.2, .2), rnd(-.7, .7), rnd(.1, .45), rnd(-.4, .4), {l:rnd(.4, 1), c:L, s:rnd(.16, .36), a:.2, gr:1.4, dr:2.5}); };
+let bolts = []; const bolt = (from, to, c) => bolts.push({from, to, c, t:0, d:.22});
+const numbers=CombatNumbers(cam,()=>document.getElementById('nums'),calm);
+const num=numbers.show, pv=V();
+
+// ---------- what is going on, from the character ----------
+let z = 0, now = '', cur = null, last = {}, swingAt = 0, moving = false, step = 0, clock = 0, shake = 0, look = '', hourOf = -1, tense = 0, tenseTo = 0;
+const placeOf = c => G.PLACE[c.trip ? c.trip.phase === 'walk' && c.trip.to != null && (c.t - c.trip.from) > (c.trip.end - c.trip.from) / 2 ? c.trip.to : c.trip.at : c.at == null ? 0 : c.at];
+S.lookOf = c => { if (c.act && c.act.t === 'inst') return G.INST[c.act.n].look; if (c.fly) return 'sky'; const p = placeOf(c); return p ? (G.ZONE[p.z] || {}).look || 'forest' : 'forest'; };
+// Reuse one set of minted discs. A short ballistic arc, a bounce, then a
+// staggered pickup at the character's belt. No simulation state lives here.
+const die = new T.CylinderGeometry(.065,.065,.016,16);
+const mint = new T.MeshStandardMaterial({color:0xffb543,emissive:0x854310,metalness:.62,roughness:.3});
+const coins = Array.from({length:7},(_,i)=>{
+  const mesh = new T.Mesh(die,mint);
+  mesh.visible = false; scene.add(mesh);
+  return {mesh,i};
+});
+let dropAt = -10, lastDrop, origin = V(), count = 0;
+// Choreograph the visual beat without delaying simulation, XP or drops.
+let pending=null, freeze=0, follow=1, plantAt=.096, kick=0, swing=0;
+function contact(b){
+  if(b.target!==mob)return;
+  const point=mob.at();
+  point.z+=Math.min(.43,mob.h*.25);
+  point.y+=.08;
+  mob.act('hurt');
+  for(const [v,x] of b.damage)num(G.ui.n(v),point.clone().add(V(0,.47,0)),x==='crit'?'crit':'hit');
+  if(!calm){
+    post.impact.start(point,b.crit,!!b.cast,false,b.angle);
+    freeze=b.crit?.063:.023;
+    kick=b.crit?1:.19;
+    shake=Math.max(shake,b.crit?.58:.2);
+    if(!b.cast)spark(point,b.crit?10:4,[1.4,.82,.17]);
+  }
+  if(b.final)mob.act('die');
+  if(S.sound)Sound.play(b.cast?'whoosh':b.crit?'thud':'slash');
+}
+const castFor=c=>c.cls==='hunter' && G.spec(c).auto!=='ranged' ? null :
+  c.cls==='priest' && c.spec===2 ? [1.15,.24,2.8] : CAST[c.cls];
+function swingAtMob(v,x,cast){
+  if(!pending && clock-swingAt>.32){
+    swingAt=clock;
+    // Start overhead so the sword reads against the sky. The paired
+    // weapon clips reverse the horizontal and overhead labels.
+    const index=cast?1:swing++%3;
+    const move=(me.hero?['chop','diag','slice']:['slice','diag','chop'])[index];
+    const lead=cast ? .22 : me.strikeLead(move,.22);
+    if(cast){
+      me.play('throw',.16);
+      if(v)bolt(me.at('wR',[0,.1,0]),mob.at(),cast);
+    }else{
+      me.play(move,lead,{direct:true,after:1.28});
+      plantAt=lead;
+      follow=0;
+    }
+    if(!v&&!cast)mob.act('evade');
+    if(v)pending={target:mob,wait:lead,cast,damage:[],angle:[-1.31,-.72,.18][index]};
+  }
+  if(!v)return num(x,mob.at().add(V(0,.34,0)),'miss');
+  if(!pending){
+    // Secondary damage should never restart the full swing.
+    mob.act('hurt');num(G.ui.n(v),mob.at().add(V(0,.45,0)),x==='crit'?'crit':'hit');return;
+  }
+  pending.damage.push([v,x]);
+  if(x==='crit')pending.crit=true;
+}
+function resetBeat(){
+  pending=null;freeze=kick=0;if(me)me.plant=0;follow=1;swingAt=-1;post.impact.clear();
+}
+
+const defeat = (c,d) => {
+  // A winning tick can switch directly to travel before the stage sees it.
+  // Keep the last blow on screen while the reward is already available.
+  if(S.modeOf(c)==='walk' && now==='fight' && c.F?.over==='win' && mob.dead<0){
+    const blows=c.F.ev?.filter(([side,value])=>side==='m' && value)||[];
+    if(blows.length && !pending)swingAt=-1;
+    for(const [,value,result] of blows)swingAtMob(value,result,castFor(c));
+  }
+  if(pending)pending.final=true;
+  else mob.act('die');
+  if (d.xp) num('+' + G.ui.n(d.xp) + ' XP', me.at('chest',[0,.7,.1]),'xp');
+  if (calm) return;
+  origin.copy(mob.root.position); dropAt = clock;
+  count = Math.min(coins.length, 2 + Math.floor(Math.log2(1+d.gold)));
+  mint.color.setHex(d.gold >= 10000 ? 0xffc655 : d.gold >= 100 ? 0xc6daff : 0xed813e);
+  const tier = d.relic ? 4 : Math.max(0,...d.rows.map(r=>r.lost ? 0 : G.item(r.id)?.q || 0));
+  const col = [[1,.52,.16],[1,.65,.22],[.3,1.4,.2],[.2,.65,1.8],[1.2,.28,2],[2,.6,.1]][tier];
+  for(let i=0;i<(tier>=2?32:9);i++) FX.add(origin.x+rnd(-.35,.35),.22,origin.z+rnd(-.3,.3),rnd(-.12,.12),rnd(.4,tier>=2?2.3:1),0,{l:rnd(.5,1.6),c:col,s:rnd(.012,.035),glow:3,dr:.65});
+};
+const pickup = () => {
+  if (!count) return;
+  const age = clock-dropAt;
+  for (const {mesh,i} of coins) {
+    const t = age-.12-i*.047, a = i*2.4, u = Math.max(0,(t-.8)/.43);
+    mesh.visible = t>0 && i<count && u<1 && !S.busy;
+    if (!mesh.visible) continue;
+    const r = Math.min(.66,t)*(.6+i*.08), b = t-.6;
+    mesh.position.copy(origin);
+    mesh.position.x += Math.cos(a)*r;
+    mesh.position.z += Math.sin(a)*r;
+    mesh.position.y += .09 + (b<0 ? .3+2.5*t-5*t*t : Math.max(0,1.1*b-5.5*b*b));
+    mesh.position.lerp(me.at('pelvis',[.2,0,.15]),u*u);
+    mesh.position.y += Math.sin(Math.PI*u)*.65;
+    mesh.rotation.set(t*9+a,a,t*6);
+    mesh.scale.setScalar(1-u*u);
+  }
+  if (age>1.7) count=0;
+};
+S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
+let resite = false; const cut = () => { z -= 40; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
+S.look = c => {
+  if (S.busy) return;
+  if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();}
+  if (cur?.preview && !c.preview && me) { me.root.rotation.y=Math.PI; me.cape.first=true; last.id=''; }
+  cur = c; hero(c); const mode = S.modeOf(c), t = c.trip, lk = S.lookOf(c), hr = new Date().getHours() + new Date().getMinutes() / 60;
+  const zone=c.act?.t==='inst'||c.fly ? null : placeOf(c)?.z;
+  const where = c.id + lk + !!c.preview + zone; if (where !== look || Math.abs(hr - hourOf) > .2) { const jump = look && where !== look; if (jump) cut(); W.setLook(lk, c.preview ? 18.9 : S.hour == null ? hr : S.hour, !look || jump, zone); look = where; hourOf = hr; }
+  const site = mode === 'inn' ? 'inn' : mode === 'camp' ? 'camp' : t && t.find && mode !== 'walk' ? 'find' : c.grave && t && c.grave.at === t.at && mode !== 'walk' ? 'grave' : null;
+  if (resite || site !== W.site.kind) { if (!resite && (site === 'inn' || (now === 'inn' && !site))) cut(); resite = false; W.settle(z, site); if (site === 'inn' || !last.id) shotName = ''; }
+  const drop = c.drops?.log.at(-1);
+  if (lastDrop !== drop?.t) {
+    lastDrop = drop?.t;
+    if (!c.preview && drop && mob && last.id === c.id && c.t-drop.t < 3 && (now === 'fight' || now === 'dungeon')) defeat(c,drop);
+  }
+  const cast = castFor(c);
+  if (mode === 'fight' || mode === 'dungeon') {
+    const E = mode === 'dungeon' ? c.E : c.F, n = mode === 'dungeon' ? E.n : c.F.m.n, key = n + (mode === 'dungeon' ? (c.run ? c.run.b + ':' + c.run.p : '') : c.F.now0);
+    if (key !== mobKey) { resetBeat(); if (mob) mob.free(); const L = G.monsterLook(E.m?.model||n, mode === 'dungeon' ? '' : c.F.m.type); mob = new Creature(L.kind, L.colour, scene, {cloth:L.cloth, size:mode === 'dungeon' && E.boss ? 1.45 : E.m?.trait ? 1.32 : 1}); mobKey = key; mob.root.position.set(mode === 'dungeon' ? .7 : .62, 0, z - (cast && mode === 'fight' ? 3.04 : 2.04) - (mob.h > 2 ? .4 : 0)); mob.root.rotation.y = -.16; last.over = 0; }
+    if (mode === 'fight') { const F = c.F, ev = F.ev ? F.ev.splice(0) : []; if (ev.length > 8) ev.splice(0, ev.length - 8);
+      for (const [who, v, x] of ev) { if (who === 'm') swingAtMob(v,x,cast);
+        else if (who === 'p') { mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
+      if (F.over === 'win' && !last.over) { last.over = 1; if(pending){contact(pending);pending=null;} mob.act('die'); if (F.xp) num(`+${G.ui.n(F.xp)} XP`, me.at('chest', [0, .7, .1]), 'xp'); } }
+    else { const s = Math.floor(E.t || 0); if (s !== last.s) { last.s = s; if (E.dps) swingAtMob(E.dps*rnd(.8,1.3),Math.random()<.2?'crit':'hit',cast); if (s % 3 === 0) mob.act('hit'); if (E.hp <= 0 || E.over) mob.act('die'); } }
+  } else if (mob) { if(pending && !pending.final)resetBeat(); if (mob.dead < 0 && !pending) mob.disTo = 1; if (mob.dis > .96 || mob.gone) { mob.free(); mob = null; mobKey = ''; } }
+  if (mode === 'rival' && t.hunted) { const f = rival(HEAVY.test(t.hunted.foe.cls) ? 'hero' : 'foe'); f.dress(t.hunted.foe).dye(G.CLASSES[t.hunted.foe.cls].col, t.hunted.foe.cls === c.cls); if (f.disTo === 1) { f.disTo = 0; f.root.position.set(.55, 0, z - 2.5); f.root.rotation.y = -.12; if (S.sound) Sound.play('ambush'); } } else if (foe) foe.disTo = 1;
+  if (mode === 'gather' && c.ph && clock - swingAt > 1.6) { swingAt = clock; me.play(meKind === 'hero' ? 'chop' : 'diag', .3); if (S.sound) Sound.play('thud'); setTimeout(() => props && spark(props.position.clone().add(V(0, .5, .3)), 6, [1.4, .9, .4], 2.5), 300); }
+  if (c.got) { for (const [id, q] of c.got.slice(0, 2)) num(`+${q} ${G.t(id)}`, me.at('chest', [0, .7, .1]), 'xp'); c.got = null; }
+  const pk = mode === 'gather' ? (c.duty && c.duty.goal) || 'Mining' : ''; if (pk !== propKey) { propKey = pk; if (props) { scene.remove(props); props = null; } if (pk) { props = node(pk); props.position.set(.3, 0, z - 1.35); scene.add(props); } }
+  if (c.ding && c.ding !== last.ding) { if (last.ding !== undefined && c.t - c.ding < 5) { for (let i = 0; i < 60; i++) FX.add(rnd(-.6, .6), rnd(0, .3), z + rnd(-.5, .5), 0, rnd(1, 4), 0, {l:rnd(.6, 1.6), c:[1.6, 1.1, .3], s:rnd(.02, .05), glow:3, dr:1}); num(`Level ${c.lvl}`, me.at('head', [0, .4, 0]), 'ding'); if (S.sound) Sound.play('win'); } last.ding = c.ding; } if (last.ding === undefined) last.ding = c.ding || 0;
+  tenseTo = t && t.hunted ? 1 : 0; moving = mode === 'walk' && !pending && !(mob && mob.dead >= 0 && !mob.gone);
+  shot(c.preview ? 'fitting' : mode === 'walk' ? (tenseTo ? 'hunted' : 'walk') : mode === 'rival' ? 'fight' : mode === 'gather' ? 'work' : mode === 'rest' ? (site ? 'work' : 'sit') : mode, !last.id); last.id = c.id; now = mode;
+};
+const node = k => { const g = new T.Group(), st = new T.MeshStandardMaterial({color:k === 'Mining' ? 0x3d4442 : 0x2c4426, roughness:.85, flatShading:k === 'Mining'}); st.envMapIntensity = .4;
+  if (k === 'Mining') { for (const [x, y, s] of [[0, .3, .55], [.42, .2, .36], [-.36, .16, .32]]) { const m = new T.Mesh(new T.IcosahedronGeometry(s, 1), st); m.position.set(x, y, 0); m.rotation.set(x, y * 3, 1); m.castShadow = m.receiveShadow = true; g.add(m); } const o = new T.MeshStandardMaterial({color:0xc87a3a, metalness:.9, roughness:.35, emissive:0x3a1604}); for (let i = 0; i < 9; i++) { const a = i * 2.1, m = new T.Mesh(new T.OctahedronGeometry(rnd(.05, .1)), o); m.position.set(Math.cos(a) * .4, .22 + (i % 4) * .13, .3 + Math.sin(a) * .13); g.add(m); } }
+  else if (k === 'Herbalism') { const gl = new T.MeshStandardMaterial({color:0xe6b24a, emissive:0x9a5a10, roughness:.6}); for (let i = 0; i < 9; i++) { const a = i * .7, l = new T.Mesh(new T.ConeGeometry(.05, .6, 5).translate(0, .3, 0), st); l.rotation.set(Math.cos(a) * .7, 0, Math.sin(a) * .7); l.castShadow = true; g.add(l); if (i % 2) { const f = new T.Mesh(new T.IcosahedronGeometry(.07, 0), gl); f.position.set(-Math.sin(a) * .35, .52, Math.cos(a) * .35); g.add(f); } } }
+  else { const m = new T.Mesh(new T.CircleGeometry(1.5, 40).rotateX(-1.571), new T.MeshStandardMaterial({color:0x0a2a33, roughness:.08, metalness:.4})); m.position.set(0, .06, -.5); m.scale.set(1.3, 1, .8); g.add(m); const b = new T.Mesh(new T.SphereGeometry(.05, 10, 8), new T.MeshStandardMaterial({color:0xd8402c, emissive:0x701008})); b.position.set(.1, .1, -.4); g.add(b); }
+  return g; };
+
+// ---------- the frame ----------
+const draw = dt => {
+  clock += dt; const c = cur; if (!me || !c) return; if (moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
+  const stepTime=Math.min(Math.max(0,dt-freeze),pending?pending.wait:dt);
+  freeze=Math.max(0,freeze-dt);
+  follow+=stepTime;
+  const phase=follow<plantAt?follow/plantAt:1+Math.min(1,(follow-plantAt)/.31);
+  const drive=calm?0:Math.sin(Math.PI*.5*phase)**2;
+  me.plant=drive;
+  const reach=.31*drive*me.root.scale.x;
+  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value=c.preview?0:1-W.day; me.update(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime);
+  kick*=Math.exp(-dt*12);
+  if(pending && (pending.wait-=stepTime)<=0){
+    contact(pending);pending=null;
+  }
+  for (const b of bolts) { b.t += dt; const u = Math.min(1, b.t / b.d), p = b.from.clone().lerp(b.to, u); for (let i = 0; i < 3; i++) FX.add(p.x + rnd(-.04, .04), p.y + rnd(-.04, .04), p.z, rnd(-.3, .3), rnd(-.3, .3), .4, {l:.28, c:b.c, s:.12, glow:2}); if (u >= 1) { spark(b.to, 12, b.c, 3.4); b.done = 1; } } bolts = bolts.filter(b => !b.done);
+  tense += (tenseTo - tense) * Math.min(1, dt * 1.5); U.hurt.value = tense * .3 + (c.hp != null && G.cur(c).hp && c.hp / G.cur(c).hp < .25 ? .25 : 0); U.dark.value = Math.max(0, U.dark.value - dt * 1.6); U.day.value = W.day; U.t.value = clock;
+  const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5, z + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
+  const k = 1 - Math.exp(-dt * C.k), wob = calm ? 0 : 1; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; shake = Math.max(0, shake - dt * 2.4); const q = calm ? 0 : shake * shake * .08, wide = Math.max(0, w * (1 - S.cover.x) / h - .75);
+  cam.position.set(C.p.x + q * Math.sin(clock * 47) + .04 * wob * Math.sin(clock * .5), C.p.y + q * Math.sin(clock * 53) + .03 * wob * Math.sin(clock * .7) + (moving ? .012 * wob * Math.sin(me.walk * 2) : 0), C.p.z * (1 - Math.min(.12, wide * .12) + S.cover.y * .5) + z); pv.set(C.l.x, C.l.y, C.l.z + z); cam.lookAt(pv); cam.fov = C.f * (1 - Math.min(.16, wide * .16)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  // A lateral shot needs more horizontal space than a narrow dock permits.
+  // Orbit the same focus instead of simply zooming out to tiny figures.
+  const narrow=Math.min(1,Math.max(0,(1.04-w*(1-S.cover.x)/h)/.54));
+  if(narrow && (now==='fight'||now==='dungeon')){
+    cam.position.x-=narrow*(castFor(c)?2.38:mob?.size>1.2?1.05:1.53);
+    cam.position.z+=narrow*2.13;
+    cam.position.y+=narrow*.58;
+    pv.z-=narrow*.46;
+    cam.lookAt(pv);cam.updateMatrixWorld();
+  }
+  if(now==='inn'){
+    const inn=W.site.sites.inn;
+    inn.position.x=inn.at[0]-(c.preview?1.42:0);
+  }
+  if(c.preview) {
+    const scale=me.root.scale.x, area=1-S.cover.y;
+    const rise=me.L.th+me.L.sh-.92, center=(1.01+rise*.55)*scale;
+    const d=(S.cover.y>.3?3.84:S.cover.y?4.57:4.32)*(.32+.68*scale)/area;
+    if(c.closeup) {
+      const target=me.at('head',[0,.087*me.L.head,.04]);
+      const dist=(c.race==='tauren'?1.44:1.07)*scale*me.L.head/area;
+      cam.position.copy(target).add(new T.Vector3(-.14*dist,.055*dist,dist));cam.lookAt(target);
+    } else {
+      cam.position.set(-.18*d,center+.19*scale,z+d); cam.lookAt(0,center,z);
+    }
+    cam.fov=39; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    W.lantern.position.set(-1,2*scale,z+1.7); W.lantern.intensity=5.2;
+  } else if (S.cover.y>.2) {
+    cam.fov=Math.min(87,cam.fov*(1+S.cover.y*1.28));
+    cam.lookAt(pv.x,Math.min(1.04,pv.y),pv.z);
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+  if(kick>.001){
+    cam.fov*=1-.078*kick;
+    cam.rotateZ(-.024*kick);
+    cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  }
+  post.impact.update(dt,cam);
+  pickup();
+  W.update(dt, z, cam, now === 'inn'); W.flake(FX, z, dt); W.site.puff(FX, dt); FX.update(dt); if(c.preview&&c.closeup) {
+    const output=R.outputColorSpace;
+    // Share the exact animated actor with the fitting room. The world clock
+    // keeps advancing behind it and the live equipment never changes.
+    fitting.add(me.root);
+    const focus=me.at('head',[0,.045,0]);
+    portraitKey.target.position.copy(focus);
+    portraitKey.position.copy(focus).add(keyOffset);
+    backdrop.position.copy(cam.position).add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(6));
+    backdrop.quaternion.copy(cam.quaternion);
+    try {
+      R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(fitting,cam);
+    } finally { scene.add(me.root); R.outputColorSpace=output; }
+  } else post.render(scene, cam);
+  numbers.draw(dt);
+};
+let then = 0, batch = [], touched = performance.now(), skip = 0; addEventListener('pointerdown', () => { touched = performance.now(); pace.forget(); }, {passive:true});
+const loop = t => {
+  requestAnimationFrame(loop); if (S.paused || document.hidden || !cur || S.manual) { then = t; batch = []; return; }
+  const rest = t - touched > 45000; if (rest && (skip = !skip)) return; // half the frames once nobody has touched it for a while: kinder to a battery
+  const ms = t - then; then = t; draw(Math.min(.05, ms / 1000)); if (rest || ms > 250) { batch = []; return; } batch.push(ms); if (batch.length >= 50) { batch.sort((a, b) => a - b); pace.judge(batch[25], true); batch = []; }
+};
+// A separate, lit turntable keeps looking at equipment from interfering with combat.
+const studio = new T.Scene(), lens = new T.PerspectiveCamera(32,1,.05,20);
+studio.background = new T.Color(0x14212a);
+studio.environment = scene.environment;
+studio.add(new T.HemisphereLight(0xe0eaff,0x795035,1.5));
+for(const [x,y,z,color,power] of [[-2,3,3,0xffe6c0,2.7],[2,2,-2,0x8abfff,3.8],[1,0,2,0xffbc82,.65]]) {
+  const light=new T.DirectionalLight(color,power); light.position.set(x,y,z); studio.add(light);
+}
+const fitting=studio.clone(), portraitPass=Ink.studio(R);
+fitting.environment=scene.environment;
+const portraitKey=fitting.children.find(l=>l.isDirectionalLight);
+const keyOffset=new T.Vector3(-2.4,3.8,3.2);
+portraitKey.castShadow=true;
+portraitKey.shadow.mapSize.set(1024,1024);
+Object.assign(portraitKey.shadow.camera,{left:-.85,right:.85,top:.85,bottom:-.85,near:3.5,far:8});
+portraitKey.shadow.camera.updateProjectionMatrix();
+portraitKey.shadow.bias=-.00032;
+portraitKey.shadow.normalBias=.0023;
+portraitKey.shadow.radius=1.9;
+fitting.add(portraitKey.target);
+// Cool painted canvas behind the rim light. The soft pool stays centered on
+// the hero even as the editor switches between side and bottom layouts.
+const backdrop=new T.Mesh(new T.PlaneGeometry(36,18),new T.ShaderMaterial({
+  vertexShader:`varying vec2 pos;void main(){pos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 pos;
+    void main(){
+      float n=fract(sin(dot(floor(pos*122.),vec2(36.3,91.7)))*4489.3);
+      float light=exp(-dot(pos,pos)*.44);
+      vec3 paint=mix(vec3(.005,.009,.018),vec3(.049,.117,.138),light);
+      gl_FragColor=vec4(paint*(.88+.24*n),1.);
+      #include <colorspace_fragment>
+    }`
+}));
+fitting.add(backdrop);
+let doll, angle=.26;
+S.portrait = (to,delta=0) => {
+  if (!cur || !to.clientWidth || S.busy) return;
+  const kind=HEAVY.test(cur.cls)?'hero':'foe';
+  if(doll?.kind!==kind) { doll?.dispose(); doll=new Fighter(kind,studio); }
+  doll.dress(cur); angle+=delta; doll.root.rotation.y=angle;
+  doll.cape.first=true; doll.update(.016);
+  const a=to.clientWidth/to.clientHeight, scale=doll.root.scale.x;
+  const w2=Math.min(canvas.width,canvas.height*a), h2=w2/a;
+  lens.aspect=canvas.width/canvas.height;
+  const distance=4.62*(.32+.68*scale)*canvas.height/h2;
+  lens.position.set(0,1.16*scale,distance); lens.lookAt(0,(1.08+(doll.L.th+doll.L.sh-.92)*.5)*scale,0); lens.updateProjectionMatrix();
+  const output=R.outputColorSpace;
+  R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(studio,lens);
+  to.width=to.clientWidth*2; to.height=to.clientHeight*2;
+  to.getContext('2d').drawImage(canvas,(canvas.width-w2)/2,(canvas.height-h2)/2,w2,h2,0,0,to.width,to.height);
+  R.outputColorSpace=output; draw(0);
+};
+// Cache the small portrait on a separate canvas. A timer repaint only copies pixels.
+let faceKey;
+const thumb=document.createElement('canvas');
+thumb.width=thumb.height=144;
+S.face=(c,to)=>{
+  if(S.busy || !canvas.height || !canvas.width) return;
+  const key=[c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
+  if(faceKey!==key){
+    const kind=HEAVY.test(c.cls)?'hero':'foe';
+    if(doll?.kind!==kind){doll?.dispose();doll=new Fighter(kind,studio);}
+    doll.dress({...c,eq:{he:c.eq.he,ch:c.eq.ch,sh:c.eq.sh}});
+    doll.root.rotation.y=.34; doll.update(.016);
+    const center=doll.at('head',[0,.107,.02]), d=Math.min(canvas.width,canvas.height);
+    lens.aspect=canvas.width/canvas.height;
+    lens.position.copy(center); lens.position.z+=(c.race==="tauren"?1.38:1.02)*doll.L.head*doll.root.scale.x*canvas.height/d;
+    lens.lookAt(center); lens.updateProjectionMatrix();
+    const output=R.outputColorSpace;
+    R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(studio,lens);
+    thumb.getContext('2d').drawImage(canvas,(canvas.width-d)/2,(canvas.height-d)/2,d,d,0,0,144,144);
+    R.outputColorSpace=output; faceKey=key; draw(0);
+  }
+  to.getContext('2d').drawImage(thumb,0,0);
+};
+// One moment of a fight between players, as combat.js logs it
+S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? me : foe, o = mine ? foe : me, cast = mine && cur ? CAST[cur.cls] : cur && cur.trip && cur.trip.hunted && CAST[cur.trip.hunted.foe.cls], A = Combat.A[x.ab] || {}, ranged = A.range && A.range[1] > 10;
+  if (x.k === 'use' || x.k === 'windup' || x.k === 'castEnd') { if (cast && ranged) { f.play('throw', .16); bolt(f.at('wR', [0, .1, 0]), o.at('chest'), cast); } else if (!A.self) f.play(x.k === 'windup' ? 'chop' : ['diag', 'slice'][Math.floor(rnd(0, 2))], x.k === 'windup' ? A.windup : .14); if (S.sound && !A.self) Sound.play('whoosh'); }
+  else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
+  else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
+// Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
+S.lend = v => { S.busy = v; const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; if (props) props.visible = !v;
+  resetBeat();numbers.reset();
+  if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
+S.on = true; S.pause = v => { S.paused = !!v; }; S.draw = draw; S.debug = {scene, cam, W, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
+}
+}

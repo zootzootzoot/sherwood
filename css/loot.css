@@ -1,0 +1,86 @@
+.ic .sprite{position:absolute;inset:2px;border-radius:5px;background-size:400% 400%;box-shadow:inset 0 0 0 1px #000b,inset 0 -4px 7px #0004}
+.sprite.weapons{background-image:url('../art/weapons.webp?v=88c818ef039a')}
+.sprite.supplies{background-image:url('../art/supplies.webp?v=ebe43c3b1c8f')}
+.sprite.armor{background-image:url('../art/armor.webp?v=5cb4e5e7b8a1')}
+.ic .sprite.relic{background-size:200% 200%;background-image:url('../art/relics.webp?v=fa729d74fa1e')}
+.ic em{font-size:16px;text-shadow:0 1px 1px black,1px 0 2px black,-1px 0 2px black,0 -1px 2px black}
+.ic.up:after{filter:drop-shadow(0 1px 2px #000)}
+.head>.ic{width:62px;height:62px}
+#loot{--trim:#b6945c;position:fixed;z-index:3;bottom:36px;right:calc(clamp(420px,38vw,600px) + 22px);width:min(310px,32vw);max-height:calc(100dvh - 144px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--trim);border-radius:8px;background:linear-gradient(120deg,#201e1c,#0a1016 55%);box-shadow:0 0 0 2px #100e0c,0 0 0 3px #c1a57880,0 12px 32px #0009,inset 0 0 12px #000b;animation:dropIn .22s ease-out}
+#loot[data-quality="2"]{--trim:#83bc67}
+#loot[data-quality="3"]{--trim:#62afff}
+#loot[data-quality="4"]{--trim:#c78af5}
+#loot[data-quality="5"]{--trim:#ffa341}
+.dropTitle,.dropFoot,.trail,.trail button,.dropRow,.relicCard>div{display:flex;align-items:center;gap:10px}
+.dropTitle{padding:6px 4px 6px 13px;justify-content:space-between;color:#ffe7ac;background:linear-gradient(#493628,#231b17);border-bottom:1px solid #b6945c77;font:18px/1.15 var(--head);text-shadow:0 1px 2px black}
+.dropTitle button{font:24px/1 Georgia;width:40px;height:40px;flex:none;color:#f1cb8d}
+.dropTitle small,.dropRow small,.trail small,.ledger small,.relicCard small,.dropList>small{display:block;color:#c1bbb1;font:500 14px/1.3 "Alegreya Sans",sans-serif;margin-top:3px}
+.dropList{padding:5px 9px}
+.dropList>small{color:var(--gold);padding:3px}
+.dropRow{padding:5px 0;width:100%;text-align:left;font-size:17px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.dropRow+.dropRow{border-top:1px solid #e8d1a317}
+.dropRow .ic{width:48px;height:48px}
+.dropRow strong{color:#9eee78}
+.dropRow.passed .ic{filter:grayscale(.85)}
+.dropRow.coins{font-size:18px;color:#d7bcff}
+.coins>span:last-child:not(.co){margin-left:auto;font-size:15px}
+.dropFoot{width:100%;padding:6px 12px;color:#e6c488;justify-content:space-between;background:#debe7510;border-top:1px solid #b6945c4a;font-size:15px;min-height:36px}
+.dropFoot span{font-size:22px;line-height:1}
+.dropList .dropRow{animation:dropIn .24s ease-out .1s backwards}
+.dropList .dropRow:nth-child(2){animation-delay:.18s}
+.dropList .dropRow:nth-child(n+3){animation-delay:.25s}
+.dropList .q4 .ic,.dropList .q3 .ic{animation:glint 1.4s ease-out .2s}
+@keyframes dropIn{from{opacity:0;transform:translateY(7px)}}
+@keyframes glint{30%{filter:brightness(1.5) drop-shadow(0 0 6px currentColor)}}
+.trail{border-top:1px solid var(--edge);padding-top:10px;justify-content:space-between}
+.trail button{font-size:16px;line-height:1.1;text-align:left;color:var(--gold);min-height:46px}
+.trail button:last-child{display:block;text-align:right;max-width:41%}
+.trail small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.trail .ic{width:42px;height:42px}
+.ledger,.relicCard{background:#060b10ad;border:1px solid #b6945c55;border-radius:8px;padding:9px 12px}
+.ledger h3{display:flex;justify-content:space-between;align-items:center;color:#f4d89e;font-size:18px;margin:1px 0 6px}
+.ledger h3 small{flex:none}
+.ledger p{font-size:15px;color:#d3d7cf;padding:3px 0}
+.relicCard{display:grid;gap:10px;background:linear-gradient(115deg,#221e31,#11151b)}
+.relicCard .ic{width:80px;height:80px}
+.relicCard h3{color:#e4bcff;margin:0}
+@media(hover:hover){button.dropRow:hover,.dropFoot:hover{background-color:#f0c05a1c}.ic:hover{filter:brightness(1.22)}}
+@media(max-width:899px){
+ #loot{top:calc(76px + var(--t));right:12px;bottom:auto;width:min(278px,74vw);max-height:calc(100dvh - 170px - var(--t))}
+ .dropTitle{font-size:16px;padding:2px 3px 2px 10px}
+ .dropTitle small{display:inline;margin-left:8px;font-size:13px}
+ .dropRow .ic{width:42px;height:42px}
+ .dropList{padding:2px 7px}
+ #app[data-tab=adv] #subs button{padding:0 2px;flex:1 0 auto;font-size:clamp(13px,4vw,17px)}
+ #app[data-dock] #panel{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){#loot,#loot *{animation:none}}
+.sprite.witch{background-image:url('../art/witch.webp?v=b61b0147b0a5')}
+@media(max-width:899px) and (min-height:790px){
+ #app[data-dock] #panel{padding:9px 12px}
+ #app[data-dock] .haul{padding:6px 10px}
+ #app[data-dock] .trail{padding-top:4px}
+ #app[data-dock] .facts{font-size:14px}
+}
+.dropRow.upgrade{background:linear-gradient(95deg,#7cc7661c,transparent);border-radius:6px}
+.dropRow.upgrade .ic{box-shadow:0 0 10px #95ef753d}
+.dropRow.upgrade strong,.dropRow .gearStats{font-weight:700;font-size:15px}
+.dropRow .gearStats span{display:inline-block}
+.dropList .upgrade .ic{animation:glint 1.4s ease-out .2s}
+@media(max-width:899px){
+ #app[data-field] #loot[data-quality]:has(.upgrade){width:min(280px,74vw);max-height:42dvh}
+ #loot .upgrade small{line-height:1.15}
+}
+.pairPrizes{display:none}
+@media(max-width:899px){
+ #app[data-field] #loot[data-challenge=won]:has(.pairPrizes){top:calc(112px + var(--t));width:min(380px,calc(100vw - 18px));max-height:28dvh}
+ #app[data-field] .pairPrizes~*{display:none}
+ #app[data-field] .pairPrizes{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(#423122 40px,transparent 40px)}
+ .pairPrizes button{font-size:15px;line-height:1.1;padding:5px}
+ .pairPrizes button:first-child{grid-area:1/1/2/3;padding-right:40px}
+ .pairPrizes button:nth-child(2){grid-area:1/2/2/3;justify-self:end;width:40px;height:40px;font-size:23px;color:var(--gold)}
+ .pairPrizes button[data-a=item]{display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:4px 6px}
+ .pairPrizes button[data-a=item]+button{border-left:1px solid var(--edge)}
+ .pairPrizes small{color:#ffebbe;font-size:14px}
+ .pairPrizes b{grid-column:1/-1}
+}

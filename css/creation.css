@@ -1,0 +1,105 @@
+/* Character creation keeps the model in view as the options scroll. */
+#intro.mk {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(448px,38vw,550px);
+  grid-template-rows:100%;
+  overflow:hidden;
+}
+#intro.mk .crest {
+  height:auto;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  padding:calc(var(--t) + 4vh) 12px 2.5vh;
+  color:#fff4d6;
+  text-shadow:0 2px 8px #000;
+  background:linear-gradient(#02090cc9, transparent 25%, transparent 70%, #020809ec);
+}
+#intro.mk h1 {
+  font:400 clamp(23px,2.2vw,34px)/1 var(--head);
+  display:flex;
+  align-items:center;
+  gap:.4em;
+  letter-spacing:.025em;
+}
+#intro.mk h1 svg {width:1.45em;color:#f6ce7d}
+.lineage {display:grid;justify-items:center;gap:6px}
+.lineage strong {font:400 clamp(24px,2.3vw,40px)/1.15 var(--head)}
+.lineage span {color:#efcf8e;font-size:15px;letter-spacing:.1em;text-transform:uppercase}
+#creation {
+  display:flex;
+  flex-direction:column;
+  padding:calc(24px + var(--t)) clamp(22px,2.4vw,38px) calc(24px + var(--b));
+  gap:clamp(13px,2vh,24px);
+  min-height:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#857352 transparent;
+  background:radial-gradient(ellipse at 100% 0%,#25383799,transparent 58%),linear-gradient(150deg,#101e21,#0a1115 85%);
+  border-radius:0;
+  border:none;
+  border-left:1px solid #bfa36e80;
+  box-shadow:-20px 0 60px #0005,inset 4px 0 #0002;
+}
+#creation>* {flex:none}
+#creation header {display:flex;justify-content:space-between;align-items:center;margin-top:auto}
+#creation header button {color:var(--soft);font-size:15px}
+#creation h2 {font-size:clamp(24px,2.3vw,30px);color:#fff2d8}
+#creation h3,#creation label {margin:0;color:#c2cec9;font:700 12px/1.15 "Alegreya Sans",sans-serif;text-transform:uppercase;letter-spacing:.12em}
+#creation section,#creation label {display:grid;gap:7px}
+#creation .pair {display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:0}
+#creation .picks {grid-template-columns:none;grid-auto-columns:1fr;grid-auto-flow:column;gap:5px}
+#creation .picks button {
+  min-height:36px;
+  border-radius:4px;
+  font-size:15px;
+  font-weight:500;
+  background:#ffffff08;
+  box-shadow:inset 0 0 0 1px #b7d5d331;
+  color:#dce4de;
+  padding:5px 2px;
+}
+#creation .picks button:disabled {opacity:.31}
+#creation .picks button[aria-pressed=true] {
+  color:#ffdfa0;
+  background:linear-gradient(#fac5752b,#f6bc6414);
+  box-shadow:inset 0 0 0 1px #dbb56d,inset 0 -2px 0 #cba05563;
+}
+#creation .picks button:enabled:hover {box-shadow:inset 0 0 0 1px #d3bf94}
+#creation .heritage {position:relative}
+#creation summary::after {content:"+";font-size:17px;margin-left:5px}
+#creation details[open] summary::after {content:"−"}
+#creation summary {position:absolute;top:-5px;right:0;min-height:24px;font-size:14px;color:#e6c688;cursor:pointer}
+#creation details:not([open]) {height:0;margin-top:-7px}
+#creation ul {font-size:14px}
+#creation .classes .picks {grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
+#creation .classes button {display:flex;align-items:center;padding-left:13%;gap:10px}
+#creation i {display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--tint);box-shadow:0 0 7px color-mix(in srgb,var(--tint) 30%,transparent)}
+#creation .spec button {min-height:50px}
+#creation small {display:block;font-size:13px;margin-top:3px}
+#creation .startLevel {grid-template-columns:1fr 1.85fr;align-items:center}
+#creation .startLevel p {grid-column:1/-1;font-size:14px;color:var(--soft)}
+#creation input {font-size:16px;min-height:40px;border-radius:4px;font-weight:500;text-transform:none;letter-spacing:0;font-family:"Alegreya Sans",sans-serif}
+#creation .cta {margin-bottom:auto;min-height:46px;border-radius:4px;font-size:19px;letter-spacing:.015em}
+@media(max-width:859px) and (orientation:portrait),(max-width:719px) {
+  #intro.mk {grid-template-columns:100%;grid-template-rows:40% 60%}
+  #intro.mk .crest {align-items:flex-start;padding:calc(14px + var(--t)) 16px 9px;background:linear-gradient(#030b11a6,transparent 26%,transparent 82%,#030b11de)}
+  #intro.mk h1 {align-self:flex-end;font-size:17px}
+  .lineage {justify-items:start;gap:2px}
+  .lineage strong {font-size:17px;max-width:41vw}
+  .lineage span {font-size:11px}
+  #creation {border-top:1px solid #bfa36e88;border-left:none;padding:16px 4vw calc(22px + var(--b));gap:16px}
+  #creation .picks button {font-size:14px;min-height:42px}
+  #creation .pair {gap:10px}
+  #creation .classes button {padding-left:10%;gap:8px}
+  #creation .spec button {min-height:54px}
+  #creation .heritage button {font-size:13px}
+  #creation h2 {font-size:22px}
+}
+@media(max-width:370px) {
+  #creation .classes button {padding-left:5%;gap:5px}
+  #creation .pair {gap:6px}
+  #creation .picks button {font-size:13px}
+  #creation .heritage button {overflow-wrap:anywhere}
+}
