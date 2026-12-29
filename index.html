@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sherwood Idle — Play the free idle RPG</title>
-<meta name="description" content="Your hero hunts while you’re away. You decide how much loot to risk on the way home. Play the solo preview of Sherwood Idle in your browser.">
+<meta name="description" content="A free idle RPG inspired by vanilla WoW. Plan your build, farm dungeons while you’re away and risk your haul on the road to level 60.">
 <meta name="theme-color" content="#0b1218">
 <link rel="icon" href="assets/emblem.webp">
-<link rel="stylesheet" href="assets/store.css">
+<link rel="stylesheet" href="assets/store.css?v=5">
 <script src="assets/store.js" defer></script>
 </head>
 <body id="top">
 <header>
   <a class="brand" href="#top" aria-label="Sherwood Idle home"><img src="assets/emblem.webp" width="58" height="58" alt=""></a>
-  <nav id="links" aria-label="Main"><a href="#game">How to play</a><a href="#world">The world</a><a href="#faq">FAQ</a></nav>
+  <nav id="links" aria-label="Main"><a href="#game">The game</a><a href="#world">The world</a><a href="economy.html">Economy</a><a href="pvp.html">PvP</a><a href="loot.html">Loot</a><a href="#faq">FAQ</a></nav>
   <a href="play.html" class="play small">Play now</a>
   <button aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span></button>
 </header>
@@ -21,17 +21,22 @@
   <section class="hero">
     <div class="pitch">
       <h1><img src="assets/title.webp" alt="Sherwood Idle" width="1100" height="550"></h1>
-      <p>An idle RPG’s toughest boss?<br>Knowing when to go home.</p>
+      <p>An idle RPG for people who<br>miss vanilla WoW.</p>
       <a href="play.html" class="play big">Play free</a>
       <div class="note">Solo preview <i></i> Browser game</div>
     </div>
   </section>
   <section class="guide" id="game">
-    <h2>How to <em>play</em></h2>
+    <h2><span>You log off. <em>Your main doesn’t.</em></span></h2>
     <div class="strip">
-      <article><div class="picture"><img src="assets/fight.webp" alt="A grinning orc faces a snarling wolf." width="1080" height="720"><span>01</span></div><h3>Pick a fight</h3><p>Choose a class, grab a bounty and set your orders at the inn. Your hero keeps hunting while you’re away.</p></article>
-      <article><div class="picture"><img src="assets/greed.webp" alt="The ranger admires a violet gem from a chest of gold." width="1080" height="720"><span>02</span></div><h3>Get greedy</h3><p>That sword would look great on you. So would the boots. Double the bounty to fight a tougher boss for both rewards.</p></article>
-      <article><div class="picture"><img src="assets/homecoming.webp" alt="The paladin returns to the inn, trailing coins from a torn sack." width="1080" height="720"><span>03</span></div><h3>Get home</h3><p>Bank your haul at the inn or push for one more drop. Die on a dangerous road and you could spend tomorrow fetching your pants from a grave.</p></article>
+      <article><div class="picture"><img src="assets/fight.webp" alt="A grinning orc faces a snarling wolf." width="1080" height="720"><span>01</span></div><h3>Roll a rogue</h3><p>Pick your talents and build a rotation. Set your rogue to quest overnight. In the morning, check the haul and fine-tune your next trip.</p></article>
+      <article><div class="picture"><img src="assets/greed.webp" alt="The ranger admires a violet gem from a chest of gold." width="1080" height="720"><span>02</span></div><h3>Chase a blue</h3><p>Your level 19 rogue needs a sword. Edwin VanCleave has it. Run the Deadlines on repeat with a simulated party while you’re at work.</p>
+        <details class="drop">
+          <summary><span>Cruel Barbecue</span></summary>
+          <div>One-handed sword · Requires level 19<br>30–57 damage · Speed 2.80<br><strong>+12 Attack Power</strong><br><q>Serves eight.</q></div>
+          <a class="more" href="loot.html?q=Cruel%20Barbecue">Find the boss →</a>
+        </details></article>
+      <article><div class="picture"><img src="assets/homecoming.webp" alt="The paladin returns to the inn, trailing coins from a torn sack." width="1080" height="720"><span>03</span></div><h3>Hearth or walk?</h3><p>The sword finally drops. Burn your Hearthscone’s eight-hour cooldown or walk home? On contested roads, a rival can loot the gear off your back.</p></article>
     </div>
   </section>
   <section id="world">
@@ -49,22 +54,33 @@
         <button aria-label="Skybored (Windbreaker)" title="Skybored (Windbreaker)" aria-pressed="false" data-classes="Druid · Hunter · Rogue · Shaman · Warrior" style="background-position:100% 33.3333%"></button>
     </div>
     <div class="stats" aria-live="polite"><strong>Dwarf · Dalliance</strong><br><span>Hunter · Paladin · Priest · Rogue · Shaman · Warrior</span></div>
-    <p>Nap Elves, Taurine and eight other races have picked sides. Across 42 zones, there’s plenty of room to avoid each other. Good luck with that.</p></div>
+    <p>Ten races. Nine classes. Yes, you can roll a Nap Elf rogue. Pick a portrait to see who can play what.</p></div>
     <div><img class="road" src="assets/slate.webp" loading="lazy" alt="Three adventurers take the winding road from the inn to a distant fortress.">
-    <h3>In the solo preview</h3><p>Route your expeditions, hunt down gear and face simulated rivals in contested territory.</p>
-    <h3>The shared-world plan</h3><p>We want the stranger on the road to be another player. Maybe they’ll trade you the axe you’ve been chasing. Maybe they’ll hit you with it.</p></div>
+    <h3>The road to 60</h3><p>Pick herbs for potions, gear up in five-player dungeons and take on Onyxiety in a 40-player raid. Across 42 zones, the solo preview simulates your party and your rivals.</p>
+    <h3>A shared world</h3><p>We’re working toward a world where that stranger on the road is another player. Maybe they’ll trade you the axe you’ve been chasing. Maybe they’ll hit you with it.</p></div>
+  </section>
+  <section id="guides" class="explore" aria-label="Game guides">
+    <h2>Between <em>inns</em></h2>
+    <div class="strip">
+      <a href="economy.html"><img loading="lazy" src="assets/economy.webp" alt="A dwarf bids one copper for the ranger’s potion.">
+        <h3>Economy</h3><p>One potion costs two herbs, a vial and whatever you could’ve sold them for.</p><b>Plan a craft →</b></a>
+      <a href="pvp.html"><img loading="lazy" src="assets/pvp.webp" alt="An orc’s axe strikes a knight’s shield.">
+        <h3>World P<span class="versus">v</span>P</h3><p>The road pays better out here. Someone else is counting on it.</p><b>Check the stakes →</b></a>
+      <a href="loot.html"><img loading="lazy" src="assets/loot.webp" alt="A lone knight faces a dragon and its hoard.">
+        <h3>Dungeons &amp; Raids</h3><p>One sword. Seven bosses. An excellent reason to put the Deadlines on repeat.</p><b>Find a drop →</b></a>
+    </div>
   </section>
   <section id="faq">
     <h2>Innkeeper’s <em>FAQ</em></h2>
     <details><summary>Can I play with friends?</summary><p>This browser preview is solo. Shared camps, player trading and live duels are in development on a separate server.</p></details>
-    <details><summary>Can I close the tab?</summary><p>Yes. Set your orders before leaving. When you come back, the game catches up on your hero’s travels and fights.</p></details>
+    <details><summary>Can I close the tab?</summary><p>Yes. Set your orders at the inn. Choose where to quest, hunt or gather, when to head home and whether to go straight back out. The solo preview simulates up to 12 hours of progress when you return.</p></details>
     <details><summary>Where’s my save?</summary><p>In this browser on this device. Use the same browser profile and site to come back. Clearing site data or ending a private session can erase your save.</p></details>
     <details><summary>What happens when I die?</summary><p>Your first death ends your one-life streak. You can keep playing that character. If you leave a grave on a dangerous expedition, you have 24 hours to get back to it.</p></details>
   </section>
   <section class="closing" aria-label="Play Sherwood Idle">
     <div class="pitch">
       <div class="party-wrap"><img class="party" src="assets/party.webp" alt="Sherwood Idle" width="1100" height="733" loading="lazy"></div>
-      <p>One more hunt. Then we go home.</p>
+      <p>One more run. Then we log off.</p>
       <a href="play.html" class="play big">Play free</a>
       <div class="note">Solo preview <i></i> Saves in your browser</div>
     </div>

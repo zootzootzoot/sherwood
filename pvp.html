@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World PvP & road risk — Sherwood Idle</title>
+<meta name="description" content="A free idle RPG inspired by vanilla WoW. Plan your build, farm dungeons while you’re away and risk your haul on the road to level 60.">
+<meta name="theme-color" content="#0b1218">
+<link rel="icon" href="assets/emblem.webp">
+<link rel="stylesheet" href="assets/store.css?v=5">
+<script src="assets/store.js" defer></script>
+</head>
+<body id="top">
+<header>
+  <a class="brand" href="index.html#top" aria-label="Sherwood Idle home"><img src="assets/emblem.webp" width="58" height="58" alt=""></a>
+  <nav id="links" aria-label="Main"><a href="index.html#game">The game</a><a href="index.html#world">The world</a><a href="economy.html">Economy</a><a aria-current="page" href="pvp.html">PvP</a><a href="loot.html">Loot</a><a href="index.html#faq">FAQ</a></nav>
+  <a href="play.html" class="play small">Play now</a>
+  <button aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span></button>
+</header>
+<main class="feature"><section class="lead">
+  <div><b>World PvP</b><h1>That wolf <em>had help.</em></h1>
+    <p>Your scouts spotted a rival on your trail. Ten minutes until they catch up. How far is the nearest inn?</p>
+    <a class="more" href="#risk">See what you’re risking ↓</a>
+  </div>
+  <img src="assets/pvp.webp" alt="An orc ambushes a knight on a forest road.">
+</section>
+<section id="risk" class="workbench">
+  <h2>How far <em>from home?</em></h2>
+  <p>Outside your starting lands, the road pays more the deeper you go. The solo preview uses simulated rivals from the opposing faction.</p>
+  <div class="filters">
+    <label>Depth in contested territory <output id="yards"></output><input id="depth" type="range" min="0" max="4500" step="150" value="2250"></label>
+    <label>Life<select id="life"><option value="first">Still on my first life</option><option value="later">Already died once</option></select></label>
+  </div>
+  <div class="paper" aria-live="polite">
+    <div><b>Location bonus</b><h3 id="pay"></h3><p>Applies to road earnings. Your pace, supplies and first-life bonus count separately.</p></div>
+    <div><b>If a rival kills you</b><h3 id="loss"></h3><p id="consequence"></p></div>
+  </div>
+</section>
+<section class="notes">
+  <div><h3>Before you leave</h3><p>Set a separate plan for enemy players. Choose an opener, a rotation and reactions. Tell your hero to avoid trouble or actively hunt the other side. Avoiding a fight can fail.</p></div>
+  <div><h3>When they jump you</h3><p>Take over the duel or trust the plan you wrote at the inn. If you escape by dropping your haul, your opponent gets your bags and carried coin. You keep your life and worn gear.</p></div>
+  <div><h3>When you get back</h3><p>Every four hours of dangerous travel you bank on your first life adds 1% to future road earnings, up to 20%. That bonus ends with the life. You keep your levels and everything you left at the inn.</p></div>
+</section>
+<section class="future"><h3>Live ambushes · In development</h3><p>On the separate server, a rival can watch for an opening during a creature fight. The public solo build simulates those encounters. The person who just ruined your evening has no inbox.</p></section>
+<div class="next"><a href="loot.html">Dungeons, Raids & boss loot →</a><a class="play small" href="play.html">Play free</a></div></main><script src="assets/guides.js"></script><footer><a href="#top">Back to top ↑</a> Sherwood Idle is an unofficial fan parody. World of Warcraft belongs to Blizzard Entertainment.</footer>
+</body>
+</html>
