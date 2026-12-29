@@ -8,7 +8,7 @@
   const curvePoint=p=>new T.Vector3(...mm(p.slice(0,3)));
   window.WildHead=(K,ctx)=>{
     const {r,f,helm,skin,hair,trim,ink,ivory,gold,bronze,rgb,sweep,pigment,face=0,style=0,detail=0,eye}=ctx;
-    const h=new K(), bull=r==='tauren', troll=r==='troll', orc=r==='orc';
+    const h=new K(), bull=r==='horned', troll=r==='troll', orc=r==='orc';
     const shade=dim(skin,.45), dark=dim(skin,.22), ridge=dim(skin,1.22), black=rgb(0x120e13);
     const sun=dim(gold,2.7), bone=dim(ivory,1.08), tawny=rgb(0xa26b36);
     const iris=eye ? mix(sun,dim(eye,1.9),.79) : sun;

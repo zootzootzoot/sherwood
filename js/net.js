@@ -1,5 +1,5 @@
 // Multiplayer over the shared database of the page it runs in. Everything here degrades to solo play when there is no database.
-// Paths: data/users/<id>/save (private) · armory/<id> · chat/<id> · camps/<id> (each written by its owner) · ah/<auction> (shared, lease-guarded)
+// Paths: data/users/<id>/save2 (private; save2 is the second format) · armory/<id> · chat/<id> · camps/<id> (each written by its owner) · ah/<auction> (shared, lease-guarded)
 {
 const G = globalThis.WI, N = G.net = {db:null, uid:null, state:'connecting', armory:[], ah:[], chat:[], camps:[], cb:() => {}};
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -20,8 +20,8 @@ N.start = async () => {
   N.cb('state');
 };
 const own = k => N.db.doc(`${k}/${N.uid}`);
-N.loadSave = async () => { if (!N.db) return null; const s = await retry(() => N.db.doc(`data/users/${N.uid}/save`).get()); return s.exists ? s.data() : null; };
-N.save = async o => { if (!N.db || !N.canWrite) return; await retry(() => N.db.doc(`data/users/${N.uid}/save`).set(o)); };
+N.loadSave = async () => { if (!N.db) return null; const s = await retry(() => N.db.doc(`data/users/${N.uid}/save2`).get()); return s.exists ? s.data() : null; };
+N.save = async o => { if (!N.db || !N.canWrite) return; await retry(() => N.db.doc(`data/users/${N.uid}/save2`).set(o)); };
 N.publish = async chars => { if (!N.db || !N.canWrite) return; await retry(() => own('armory').set({chars:chars.filter(c => !c.test && c.lvl >= 2).map(c => { const r = G.myRate(c); return {id:c.id, n:`${c.name} ${c.sur}`.trim(), race:c.race, cls:c.cls, spec:c.spec, role:G.spec(c).role, lvl:c.lvl, ...r, honor:c.honor, eq:{...c.eq}, prof:Object.entries(c.prof).map(([k, v]) => [k, v.s]).sort((a, b) => b[1] - a[1]).slice(0, 5), dung:c.st.dung, at:Date.now()}; })})); };
 N.say = async (c, x) => { const mine = N.chat.filter(m => m.uid === N.uid).sort((a, b) => a.t - b.t).slice(-11).map(m => ({n:m.n, c:m.cls, x:m.x, t:m.t})); await retry(() => own('chat').set({m:[...mine, {n:`${c.name} ${c.sur}`.trim(), c:c.cls, x:x.slice(0, 200), t:Date.now()}]})); };
 N.shareCamp = async (c, o) => { if (!N.db || !N.canWrite || c.test) return; await retry(() => own('camps').set({n:`${c.name} ${c.sur}`.trim(), b:o.buff, o:o.n, t:Date.now()})); };

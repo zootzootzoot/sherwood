@@ -1,5 +1,5 @@
 // Items: ids are strings, so any item can be stacked, traded and saved as text.
-//   "Edge of Obsession"            named item, material or consumable
+//   "n_1234"            named item, material or consumable
 //   "g/ch/c/34/2/2"                random green: slot / armor letter / item level / suffix index / quality
 {
 const G = globalThis.WI;
@@ -43,7 +43,7 @@ function make(id, n, slot, prof, il, q, extra) {
   it.v = Math.round(BUD[slot] * (il ** 2.05) * [.6, 1, 2.2, 3.6, 6, 10][q] + 4);
   return it;
 }
-// A real Forever item. Where Forever still hides the stats, generated ones stand in.
+// A named item. Where its stats are unknown (est), generated ones stand in.
 function realItem(id, r, l) {
   const base = make(id, id, r.s, (r.a || '') + (r.est ? r.a ? r.est.slice(1) : r.est : 'T'), r.il, r.q, {bop:!!r.bop && !(l && l.boe), src:l && l.src, fx:r.fx});
   base.req = Math.min(60, r.req);
@@ -68,6 +68,7 @@ G.item = id => {
   else return null;
   return cache[id] = it;
 };
+G.hint = it => (it && (G.HINTS[it.id ?? it.n] ?? G.HINTS[it.n] ?? (/^n_\d/.test(it.n || '') ? '' : it.n))) || ''; // words that choose a model or an icon
 G.isGear = it => !!(it && it.slot);
 // Can this class wear it (ignoring level)?
 G.usable = (cls, lvl, it) => {
@@ -100,10 +101,10 @@ G.randomGear = (il, q, cls, w, lvl) => {
 // Disenchanting result
 G.disenchant = it => {
   const L = it.il, r = Math.random(), n = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const dust = L < 25 ? 'Strange Dust' : L < 35 ? 'Soul Dust' : L < 45 ? 'Vision Dust' : L < 55 ? 'Dream Dust' : 'Illusion Dust';
-  const ess = L < 15 ? 'Lesser Magic Essence' : L < 25 ? 'Greater Magic Essence' : L < 35 ? 'Greater Astral Essence' : L < 45 ? 'Greater Mystic Essence' : L < 55 ? 'Greater Nether Essence' : 'Greater Eternal Essence';
-  const shard = L < 30 ? 'Small Glimmering Shard' : L < 50 ? 'Small Radiant Shard' : 'Large Brilliant Shard';
-  if (it.q >= 4) return ['Nexus Crystal', 1];
+  const dust = L < 25 ? 'n_3946' : L < 35 ? 'n_3947' : L < 45 ? 'n_3948' : L < 55 ? 'n_3949' : 'n_3950';
+  const ess = L < 15 ? 'n_3951' : L < 25 ? 'n_3952' : L < 35 ? 'n_3953' : L < 45 ? 'n_3954' : L < 55 ? 'n_3955' : 'n_3956';
+  const shard = L < 30 ? 'n_3957' : L < 50 ? 'n_3958' : 'n_3959';
+  if (it.q >= 4) return ['n_3960', 1];
   if (it.q === 3) return [shard, 1];
   const wpn = !!it.dps; return r < .05 ? [shard, 1] : (r < .25) !== wpn ? [ess, n(1, 2)] : [dust, n(1, 4)];
 };

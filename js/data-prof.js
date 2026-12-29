@@ -1,274 +1,464 @@
+// Built by tools/build/names.js. Do not edit by hand. Names are ids: G.t() in names.js turns n_12 into what the player reads.
 // Professions: gathering nodes, materials, recipes, camp features, crates.
 {
 const G = globalThis.WI = globalThis.WI || {};
-G.PROFS = {Alchemy:'craft', Blacksmithing:'craft', Enchanting:'craft', Engineering:'craft', Leatherworking:'craft', Tailoring:'craft',
-  Herbalism:'gather', Mining:'gather', Skinning:'gather', Cooking:'second', 'First Aid':'second', Fishing:'second'};
-// tier: name, skill cap, character level needed (gathering / other), skill needed, cost in copper
-G.TIERS = [['Apprentice',75,1,5,0,10],['Journeyman',150,10,10,50,500],['Expert',225,20,20,125,5000],['Artisan',300,35,35,200,50000]];
-
-// material: name|vendor value (copper)|group
-G.MATS = {};
-`Copper Ore|5|ore,Tin Ore|25|ore,Iron Ore|150|ore,Mithril Ore|250|ore,Thorium Ore|250|ore,Dark Iron Ore|500|ore,Silver Ore|75|ore,Truesilver Ore|500|ore
-Rough Stone|2|stone,Coarse Stone|15|stone,Heavy Stone|60|stone,Solid Stone|100|stone,Dense Stone|250|stone
-Copper Bar|10|bar,Bronze Bar|50|bar,Iron Bar|200|bar,Steel Bar|600|bar,Mithril Bar|400|bar,Thorium Bar|600|bar,Dark Iron Bar|2000|bar,Truesilver Bar|1250|bar
-Malachite|15|gem,Shadowgem|75|gem,Moss Agate|250|gem,Citrine|400|gem,Star Ruby|1000|gem,Blue Sapphire|2500|gem,Arcane Crystal|5000|gem
-Peacebloom|10|herb,Silverleaf|10|herb,Earthroot|20|herb,Mageroyal|25|herb,Briarthorn|25|herb,Bruiseweed|75|herb,Wild Steelbloom|100|herb,Kingsblood|100|herb,Liferoot|125|herb,Fadeleaf|150|herb,Goldthorn|150|herb,Khadgar's Whisker|175|herb,Firebloom|300|herb,Sungrass|250|herb,Blindweed|400|herb,Gromsblood|250|herb,Golden Sansam|250|herb,Dreamfoil|250|herb,Mountain Silversage|250|herb,Plaguebloom|400|herb,Icecap|500|herb,Black Lotus|12500|herb
-Ruined Leather Scraps|7|leather,Light Leather|15|leather,Medium Leather|50|leather,Heavy Leather|150|leather,Thick Leather|300|leather,Rugged Leather|500|leather,Light Hide|50|leather,Medium Hide|125|leather,Heavy Hide|300|leather,Rugged Hide|1000|leather,Black Dragonscale|1500|leather
-Linen Cloth|13|cloth,Wool Cloth|33|cloth,Silk Cloth|150|cloth,Mageweave Cloth|250|cloth,Runecloth|400|cloth,Felcloth|2000|cloth
-Bolt of Linen Cloth|40|cloth,Bolt of Woolen Cloth|100|cloth,Bolt of Silk Cloth|600|cloth,Bolt of Mageweave|1000|cloth,Bolt of Runecloth|2000|cloth,Mooncloth|4000|cloth
-Strange Dust|20|dust,Soul Dust|100|dust,Vision Dust|250|dust,Dream Dust|400|dust,Illusion Dust|800|dust,Lesser Magic Essence|40|dust,Greater Magic Essence|120|dust,Greater Astral Essence|300|dust,Greater Mystic Essence|600|dust,Greater Nether Essence|1200|dust,Greater Eternal Essence|3000|dust,Small Glimmering Shard|200|dust,Small Radiant Shard|800|dust,Large Brilliant Shard|4000|dust,Nexus Crystal|20000|dust
-Raw Brilliant Smallfish|1|fish,Raw Longjaw Mud Snapper|5|fish,Raw Bristle Whisker Catfish|10|fish,Oily Blackmouth|20|fish,Firefin Snapper|30|fish,Raw Mithril Head Trout|40|fish,Raw Spotted Yellowtail|80|fish,Raw Nightfin Snapper|100|fish,Stonescale Eel|300|fish,Raw Glossy Mightfish|150|fish
-Stringy Wolf Meat|3|meat,Boar Meat|5|meat,Mystery Meat|40|meat,Heavy Kodo Meat|60|meat,Tender Wolf Meat|150|meat,Chunk of Bear Meat|20|meat
-Coarse Thread|2|vendor|10,Fine Thread|25|vendor|100,Silken Thread|125|vendor|500,Rune Thread|1250|vendor|5000,Weak Flux|5|vendor|20,Strong Flux|50|vendor|200,Coal|125|vendor|500,Empty Vial|1|vendor|4,Leaded Vial|10|vendor|40,Crystal Vial|100|vendor|400,Mild Spices|2|vendor|10,Hot Spices|10|vendor|40,Soothing Spices|40|vendor|160,Simple Wood|1|vendor|4,Star Wood|20|vendor|80,Thick Logs|60|vendor|240,Copper Rod|5|vendor|100,Shiny Bauble|12|vendor|50,Nightcrawlers|25|vendor|100,Aquadynamic Fish Attractor|250|vendor|1000,Salt|12|vendor|50
-Rough Blasting Powder|4|part,Coarse Blasting Powder|30|part,Heavy Blasting Powder|150|part,Handful of Copper Bolts|10|part,Bronze Tube|100|part,Gyrochronatom|300|part,Mithril Casing|1000|part,Thorium Widget|1500|part`
- .split('\n').join(',').split(',').forEach(x => { const [n, v, g, buy] = x.split('|'); G.MATS[n] = {n, v:+v, g, buy:+buy || 0}; });
-
-// Nodes: profession|name|skill|character level suggested|yields "item*min-max@chance"
-G.NODES = `Mining|Copper Vein|1|5|Copper Ore*1-3,Rough Stone*1-2@60,Malachite*1-1@6
-Mining|Tin Vein|65|15|Tin Ore*1-3,Coarse Stone*1-2@60,Shadowgem*1-1@7,Moss Agate*1-1@3
-Mining|Silver Vein|75|18|Silver Ore*1-2,Coarse Stone*1-1@40,Shadowgem*1-1@10
-Mining|Iron Deposit|125|27|Iron Ore*1-3,Heavy Stone*1-2@60,Citrine*1-1@5
-Mining|Mithril Deposit|175|42|Mithril Ore*1-3,Solid Stone*1-2@60,Citrine*1-1@4,Star Ruby*1-1@4
-Mining|Truesilver Deposit|230|44|Truesilver Ore*1-2,Solid Stone*1-2@60,Star Ruby*1-1@6
-Mining|Small Thorium Vein|245|48|Thorium Ore*1-2,Dense Stone*1-2@60,Star Ruby*1-1@4,Blue Sapphire*1-1@3
-Mining|Rich Thorium Vein|275|55|Thorium Ore*2-4,Dense Stone*1-3@70,Blue Sapphire*1-1@4,Arcane Crystal*1-1@4
-Mining|Dark Iron Deposit|230|52|Dark Iron Ore*1-3,Dense Stone*1-1@40
-Herbalism|Peacebloom and Silverleaf|1|3|Peacebloom*1-2,Silverleaf*1-2@60
-Herbalism|Earthroot|15|6|Earthroot*1-3,Peacebloom*1-1@20
-Herbalism|Mageroyal|50|10|Mageroyal*1-3
-Herbalism|Briarthorn|70|12|Briarthorn*1-3,Mageroyal*1-1@20
-Herbalism|Bruiseweed|100|18|Bruiseweed*1-3
-Herbalism|Wild Steelbloom|115|22|Wild Steelbloom*1-3
-Herbalism|Kingsblood and Liferoot|125|25|Kingsblood*1-2,Liferoot*1-2@60
-Herbalism|Fadeleaf|160|30|Fadeleaf*1-3
-Herbalism|Goldthorn and Khadgar's Whisker|170|34|Goldthorn*1-2,Khadgar's Whisker*1-2@60
-Herbalism|Firebloom|205|42|Firebloom*1-3
-Herbalism|Sungrass|230|46|Sungrass*1-3
-Herbalism|Blindweed and Gromsblood|235|48|Blindweed*1-2,Gromsblood*1-2@60
-Herbalism|Golden Sansam|260|50|Golden Sansam*1-3
-Herbalism|Dreamfoil|270|52|Dreamfoil*1-3
-Herbalism|Mountain Silversage|280|54|Mountain Silversage*1-3
-Herbalism|Plaguebloom and Icecap|285|56|Plaguebloom*1-2,Icecap*1-2@50,Black Lotus*1-1@.5
-Skinning|Starting-zone beasts|1|5|Ruined Leather Scraps*1-2@50,Light Leather*1-2,Light Hide*1-1@7
-Skinning|Barrens and Westfall beasts|75|15|Light Leather*1-1@50,Medium Leather*1-2,Medium Hide*1-1@6
-Skinning|Hillsbrad and Ashenvale beasts|125|25|Medium Leather*1-1@50,Heavy Leather*1-2,Heavy Hide*1-1@5
-Skinning|Stranglethorn beasts|185|37|Heavy Leather*1-1@50,Thick Leather*1-2,Heavy Hide*1-1@6
-Skinning|Un'Goro and Winterspring beasts|250|52|Thick Leather*1-1@40,Rugged Leather*1-2,Rugged Hide*1-1@4
-Skinning|Black dragonkin|290|58|Rugged Leather*1-2,Black Dragonscale*1-1@25
-Fishing|Starting-zone ponds|1|3|Raw Brilliant Smallfish*1-1
-Fishing|Loch and river|50|10|Raw Longjaw Mud Snapper*1-1@80,Oily Blackmouth*1-1@25
-Fishing|Hillsbrad coast|125|22|Raw Bristle Whisker Catfish*1-1@70,Oily Blackmouth*1-1@25,Firefin Snapper*1-1@25
-Fishing|Stranglethorn coast|175|35|Raw Mithril Head Trout*1-1@75,Firefin Snapper*1-1@30
-Fishing|Tanaris coast|225|45|Raw Spotted Yellowtail*1-1@75,Stonescale Eel*1-1@10
-Fishing|Azshara and Winterspring|275|54|Raw Nightfin Snapper*1-1@60,Raw Glossy Mightfish*1-1@30,Stonescale Eel*1-1@20`
- .split('\n').map(l => { const [p, n, s, lv, y] = l.split('|'); return {p, n, s:+s, lv:+lv, y:y.split(',').map(x => { const m = x.match(/^(.+)\*(\d+)-(\d+)(?:@([\d.]+))?$/); return {n:m[1], a:+m[2], b:+m[3], c:m[4] ? +m[4] : 100}; })}; });
-
-// Recipes: skill|output|qty|reagents|effect. Effects:
-//  (none) material; gear=slot:profile:ilvl:quality; food/elixir/flask=fx;minutes; potion=hp/mp:amount; bandage=total heal;
-//  ench=slot:fx; camp=tier:fx;note; bag=slots; favor=price in Merchant's Favor (sold by the trade camps)
-const R = {
-Alchemy:`1|Elixir of Lion's Strength|1|Earthroot*1,Silverleaf*1,Empty Vial*1|elixir=str:4;60
-15|Elixir of Minor Defense|1|Silverleaf*2,Empty Vial*1|elixir=armor:50;60
-25|Minor Mana Potion|1|Mageroyal*1,Silverleaf*1,Empty Vial*1|potion=mp:160
-50|Elixir of Minor Agility|1|Silverleaf*1,Mageroyal*1,Empty Vial*1|elixir=agi:4;60
-90|Elixir of Wisdom|1|Mageroyal*1,Briarthorn*2,Empty Vial*1|elixir=int:6;60
-110|Healing Potion|1|Bruiseweed*1,Briarthorn*1,Leaded Vial*1|potion=hp:320
-125|Elixir of Ogre's Strength|1|Earthroot*1,Kingsblood*1,Leaded Vial*1|elixir=str:8;60
-140|Elixir of Agility|1|Bruiseweed*1,Goldthorn*1,Leaded Vial*1|elixir=agi:15;60
-160|Mana Potion|1|Mageroyal*1,Kingsblood*1,Leaded Vial*1|potion=mp:520
-175|Arcane Elixir|1|Wild Steelbloom*1,Goldthorn*1,Crystal Vial*1|elixir=sp:20;30
-185|Elixir of Greater Agility|1|Sungrass*1,Goldthorn*1,Crystal Vial*1|elixir=agi:25;60
-205|Greater Healing Potion|1|Liferoot*1,Kingsblood*1,Leaded Vial*1|potion=hp:520
-235|Elixir of Giants|1|Sungrass*1,Gromsblood*1,Crystal Vial*1|elixir=str:25;60
-250|Greater Arcane Elixir|1|Dreamfoil*3,Mountain Silversage*1,Crystal Vial*1|elixir=sp:35;60
-275|Major Healing Potion|1|Golden Sansam*2,Mountain Silversage*1,Crystal Vial*1|potion=hp:1400
-280|Elixir of the Mongoose|1|Mountain Silversage*2,Plaguebloom*2,Crystal Vial*1|elixir=agi:25,crit:2;60
-295|Major Mana Potion|1|Dreamfoil*3,Icecap*2,Crystal Vial*1|potion=mp:1800
-300|Flask of the Titans|1|Gromsblood*30,Stonescale Eel*10,Black Lotus*1,Crystal Vial*1|flask=flathp:1200;120
-300|Flask of Supreme Power|1|Dreamfoil*30,Mountain Silversage*10,Black Lotus*1,Crystal Vial*1|flask=sp:150;120
-300|Elixir of the Grizzly|1|Gromsblood*2,Plaguebloom*2,Crystal Vial*1|elixir=str:25,crit:2;30;favor=240
-20|Mana Well|1|Peacebloom*3,Silverleaf*3,Empty Vial*1|camp=1:mp5;MP5 up to 29
-140|Fermenter|1|Bruiseweed*2,Liferoot*2,Leaded Vial*2|camp=2:elixir;Elixirs last 50% longer`,
-Blacksmithing:`1|Copper Bracers|1|Copper Bar*2|gear=wr:mT:5:2
-20|Copper Chain Vest|1|Copper Bar*8,Rough Stone*2|gear=ch:mST:9:2
-35|Copper Claymore|1|Copper Bar*10,Weak Flux*2,Rough Stone*1|gear=S:S:11:2
-65|Rough Bronze Leggings|1|Bronze Bar*6|gear=le:mST:18:2
-100|Bronze Greatsword|1|Bronze Bar*12,Strong Flux*2|gear=S:ST:22:2
-110|Silvered Bronze Breastplate|1|Bronze Bar*10,Silver Ore*2,Moss Agate*1|gear=ch:mST:26:3
-125|Green Iron Leggings|1|Iron Bar*8,Coarse Stone*2|gear=le:mST:31:2
-145|Hardened Iron Shortsword|1|Iron Bar*6,Heavy Stone*1|gear=s:SA:32:2
-170|Golden Scale Coif|1|Steel Bar*6,Citrine*2|gear=he:mST:38:3
-190|Steel Breastplate|1|Steel Bar*16|gear=ch:mSTD:40:2
-205|Heavy Mithril Gauntlet|1|Mithril Bar*6,Mageweave Cloth*4|gear=ha:pST:41:2
-215|Heavy Mithril Breastplate|1|Mithril Bar*16|gear=ch:pST:46:2
-230|Mithril Shield Spike|1|Mithril Bar*4,Truesilver Bar*2,Solid Stone*4|ench=sd:thorn=20
-245|Dazzling Mithril Rapier|1|Mithril Bar*14,Truesilver Bar*1,Solid Stone*2|gear=s:AT:48:3
-250|Thorium Armor|1|Thorium Bar*16,Blue Sapphire*1|gear=ch:pST:50:2
-275|Imperial Plate Shoulders|1|Thorium Bar*12|gear=sh:pSTX:57:3
-295|Imperial Plate Chest|1|Thorium Bar*20|gear=ch:pSTX:60:3
-300|Lionheart Helm|1|Thorium Bar*80,Arcane Crystal*10,Blue Sapphire*4|gear=he:pSCX:63:4
-300|Arcanite Reaver|1|Arcane Crystal*20,Thorium Bar*20,Dense Stone*4|gear=A:STK:63:4
-300|Dark Iron Plate|1|Dark Iron Bar*20,Arcane Crystal*2|gear=ch:pTD:66:4;favor=120
-20|Sharpening Wheel|1|Copper Bar*4,Rough Stone*4|camp=1:str;Strength up to 34
-140|Camp Anvil|1|Bronze Bar*6,Coarse Stone*4|camp=2:repair;Gear loses no durability`,
-Enchanting:`1|Scroll of Minor Health|1|Strange Dust*1|ench=ch:hpflat=5
-20|Scroll of Minor Strength|1|Strange Dust*2|ench=wr:str=1
-50|Scroll of Minor Agility|1|Strange Dust*2,Lesser Magic Essence*1|ench=ba:agi=1
-70|Lesser Magic Wand|1|Copper Rod*1,Lesser Magic Essence*1,Simple Wood*1|gear=wa2:I:15:2
-100|Scroll of Minor Beastslayer|1|Strange Dust*4,Greater Magic Essence*2|ench=wp:wdmg=2
-120|Scroll of Lesser Stamina|1|Soul Dust*2|ench=wr:sta=3
-145|Scroll of Lesser Impact|1|Soul Dust*4,Small Glimmering Shard*1|ench=wp:wdmg=3
-165|Scroll of Lesser Agility|1|Soul Dust*2,Greater Astral Essence*1|ench=fe:agi=3
-185|Scroll of Strength|1|Vision Dust*2|ench=wr:str=5
-200|Scroll of Intellect|1|Vision Dust*2,Greater Mystic Essence*1|ench=wr:int=5
-225|Scroll of Agility|1|Vision Dust*4,Greater Mystic Essence*1|ench=ha:agi=5
-245|Scroll of Greater Impact|1|Dream Dust*4,Small Radiant Shard*2|ench=wp:wdmg=7
-265|Scroll of Greater Strength|1|Dream Dust*4,Greater Nether Essence*2|ench=ha:str=7
-275|Scroll of Greater Stats|1|Illusion Dust*10,Greater Eternal Essence*4,Large Brilliant Shard*4|ench=ch:str=4,agi=4,sta=4,int=4,spi=4
-290|Scroll of Fiery Weapon|1|Small Radiant Shard*4,Dream Dust*6|ench=wp:onhit.Fire=8
-300|Scroll of Crusader|1|Large Brilliant Shard*4,Illusion Dust*10,Greater Eternal Essence*4|ench=wp:str=40;favor=240
-300|Scroll of Spell Power|1|Large Brilliant Shard*4,Greater Eternal Essence*12,Nexus Crystal*1|ench=wp:sp=30;favor=240
-20|Enchanted Lute|1|Simple Wood*2,Strange Dust*3|camp=1:stats;All attributes and armor
-140|Arcane Salvager|1|Soul Dust*4,Small Glimmering Shard*1|camp=2:salvage;Better disenchanting`,
-Engineering:`1|Rough Blasting Powder|1|Rough Stone*1|
-30|Handful of Copper Bolts|1|Copper Bar*1|
-50|Rough Boomstick|1|Copper Bar*4,Handful of Copper Bolts*2,Simple Wood*1|gear=gu:A:12:2
-60|Crude Scope|1|Copper Bar*1,Malachite*1,Handful of Copper Bolts*1|ench=rg:wdmg=1
-75|Coarse Blasting Powder|1|Coarse Stone*1|
-100|Bronze Tube|1|Bronze Bar*2,Weak Flux*1|
-105|Flying Tiger Goggles|1|Light Leather*6,Shadowgem*2|gear=he:cTP:20:2
-125|Heavy Blasting Powder|1|Heavy Stone*1|
-130|Moonsight Rifle|1|Bronze Tube*3,Moss Agate*3,Star Wood*1|gear=gu:AT:29:3
-150|Accurate Scope|1|Bronze Tube*1,Citrine*1|ench=rg:wdmg=3
-170|Gyrochronatom|1|Iron Bar*1,Heavy Blasting Powder*1|
-185|Gnomish Goggles|1|Heavy Leather*6,Gyrochronatom*2,Citrine*2|gear=he:cITP:37:3
-205|Rose Colored Goggles|1|Heavy Leather*6,Star Ruby*2|gear=he:lIP:42:2
-215|Mithril Casing|1|Mithril Bar*3|
-240|Mithril Heavy-bore Rifle|1|Mithril Casing*1,Thick Leather*2,Truesilver Bar*1|gear=gu:AK:45:3
-260|Thorium Widget|1|Thorium Bar*3,Runecloth*1|
-285|Spellpower Goggles Xtreme Plus|1|Thorium Widget*4,Star Ruby*4,Rugged Leather*4|gear=he:cIW:56:3
-300|Sniper Scope|1|Thorium Widget*4,Star Ruby*2,Truesilver Bar*4|ench=rg:wdmg=7
-300|Gnomish Poultryizer|1|Thorium Widget*6,Arcane Crystal*2|gear=tr:TA:60:3;favor=360
-20|Reagent Bot|1|Copper Bar*4,Rough Blasting Powder*2|camp=1:bot;Crafting is 10% faster
-140|Repair Bot|1|Bronze Tube*1,Bronze Bar*4|camp=2:repair;Gear loses no durability`,
-Leatherworking:`1|Handstitched Leather Vest|1|Light Leather*3,Coarse Thread*1|gear=ch:lA:6:2
-30|Handstitched Leather Belt|1|Light Leather*4,Coarse Thread*1|gear=wa:lAT:10:2
-60|Embossed Leather Pants|1|Light Leather*6,Coarse Thread*2|gear=le:lAT:14:2
-85|Fine Leather Tunic|1|Light Leather*8,Light Hide*2,Fine Thread*1|gear=ch:lAT:18:2
-100|Brawler's Leather Hood|1|Medium Leather*8,Medium Hide*1,Fine Thread*2|gear=he:lSAT:24:3;favor=30
-120|Dark Leather Belt|1|Medium Leather*6,Medium Hide*1,Fine Thread*2|gear=wa:lAT:27:2
-145|Hillman's Leather Gloves|1|Medium Leather*14,Fine Thread*4|gear=ha:lAK:30:2
-170|Barbaric Shoulders|1|Heavy Leather*8,Fine Thread*2|gear=sh:lSAT:37:2
-190|Barbaric Bracers|1|Heavy Leather*8,Heavy Hide*2,Silken Thread*2|gear=wr:lSAT:41:3
-205|Nightscape Headband|1|Thick Leather*5,Silken Thread*2|gear=he:lAT:43:2
-230|Tough Scorpid Breastplate|1|Thick Leather*12,Silken Thread*4|gear=ch:mAP:46:3
-255|Wicked Leather Gauntlets|1|Rugged Leather*8,Rune Thread*1|gear=ha:lAK:54:2
-275|Black Dragonscale Shoulders|1|Rugged Leather*20,Black Dragonscale*10,Rune Thread*1|gear=sh:mAKT:60:3
-290|Devilsaur Gauntlets|1|Rugged Leather*30,Rugged Hide*4,Rune Thread*1|gear=ha:lKTC:60:3
-300|Devilsaur Leggings|1|Rugged Leather*40,Rugged Hide*6,Rune Thread*1|gear=le:lKTCX:60:3
-300|Onyxia Scale Cloak|1|Rugged Leather*10,Black Dragonscale*12,Rune Thread*2|gear=ba:TAD:66:4;favor=90
-20|Camp Tent|1|Light Leather*4,Coarse Thread*2|camp=1:rest;Rested up to 5% of a level
-125|Tanning Rack|1|Medium Leather*6,Star Wood*1|camp=2:tan;Skinning yields more`,
-Tailoring:`1|Bolt of Linen Cloth|1|Linen Cloth*2|
-10|Linen Robe|1|Bolt of Linen Cloth*3,Coarse Thread*2|gear=ch:cI:8:2
-45|Linen Bag|1|Bolt of Linen Cloth*3,Coarse Thread*3|bag=6
-70|Reinforced Linen Cape|1|Bolt of Linen Cloth*2,Coarse Thread*3|gear=ba:IT:13:2
-75|Bolt of Woolen Cloth|1|Wool Cloth*3|
-80|Woolen Bag|1|Bolt of Woolen Cloth*3,Fine Thread*1|bag=8
-110|Pearl-clasped Cloak|1|Bolt of Woolen Cloth*3,Fine Thread*2,Shadowgem*1|gear=ba:IPT:21:2
-125|Bolt of Silk Cloth|1|Silk Cloth*4|
-130|Azure Silk Vest|1|Bolt of Silk Cloth*5,Fine Thread*4|gear=ch:cIPW:30:2
-150|Small Silk Pack|1|Bolt of Silk Cloth*3,Heavy Leather*2,Fine Thread*3|bag=10
-170|Crimson Silk Belt|1|Bolt of Silk Cloth*4,Fine Thread*2|gear=wa:cIPT:36:2
-175|Bolt of Mageweave|1|Mageweave Cloth*5|
-205|Black Mageweave Vest|1|Bolt of Mageweave*2,Silken Thread*3|gear=ch:cIPT:41:2
-225|Mageweave Bag|1|Bolt of Mageweave*4,Silken Thread*2|bag=12
-235|Dreamweave Gloves|1|Bolt of Mageweave*4,Wild Steelbloom*4,Silken Thread*2|gear=ha:cIPW:46:3
-250|Bolt of Runecloth|1|Runecloth*5|
-260|Runecloth Bag|1|Bolt of Runecloth*5,Rugged Leather*2,Rune Thread*1|bag=14
-275|Runecloth Robe|1|Bolt of Runecloth*5,Greater Eternal Essence*1,Rune Thread*1|gear=ch:cIPW:53:2
-285|Mooncloth|1|Felcloth*2|
-300|Robe of the Archmage|1|Bolt of Runecloth*12,Arcane Crystal*6,Greater Eternal Essence*10,Rune Thread*2|gear=ch:cIWCR:63:4
-300|Mooncloth Bag|1|Bolt of Runecloth*4,Mooncloth*1,Rune Thread*1|bag=16
-300|Bloodvine Vest|1|Mooncloth*3,Bolt of Runecloth*4,Rune Thread*2|gear=ch:cIWX:65:4;favor=90
-20|Faction Banner|1|Bolt of Linen Cloth*2,Coarse Thread*2|camp=1:spi;Spirit up to 40
-140|Spinning Wheel|1|Bolt of Woolen Cloth*4,Star Wood*2|camp=2:cloth;More cloth from humanoids`,
-Cooking:`1|Charred Wolf Meat|1|Stringy Wolf Meat*1|food=sta:2,spi:2;15
-1|Roasted Boar Meat|1|Boar Meat*1|food=sta:2,spi:2;15
-20|Smoked Bear Meat|1|Chunk of Bear Meat*1|food=sta:4,spi:4;15
-50|Longjaw Mud Snapper|1|Raw Longjaw Mud Snapper*1|food=sta:4,spi:4;15
-90|Bristle Whisker Catfish|1|Raw Bristle Whisker Catfish*1|food=sta:6,spi:6;15
-125|Heavy Kodo Stew|1|Heavy Kodo Meat*2,Soothing Spices*1|food=sta:8,spi:8;15
-175|Mithril Head Trout|1|Raw Mithril Head Trout*1|food=sta:10,spi:10;15
-200|Tender Wolf Steak|1|Tender Wolf Meat*1,Soothing Spices*1|food=sta:12,spi:12;15
-225|Spotted Yellowtail|1|Raw Spotted Yellowtail*1|food=sta:14,spi:14;15
-275|Nightfin Soup|1|Raw Nightfin Snapper*1,Soothing Spices*1|food=mp5:8,sta:6;15
-290|Smoked Desert Dumplings|1|Tender Wolf Meat*2,Soothing Spices*1|food=str:20,sta:6;15
-300|Grilled Squid|1|Raw Glossy Mightfish*2,Soothing Spices*1|food=agi:10,sta:10;15;favor=60
-1|Basic Campfire Kit|1|Simple Wood*1|fire=3
-90|Journeyman Campfire Kit|1|Star Wood*1|fire=5
-200|Expert Campfire Kit|1|Thick Logs*1|fire=10`,
-'First Aid':`1|Linen Bandage|1|Linen Cloth*1|bandage=66
-20|Minor Healing Potion|1|Peacebloom*1,Silverleaf*1,Empty Vial*1|potion=hp:80
-40|Heavy Linen Bandage|1|Linen Cloth*2|bandage=114
-80|Wool Bandage|1|Wool Cloth*1|bandage=161
-115|Heavy Wool Bandage|1|Wool Cloth*2|bandage=301
-150|Silk Bandage|1|Silk Cloth*1|bandage=400
-180|Heavy Silk Bandage|1|Silk Cloth*2|bandage=640
-210|Mageweave Bandage|1|Mageweave Cloth*1|bandage=800
-240|Heavy Mageweave Bandage|1|Mageweave Cloth*2|bandage=1104
-260|Runecloth Bandage|1|Runecloth*1|bandage=1360
-290|Heavy Runecloth Bandage|1|Runecloth*2|bandage=2000
-20|First Aid Kit|1|Linen Cloth*4|camp=1:sta;Stamina up to 45`,
-Mining:`1|Copper Bar|1|Copper Ore*1|
-65|Bronze Bar|2|Copper Bar*1,Tin Ore*1|
-125|Iron Bar|1|Iron Ore*1|
-165|Steel Bar|1|Iron Bar*1,Coal*1|
-175|Mithril Bar|1|Mithril Ore*1|
-230|Dark Iron Bar|1|Dark Iron Ore*8|
-230|Truesilver Bar|1|Truesilver Ore*1|
-250|Thorium Bar|1|Thorium Ore*1|
-20|Lodestone|1|Rough Stone*4,Copper Bar*2|camp=1:ap;Attack Power up to 90`,
-Herbalism:`20|Incense Candle|1|Peacebloom*3,Silverleaf*3|camp=1:int;Intellect up to 25`,
-Skinning:`20|Camp Chair|1|Light Leather*3,Simple Wood*2|camp=1:crit;+2% critical strike`,
-Fishing:`20|Fish Bowl|1|Raw Brilliant Smallfish*4,Empty Vial*2|camp=1:kings;+8% all attributes`};
-G.RECIPES = [];
-G.CONS = {};   // consumables, camp objects, bags and scrolls by name
-G.LOOT = G.LOOT || {};
-const fxs = s => Object.fromEntries(s.split(',').map(x => { const [k, v] = x.split(/[:=]/); return [k, +v]; }));
-for (const p in R) for (const l of R[p].split('\n')) {
-  let [sk, n, q, re, eff = ''] = l.split('|');
-  let favor = 0; eff = eff.replace(/;favor=(\d+)/, (_, f) => (favor = +f, ''));
-  const r = {id:G.RECIPES.length, p, sk:+sk, n, q:+q, re:re.split(',').map(x => { const [n, c] = x.split('*'); return {n, c:+c}; }), favor};
-  const i = eff.indexOf('='), kind = i < 0 ? '' : eff.slice(0, i), val = eff.slice(i + 1);
-  if (kind === 'gear') { const [slot, prof, il, ql] = val.split(':'); G.LOOT[n] = {n, slot, prof, il:+il, q:+ql, src:p, boe:1}; r.gear = 1; }
-  else if (kind) {
-    const c = G.CONS[n] = {n, kind, sk:+sk};
-    if (/food|elixir|flask/.test(kind)) { const [f, m] = val.split(';'); c.fx = fxs(f); c.min = +m; }
-    if (kind === 'potion') { const [t, a] = val.split(':'); c.t = t; c.amt = +a; }
-    if (kind === 'bandage') c.amt = +val;
-    if (kind === 'bag') c.slots = +val;
-    if (kind === 'fire') c.slots = +val;
-    if (kind === 'ench') { const j = val.indexOf(':'); c.slot = val.slice(0, j); c.fx = fxs(val.slice(j + 1)); }
-    if (kind === 'camp') { const [a, note] = val.split(';'); const [t, b] = a.split(':'); c.tier = +t; c.buff = b; c.note = note; c.p = p; }
-    c.v = Math.round(5 + (+sk) ** 1.6 / 2);
-    r.kind = kind;
-  }
-  G.RECIPES.push(r);
-}
-// Vendors pay less for a consumable than for what went into it, so crafting for vendors never prints money
-for (const r of G.RECIPES) if (G.CONS[r.n]) G.CONS[r.n].v = Math.max(1, Math.floor(r.re.reduce((a, x) => a + (G.MATS[x.n] || G.CONS[x.n] || {v:0}).v * x.c, 0) * .8 / r.q));
-// Camp buffs scale with the character's level at the camp: [level 1-60 value]
+G.PROFS = {
+"Alchemy":"craft",
+"Blacksmithing":"craft",
+"Enchanting":"craft",
+"Engineering":"craft",
+"Leatherworking":"craft",
+"Tailoring":"craft",
+"Herbalism":"gather",
+"Mining":"gather",
+"Skinning":"gather",
+"Cooking":"second",
+"First Aid":"second",
+"Fishing":"second"
+};
+G.TIERS = [["Apprentice",75,1,5,0,10],["Journeyman",150,10,10,50,500],["Expert",225,20,20,125,5000],["Artisan",300,35,35,200,50000]];
+G.MATS = {
+"n_3873":{"n":"n_3873","v":5,"g":"ore","buy":0},
+"n_3874":{"n":"n_3874","v":25,"g":"ore","buy":0},
+"n_3875":{"n":"n_3875","v":150,"g":"ore","buy":0},
+"n_3876":{"n":"n_3876","v":250,"g":"ore","buy":0},
+"n_3877":{"n":"n_3877","v":250,"g":"ore","buy":0},
+"n_3878":{"n":"n_3878","v":500,"g":"ore","buy":0},
+"n_3879":{"n":"n_3879","v":75,"g":"ore","buy":0},
+"n_3880":{"n":"n_3880","v":500,"g":"ore","buy":0},
+"n_3881":{"n":"n_3881","v":2,"g":"stone","buy":0},
+"n_3882":{"n":"n_3882","v":15,"g":"stone","buy":0},
+"n_3883":{"n":"n_3883","v":60,"g":"stone","buy":0},
+"n_3884":{"n":"n_3884","v":100,"g":"stone","buy":0},
+"n_3885":{"n":"n_3885","v":250,"g":"stone","buy":0},
+"n_3886":{"n":"n_3886","v":10,"g":"bar","buy":0},
+"n_3887":{"n":"n_3887","v":50,"g":"bar","buy":0},
+"n_3888":{"n":"n_3888","v":200,"g":"bar","buy":0},
+"n_3889":{"n":"n_3889","v":600,"g":"bar","buy":0},
+"n_3890":{"n":"n_3890","v":400,"g":"bar","buy":0},
+"n_3891":{"n":"n_3891","v":600,"g":"bar","buy":0},
+"n_3892":{"n":"n_3892","v":2000,"g":"bar","buy":0},
+"n_3893":{"n":"n_3893","v":1250,"g":"bar","buy":0},
+"n_3894":{"n":"n_3894","v":15,"g":"gem","buy":0},
+"n_3895":{"n":"n_3895","v":75,"g":"gem","buy":0},
+"n_3896":{"n":"n_3896","v":250,"g":"gem","buy":0},
+"n_3897":{"n":"n_3897","v":400,"g":"gem","buy":0},
+"n_3898":{"n":"n_3898","v":1000,"g":"gem","buy":0},
+"n_3899":{"n":"n_3899","v":2500,"g":"gem","buy":0},
+"n_3900":{"n":"n_3900","v":5000,"g":"gem","buy":0},
+"n_3901":{"n":"n_3901","v":10,"g":"herb","buy":0},
+"n_3902":{"n":"n_3902","v":10,"g":"herb","buy":0},
+"n_3903":{"n":"n_3903","v":20,"g":"herb","buy":0},
+"n_3904":{"n":"n_3904","v":25,"g":"herb","buy":0},
+"n_3905":{"n":"n_3905","v":25,"g":"herb","buy":0},
+"n_3906":{"n":"n_3906","v":75,"g":"herb","buy":0},
+"n_3907":{"n":"n_3907","v":100,"g":"herb","buy":0},
+"n_3908":{"n":"n_3908","v":100,"g":"herb","buy":0},
+"n_3909":{"n":"n_3909","v":125,"g":"herb","buy":0},
+"n_3910":{"n":"n_3910","v":150,"g":"herb","buy":0},
+"n_3911":{"n":"n_3911","v":150,"g":"herb","buy":0},
+"n_3912":{"n":"n_3912","v":175,"g":"herb","buy":0},
+"n_3913":{"n":"n_3913","v":300,"g":"herb","buy":0},
+"n_3914":{"n":"n_3914","v":250,"g":"herb","buy":0},
+"n_3915":{"n":"n_3915","v":400,"g":"herb","buy":0},
+"n_3916":{"n":"n_3916","v":250,"g":"herb","buy":0},
+"n_3917":{"n":"n_3917","v":250,"g":"herb","buy":0},
+"n_3918":{"n":"n_3918","v":250,"g":"herb","buy":0},
+"n_3919":{"n":"n_3919","v":250,"g":"herb","buy":0},
+"n_3920":{"n":"n_3920","v":400,"g":"herb","buy":0},
+"n_3921":{"n":"n_3921","v":500,"g":"herb","buy":0},
+"n_3922":{"n":"n_3922","v":12500,"g":"herb","buy":0},
+"n_3923":{"n":"n_3923","v":7,"g":"leather","buy":0},
+"n_3924":{"n":"n_3924","v":15,"g":"leather","buy":0},
+"n_3925":{"n":"n_3925","v":50,"g":"leather","buy":0},
+"n_3926":{"n":"n_3926","v":150,"g":"leather","buy":0},
+"n_3927":{"n":"n_3927","v":300,"g":"leather","buy":0},
+"n_3928":{"n":"n_3928","v":500,"g":"leather","buy":0},
+"n_3929":{"n":"n_3929","v":50,"g":"leather","buy":0},
+"n_3930":{"n":"n_3930","v":125,"g":"leather","buy":0},
+"n_3931":{"n":"n_3931","v":300,"g":"leather","buy":0},
+"n_3932":{"n":"n_3932","v":1000,"g":"leather","buy":0},
+"n_3933":{"n":"n_3933","v":1500,"g":"leather","buy":0},
+"n_3934":{"n":"n_3934","v":13,"g":"cloth","buy":0},
+"n_3935":{"n":"n_3935","v":33,"g":"cloth","buy":0},
+"n_3936":{"n":"n_3936","v":150,"g":"cloth","buy":0},
+"n_3937":{"n":"n_3937","v":250,"g":"cloth","buy":0},
+"n_3938":{"n":"n_3938","v":400,"g":"cloth","buy":0},
+"n_3939":{"n":"n_3939","v":2000,"g":"cloth","buy":0},
+"n_3940":{"n":"n_3940","v":40,"g":"cloth","buy":0},
+"n_3941":{"n":"n_3941","v":100,"g":"cloth","buy":0},
+"n_3942":{"n":"n_3942","v":600,"g":"cloth","buy":0},
+"n_3943":{"n":"n_3943","v":1000,"g":"cloth","buy":0},
+"n_3944":{"n":"n_3944","v":2000,"g":"cloth","buy":0},
+"n_3945":{"n":"n_3945","v":4000,"g":"cloth","buy":0},
+"n_3946":{"n":"n_3946","v":20,"g":"dust","buy":0},
+"n_3947":{"n":"n_3947","v":100,"g":"dust","buy":0},
+"n_3948":{"n":"n_3948","v":250,"g":"dust","buy":0},
+"n_3949":{"n":"n_3949","v":400,"g":"dust","buy":0},
+"n_3950":{"n":"n_3950","v":800,"g":"dust","buy":0},
+"n_3951":{"n":"n_3951","v":40,"g":"dust","buy":0},
+"n_3952":{"n":"n_3952","v":120,"g":"dust","buy":0},
+"n_3953":{"n":"n_3953","v":300,"g":"dust","buy":0},
+"n_3954":{"n":"n_3954","v":600,"g":"dust","buy":0},
+"n_3955":{"n":"n_3955","v":1200,"g":"dust","buy":0},
+"n_3956":{"n":"n_3956","v":3000,"g":"dust","buy":0},
+"n_3957":{"n":"n_3957","v":200,"g":"dust","buy":0},
+"n_3958":{"n":"n_3958","v":800,"g":"dust","buy":0},
+"n_3959":{"n":"n_3959","v":4000,"g":"dust","buy":0},
+"n_3960":{"n":"n_3960","v":20000,"g":"dust","buy":0},
+"n_3961":{"n":"n_3961","v":1,"g":"fish","buy":0},
+"n_3962":{"n":"n_3962","v":5,"g":"fish","buy":0},
+"n_3963":{"n":"n_3963","v":10,"g":"fish","buy":0},
+"n_3964":{"n":"n_3964","v":20,"g":"fish","buy":0},
+"n_3965":{"n":"n_3965","v":30,"g":"fish","buy":0},
+"n_3966":{"n":"n_3966","v":40,"g":"fish","buy":0},
+"n_3967":{"n":"n_3967","v":80,"g":"fish","buy":0},
+"n_3968":{"n":"n_3968","v":100,"g":"fish","buy":0},
+"n_3969":{"n":"n_3969","v":300,"g":"fish","buy":0},
+"n_3970":{"n":"n_3970","v":150,"g":"fish","buy":0},
+"n_3971":{"n":"n_3971","v":3,"g":"meat","buy":0},
+"n_3972":{"n":"n_3972","v":5,"g":"meat","buy":0},
+"n_3973":{"n":"n_3973","v":40,"g":"meat","buy":0},
+"n_3974":{"n":"n_3974","v":60,"g":"meat","buy":0},
+"n_3975":{"n":"n_3975","v":150,"g":"meat","buy":0},
+"n_3976":{"n":"n_3976","v":20,"g":"meat","buy":0},
+"n_3977":{"n":"n_3977","v":2,"g":"vendor","buy":10},
+"n_3978":{"n":"n_3978","v":25,"g":"vendor","buy":100},
+"n_3979":{"n":"n_3979","v":125,"g":"vendor","buy":500},
+"n_3980":{"n":"n_3980","v":1250,"g":"vendor","buy":5000},
+"n_3981":{"n":"n_3981","v":5,"g":"vendor","buy":20},
+"n_3982":{"n":"n_3982","v":50,"g":"vendor","buy":200},
+"n_3983":{"n":"n_3983","v":125,"g":"vendor","buy":500},
+"n_3984":{"n":"n_3984","v":1,"g":"vendor","buy":4},
+"n_3985":{"n":"n_3985","v":10,"g":"vendor","buy":40},
+"n_3986":{"n":"n_3986","v":100,"g":"vendor","buy":400},
+"n_3987":{"n":"n_3987","v":2,"g":"vendor","buy":10},
+"n_3988":{"n":"n_3988","v":10,"g":"vendor","buy":40},
+"n_3989":{"n":"n_3989","v":40,"g":"vendor","buy":160},
+"n_3990":{"n":"n_3990","v":1,"g":"vendor","buy":4},
+"n_3991":{"n":"n_3991","v":20,"g":"vendor","buy":80},
+"n_3992":{"n":"n_3992","v":60,"g":"vendor","buy":240},
+"n_3993":{"n":"n_3993","v":5,"g":"vendor","buy":100},
+"n_3994":{"n":"n_3994","v":12,"g":"vendor","buy":50},
+"n_3995":{"n":"n_3995","v":25,"g":"vendor","buy":100},
+"n_3996":{"n":"n_3996","v":250,"g":"vendor","buy":1000},
+"n_3997":{"n":"n_3997","v":12,"g":"vendor","buy":50},
+"n_3998":{"n":"n_3998","v":4,"g":"part","buy":0},
+"n_3999":{"n":"n_3999","v":30,"g":"part","buy":0},
+"n_4000":{"n":"n_4000","v":150,"g":"part","buy":0},
+"n_4001":{"n":"n_4001","v":10,"g":"part","buy":0},
+"n_4002":{"n":"n_4002","v":100,"g":"part","buy":0},
+"n_4003":{"n":"n_4003","v":300,"g":"part","buy":0},
+"n_4004":{"n":"n_4004","v":1000,"g":"part","buy":0},
+"n_4005":{"n":"n_4005","v":1500,"g":"part","buy":0}
+};
+G.NODES = [
+{"p":"Mining","n":"n_4006","s":1,"lv":5,"y":[{"n":"n_3873","a":1,"b":3,"c":100},{"n":"n_3881","a":1,"b":2,"c":60},{"n":"n_3894","a":1,"b":1,"c":6}]},
+{"p":"Mining","n":"n_4007","s":65,"lv":15,"y":[{"n":"n_3874","a":1,"b":3,"c":100},{"n":"n_3882","a":1,"b":2,"c":60},{"n":"n_3895","a":1,"b":1,"c":7},{"n":"n_3896","a":1,"b":1,"c":3}]},
+{"p":"Mining","n":"n_4008","s":75,"lv":18,"y":[{"n":"n_3879","a":1,"b":2,"c":100},{"n":"n_3882","a":1,"b":1,"c":40},{"n":"n_3895","a":1,"b":1,"c":10}]},
+{"p":"Mining","n":"n_4009","s":125,"lv":27,"y":[{"n":"n_3875","a":1,"b":3,"c":100},{"n":"n_3883","a":1,"b":2,"c":60},{"n":"n_3897","a":1,"b":1,"c":5}]},
+{"p":"Mining","n":"n_4010","s":175,"lv":42,"y":[{"n":"n_3876","a":1,"b":3,"c":100},{"n":"n_3884","a":1,"b":2,"c":60},{"n":"n_3897","a":1,"b":1,"c":4},{"n":"n_3898","a":1,"b":1,"c":4}]},
+{"p":"Mining","n":"n_4011","s":230,"lv":44,"y":[{"n":"n_3880","a":1,"b":2,"c":100},{"n":"n_3884","a":1,"b":2,"c":60},{"n":"n_3898","a":1,"b":1,"c":6}]},
+{"p":"Mining","n":"n_4012","s":245,"lv":48,"y":[{"n":"n_3877","a":1,"b":2,"c":100},{"n":"n_3885","a":1,"b":2,"c":60},{"n":"n_3898","a":1,"b":1,"c":4},{"n":"n_3899","a":1,"b":1,"c":3}]},
+{"p":"Mining","n":"n_4013","s":275,"lv":55,"y":[{"n":"n_3877","a":2,"b":4,"c":100},{"n":"n_3885","a":1,"b":3,"c":70},{"n":"n_3899","a":1,"b":1,"c":4},{"n":"n_3900","a":1,"b":1,"c":4}]},
+{"p":"Mining","n":"n_4014","s":230,"lv":52,"y":[{"n":"n_3878","a":1,"b":3,"c":100},{"n":"n_3885","a":1,"b":1,"c":40}]},
+{"p":"Herbalism","n":"n_4015","s":1,"lv":3,"y":[{"n":"n_3901","a":1,"b":2,"c":100},{"n":"n_3902","a":1,"b":2,"c":60}]},
+{"p":"Herbalism","n":"n_3903","s":15,"lv":6,"y":[{"n":"n_3903","a":1,"b":3,"c":100},{"n":"n_3901","a":1,"b":1,"c":20}]},
+{"p":"Herbalism","n":"n_3904","s":50,"lv":10,"y":[{"n":"n_3904","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_3905","s":70,"lv":12,"y":[{"n":"n_3905","a":1,"b":3,"c":100},{"n":"n_3904","a":1,"b":1,"c":20}]},
+{"p":"Herbalism","n":"n_3906","s":100,"lv":18,"y":[{"n":"n_3906","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_3907","s":115,"lv":22,"y":[{"n":"n_3907","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_4016","s":125,"lv":25,"y":[{"n":"n_3908","a":1,"b":2,"c":100},{"n":"n_3909","a":1,"b":2,"c":60}]},
+{"p":"Herbalism","n":"n_3910","s":160,"lv":30,"y":[{"n":"n_3910","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_4017","s":170,"lv":34,"y":[{"n":"n_3911","a":1,"b":2,"c":100},{"n":"n_3912","a":1,"b":2,"c":60}]},
+{"p":"Herbalism","n":"n_3913","s":205,"lv":42,"y":[{"n":"n_3913","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_3914","s":230,"lv":46,"y":[{"n":"n_3914","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_4018","s":235,"lv":48,"y":[{"n":"n_3915","a":1,"b":2,"c":100},{"n":"n_3916","a":1,"b":2,"c":60}]},
+{"p":"Herbalism","n":"n_3917","s":260,"lv":50,"y":[{"n":"n_3917","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_3918","s":270,"lv":52,"y":[{"n":"n_3918","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_3919","s":280,"lv":54,"y":[{"n":"n_3919","a":1,"b":3,"c":100}]},
+{"p":"Herbalism","n":"n_4019","s":285,"lv":56,"y":[{"n":"n_3920","a":1,"b":2,"c":100},{"n":"n_3921","a":1,"b":2,"c":50},{"n":"n_3922","a":1,"b":1,"c":0.5}]},
+{"p":"Skinning","n":"n_4020","s":1,"lv":5,"y":[{"n":"n_3923","a":1,"b":2,"c":50},{"n":"n_3924","a":1,"b":2,"c":100},{"n":"n_3929","a":1,"b":1,"c":7}]},
+{"p":"Skinning","n":"n_4021","s":75,"lv":15,"y":[{"n":"n_3924","a":1,"b":1,"c":50},{"n":"n_3925","a":1,"b":2,"c":100},{"n":"n_3930","a":1,"b":1,"c":6}]},
+{"p":"Skinning","n":"n_4022","s":125,"lv":25,"y":[{"n":"n_3925","a":1,"b":1,"c":50},{"n":"n_3926","a":1,"b":2,"c":100},{"n":"n_3931","a":1,"b":1,"c":5}]},
+{"p":"Skinning","n":"n_4023","s":185,"lv":37,"y":[{"n":"n_3926","a":1,"b":1,"c":50},{"n":"n_3927","a":1,"b":2,"c":100},{"n":"n_3931","a":1,"b":1,"c":6}]},
+{"p":"Skinning","n":"n_4024","s":250,"lv":52,"y":[{"n":"n_3927","a":1,"b":1,"c":40},{"n":"n_3928","a":1,"b":2,"c":100},{"n":"n_3932","a":1,"b":1,"c":4}]},
+{"p":"Skinning","n":"n_4025","s":290,"lv":58,"y":[{"n":"n_3928","a":1,"b":2,"c":100},{"n":"n_3933","a":1,"b":1,"c":25}]},
+{"p":"Fishing","n":"n_4026","s":1,"lv":3,"y":[{"n":"n_3961","a":1,"b":1,"c":100}]},
+{"p":"Fishing","n":"n_4027","s":50,"lv":10,"y":[{"n":"n_3962","a":1,"b":1,"c":80},{"n":"n_3964","a":1,"b":1,"c":25}]},
+{"p":"Fishing","n":"n_4028","s":125,"lv":22,"y":[{"n":"n_3963","a":1,"b":1,"c":70},{"n":"n_3964","a":1,"b":1,"c":25},{"n":"n_3965","a":1,"b":1,"c":25}]},
+{"p":"Fishing","n":"n_4029","s":175,"lv":35,"y":[{"n":"n_3966","a":1,"b":1,"c":75},{"n":"n_3965","a":1,"b":1,"c":30}]},
+{"p":"Fishing","n":"n_4030","s":225,"lv":45,"y":[{"n":"n_3967","a":1,"b":1,"c":75},{"n":"n_3969","a":1,"b":1,"c":10}]},
+{"p":"Fishing","n":"n_4031","s":275,"lv":54,"y":[{"n":"n_3968","a":1,"b":1,"c":60},{"n":"n_3970","a":1,"b":1,"c":30},{"n":"n_3969","a":1,"b":1,"c":20}]}
+];
+G.RECIPES = [
+{"id":0,"p":"Alchemy","sk":1,"n":"n_4032","q":1,"re":[{"n":"n_3903","c":1},{"n":"n_3902","c":1},{"n":"n_3984","c":1}],"favor":0,"kind":"elixir"},
+{"id":1,"p":"Alchemy","sk":15,"n":"n_4033","q":1,"re":[{"n":"n_3902","c":2},{"n":"n_3984","c":1}],"favor":0,"kind":"elixir"},
+{"id":2,"p":"Alchemy","sk":25,"n":"n_4034","q":1,"re":[{"n":"n_3904","c":1},{"n":"n_3902","c":1},{"n":"n_3984","c":1}],"favor":0,"kind":"potion"},
+{"id":3,"p":"Alchemy","sk":50,"n":"n_4035","q":1,"re":[{"n":"n_3902","c":1},{"n":"n_3904","c":1},{"n":"n_3984","c":1}],"favor":0,"kind":"elixir"},
+{"id":4,"p":"Alchemy","sk":90,"n":"n_4036","q":1,"re":[{"n":"n_3904","c":1},{"n":"n_3905","c":2},{"n":"n_3984","c":1}],"favor":0,"kind":"elixir"},
+{"id":5,"p":"Alchemy","sk":110,"n":"n_4037","q":1,"re":[{"n":"n_3906","c":1},{"n":"n_3905","c":1},{"n":"n_3985","c":1}],"favor":0,"kind":"potion"},
+{"id":6,"p":"Alchemy","sk":125,"n":"n_4038","q":1,"re":[{"n":"n_3903","c":1},{"n":"n_3908","c":1},{"n":"n_3985","c":1}],"favor":0,"kind":"elixir"},
+{"id":7,"p":"Alchemy","sk":140,"n":"n_4039","q":1,"re":[{"n":"n_3906","c":1},{"n":"n_3911","c":1},{"n":"n_3985","c":1}],"favor":0,"kind":"elixir"},
+{"id":8,"p":"Alchemy","sk":160,"n":"n_4040","q":1,"re":[{"n":"n_3904","c":1},{"n":"n_3908","c":1},{"n":"n_3985","c":1}],"favor":0,"kind":"potion"},
+{"id":9,"p":"Alchemy","sk":175,"n":"n_4041","q":1,"re":[{"n":"n_3907","c":1},{"n":"n_3911","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"elixir"},
+{"id":10,"p":"Alchemy","sk":185,"n":"n_4042","q":1,"re":[{"n":"n_3914","c":1},{"n":"n_3911","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"elixir"},
+{"id":11,"p":"Alchemy","sk":205,"n":"n_4043","q":1,"re":[{"n":"n_3909","c":1},{"n":"n_3908","c":1},{"n":"n_3985","c":1}],"favor":0,"kind":"potion"},
+{"id":12,"p":"Alchemy","sk":235,"n":"n_4044","q":1,"re":[{"n":"n_3914","c":1},{"n":"n_3916","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"elixir"},
+{"id":13,"p":"Alchemy","sk":250,"n":"n_4045","q":1,"re":[{"n":"n_3918","c":3},{"n":"n_3919","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"elixir"},
+{"id":14,"p":"Alchemy","sk":275,"n":"n_4046","q":1,"re":[{"n":"n_3917","c":2},{"n":"n_3919","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"potion"},
+{"id":15,"p":"Alchemy","sk":280,"n":"n_4047","q":1,"re":[{"n":"n_3919","c":2},{"n":"n_3920","c":2},{"n":"n_3986","c":1}],"favor":0,"kind":"elixir"},
+{"id":16,"p":"Alchemy","sk":295,"n":"n_4048","q":1,"re":[{"n":"n_3918","c":3},{"n":"n_3921","c":2},{"n":"n_3986","c":1}],"favor":0,"kind":"potion"},
+{"id":17,"p":"Alchemy","sk":300,"n":"n_4049","q":1,"re":[{"n":"n_3916","c":30},{"n":"n_3969","c":10},{"n":"n_3922","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"flask"},
+{"id":18,"p":"Alchemy","sk":300,"n":"n_4050","q":1,"re":[{"n":"n_3918","c":30},{"n":"n_3919","c":10},{"n":"n_3922","c":1},{"n":"n_3986","c":1}],"favor":0,"kind":"flask"},
+{"id":19,"p":"Alchemy","sk":300,"n":"n_4051","q":1,"re":[{"n":"n_3916","c":2},{"n":"n_3920","c":2},{"n":"n_3986","c":1}],"favor":240,"kind":"elixir"},
+{"id":20,"p":"Alchemy","sk":20,"n":"n_4052","q":1,"re":[{"n":"n_3901","c":3},{"n":"n_3902","c":3},{"n":"n_3984","c":1}],"favor":0,"kind":"camp"},
+{"id":21,"p":"Alchemy","sk":140,"n":"n_4053","q":1,"re":[{"n":"n_3906","c":2},{"n":"n_3909","c":2},{"n":"n_3985","c":2}],"favor":0,"kind":"camp"},
+{"id":22,"p":"Blacksmithing","sk":1,"n":"n_3173","q":1,"re":[{"n":"n_3886","c":2}],"favor":0,"gear":1},
+{"id":23,"p":"Blacksmithing","sk":20,"n":"n_3174","q":1,"re":[{"n":"n_3886","c":8},{"n":"n_3881","c":2}],"favor":0,"gear":1},
+{"id":24,"p":"Blacksmithing","sk":35,"n":"n_3175","q":1,"re":[{"n":"n_3886","c":10},{"n":"n_3981","c":2},{"n":"n_3881","c":1}],"favor":0,"gear":1},
+{"id":25,"p":"Blacksmithing","sk":65,"n":"n_3176","q":1,"re":[{"n":"n_3887","c":6}],"favor":0,"gear":1},
+{"id":26,"p":"Blacksmithing","sk":100,"n":"n_3177","q":1,"re":[{"n":"n_3887","c":12},{"n":"n_3982","c":2}],"favor":0,"gear":1},
+{"id":27,"p":"Blacksmithing","sk":110,"n":"n_3178","q":1,"re":[{"n":"n_3887","c":10},{"n":"n_3879","c":2},{"n":"n_3896","c":1}],"favor":0,"gear":1},
+{"id":28,"p":"Blacksmithing","sk":125,"n":"n_3179","q":1,"re":[{"n":"n_3888","c":8},{"n":"n_3882","c":2}],"favor":0,"gear":1},
+{"id":29,"p":"Blacksmithing","sk":145,"n":"n_3180","q":1,"re":[{"n":"n_3888","c":6},{"n":"n_3883","c":1}],"favor":0,"gear":1},
+{"id":30,"p":"Blacksmithing","sk":170,"n":"n_3181","q":1,"re":[{"n":"n_3889","c":6},{"n":"n_3897","c":2}],"favor":0,"gear":1},
+{"id":31,"p":"Blacksmithing","sk":190,"n":"n_3182","q":1,"re":[{"n":"n_3889","c":16}],"favor":0,"gear":1},
+{"id":32,"p":"Blacksmithing","sk":205,"n":"n_3183","q":1,"re":[{"n":"n_3890","c":6},{"n":"n_3937","c":4}],"favor":0,"gear":1},
+{"id":33,"p":"Blacksmithing","sk":215,"n":"n_3184","q":1,"re":[{"n":"n_3890","c":16}],"favor":0,"gear":1},
+{"id":34,"p":"Blacksmithing","sk":230,"n":"n_4054","q":1,"re":[{"n":"n_3890","c":4},{"n":"n_3893","c":2},{"n":"n_3884","c":4}],"favor":0,"kind":"ench"},
+{"id":35,"p":"Blacksmithing","sk":245,"n":"n_3185","q":1,"re":[{"n":"n_3890","c":14},{"n":"n_3893","c":1},{"n":"n_3884","c":2}],"favor":0,"gear":1},
+{"id":36,"p":"Blacksmithing","sk":250,"n":"n_3186","q":1,"re":[{"n":"n_3891","c":16},{"n":"n_3899","c":1}],"favor":0,"gear":1},
+{"id":37,"p":"Blacksmithing","sk":275,"n":"n_3187","q":1,"re":[{"n":"n_3891","c":12}],"favor":0,"gear":1},
+{"id":38,"p":"Blacksmithing","sk":295,"n":"n_3188","q":1,"re":[{"n":"n_3891","c":20}],"favor":0,"gear":1},
+{"id":39,"p":"Blacksmithing","sk":300,"n":"n_3189","q":1,"re":[{"n":"n_3891","c":80},{"n":"n_3900","c":10},{"n":"n_3899","c":4}],"favor":0,"gear":1},
+{"id":40,"p":"Blacksmithing","sk":300,"n":"n_3190","q":1,"re":[{"n":"n_3900","c":20},{"n":"n_3891","c":20},{"n":"n_3885","c":4}],"favor":0,"gear":1},
+{"id":41,"p":"Blacksmithing","sk":300,"n":"n_3191","q":1,"re":[{"n":"n_3892","c":20},{"n":"n_3900","c":2}],"favor":120,"gear":1},
+{"id":42,"p":"Blacksmithing","sk":20,"n":"n_4055","q":1,"re":[{"n":"n_3886","c":4},{"n":"n_3881","c":4}],"favor":0,"kind":"camp"},
+{"id":43,"p":"Blacksmithing","sk":140,"n":"n_4056","q":1,"re":[{"n":"n_3887","c":6},{"n":"n_3882","c":4}],"favor":0,"kind":"camp"},
+{"id":44,"p":"Enchanting","sk":1,"n":"n_4057","q":1,"re":[{"n":"n_3946","c":1}],"favor":0,"kind":"ench"},
+{"id":45,"p":"Enchanting","sk":20,"n":"n_4058","q":1,"re":[{"n":"n_3946","c":2}],"favor":0,"kind":"ench"},
+{"id":46,"p":"Enchanting","sk":50,"n":"n_4059","q":1,"re":[{"n":"n_3946","c":2},{"n":"n_3951","c":1}],"favor":0,"kind":"ench"},
+{"id":47,"p":"Enchanting","sk":70,"n":"n_3192","q":1,"re":[{"n":"n_3993","c":1},{"n":"n_3951","c":1},{"n":"n_3990","c":1}],"favor":0,"gear":1},
+{"id":48,"p":"Enchanting","sk":100,"n":"n_4060","q":1,"re":[{"n":"n_3946","c":4},{"n":"n_3952","c":2}],"favor":0,"kind":"ench"},
+{"id":49,"p":"Enchanting","sk":120,"n":"n_4061","q":1,"re":[{"n":"n_3947","c":2}],"favor":0,"kind":"ench"},
+{"id":50,"p":"Enchanting","sk":145,"n":"n_4062","q":1,"re":[{"n":"n_3947","c":4},{"n":"n_3957","c":1}],"favor":0,"kind":"ench"},
+{"id":51,"p":"Enchanting","sk":165,"n":"n_4063","q":1,"re":[{"n":"n_3947","c":2},{"n":"n_3953","c":1}],"favor":0,"kind":"ench"},
+{"id":52,"p":"Enchanting","sk":185,"n":"n_4064","q":1,"re":[{"n":"n_3948","c":2}],"favor":0,"kind":"ench"},
+{"id":53,"p":"Enchanting","sk":200,"n":"n_4065","q":1,"re":[{"n":"n_3948","c":2},{"n":"n_3954","c":1}],"favor":0,"kind":"ench"},
+{"id":54,"p":"Enchanting","sk":225,"n":"n_4066","q":1,"re":[{"n":"n_3948","c":4},{"n":"n_3954","c":1}],"favor":0,"kind":"ench"},
+{"id":55,"p":"Enchanting","sk":245,"n":"n_4067","q":1,"re":[{"n":"n_3949","c":4},{"n":"n_3958","c":2}],"favor":0,"kind":"ench"},
+{"id":56,"p":"Enchanting","sk":265,"n":"n_4068","q":1,"re":[{"n":"n_3949","c":4},{"n":"n_3955","c":2}],"favor":0,"kind":"ench"},
+{"id":57,"p":"Enchanting","sk":275,"n":"n_4069","q":1,"re":[{"n":"n_3950","c":10},{"n":"n_3956","c":4},{"n":"n_3959","c":4}],"favor":0,"kind":"ench"},
+{"id":58,"p":"Enchanting","sk":290,"n":"n_4070","q":1,"re":[{"n":"n_3958","c":4},{"n":"n_3949","c":6}],"favor":0,"kind":"ench"},
+{"id":59,"p":"Enchanting","sk":300,"n":"n_4071","q":1,"re":[{"n":"n_3959","c":4},{"n":"n_3950","c":10},{"n":"n_3956","c":4}],"favor":240,"kind":"ench"},
+{"id":60,"p":"Enchanting","sk":300,"n":"n_4072","q":1,"re":[{"n":"n_3959","c":4},{"n":"n_3956","c":12},{"n":"n_3960","c":1}],"favor":240,"kind":"ench"},
+{"id":61,"p":"Enchanting","sk":20,"n":"n_4073","q":1,"re":[{"n":"n_3990","c":2},{"n":"n_3946","c":3}],"favor":0,"kind":"camp"},
+{"id":62,"p":"Enchanting","sk":140,"n":"n_4074","q":1,"re":[{"n":"n_3947","c":4},{"n":"n_3957","c":1}],"favor":0,"kind":"camp"},
+{"id":63,"p":"Engineering","sk":1,"n":"n_3998","q":1,"re":[{"n":"n_3881","c":1}],"favor":0},
+{"id":64,"p":"Engineering","sk":30,"n":"n_4001","q":1,"re":[{"n":"n_3886","c":1}],"favor":0},
+{"id":65,"p":"Engineering","sk":50,"n":"n_3193","q":1,"re":[{"n":"n_3886","c":4},{"n":"n_4001","c":2},{"n":"n_3990","c":1}],"favor":0,"gear":1},
+{"id":66,"p":"Engineering","sk":60,"n":"n_4075","q":1,"re":[{"n":"n_3886","c":1},{"n":"n_3894","c":1},{"n":"n_4001","c":1}],"favor":0,"kind":"ench"},
+{"id":67,"p":"Engineering","sk":75,"n":"n_3999","q":1,"re":[{"n":"n_3882","c":1}],"favor":0},
+{"id":68,"p":"Engineering","sk":100,"n":"n_4002","q":1,"re":[{"n":"n_3887","c":2},{"n":"n_3981","c":1}],"favor":0},
+{"id":69,"p":"Engineering","sk":105,"n":"n_3194","q":1,"re":[{"n":"n_3924","c":6},{"n":"n_3895","c":2}],"favor":0,"gear":1},
+{"id":70,"p":"Engineering","sk":125,"n":"n_4000","q":1,"re":[{"n":"n_3883","c":1}],"favor":0},
+{"id":71,"p":"Engineering","sk":130,"n":"n_3195","q":1,"re":[{"n":"n_4002","c":3},{"n":"n_3896","c":3},{"n":"n_3991","c":1}],"favor":0,"gear":1},
+{"id":72,"p":"Engineering","sk":150,"n":"n_4076","q":1,"re":[{"n":"n_4002","c":1},{"n":"n_3897","c":1}],"favor":0,"kind":"ench"},
+{"id":73,"p":"Engineering","sk":170,"n":"n_4003","q":1,"re":[{"n":"n_3888","c":1},{"n":"n_4000","c":1}],"favor":0},
+{"id":74,"p":"Engineering","sk":185,"n":"n_3196","q":1,"re":[{"n":"n_3926","c":6},{"n":"n_4003","c":2},{"n":"n_3897","c":2}],"favor":0,"gear":1},
+{"id":75,"p":"Engineering","sk":205,"n":"n_3197","q":1,"re":[{"n":"n_3926","c":6},{"n":"n_3898","c":2}],"favor":0,"gear":1},
+{"id":76,"p":"Engineering","sk":215,"n":"n_4004","q":1,"re":[{"n":"n_3890","c":3}],"favor":0},
+{"id":77,"p":"Engineering","sk":240,"n":"n_3198","q":1,"re":[{"n":"n_4004","c":1},{"n":"n_3927","c":2},{"n":"n_3893","c":1}],"favor":0,"gear":1},
+{"id":78,"p":"Engineering","sk":260,"n":"n_4005","q":1,"re":[{"n":"n_3891","c":3},{"n":"n_3938","c":1}],"favor":0},
+{"id":79,"p":"Engineering","sk":285,"n":"n_3199","q":1,"re":[{"n":"n_4005","c":4},{"n":"n_3898","c":4},{"n":"n_3928","c":4}],"favor":0,"gear":1},
+{"id":80,"p":"Engineering","sk":300,"n":"n_4077","q":1,"re":[{"n":"n_4005","c":4},{"n":"n_3898","c":2},{"n":"n_3893","c":4}],"favor":0,"kind":"ench"},
+{"id":81,"p":"Engineering","sk":300,"n":"n_3200","q":1,"re":[{"n":"n_4005","c":6},{"n":"n_3900","c":2}],"favor":360,"gear":1},
+{"id":82,"p":"Engineering","sk":20,"n":"n_4078","q":1,"re":[{"n":"n_3886","c":4},{"n":"n_3998","c":2}],"favor":0,"kind":"camp"},
+{"id":83,"p":"Engineering","sk":140,"n":"n_4079","q":1,"re":[{"n":"n_4002","c":1},{"n":"n_3887","c":4}],"favor":0,"kind":"camp"},
+{"id":84,"p":"Leatherworking","sk":1,"n":"n_3201","q":1,"re":[{"n":"n_3924","c":3},{"n":"n_3977","c":1}],"favor":0,"gear":1},
+{"id":85,"p":"Leatherworking","sk":30,"n":"n_3202","q":1,"re":[{"n":"n_3924","c":4},{"n":"n_3977","c":1}],"favor":0,"gear":1},
+{"id":86,"p":"Leatherworking","sk":60,"n":"n_3203","q":1,"re":[{"n":"n_3924","c":6},{"n":"n_3977","c":2}],"favor":0,"gear":1},
+{"id":87,"p":"Leatherworking","sk":85,"n":"n_3204","q":1,"re":[{"n":"n_3924","c":8},{"n":"n_3929","c":2},{"n":"n_3978","c":1}],"favor":0,"gear":1},
+{"id":88,"p":"Leatherworking","sk":100,"n":"n_3205","q":1,"re":[{"n":"n_3925","c":8},{"n":"n_3930","c":1},{"n":"n_3978","c":2}],"favor":30,"gear":1},
+{"id":89,"p":"Leatherworking","sk":120,"n":"n_3206","q":1,"re":[{"n":"n_3925","c":6},{"n":"n_3930","c":1},{"n":"n_3978","c":2}],"favor":0,"gear":1},
+{"id":90,"p":"Leatherworking","sk":145,"n":"n_3207","q":1,"re":[{"n":"n_3925","c":14},{"n":"n_3978","c":4}],"favor":0,"gear":1},
+{"id":91,"p":"Leatherworking","sk":170,"n":"n_3208","q":1,"re":[{"n":"n_3926","c":8},{"n":"n_3978","c":2}],"favor":0,"gear":1},
+{"id":92,"p":"Leatherworking","sk":190,"n":"n_3209","q":1,"re":[{"n":"n_3926","c":8},{"n":"n_3931","c":2},{"n":"n_3979","c":2}],"favor":0,"gear":1},
+{"id":93,"p":"Leatherworking","sk":205,"n":"n_3210","q":1,"re":[{"n":"n_3927","c":5},{"n":"n_3979","c":2}],"favor":0,"gear":1},
+{"id":94,"p":"Leatherworking","sk":230,"n":"n_3211","q":1,"re":[{"n":"n_3927","c":12},{"n":"n_3979","c":4}],"favor":0,"gear":1},
+{"id":95,"p":"Leatherworking","sk":255,"n":"n_3212","q":1,"re":[{"n":"n_3928","c":8},{"n":"n_3980","c":1}],"favor":0,"gear":1},
+{"id":96,"p":"Leatherworking","sk":275,"n":"n_3213","q":1,"re":[{"n":"n_3928","c":20},{"n":"n_3933","c":10},{"n":"n_3980","c":1}],"favor":0,"gear":1},
+{"id":97,"p":"Leatherworking","sk":290,"n":"n_3214","q":1,"re":[{"n":"n_3928","c":30},{"n":"n_3932","c":4},{"n":"n_3980","c":1}],"favor":0,"gear":1},
+{"id":98,"p":"Leatherworking","sk":300,"n":"n_3215","q":1,"re":[{"n":"n_3928","c":40},{"n":"n_3932","c":6},{"n":"n_3980","c":1}],"favor":0,"gear":1},
+{"id":99,"p":"Leatherworking","sk":300,"n":"n_3216","q":1,"re":[{"n":"n_3928","c":10},{"n":"n_3933","c":12},{"n":"n_3980","c":2}],"favor":90,"gear":1},
+{"id":100,"p":"Leatherworking","sk":20,"n":"n_4080","q":1,"re":[{"n":"n_3924","c":4},{"n":"n_3977","c":2}],"favor":0,"kind":"camp"},
+{"id":101,"p":"Leatherworking","sk":125,"n":"n_4081","q":1,"re":[{"n":"n_3925","c":6},{"n":"n_3991","c":1}],"favor":0,"kind":"camp"},
+{"id":102,"p":"Tailoring","sk":1,"n":"n_3940","q":1,"re":[{"n":"n_3934","c":2}],"favor":0},
+{"id":103,"p":"Tailoring","sk":10,"n":"n_3217","q":1,"re":[{"n":"n_3940","c":3},{"n":"n_3977","c":2}],"favor":0,"gear":1},
+{"id":104,"p":"Tailoring","sk":45,"n":"n_4082","q":1,"re":[{"n":"n_3940","c":3},{"n":"n_3977","c":3}],"favor":0,"kind":"bag"},
+{"id":105,"p":"Tailoring","sk":70,"n":"n_3218","q":1,"re":[{"n":"n_3940","c":2},{"n":"n_3977","c":3}],"favor":0,"gear":1},
+{"id":106,"p":"Tailoring","sk":75,"n":"n_3941","q":1,"re":[{"n":"n_3935","c":3}],"favor":0},
+{"id":107,"p":"Tailoring","sk":80,"n":"n_4083","q":1,"re":[{"n":"n_3941","c":3},{"n":"n_3978","c":1}],"favor":0,"kind":"bag"},
+{"id":108,"p":"Tailoring","sk":110,"n":"n_3219","q":1,"re":[{"n":"n_3941","c":3},{"n":"n_3978","c":2},{"n":"n_3895","c":1}],"favor":0,"gear":1},
+{"id":109,"p":"Tailoring","sk":125,"n":"n_3942","q":1,"re":[{"n":"n_3936","c":4}],"favor":0},
+{"id":110,"p":"Tailoring","sk":130,"n":"n_3220","q":1,"re":[{"n":"n_3942","c":5},{"n":"n_3978","c":4}],"favor":0,"gear":1},
+{"id":111,"p":"Tailoring","sk":150,"n":"n_4084","q":1,"re":[{"n":"n_3942","c":3},{"n":"n_3926","c":2},{"n":"n_3978","c":3}],"favor":0,"kind":"bag"},
+{"id":112,"p":"Tailoring","sk":170,"n":"n_3221","q":1,"re":[{"n":"n_3942","c":4},{"n":"n_3978","c":2}],"favor":0,"gear":1},
+{"id":113,"p":"Tailoring","sk":175,"n":"n_3943","q":1,"re":[{"n":"n_3937","c":5}],"favor":0},
+{"id":114,"p":"Tailoring","sk":205,"n":"n_3222","q":1,"re":[{"n":"n_3943","c":2},{"n":"n_3979","c":3}],"favor":0,"gear":1},
+{"id":115,"p":"Tailoring","sk":225,"n":"n_4085","q":1,"re":[{"n":"n_3943","c":4},{"n":"n_3979","c":2}],"favor":0,"kind":"bag"},
+{"id":116,"p":"Tailoring","sk":235,"n":"n_3223","q":1,"re":[{"n":"n_3943","c":4},{"n":"n_3907","c":4},{"n":"n_3979","c":2}],"favor":0,"gear":1},
+{"id":117,"p":"Tailoring","sk":250,"n":"n_3944","q":1,"re":[{"n":"n_3938","c":5}],"favor":0},
+{"id":118,"p":"Tailoring","sk":260,"n":"n_4086","q":1,"re":[{"n":"n_3944","c":5},{"n":"n_3928","c":2},{"n":"n_3980","c":1}],"favor":0,"kind":"bag"},
+{"id":119,"p":"Tailoring","sk":275,"n":"n_3224","q":1,"re":[{"n":"n_3944","c":5},{"n":"n_3956","c":1},{"n":"n_3980","c":1}],"favor":0,"gear":1},
+{"id":120,"p":"Tailoring","sk":285,"n":"n_3945","q":1,"re":[{"n":"n_3939","c":2}],"favor":0},
+{"id":121,"p":"Tailoring","sk":300,"n":"n_3225","q":1,"re":[{"n":"n_3944","c":12},{"n":"n_3900","c":6},{"n":"n_3956","c":10},{"n":"n_3980","c":2}],"favor":0,"gear":1},
+{"id":122,"p":"Tailoring","sk":300,"n":"n_4087","q":1,"re":[{"n":"n_3944","c":4},{"n":"n_3945","c":1},{"n":"n_3980","c":1}],"favor":0,"kind":"bag"},
+{"id":123,"p":"Tailoring","sk":300,"n":"n_3226","q":1,"re":[{"n":"n_3945","c":3},{"n":"n_3944","c":4},{"n":"n_3980","c":2}],"favor":90,"gear":1},
+{"id":124,"p":"Tailoring","sk":20,"n":"n_4088","q":1,"re":[{"n":"n_3940","c":2},{"n":"n_3977","c":2}],"favor":0,"kind":"camp"},
+{"id":125,"p":"Tailoring","sk":140,"n":"n_4089","q":1,"re":[{"n":"n_3941","c":4},{"n":"n_3991","c":2}],"favor":0,"kind":"camp"},
+{"id":126,"p":"Cooking","sk":1,"n":"n_4090","q":1,"re":[{"n":"n_3971","c":1}],"favor":0,"kind":"food"},
+{"id":127,"p":"Cooking","sk":1,"n":"n_4091","q":1,"re":[{"n":"n_3972","c":1}],"favor":0,"kind":"food"},
+{"id":128,"p":"Cooking","sk":20,"n":"n_4092","q":1,"re":[{"n":"n_3976","c":1}],"favor":0,"kind":"food"},
+{"id":129,"p":"Cooking","sk":50,"n":"n_4093","q":1,"re":[{"n":"n_3962","c":1}],"favor":0,"kind":"food"},
+{"id":130,"p":"Cooking","sk":90,"n":"n_4094","q":1,"re":[{"n":"n_3963","c":1}],"favor":0,"kind":"food"},
+{"id":131,"p":"Cooking","sk":125,"n":"n_4095","q":1,"re":[{"n":"n_3974","c":2},{"n":"n_3989","c":1}],"favor":0,"kind":"food"},
+{"id":132,"p":"Cooking","sk":175,"n":"n_4096","q":1,"re":[{"n":"n_3966","c":1}],"favor":0,"kind":"food"},
+{"id":133,"p":"Cooking","sk":200,"n":"n_4097","q":1,"re":[{"n":"n_3975","c":1},{"n":"n_3989","c":1}],"favor":0,"kind":"food"},
+{"id":134,"p":"Cooking","sk":225,"n":"n_4098","q":1,"re":[{"n":"n_3967","c":1}],"favor":0,"kind":"food"},
+{"id":135,"p":"Cooking","sk":275,"n":"n_4099","q":1,"re":[{"n":"n_3968","c":1},{"n":"n_3989","c":1}],"favor":0,"kind":"food"},
+{"id":136,"p":"Cooking","sk":290,"n":"n_4100","q":1,"re":[{"n":"n_3975","c":2},{"n":"n_3989","c":1}],"favor":0,"kind":"food"},
+{"id":137,"p":"Cooking","sk":300,"n":"n_4101","q":1,"re":[{"n":"n_3970","c":2},{"n":"n_3989","c":1}],"favor":60,"kind":"food"},
+{"id":138,"p":"Cooking","sk":1,"n":"n_4102","q":1,"re":[{"n":"n_3990","c":1}],"favor":0,"kind":"fire"},
+{"id":139,"p":"Cooking","sk":90,"n":"n_4103","q":1,"re":[{"n":"n_3991","c":1}],"favor":0,"kind":"fire"},
+{"id":140,"p":"Cooking","sk":200,"n":"n_4104","q":1,"re":[{"n":"n_3992","c":1}],"favor":0,"kind":"fire"},
+{"id":141,"p":"First Aid","sk":1,"n":"n_4105","q":1,"re":[{"n":"n_3934","c":1}],"favor":0,"kind":"bandage"},
+{"id":142,"p":"First Aid","sk":20,"n":"n_4106","q":1,"re":[{"n":"n_3901","c":1},{"n":"n_3902","c":1},{"n":"n_3984","c":1}],"favor":0,"kind":"potion"},
+{"id":143,"p":"First Aid","sk":40,"n":"n_4107","q":1,"re":[{"n":"n_3934","c":2}],"favor":0,"kind":"bandage"},
+{"id":144,"p":"First Aid","sk":80,"n":"n_4108","q":1,"re":[{"n":"n_3935","c":1}],"favor":0,"kind":"bandage"},
+{"id":145,"p":"First Aid","sk":115,"n":"n_4109","q":1,"re":[{"n":"n_3935","c":2}],"favor":0,"kind":"bandage"},
+{"id":146,"p":"First Aid","sk":150,"n":"n_4110","q":1,"re":[{"n":"n_3936","c":1}],"favor":0,"kind":"bandage"},
+{"id":147,"p":"First Aid","sk":180,"n":"n_4111","q":1,"re":[{"n":"n_3936","c":2}],"favor":0,"kind":"bandage"},
+{"id":148,"p":"First Aid","sk":210,"n":"n_4112","q":1,"re":[{"n":"n_3937","c":1}],"favor":0,"kind":"bandage"},
+{"id":149,"p":"First Aid","sk":240,"n":"n_4113","q":1,"re":[{"n":"n_3937","c":2}],"favor":0,"kind":"bandage"},
+{"id":150,"p":"First Aid","sk":260,"n":"n_4114","q":1,"re":[{"n":"n_3938","c":1}],"favor":0,"kind":"bandage"},
+{"id":151,"p":"First Aid","sk":290,"n":"n_4115","q":1,"re":[{"n":"n_3938","c":2}],"favor":0,"kind":"bandage"},
+{"id":152,"p":"First Aid","sk":20,"n":"n_4116","q":1,"re":[{"n":"n_3934","c":4}],"favor":0,"kind":"camp"},
+{"id":153,"p":"Mining","sk":1,"n":"n_3886","q":1,"re":[{"n":"n_3873","c":1}],"favor":0},
+{"id":154,"p":"Mining","sk":65,"n":"n_3887","q":2,"re":[{"n":"n_3886","c":1},{"n":"n_3874","c":1}],"favor":0},
+{"id":155,"p":"Mining","sk":125,"n":"n_3888","q":1,"re":[{"n":"n_3875","c":1}],"favor":0},
+{"id":156,"p":"Mining","sk":165,"n":"n_3889","q":1,"re":[{"n":"n_3888","c":1},{"n":"n_3983","c":1}],"favor":0},
+{"id":157,"p":"Mining","sk":175,"n":"n_3890","q":1,"re":[{"n":"n_3876","c":1}],"favor":0},
+{"id":158,"p":"Mining","sk":230,"n":"n_3892","q":1,"re":[{"n":"n_3878","c":8}],"favor":0},
+{"id":159,"p":"Mining","sk":230,"n":"n_3893","q":1,"re":[{"n":"n_3880","c":1}],"favor":0},
+{"id":160,"p":"Mining","sk":250,"n":"n_3891","q":1,"re":[{"n":"n_3877","c":1}],"favor":0},
+{"id":161,"p":"Mining","sk":20,"n":"n_4117","q":1,"re":[{"n":"n_3881","c":4},{"n":"n_3886","c":2}],"favor":0,"kind":"camp"},
+{"id":162,"p":"Herbalism","sk":20,"n":"n_4118","q":1,"re":[{"n":"n_3901","c":3},{"n":"n_3902","c":3}],"favor":0,"kind":"camp"},
+{"id":163,"p":"Skinning","sk":20,"n":"n_4119","q":1,"re":[{"n":"n_3924","c":3},{"n":"n_3990","c":2}],"favor":0,"kind":"camp"},
+{"id":164,"p":"Fishing","sk":20,"n":"n_4120","q":1,"re":[{"n":"n_3961","c":4},{"n":"n_3984","c":2}],"favor":0,"kind":"camp"}
+];
+G.CONS = {
+"n_4032":{"n":"n_4032","kind":"elixir","sk":1,"fx":{"str":4},"min":60,"v":24},
+"n_4033":{"n":"n_4033","kind":"elixir","sk":15,"fx":{"armor":50},"min":60,"v":16},
+"n_4034":{"n":"n_4034","kind":"potion","sk":25,"t":"mp","amt":160,"v":28},
+"n_4035":{"n":"n_4035","kind":"elixir","sk":50,"fx":{"agi":4},"min":60,"v":28},
+"n_4036":{"n":"n_4036","kind":"elixir","sk":90,"fx":{"int":6},"min":60,"v":60},
+"n_4037":{"n":"n_4037","kind":"potion","sk":110,"t":"hp","amt":320,"v":88},
+"n_4038":{"n":"n_4038","kind":"elixir","sk":125,"fx":{"str":8},"min":60,"v":104},
+"n_4039":{"n":"n_4039","kind":"elixir","sk":140,"fx":{"agi":15},"min":60,"v":188},
+"n_4040":{"n":"n_4040","kind":"potion","sk":160,"t":"mp","amt":520,"v":108},
+"n_4041":{"n":"n_4041","kind":"elixir","sk":175,"fx":{"sp":20},"min":30,"v":280},
+"n_4042":{"n":"n_4042","kind":"elixir","sk":185,"fx":{"agi":25},"min":60,"v":400},
+"n_4043":{"n":"n_4043","kind":"potion","sk":205,"t":"hp","amt":520,"v":188},
+"n_4044":{"n":"n_4044","kind":"elixir","sk":235,"fx":{"str":25},"min":60,"v":480},
+"n_4045":{"n":"n_4045","kind":"elixir","sk":250,"fx":{"sp":35},"min":60,"v":880},
+"n_4046":{"n":"n_4046","kind":"potion","sk":275,"t":"hp","amt":1400,"v":680},
+"n_4047":{"n":"n_4047","kind":"elixir","sk":280,"fx":{"agi":25,"crit":2},"min":60,"v":1120},
+"n_4048":{"n":"n_4048","kind":"potion","sk":295,"t":"mp","amt":1800,"v":1480},
+"n_4049":{"n":"n_4049","kind":"flask","sk":300,"fx":{"flathp":1200},"min":120,"v":18480},
+"n_4050":{"n":"n_4050","kind":"flask","sk":300,"fx":{"sp":150},"min":120,"v":18080},
+"n_4051":{"n":"n_4051","kind":"elixir","sk":300,"fx":{"str":25,"crit":2},"min":30,"v":1120},
+"n_4052":{"n":"n_4052","kind":"camp","sk":20,"tier":1,"buff":"mp5","note":"MP5 up to 29","p":"Alchemy","v":48},
+"n_4053":{"n":"n_4053","kind":"camp","sk":140,"tier":2,"buff":"elixir","note":"Elixirs last 50% longer","p":"Alchemy","v":336},
+"n_4054":{"n":"n_4054","kind":"ench","sk":230,"slot":"sd","fx":{"thorn":20},"v":3600},
+"n_4055":{"n":"n_4055","kind":"camp","sk":20,"tier":1,"buff":"str","note":"Strength up to 34","p":"Blacksmithing","v":38},
+"n_4056":{"n":"n_4056","kind":"camp","sk":140,"tier":2,"buff":"repair","note":"Gear loses no durability","p":"Blacksmithing","v":288},
+"n_4057":{"n":"n_4057","kind":"ench","sk":1,"slot":"ch","fx":{"hpflat":5},"v":16},
+"n_4058":{"n":"n_4058","kind":"ench","sk":20,"slot":"wr","fx":{"str":1},"v":32},
+"n_4059":{"n":"n_4059","kind":"ench","sk":50,"slot":"ba","fx":{"agi":1},"v":64},
+"n_4060":{"n":"n_4060","kind":"ench","sk":100,"slot":"wp","fx":{"wdmg":2},"v":256},
+"n_4061":{"n":"n_4061","kind":"ench","sk":120,"slot":"wr","fx":{"sta":3},"v":160},
+"n_4062":{"n":"n_4062","kind":"ench","sk":145,"slot":"wp","fx":{"wdmg":3},"v":480},
+"n_4063":{"n":"n_4063","kind":"ench","sk":165,"slot":"fe","fx":{"agi":3},"v":400},
+"n_4064":{"n":"n_4064","kind":"ench","sk":185,"slot":"wr","fx":{"str":5},"v":400},
+"n_4065":{"n":"n_4065","kind":"ench","sk":200,"slot":"wr","fx":{"int":5},"v":880},
+"n_4066":{"n":"n_4066","kind":"ench","sk":225,"slot":"ha","fx":{"agi":5},"v":1280},
+"n_4067":{"n":"n_4067","kind":"ench","sk":245,"slot":"wp","fx":{"wdmg":7},"v":2560},
+"n_4068":{"n":"n_4068","kind":"ench","sk":265,"slot":"ha","fx":{"str":7},"v":3200},
+"n_4069":{"n":"n_4069","kind":"ench","sk":275,"slot":"ch","fx":{"str":4,"agi":4,"sta":4,"int":4,"spi":4},"v":28800},
+"n_4070":{"n":"n_4070","kind":"ench","sk":290,"slot":"wp","fx":{"onhit.Fire":8},"v":4480},
+"n_4071":{"n":"n_4071","kind":"ench","sk":300,"slot":"wp","fx":{"str":40},"v":28800},
+"n_4072":{"n":"n_4072","kind":"ench","sk":300,"slot":"wp","fx":{"sp":30},"v":57600},
+"n_4073":{"n":"n_4073","kind":"camp","sk":20,"tier":1,"buff":"stats","note":"All attributes and armor","p":"Enchanting","v":49},
+"n_4074":{"n":"n_4074","kind":"camp","sk":140,"tier":2,"buff":"salvage","note":"Better disenchanting","p":"Enchanting","v":480},
+"n_4075":{"n":"n_4075","kind":"ench","sk":60,"slot":"rg","fx":{"wdmg":1},"v":28},
+"n_4076":{"n":"n_4076","kind":"ench","sk":150,"slot":"rg","fx":{"wdmg":3},"v":400},
+"n_4077":{"n":"n_4077","kind":"ench","sk":300,"slot":"rg","fx":{"wdmg":7},"v":10400},
+"n_4078":{"n":"n_4078","kind":"camp","sk":20,"tier":1,"buff":"bot","note":"Crafting is 10% faster","p":"Engineering","v":38},
+"n_4079":{"n":"n_4079","kind":"camp","sk":140,"tier":2,"buff":"repair","note":"Gear loses no durability","p":"Engineering","v":240},
+"n_4080":{"n":"n_4080","kind":"camp","sk":20,"tier":1,"buff":"rest","note":"Rested up to 5% of a level","p":"Leatherworking","v":51},
+"n_4081":{"n":"n_4081","kind":"camp","sk":125,"tier":2,"buff":"tan","note":"Skinning yields more","p":"Leatherworking","v":256},
+"n_4082":{"n":"n_4082","kind":"bag","sk":45,"slots":6,"v":100},
+"n_4083":{"n":"n_4083","kind":"bag","sk":80,"slots":8,"v":260},
+"n_4084":{"n":"n_4084","kind":"bag","sk":150,"slots":10,"v":1740},
+"n_4085":{"n":"n_4085","kind":"bag","sk":225,"slots":12,"v":3400},
+"n_4086":{"n":"n_4086","kind":"bag","sk":260,"slots":14,"v":9800},
+"n_4087":{"n":"n_4087","kind":"bag","sk":300,"slots":16,"v":10600},
+"n_4088":{"n":"n_4088","kind":"camp","sk":20,"tier":1,"buff":"spi","note":"Spirit up to 40","p":"Tailoring","v":67},
+"n_4089":{"n":"n_4089","kind":"camp","sk":140,"tier":2,"buff":"cloth","note":"More cloth from humanoids","p":"Tailoring","v":352},
+"n_4090":{"n":"n_4090","kind":"food","sk":1,"fx":{"sta":2,"spi":2},"min":15,"v":2},
+"n_4091":{"n":"n_4091","kind":"food","sk":1,"fx":{"sta":2,"spi":2},"min":15,"v":4},
+"n_4092":{"n":"n_4092","kind":"food","sk":20,"fx":{"sta":4,"spi":4},"min":15,"v":16},
+"n_4093":{"n":"n_4093","kind":"food","sk":50,"fx":{"sta":4,"spi":4},"min":15,"v":4},
+"n_4094":{"n":"n_4094","kind":"food","sk":90,"fx":{"sta":6,"spi":6},"min":15,"v":8},
+"n_4095":{"n":"n_4095","kind":"food","sk":125,"fx":{"sta":8,"spi":8},"min":15,"v":128},
+"n_4096":{"n":"n_4096","kind":"food","sk":175,"fx":{"sta":10,"spi":10},"min":15,"v":32},
+"n_4097":{"n":"n_4097","kind":"food","sk":200,"fx":{"sta":12,"spi":12},"min":15,"v":152},
+"n_4098":{"n":"n_4098","kind":"food","sk":225,"fx":{"sta":14,"spi":14},"min":15,"v":64},
+"n_4099":{"n":"n_4099","kind":"food","sk":275,"fx":{"mp5":8,"sta":6},"min":15,"v":112},
+"n_4100":{"n":"n_4100","kind":"food","sk":290,"fx":{"str":20,"sta":6},"min":15,"v":272},
+"n_4101":{"n":"n_4101","kind":"food","sk":300,"fx":{"agi":10,"sta":10},"min":15,"v":272},
+"n_4102":{"n":"n_4102","kind":"fire","sk":1,"slots":3,"v":1},
+"n_4103":{"n":"n_4103","kind":"fire","sk":90,"slots":5,"v":16},
+"n_4104":{"n":"n_4104","kind":"fire","sk":200,"slots":10,"v":48},
+"n_4105":{"n":"n_4105","kind":"bandage","sk":1,"amt":66,"v":10},
+"n_4106":{"n":"n_4106","kind":"potion","sk":20,"t":"hp","amt":80,"v":16},
+"n_4107":{"n":"n_4107","kind":"bandage","sk":40,"amt":114,"v":20},
+"n_4108":{"n":"n_4108","kind":"bandage","sk":80,"amt":161,"v":26},
+"n_4109":{"n":"n_4109","kind":"bandage","sk":115,"amt":301,"v":52},
+"n_4110":{"n":"n_4110","kind":"bandage","sk":150,"amt":400,"v":120},
+"n_4111":{"n":"n_4111","kind":"bandage","sk":180,"amt":640,"v":240},
+"n_4112":{"n":"n_4112","kind":"bandage","sk":210,"amt":800,"v":200},
+"n_4113":{"n":"n_4113","kind":"bandage","sk":240,"amt":1104,"v":400},
+"n_4114":{"n":"n_4114","kind":"bandage","sk":260,"amt":1360,"v":320},
+"n_4115":{"n":"n_4115","kind":"bandage","sk":290,"amt":2000,"v":640},
+"n_4116":{"n":"n_4116","kind":"camp","sk":20,"tier":1,"buff":"sta","note":"Stamina up to 45","p":"First Aid","v":41},
+"n_4117":{"n":"n_4117","kind":"camp","sk":20,"tier":1,"buff":"ap","note":"Attack Power up to 90","p":"Mining","v":22},
+"n_4118":{"n":"n_4118","kind":"camp","sk":20,"tier":1,"buff":"int","note":"Intellect up to 25","p":"Herbalism","v":48},
+"n_4119":{"n":"n_4119","kind":"camp","sk":20,"tier":1,"buff":"crit","note":"+2% critical strike","p":"Skinning","v":37},
+"n_4120":{"n":"n_4120","kind":"camp","sk":20,"tier":1,"buff":"kings","note":"+8% all attributes","p":"Fishing","v":4}
+};
+G.CRATES = [["Apprentice",10,100,5000,4],["Journeyman",10,175,10000,6],["Expert",20,225,25000,9],["Artisan",35,300,60000,14]];
+G.CRATE_ASKS = [["n_3886*20","n_3901*20","n_3902*20","n_3924*15","n_3940*10","n_4105*15","n_3961*15"],["n_3887*20","n_3905*20","n_3904*20","n_3925*18","n_3941*8","n_4037*5","n_3946*15"],["n_3888*20","n_3908*20","n_3911*20","n_3926*20","n_3942*8","n_4111*15","n_3947*12"],["n_3890*20","n_3891*16","n_3914*20","n_3918*16","n_3927*24","n_3928*20","n_3943*8","n_3944*6","n_3950*8"]];
+G.REPS = [
+["Neutral",0],
+["Friendly",3000],
+["Honored",9000],
+["Revered",21000],
+["Exalted",42000]
+];
 G.CAMPFX = {mp5:l => ({mp5:Math.round(6 + l * .38)}), str:l => ({str:Math.round(2 + l * .53)}), stats:l => ({armor:Math.round(20 + l * 4.8), str:Math.ceil(l * .21), agi:Math.ceil(l * .21), sta:Math.ceil(l * .21), int:Math.ceil(l * .21), spi:Math.ceil(l * .21)}),
   int:l => ({int:Math.round(1 + l * .4)}), spi:l => ({spi:Math.round(2 + l * .63)}), sta:l => ({sta:Math.round(2 + l * .72)}), ap:l => ({ap:Math.round(10 + l * 1.33)}), crit:() => ({crit:2, scrit:2}), kings:() => ({pstr:8, pagi:8, psta:8, pint:8, pspi:8}),
   rest:() => ({}), elixir:() => ({}), repair:() => ({}), salvage:() => ({}), bot:() => ({craftspd:10}), tan:() => ({}), cloth:() => ({})};
-
-// Waylaid Crates: rank|level|reputation|copper|favor (Favor per crate is not published; ours)
-G.CRATES = [['Apprentice',10,100,5000,4],['Journeyman',10,175,10000,6],['Expert',20,225,25000,9],['Artisan',35,300,60000,14]];
-G.CRATE_ASKS = [
-  ['Copper Bar*20','Peacebloom*20','Silverleaf*20','Light Leather*15','Bolt of Linen Cloth*10','Linen Bandage*15','Raw Brilliant Smallfish*15'],
-  ['Bronze Bar*20','Briarthorn*20','Mageroyal*20','Medium Leather*18','Bolt of Woolen Cloth*8','Healing Potion*5','Strange Dust*15'],
-  ['Iron Bar*20','Kingsblood*20','Goldthorn*20','Heavy Leather*20','Bolt of Silk Cloth*8','Heavy Silk Bandage*15','Soul Dust*12'],
-  ['Mithril Bar*20','Thorium Bar*16','Sungrass*20','Dreamfoil*16','Thick Leather*24','Rugged Leather*20','Bolt of Mageweave*8','Bolt of Runecloth*6','Illusion Dust*8']];
-G.REPS = [['Neutral',0],['Friendly',3000],['Honored',9000],['Revered',21000],['Exalted',42000]];
 }

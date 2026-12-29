@@ -197,14 +197,14 @@
     ];
     const above=(rows,amount)=>rows.map(([y,x,z=x,d])=>[y,x+amount,z+amount,d]);
     panel(chest,cloth,metal(ch),bodice);
-    const r=c.race, bull=r==='tauren', raven=r==='windshaper', wing=r==='highorder'||raven;
+    const r=c.race, bull=r==='horned', raven=r==='skywild', wing=r==='skyhigh'||raven;
     const guard=r==='human' && c.cls==='warrior' && ch?.id==='g/ch/m/3/6/1' && !sh;
     const dye=new T.Color(({
-      human:0x245ac8,dwarf:0x067b67,nightelf:0x8149bd,gnome:0xb62d61,highorder:0x287ea7,
-      orc:0xc52819,troll:0xef611e,tauren:0x138f94,undead:0x68238b,windshaper:0xc73922
+      human:0x245ac8,dwarf:0x067b67,elf:0x8149bd,gnome:0xb62d61,skyhigh:0x287ea7,
+      orc:0xc52819,troll:0xef611e,horned:0x138f94,undead:0x68238b,skywild:0xc73922
     })[r]||0x47547a).toArray();
     const ivory=[.97,.76,.45], gold=[1,.57,.125], silver=[.6,.81,.99];
-    const edge=r==='nightelf'||r==='undead'||raven?silver:gold;
+    const edge=r==='elf'||r==='undead'||raven?silver:gold;
     const neckStart=chest.k.length;
     panel(chest,skin,0,[[.466,.091,.082],[.514,.072,.067,lean*.34],[.552,.061,.059,lean*.77],[.628,.061,.057,lean]]);
     chest.k.fill(4,neckStart);
@@ -305,7 +305,7 @@
     // the torso while the two embroidered borders follow the same pattern.
     if(guard) mantle(chest,f);
     else if(ch && !robe) {
-      if(r==='orc'||r==='troll'||r==='gnome'||r==='nightelf') {
+      if(r==='orc'||r==='troll'||r==='gnome'||r==='elf') {
         const sash=bodice.slice(1,8).map(([y,x,z,d])=>[y,x+.016,z+.017,d,(y-.248)*(r==='orc'?-4:4)]);
         const band=r==='gnome'?.21:.335;
         const weave=chest.k.length;
@@ -314,7 +314,7 @@
         for(const side of sides)panel(chest,edge,.69,above(sash,.004),{start:side*(band-.056)-.023,arc:.046,slices:2});
         const y=r==='gnome'?.265:.322,x=(y-.248)*(r==='orc'?-.974:.974);
         cabochon(chest,edge,[x,y,.214],[.059,.065,.018]);
-        cabochon(chest,r==='nightelf'?jewel:hide,[x,y,.229],[.032,.042,.013]);
+        cabochon(chest,r==='elf'?jewel:hide,[x,y,.229],[.032,.042,.013]);
       } else if(r==='human'||r==='dwarf') {
         for(const side of sides) {
           const o={start:side*.939-.29,arc:.58,slices:7};
@@ -420,7 +420,7 @@
         // A quilted inner sleeve seats each shell against the arm, and the
         // rolled hems turn back into it rather than exposing a hollow lip.
         const seat=(y,b)=>panel(upper,lining,.53,[[y-.031,.06],[y-.028,.096],[y-.016,b-.018],[y-.007,b],[y+.035,b-.019]],o);
-        if(bull || r==='nightelf'||wing) {
+        if(bull || r==='elf'||wing) {
           const leaf=bull?[.25,.091,.036]:wing?cloth:[.025,.334,.205];
           const b=bull?.152:.143, flute={...o,pleats:.025,slices:48};
           seat(-.086,b);
@@ -503,7 +503,7 @@
       panel(thigh,pants,metal(le),[[-.463,.077],[-.36,.082],[-.184,.102],[-.057,.107],[.016,.096]],limb);
       panel(thigh,hide,.12,[[-.306,.096],[-.273,.099]],limb);
       if(metal(le)>.5) panel(thigh,light,.85,[[-.388,.091],[-.251,.107],[-.156,.115]],{start:-1.14,arc:2.28,slices:10,fall:.025});
-      const boot=fe?pigment(fe):hide, sole=tint(boot,.27), hoof=c.race==='tauren';
+      const boot=fe?pigment(fe):hide, sole=tint(boot,.27), hoof=c.race==='horned';
       ball(shin,pants,metal(le),[0,0,.011],[.079,.083,.084]);
       panel(shin,pants,metal(le),[[-.465,.057],[-.254,.071],[-.139,.084],[-.034,.07]],limb);
       const h=fe?-.112:-.29;
@@ -529,7 +529,7 @@
           panel(shin,edge,.79,[[-.14,a+.009],[-.116,a+.011]],o);
           cabochon(shin,dye,[0,-.158,a+.011],[.034,.051,.017]);
         } else {
-          const a=r==='nightelf'?.095:.111;
+          const a=r==='elf'?.095:.111;
           panel(shin,dye,.03,[[-.32,.092],[-.235,a],[-.136,a+.006]],{...limb,pleats:.027});
           panel(shin,edge,.69,[[-.156,a+.01],[-.14,a+.012]],limb);
           if(bull||r==='orc')for(let j=0;j<3;j++)

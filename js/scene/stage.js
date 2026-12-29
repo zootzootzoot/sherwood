@@ -26,7 +26,7 @@ const rival = k => { if (foe && foeOn === k) return foe; if (foe) foe.dispose();
 
 // ---------- camera ----------
 const C = {p:V(.5, 1.9, 4.6), l:V(.1, 1, -3), f:50, tp:V(), tl:V(), tf:50, k:1.6}; let shotName = '';
-const SHOT = { fitting:[[.7,1.39,3.5],[0,.99,0],40], walk:[[-.75, 2.25, 4.5], [.1, 1.05, -4], 50], fight:[[3.3, 1.48, 1.82], [.32, 1.04, -1.12], 48], work:[[1.5, 1.75, 3.0], [.4, .7, -1.8], 48], camp:[[-1.35, 1.6, 3.0], [-.5, .72, -1.9], 48], inn:[[2.3, 2.0, 5.6], [-.7, 1.75, -4.5], 48], hunted:[[-.4, 1.55, 3.4], [.1, 1.25, -5], 56], dungeon:[[3.6, 1.85, 2.4], [.3, 1.02, -1.35], 51], sit:[[.95, 1.45, 2.4], [0, 1.0, -.6], 40] };
+const SHOT = { fitting:[[.7,1.39,3.5],[0,.99,0],40], walk:[[-.12, 2.08, 4.9], [0, 1.61, -4], 53], fight:[[3.3, 1.48, 1.82], [.32, 1.04, -1.12], 48], work:[[1.5, 1.75, 3.0], [.4, .7, -1.8], 48], camp:[[-1.35, 1.6, 3.0], [-.5, .72, -1.9], 48], inn:[[2.3, 2.0, 5.6], [-.7, 1.75, -4.5], 48], hunted:[[-.4, 1.55, 3.4], [.1, 1.25, -5], 56], dungeon:[[3.6, 1.85, 2.4], [.3, 1.02, -1.35], 51], sit:[[.95, 1.45, 2.4], [0, 1.0, -.6], 40] };
 const shot = (n, cut) => { if (shotName === n && !cut) return; shotName = n; const [p, l, f] = SHOT[n]; C.tp.set(...p); C.tl.set(...l); C.tf = f; if (cut) { C.p.copy(C.tp); C.l.copy(C.tl); C.f = f; } };
 
 // ---------- quality: as sharp as stays smooth ----------
@@ -169,7 +169,7 @@ S.look = c => {
     if (key !== mobKey) { resetBeat(); if (mob) mob.free(); const L = G.monsterLook(E.m?.model||n, mode === 'dungeon' ? '' : c.F.m.type); mob = new Creature(L.kind, L.colour, scene, {cloth:L.cloth, size:mode === 'dungeon' && E.boss ? 1.45 : E.m?.trait ? 1.32 : 1}); mobKey = key; mob.root.position.set(mode === 'dungeon' ? .7 : .62, 0, z - (cast && mode === 'fight' ? 3.04 : 2.04) - (mob.h > 2 ? .4 : 0)); mob.root.rotation.y = -.16; last.over = 0; }
     if (mode === 'fight') { const F = c.F, ev = F.ev ? F.ev.splice(0) : []; if (ev.length > 8) ev.splice(0, ev.length - 8);
       for (const [who, v, x] of ev) { if (who === 'm') swingAtMob(v,x,cast);
-        else if (who === 'p') { mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
+        else if (who === 'p') { mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else if (who === 'j') { if (S.sound) Sound.play('dread'); } else if (who === 'w') { mob.act('hit'); if (S.sound) Sound.play('warnBlock'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
       if (F.over === 'win' && !last.over) { last.over = 1; if(pending){contact(pending);pending=null;} mob.act('die'); if (F.xp) num(`+${G.ui.n(F.xp)} XP`, me.at('chest', [0, .7, .1]), 'xp'); } }
     else { const s = Math.floor(E.t || 0); if (s !== last.s) { last.s = s; if (E.dps) swingAtMob(E.dps*rnd(.8,1.3),Math.random()<.2?'crit':'hit',cast); if (s % 3 === 0) mob.act('hit'); if (E.hp <= 0 || E.over) mob.act('die'); } }
   } else if (mob) { if(pending && !pending.final)resetBeat(); if (mob.dead < 0 && !pending) mob.disTo = 1; if (mob.dis > .96 || mob.gone) { mob.free(); mob = null; mobKey = ''; } }
@@ -178,9 +178,27 @@ S.look = c => {
   if (c.got) { for (const [id, q] of c.got.slice(0, 2)) num(`+${q} ${G.t(id)}`, me.at('chest', [0, .7, .1]), 'xp'); c.got = null; }
   const pk = mode === 'gather' ? (c.duty && c.duty.goal) || 'Mining' : ''; if (pk !== propKey) { propKey = pk; if (props) { scene.remove(props); props = null; } if (pk) { props = node(pk); props.position.set(.3, 0, z - 1.35); scene.add(props); } }
   if (c.ding && c.ding !== last.ding) { if (last.ding !== undefined && c.t - c.ding < 5) { for (let i = 0; i < 60; i++) FX.add(rnd(-.6, .6), rnd(0, .3), z + rnd(-.5, .5), 0, rnd(1, 4), 0, {l:rnd(.6, 1.6), c:[1.6, 1.1, .3], s:rnd(.02, .05), glow:3, dr:1}); num(`Level ${c.lvl}`, me.at('head', [0, .4, 0]), 'ding'); if (S.sound) Sound.play('win'); } last.ding = c.ding; } if (last.ding === undefined) last.ding = c.ding || 0;
-  tenseTo = t && t.hunted ? 1 : 0; moving = mode === 'walk' && !pending && !(mob && mob.dead >= 0 && !mob.gone);
+  tenseTo = t && t.hunted ? 1 : 0; moving = mode === 'walk' && !pending && !(mob && mob.dead >= 0 && !mob.gone); others(c, mode); cued(c);
   shot(c.preview ? 'fitting' : mode === 'walk' ? (tenseTo ? 'hunted' : 'walk') : mode === 'rival' ? 'fight' : mode === 'gather' ? 'work' : mode === 'rest' ? (site ? 'work' : 'sit') : mode, !last.id); last.id = c.id; now = mode;
 };
+// ---------- the others: whoever stands down the road, and whoever joins a quick fight ----------
+// They are the same bodies the full fight uses (Beast), so meeting them here also gets them ready for it.
+let crowd = [], crowdKey = '', stand = 0; const WAIT = [[1.4, 0], [-1.35, .5], [2.2, 1.6], [-2.2, 2.1], [.05, 2.7]], JOIN = [[-.62, -2.35], [1.75, -2.7], [-1.35, -3.1], [2.35, -3.5]];
+const drop1 = o => { if (o.b.c.dead < 0) o.b.disTo = 1; o.out = 1; }, others = (c, mode) => {
+  if (!globalThis.Beast) return; const t = c.trip, ahead = t && t.ahead && (t.ahead.m || []).length && (mode === 'walk' || mode === 'rest') ? t.ahead.m : null, adds = mode === 'fight' && c.F && c.F.adds || null, list = (ahead || adds || []).slice(0, 5), kind = ahead ? 'ahead' : adds ? 'adds' : '', key = c.id + kind + (ahead ? ahead[0].n + (t.ahead.at || '') : mobKey);
+  if (key !== crowdKey) { crowdKey = key; crowd.forEach(drop1); stand = z - 9.5; } if (ahead && (z - stand > 16 || z < stand)) stand = z - 9.5; // the scene has moved on
+  list.forEach((x, i) => { const m = x.m && x.m.n ? x.m : x, id = kind + i + m.n; let o = crowd.find(o => !o.out && o.i === i); if (o && o.id !== id) { drop1(o); o = null; }
+    if (!o) { const L = G.monsterLook(m.model || m.n, m.type), b = Beast.take({...L, size:(L.size || 1) * (m.trait ? 1.32 : m.elite ? 1.15 : 1)}, scene); o = {id, i, b, kind, at:rnd(.6, 1.8), turn:rnd(-1.2, 1.2)}; b.dis = 1; b.disTo = 0; crowd.push(o); if (kind === 'ahead' && i && S.sound) Sound.play('step2'); }
+    const [px, pz] = (kind === 'ahead' ? WAIT : JOIN)[i] || [0, 3]; o.b.root.position.set(px * (kind === 'ahead' ? 1.15 : 1), 0, kind === 'ahead' ? stand - pz : z + pz); if (x.hp <= 0 && o.b.c.dead < 0) o.b.play('die'); });
+  for (const o of crowd) if (!o.out && o.i >= list.length) { if (kind === 'adds') o.b.play('die'); drop1(o); }
+  if (ahead && z - stand < 5.6) moving = false; // stop at a safe distance and look them over
+}, mill = dt => { for (let i = crowd.length; i--;) { const o = crowd[i]; if (o.kind === 'adds' && !o.out && o.b.c.dead < 0 && (o.at -= dt) < 0) { o.at = rnd(1.6, 2.4); o.b.play('hit'); } o.b.root.rotation.y = o.kind === 'adds' ? -.3 * Math.sign(o.b.root.position.x) : o.turn + .5 * Math.sin(clock * .35 + o.i * 2); o.b.update(dt); if (o.out && (o.b.dis > .96 || o.b.gone)) { Beast.give(o.b); crowd.splice(i, 1); if (!crowd.length) Beast.trim(); } } };
+// Something moved. The same sound and shape as in a fight, whoever it turns out to be. Tapping it calls G.ui.acts.face(side).
+S.CUE = '<i></i><svg viewBox="0 0 60 120"><path d="M30 14c9 0 13 8 13 17 0 6 9 9 12 22 3 14 2 40 1 67H4C3 93 2 67 5 53c3-13 12-16 12-22 0-9 4-17 13-17Z"/><g><circle cx="25" cy="31" r="1.900"/><circle cx="35" cy="31" r="1.900"/></g></svg>';
+let cueOf = 0, cueEl = null; const cued = c => { const q = c.preview ? null : c.trip && c.trip.cue || c.F && c.F.cue, on = q && q.end > c.t ? q.end : 0; if (on === cueOf) return; cueOf = on; if (cueEl) { const b = cueEl; cueEl = null; b.classList.remove('on'); setTimeout(() => b.remove(), 300); } if (!on) return;
+  const b = cueEl = document.createElement('button'), side = q.side < 0 ? -1 : 1; b.type = 'button'; b.id = 'roadcue'; b.className = 'cue ' + (side < 0 ? 'left' : 'right'); b.setAttribute('aria-label', 'Something moved. Turn to face it'); b.innerHTML = S.CUE; document.body.append(b); void b.offsetWidth; b.classList.add('on'); if (S.sound) Sound.play('rustle', side); if (navigator.vibrate) navigator.vibrate(18);
+  b.addEventListener('click', () => { b.classList.remove('on'); if (S.sound) Sound.play('whoosh', .7); const f = G.ui.acts && G.ui.acts.face; if (f) f(side); }); };
+
 const node = k => { const g = new T.Group(), st = new T.MeshStandardMaterial({color:k === 'Mining' ? 0x3d4442 : 0x2c4426, roughness:.85, flatShading:k === 'Mining'}); st.envMapIntensity = .4;
   if (k === 'Mining') { for (const [x, y, s] of [[0, .3, .55], [.42, .2, .36], [-.36, .16, .32]]) { const m = new T.Mesh(new T.IcosahedronGeometry(s, 1), st); m.position.set(x, y, 0); m.rotation.set(x, y * 3, 1); m.castShadow = m.receiveShadow = true; g.add(m); } const o = new T.MeshStandardMaterial({color:0xc87a3a, metalness:.9, roughness:.35, emissive:0x3a1604}); for (let i = 0; i < 9; i++) { const a = i * 2.1, m = new T.Mesh(new T.OctahedronGeometry(rnd(.05, .1)), o); m.position.set(Math.cos(a) * .4, .22 + (i % 4) * .13, .3 + Math.sin(a) * .13); g.add(m); } }
   else if (k === 'Herbalism') { const gl = new T.MeshStandardMaterial({color:0xe6b24a, emissive:0x9a5a10, roughness:.6}); for (let i = 0; i < 9; i++) { const a = i * .7, l = new T.Mesh(new T.ConeGeometry(.05, .6, 5).translate(0, .3, 0), st); l.rotation.set(Math.cos(a) * .7, 0, Math.sin(a) * .7); l.castShadow = true; g.add(l); if (i % 2) { const f = new T.Mesh(new T.IcosahedronGeometry(.07, 0), gl); f.position.set(-Math.sin(a) * .35, .52, Math.cos(a) * .35); g.add(f); } } }
@@ -197,7 +215,7 @@ const draw = dt => {
   const drive=calm?0:Math.sin(Math.PI*.5*phase)**2;
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
-  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value=c.preview?0:1-W.day; me.update(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime);
+  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
   kick*=Math.exp(-dt*12);
   if(pending && (pending.wait-=stepTime)<=0){
     contact(pending);pending=null;
@@ -227,7 +245,7 @@ const draw = dt => {
     const d=(S.cover.y>.3?3.84:S.cover.y?4.57:4.32)*(.32+.68*scale)/area;
     if(c.closeup) {
       const target=me.at('head',[0,.087*me.L.head,.04]);
-      const dist=(c.race==='tauren'?1.44:1.07)*scale*me.L.head/area;
+      const dist=(c.race==='horned'?1.44:1.07)*scale*me.L.head/area;
       cam.position.copy(target).add(new T.Vector3(-.14*dist,.055*dist,dist));cam.lookAt(target);
     } else {
       cam.position.set(-.18*d,center+.19*scale,z+d); cam.lookAt(0,center,z);
@@ -334,7 +352,7 @@ S.face=(c,to)=>{
     doll.root.rotation.y=.34; doll.update(.016);
     const center=doll.at('head',[0,.107,.02]), d=Math.min(canvas.width,canvas.height);
     lens.aspect=canvas.width/canvas.height;
-    lens.position.copy(center); lens.position.z+=(c.race==="tauren"?1.38:1.02)*doll.L.head*doll.root.scale.x*canvas.height/d;
+    lens.position.copy(center); lens.position.z+=(c.race==="horned"?1.38:1.02)*doll.L.head*doll.root.scale.x*canvas.height/d;
     lens.lookAt(center); lens.updateProjectionMatrix();
     const output=R.outputColorSpace;
     R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(studio,lens);
@@ -349,8 +367,8 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = v => { S.busy = v; const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; if (props) props.visible = !v;
-  resetBeat();numbers.reset();
+S.lend = v => { S.busy = v; const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+  resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
 S.on = true; S.pause = v => { S.paused = !!v; }; S.draw = draw; S.debug = {scene, cam, W, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
 }

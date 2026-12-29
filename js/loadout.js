@@ -2,7 +2,7 @@
 // The saved plan can be older than the character's spec, race or the rules themselves. fit() makes it legal again and keeps all it can.
 (root => {
 const K = root.Combat || require('./combat.js'), A = K.A, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), id = s => typeof s === 'string' ? s : s && s.do;
-const isItem = k => own(A, k) && !!A[k].item, isExtra = k => own(A, k) && !!A[k].trinket && k !== 'insignia', wrongPet = (k, pet) => !!A[k].pet && A[k].pet !== pet;
+const isItem = k => own(A, k) && !!A[k].item, isExtra = k => own(A, k) && !!A[k].trinket && k !== 'warmedallion', wrongPet = (k, pet) => !!A[k].pet && A[k].pet !== pet;
 const base = (cls, spec, race) => { if (cls === 'druid') spec = [0, 1, 1, 2][spec]; const s = [0, 1, 2].includes(spec) ? spec : 0, // the game has two feral druids, cat and bear, and the rules have one
   ok = own(K.RACE, race) && K.RACE[race].c.split(' ').includes(cls); return K.defaults(cls, s, ok ? race : undefined); };
 const fit = (plan, cls, spec, race) => {

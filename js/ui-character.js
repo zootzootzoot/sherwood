@@ -126,7 +126,7 @@ U.views.leg = c => {
   <div class="list">${G.PERKS.filter(p => p.tree === t).map(p => { const k = c.perks[p.n] || 0; return `<div class="row"><div class="m"><b>${e(p.n)}</b> ${k} of ${p.max}<small>${e(p.d)}${p.gate && !k ? `. Needs ${p.gate} points in ${t}${p.req ? ' and ' + p.req : ''}` : ''}</small></div>${k < p.max ? U.btn('perk', p.n, 'Add', 'alt', !G.canPerk(A, c, p)) : '<b class="good">Full</b>'}</div>`; }).join('')}</div>${G.perkSpent(c) ? U.btn('perk0', '', 'Reset perks', 'alt') : ''}
   <h3>Challenges</h3>${g.map(x => { const l = G.CHALLENGES.filter(h => h.g === x), d = l.filter(h => A.leg[h.id]).length; return `<details ${U.open['g' + x] ? 'open' : ''}><summary data-o="g${x}">${x}, ${d} of ${l.length}</summary><div class="list">${l.map(h => `<div class="row" style="min-height:44px"><div class="m">${e(h.n)}</div>${A.leg[h.id] ? '<b class="good">Done</b>' : ''}</div>`).join('')}</div></details>`; }).join('')}`;
 };
-U.acts.perk = (v, c) => { const p = G.PERKS.find(p => p.n === v); if (G.canPerk(G.acct, c, p)) { c.perks[v] = (c.perks[v] || 0) + 1; c._d = 1; if (v === 'Talented' && c.set.autotal !== 0) G.autoTalents(c); U.save(); } };
+U.acts.perk = (v, c) => { const p = G.PERKS.find(p => p.n === v); if (G.canPerk(G.acct, c, p)) { c.perks[v] = (c.perks[v] || 0) + 1; c._d = 1; if (v === 'n_5404' && c.set.autotal !== 0) G.autoTalents(c); U.save(); } };
 U.acts.perk0 = (v, c) => { c.perks = {}; if (G.talSpent(c) > G.talPoints(c)) c.tal[c.ts] = {}; c._d = 1; };
 
 // ---------- menu ----------

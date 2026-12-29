@@ -1,8 +1,8 @@
 .ic .sprite{position:absolute;inset:2px;border-radius:5px;background-size:400% 400%;box-shadow:inset 0 0 0 1px #000b,inset 0 -4px 7px #0004}
-.sprite.weapons{background-image:url('../art/weapons.webp?v=88c818ef039a')}
-.sprite.supplies{background-image:url('../art/supplies.webp?v=ebe43c3b1c8f')}
-.sprite.armor{background-image:url('../art/armor.webp?v=5cb4e5e7b8a1')}
-.ic .sprite.relic{background-size:200% 200%;background-image:url('../art/relics.webp?v=fa729d74fa1e')}
+.sprite.weapons{background-image:url("../art/weapons.webp?v=88c818ef039a")}
+.sprite.supplies{background-image:url("../art/supplies.webp?v=ebe43c3b1c8f")}
+.sprite.armor{background-image:url("../art/armor.webp?v=5cb4e5e7b8a1")}
+.ic .sprite.relic{background-size:200% 200%;background-image:url("../art/relics.webp?v=fa729d74fa1e")}
 .ic em{font-size:16px;text-shadow:0 1px 1px black,1px 0 2px black,-1px 0 2px black,0 -1px 2px black}
 .ic.up:after{filter:drop-shadow(0 1px 2px #000)}
 .head>.ic{width:62px;height:62px}
@@ -55,7 +55,7 @@
  #app[data-dock] #panel{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){#loot,#loot *{animation:none}}
-.sprite.witch{background-image:url('../art/witch.webp?v=b61b0147b0a5')}
+.sprite.witch{background-image:url("../art/witch.webp?v=b61b0147b0a5")}
 @media(max-width:899px) and (min-height:790px){
  #app[data-dock] #panel{padding:9px 12px}
  #app[data-dock] .haul{padding:6px 10px}

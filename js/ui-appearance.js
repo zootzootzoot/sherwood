@@ -2,7 +2,7 @@
 // inventory, and removing a helm here cannot unequip it in the world.
 {
 const G = globalThis.WI, U = G.ui;
-const detail = c => ({tauren:'Horns',orc:'Tusks',troll:'Tusks',highorder:'Plumes',windshaper:'Plumes',undead:'Decay'})[c.race]
+const detail = c => ({horned:'Horns',orc:'Tusks',troll:'Tusks',skyhigh:'Plumes',skywild:'Plumes',undead:'Decay'})[c.race]
   || (c.body==='male' && ['human','gnome','dwarf'].includes(c.race) ? 'Beard' : 'Adornment');
 U.acts.customize = (v,c) => {
   if (U.tailor || U.fighting) return;
@@ -21,7 +21,7 @@ U.acts.customize = (v,c) => {
       ${choices.map((text,i)=>`<button data-trait="${key}" data-value="${key==='body'?text.toLowerCase():i}"
         ${palette[key]?`style="--dye:${palette[key][i]}" class="swatch" aria-label="${label} ${i+1}"`:''}>${palette[key]?'':text}</button>`).join('')}
     </div>`;
-  const plumes=['highorder','windshaper'].includes(draft.race), mane=draft.race==='tauren';
+  const plumes=['skyhigh','skywild'].includes(draft.race), mane=draft.race==='horned';
   panel.innerHTML=`
     <div class="turntable">
       <div class="lens">

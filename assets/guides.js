@@ -69,7 +69,7 @@
   if (byId('instance')) {
     const select=byId('instance'), search=byId('search'), results=byId('results');
     select.add(new Option('All locations',''));
-    data.forEach((d,i)=>select.add(new Option(d.level+' · '+d.name,i,false,d.name==='The Deadlines')));
+    data.forEach((d,i)=>select.add(new Option(d.level+' · '+d.name,i,false,d.name==="Dead Man's Mine")));
     const params=new URLSearchParams(location.search);
     // Start on a compact list, then search globally unless a location was chosen.
     let scoped=false;

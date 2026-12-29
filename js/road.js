@@ -13,18 +13,25 @@
 const G = globalThis.WI, R = Math.random, {clamp, pick, rnd, ri} = G.util, H = 3600;
 const K = G.ROAD = {
   safePace:7, wildPace:3, // yards a second on a road at home, and picking a way through contested land
-  warm:.05, warmMax:.4, supplies:10 * H, dry:.6, hearth:8 * H, protect:H, warn:600, rest:20,
+  warm:.05, warmMax:.4, supplies:10 * H, dry:.6, hearth:8 * H, protect:H, rest:20,
   haul:.25, deep:.75, deepAt:4500, // contested land pays a quarter more at once, up to double this far (yards) from an inn
   ambush:.07, hot:2.4, hunting:2.2, // enemy players met an hour, when somebody has reported you, and when you go looking
   find:.14, findNear:.9, findSec:2 * H, findSecNear:900, findPay:3.2, findPayNear:.45, prize:.16, prizePay:6,
   lifeEvery:4 * H, lifeMax:20, breaks:1 / 3, graveFor:24 * H, bounty:.3, level:[3, 4],
-  flee:{careful:[.34, .9], steady:[.22, .75], push:[.1, .4]}, yield:{careful:.9, steady:1, push:1.12},
+  // Danger in the open world (docs/open-world-danger.md). Shares: .06 is 6%.
+  pulls:{careful:[.03, .001], steady:[.06, .004], push:[.09, .007]}, // a pull turns out to be two creatures, or three
+  calm:{careful:.85, steady:.75, push:.65}, flee:{careful:.42, steady:.38, push:.32}, fleeTwo:{careful:.6, steady:.47, push:.42}, // health below which the plan rests, and runs. From three or more it runs at once
+  crowd:[.5, 1, 1.6], // how much likelier on quiet ground, on ordinary ground, in camps and caves
+  joinPull:.006, joinSec:.0006, joinFrom:6, noise:.012, runner:.08, cue:2, maxFoes:5, // something wanders in; a creature runs for help; seconds of warning
+  escape:.75, fleeSec:25, dazed:.75, into:.22, prowl:[600, 240], // running works, takes, costs, and can end in something else's arms; seconds between creatures that find you walking, at home and in contested land
+  stalk:60, stalkMin:.5, streak:10, carry:[0, 3 * H, 6 * H], // an enemy player waits this long, never opens below this health; how long a relic is carried before each rank
+  yield:{careful:.9, steady:1, push:1.12},
   slots:[0, 30e4, 250e4], passage:[90, 28], // seconds before a flight or ship leaves, and yards a second
 };
 const POSN = 'he ne sh ba ch wr ha wa le fe fi1 fi2 tr1 tr2 mh oh rg'.split(' ');
 
 // ---------- the map ----------
-const L = G.PLACE = G.PLACES.map(([z, n, x, y, k, f, lv, m, w, d], i) => ({i, z, n, x, y, k, f, lv:lv || 0, m:m.map(j => G.MOB[j]), w, d, to:[]}));
+const L = G.PLACE = G.PLACES.map(([z, n, x, y, k, f, lv, m, w, d, busy], i) => ({busy, i, z, n, x, y, k, f, lv:lv || 0, m:m.map(j => G.MOB[j]), w, d, to:[]}));
 for (const [a, b, yd] of G.ROADS) { L[a].to.push([b, yd]); L[b].to.push([a, yd]); }
 for (const p of L) { p.ids = new Set(p.m.map(m => m[0])); if (p.m.length) { p.lo = Math.min(...p.m.map(m => m[3])); p.hi = Math.max(...p.m.map(m => m[4])); } }
 const inZone = {}; for (const p of L) (inZone[p.z] = inZone[p.z] || []).push(p);
@@ -120,19 +127,17 @@ G.road.contract = c => {
   if (here?.p !== p || !here.q.s.leader) return null;
   const {q} = here, z = G.ZONE[p.z], progress = G.huntProgress(c, z, q);
   const fighting = c.ph?.k === 'fight' && c.F && !c.F.over;
-  const remaining = Math.max(0, q.s.need - progress - (fighting ? 1 : 0));
+  const remaining = Math.max(0, q.s.need - progress - (fighting ? 1 + c.F.adds.length : 0));
   const skip = progress < 2 ? 0 : remaining;
   const paired = G.huntPairs(c,z,q), canPair = remaining >= 2;
   const meat = Object.keys(c.bag).find(id => G.MATS[id]?.g === 'meat' && G.loose(c, id) > 0) || null;
   const challenge = G.huntTrial(c,z,q), m = challenge === 'fighting' ? c.F.m : null;
-  // The encounter clock advances at discrete swings. Include the time
-  // already spent waiting for the next swing in the visible countdown.
-  const windup = m?.strikeAt && !m.struck && !m.braced ? Math.max(0,m.strikeAt - c.F.t - (c.carry || 0)) : 0;
-  return {q, z, progress, meat, skip, canPair, paired, fee:5*(q.i+1), challenge, windup, braced:!!m?.braced};
+  const windup = m?.strikeAt && !m.struck ? Math.max(0, m.strikeAt - c.F.t - (c.carry || 0)) : 0;
+  return {q, z, progress, meat, skip, canPair, paired, fee:5*(q.i+1), challenge, windup};
 };
 const bountyOrder = (c, o) => {
   if (Object.keys(o).length !== 3 || !Object.hasOwn(o, 'zone') || !Object.hasOwn(o, 'choice') ||
-      ![0, 1, 'auto', 'bait', 'challenge', 'brace', 'pairs', 'single'].includes(o.choice)) return 'That hunt order is not valid.';
+      ![0, 1, 'auto', 'bait', 'challenge', 'pairs', 'single'].includes(o.choice)) return 'That hunt order is not valid.';
   const h = G.road.contract(c);
   if (!h || o.bounty !== h.q.i || o.zone !== h.z.n) return 'That hunt is no longer active.';
   if (o.choice === 'pairs' || o.choice === 'single') {
@@ -140,18 +145,16 @@ const bountyOrder = (c, o) => {
     if (!h.canPair || h.paired === enable) return 'That hunting order is no longer available.';
     if (enable) c.trip.pairs = {zone:h.z.n, index:h.q.i};
     else delete c.trip.pairs;
-    say(c, enable ? 'Pair preference saved until ' + h.q.s.leader + ' arrives.' : 'Hunting one at a time again.', 'quest');
-  } else if (o.choice === 'brace') {
-    if (!h.windup) return 'There is no incoming strike to block.';
-    c.F.m.braced = true;
+    if (c.trip.phase !== 'fight') c.trip.ahead = null;
+    say(c, enable ? 'Hunting in pairs until ' + h.q.s.leader + ' arrives.' : 'Hunting one at a time again.', 'quest');
   } else if (o.choice === 'challenge') {
     if (h.challenge !== 'open') return 'You can only challenge once, before the leader arrives.';
     if (c.gold < h.fee) return 'You need more copper in your pack.';
-    c.gold -= h.fee;
+    c.gold -= h.fee; c.trip.ahead = null;
     (c.trials ||= {})[h.z.n] = {index:h.q.i};
     say(c, 'Double bounty on ' + h.q.s.leader + '. Entry cost', 'quest', h.fee);
   } else if (o.choice === 'bait') {
-    if (!h.skip) return 'You cannot lure the leader now.';
+    c.trip.ahead = null; if (!h.skip) return 'You cannot lure the leader now.';
     if (!h.meat || !G.take(c, h.meat, 1)) return 'You need one piece of raw meat in your pack.';
     c.qz = h.z.n;
     c.qk = h.q.s.need;
@@ -190,24 +193,24 @@ G.road.order = (c, o) => {
   const place = Object.hasOwn(o, 'place') ? o.place : d.place;
   if (o.quarry != null && ((o.goal || d.goal) !== 'hunt' || !G.road.prey(c, L[place]).some(m => m[0] === o.quarry))) return 'That creature cannot be hunted here.';
   if (o.goal || place !== d.place) d.quarry = null;
-  Object.assign(d, o); if (c.trip && o.goal === 'quests') c.trip.go = null; return '';
+  Object.assign(d, o); if (c.trip) c.trip.ahead = null; if (c.trip && o.goal === 'quests') c.trip.go = null; return '';
 };
 // Walk to a place. Passing an inn on the way banks the haul there.
 G.road.go = (c, i) => {
-  const t = c.trip, p = L[i]; if (!p) return 'There is no such place.'; if (!t) return G.road.start(c, {to:i}); if (t.phase === 'fight') return 'Not in the middle of a fight.';
+  const t = c.trip, p = L[i]; if (!p) return 'There is no such place.'; if (!t) return G.road.start(c, {to:i}); if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (busy(c)) { t.then = ['go', i]; return ''; }
   if (c.act && c.act.t === 'inst') G.setAct(c, {t:'road'});
   if (i === t.at && t.phase !== 'walk') { t.go = i; t.home1 = 0; t.stay = 0; t.phase = p.k === 'wild' ? 'work' : 'camp'; return ''; }
   const r = route(c, t.at, i, 1); if (!r) return `There is no way to ${p.n} on foot from here.`;
   t.go = i; t.home1 = 0; if (p.k === 'wild') duty(c).place = i; if (r.legs.length) leg(c, r.legs[0]); else if (t.to !== i) { const back = c.t - t.from; t.to = i; t.from = c.t; t.end = c.t + back; } return '';
 };
-const leg = (c, l) => { const t = c.trip; if (t.phase === 'walk' && t.to === l.to) return; const back = t.phase === 'walk' ? c.t - t.from : 0; t.phase = 'walk'; t.to = l.to; t.from = c.t; t.end = c.t + l.sec + back; G.forfeitTrial(c); c.ph = c.F = null; }; // turning round costs the way already walked
+const leg = (c, l) => { const t = c.trip; if (t.phase === 'walk' && t.to === l.to) return; const back = t.phase === 'walk' ? c.t - t.from : 0; t.phase = 'walk'; t.to = l.to; t.from = c.t; t.end = c.t + l.sec + back; G.forfeitTrial(c); c.ph = c.F = t.ahead = null; t.pick = 0; }; // turning round costs the way already walked
 G.road.bank = (c, how) => {
   const t = c.trip; if (!t) return 'You are already at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.';
   if (how === 'hearth') {
-    if (c.hearth > c.t) return 'Your hearthstone is still recharging.'; if (t.prize) return `${t.prize.n} is too big for a hearthstone. It has to be carried home.`; if (t.hunted && t.hunted.until - c.t < 60) return 'They are too close. The hearthstone takes too long.';
+    if (c.hearth > c.t) return 'Your hearthstone is still recharging.'; if (t.prize) return `${t.prize.n} is too big for a hearthstone. It has to be carried home.`; if (t.relics?.some(k => c.relics?.[k] === 2)) return 'The relic is too strong for a hearthstone. It has to go home by road.'; if (t.hunted && t.hunted.until - c.t < 60) return 'They are too close. The hearthstone takes too long.'; if (busy(c)) { t.then = ['bank', 'hearth']; return ''; }
     c.hearth = c.t + K.hearth; arrive(c, t.base, 'hearth'); return '';
   }
-  const n = nearestInn(c, t.at); if (!n) return 'There is no way home on foot. Use your hearthstone.'; if (!n.legs.length) { arrive(c, n.i, 'walk'); return ''; }
+  const n = nearestInn(c, t.at); if (!n) return 'There is no way home on foot. Use your hearthstone.'; if (busy(c)) { t.then = ['bank', 'walk']; return ''; } if (!n.legs.length) { arrive(c, n.i, 'walk'); return ''; }
   t.home1 = 1; t.go = n.i; if (c.act && c.act.t === 'inst') G.setAct(c, {t:'road'}); leg(c, n.legs[0]); return '';
 };
 G.road.worth = bag => Object.entries(bag).reduce((a, [id, n]) => { const it = G.item(id); return a + (it ? it.v * n : 0); }, 0);
@@ -220,6 +223,8 @@ const arrive = (c, i, how) => { // safe inside an inn: everything carried is now
   if (c.life && c.life.on) c.life.sec += wild; const now = G.road.lifePct(c);
   for (const k of t.relics || []) {
     const ranks = c.relics ||= {};
+    const need = K.carry[Math.min(2, ranks[k] || 0)], had = c.t - (t.found?.[k] ?? t.since);
+    if (had < need) { say(c, `${G.RELICS[k].n} needs ${need / H} hours on the road after you find it to reach rank ${ranks[k] + 1}. It stays at rank ${ranks[k]}.`, 'warn'); continue; }
     ranks[k] = Math.min(3,(ranks[k] || 0) + 1);
     if (!c.duty.relic) c.duty.relic = k;
     say(c, G.RELICS[k].n + ' reached rank ' + ranks[k] + '.', 'ding');
@@ -230,7 +235,7 @@ const arrive = (c, i, how) => { // safe inside an inn: everything carried is now
   G.setAct(c, duty(c).again ? {t:'road'} : null); c.wake = c.t + K.rest;
   G.road.resume(c);
 };
-const honor = (c, h) => { h = Math.round(h * (1 + (c.perks['For Great Honor'] || 0) * .02)); c.honor += h; G.legacy && G.legacy(c); return h; };
+const honor = (c, h) => { h = Math.round(h * (1 + (c.perks['n_5411'] || 0) * .02)); c.honor += h; G.legacy && G.legacy(c); return h; };
 
 // ---------- enemy players ----------
 const FOES = {A:['Aldwyn','Mirelle','Brannoc','Tinkwell','Corvane','Sylreth','Hollis','Wrenna','Edric','Fizzwidget','Maelis','Dorrin'], H:['Vexmoor','Grokka','Zanji','Morthis','Karuk','Shaleena','Rottgut','Tazdin','Urgra','Hexley','Muln','Skarn']};
@@ -248,21 +253,24 @@ G.road.power = r => Math.max(r.dps, (r.hps || 0) * .35);
 // Chance to win from gear, level and what is in the pack. Used when nobody plays the fight, and to show the odds before it.
 const stocked = c => { let k = 1; for (const id in c.bag) { const o = G.CONS[id]; if (o && o.kind === 'potion' && o.t !== 'mp') { k += .16; break; } } return k; };
 G.road.odds = (c, foe) => { const a = G.myRate(c), s = G.cur(c), hp = c.hp == null ? 1 : clamp(c.hp / s.hp, .1, 1), mine = G.road.power(a) * a.ehp * (.35 + .65 * hp) * stocked(c), his = G.road.power(foe.rate) * foe.rate.ehp, r = Math.pow(mine / Math.max(1, his), .75) * Math.pow(1.12, c.lvl - foe.lvl); return clamp(r / (1 + r), .06, .94); };
+// A made-up enemy player with gold and a bag, or one who has beaten you before
+G.road.stranger = c => { const back = (c.rivals || []).filter(r => Math.abs(r.lvl - c.lvl) <= 4); if (back.length && R() < .45) { const f = pick(back); f.back = 1; return f; } return Object.assign(G.road.makeFoe(c), hoard(c)); };
+// The chance a second that one of them strikes now
+G.road.prowl = c => c.trip ? G.road.threat(c, L[c.trip.phase === 'walk' && c.trip.to != null ? c.trip.to : c.trip.at]) / H : 0;
 const roll = c => {
-  const t = c.trip, back = (c.rivals || []).filter(r => Math.abs(r.lvl - c.lvl) <= 4); let foe = G.road.findFoe(c);
-  if (!foe && back.length && R() < .45) { foe = pick(back); foe.back = 1; }
-  if (!foe) { foe = G.road.makeFoe(c); Object.assign(foe, hoard(c)); }
-  G.road.engage(c, foe, c.t + (duty(c).foe === 'hunt' ? 45 : K.warn));
+  const t = c.trip, foe = G.road.findFoe(c) || G.road.stranger(c);
+  if (duty(c).foe === 'hunt' || foe.pair) return G.road.engage(c, foe, c.t + 45);
+  t.stalk = {foe, at:c.t + rnd(1, 45), end:c.t + K.stalk}; // they are watching, and nothing says so
 };
-G.road.engage = (c, foe, until) => {
-  const t = c.trip; if (!t) return false; t.hunted = {until, foe, seen:c.t, prey:duty(c).foe === 'hunt' ? 1 : 0}; t.heat = c.t + 2 * H; const w = G.road.odds(c, foe), o = duty(c), who = `${foe.n}, a level ${foe.lvl} ${G.RACES[foe.race].n.replace(/ \(.*/, '')} ${G.CLASSES[foe.cls].n}`;
-  say(c, t.hunted.prey ? `You pick up the trail of ${who}.` : foe.back ? `${foe.n} is back, and following you.` : `Scouts report ${who} on your trail.`, 'pvp');
-  if (!t.hunted.prey && (o.foe === 'avoid' || (o.foe === 'even' && w < .42)) && t.phase !== 'fight') { const n = nearestInn(c, t.at); if (n && n.sec < until - c.t && !(c.act && c.act.t === 'inst')) { say(c, `Your orders are to run. You make for ${L[n.i].n}.`, 'warn'); G.road.bank(c, 'walk'); } }
-  return true;
+const whoIs = foe => `${foe.n}, a level ${foe.lvl} ${G.t(G.RACES[foe.race].n).replace(/ \(.*/, '')} ${G.CLASSES[foe.cls].n}`;
+G.road.engage = (c, foe, until) => { // a hunt both sides know about: yours, or a real player's
+  const t = c.trip; if (!t) return false; t.hunted = {until, foe, seen:c.t, prey:duty(c).foe === 'hunt' ? 1 : 0}; t.stalk = t.cue = null; t.heat = c.t + 2 * H;
+  if (t.hunted.prey) say(c, `You pick up the trail of ${whoIs(foe)}.`, 'pvp'); return true;
 };
+const strike = c => { const t = c.trip, {foe, faced} = t.stalk; t.stalk = t.cue = null; t.heat = c.t + 2 * H; t.hunted = {until:c.t, foe, seen:c.t, prey:0, faced:faced ? 1 : 0}; say(c, foe.back ? `${foe.n} is back, and attacks you.` : `${whoIs(foe)}, attacks you.`, 'pvp'); meet(c); };
 G.road.spec = (c, foe = c.trip.hunted.foe) => { // everything the fight needs to know
   const t = c.trip, h = t.hunted || {until:c.t, prey:duty(c).foe === 'hunt'}, r = G.myRate(c), s = G.cur(c), side = (o, rate, x) => ({id:o.id || '', name:o.name || o.n, race:o.race, body:o.body, appearance:G.look(o), cls:o.cls, spec:o.spec || 0, lvl:o.lvl, hp:rate.hp, maxHp:rate.hp, rate, gear:o.eq || {}, bag:{}, ...x});
-  return {seed:Math.floor(h.until * 7 + c.id.charCodeAt(0) * 131) >>> 0, skill:G.fights && G.fights.skill ? G.fights.skill(c.st.pk || 0, c.lvl) : 'away', kind:h.prey ? 'hunt' : 'ambush', first:h.prey ? 'me' : 'foe', place:L[t.at].n, look:G.ZONE[L[t.at].z].look, hour:new Date(c.t * 1000).getHours(),
+  return {seed:Math.floor(h.until * 7 + c.id.charCodeAt(0) * 131) >>> 0, skill:G.fights && G.fights.skill ? G.fights.skill(c.st.pk || 0, c.lvl) : 'away', kind:h.prey ? 'hunt' : 'ambush', first:h.prey ? 'me' : h.faced ? 'none' : 'foe', place:L[t.at].n, look:G.ZONE[L[t.at].z].look, hour:new Date(c.t * 1000).getHours(),
     me:side(c, {dps:r.dps, hps:r.hps, ehp:r.ehp, hp:r.hp}, {hp:c.hp == null ? s.hp : c.hp, res:c.mp, maxRes:s.mana, player:true, rotation:c.plan || null, bag:Object.fromEntries(Object.entries(c.bag).filter(([id]) => G.road.packable(c, id)))}), foe:side(foe, foe.rate, {player:!!foe.id, rotation:foe.plan || null})};
 };
 // Decides a fight nobody is playing. Replaced by the combat engine through G.fights.
@@ -287,7 +295,7 @@ G.road.settle = (c, {result, by, hp, used}) => {
     if (foe.sim) { const drop = G.road.fallen(foe); G.road.spoils(c, drop); if (foe.back) c.rivals = c.rivals.filter(r => r !== foe && r.n !== foe.n); }
     c.safe = Math.max(c.safe || 0, duty(c).foe === 'hunt' ? 0 : c.t + 1200);
   } else if (result === 'away') say(c, `You lost ${foe.n} among the trees.`, 'warn');
-  else if (result === 'dropped') { const h = G.road.haul(c); out = {gold:c.gold, bag:c.bag, worn:[], pick:[]}; c.gold = 0; c.bag = {}; t.start = {}; delete t.finds; delete t.relics; t.warm = 0; t.find = t.prize = null; c.safe = c.t + K.protect; if (foe.sim) remember(c, foe, out); say(c, `You dropped your bag to escape ${foe.n}. Lost`, 'bad', Math.round(h.worth)); }
+  else if (result === 'dropped') { const h = G.road.haul(c); out = {gold:c.gold, bag:c.bag, worn:[], pick:[]}; c.gold = 0; c.bag = {}; t.start = {}; delete t.finds; delete t.relics; delete t.found; t.warm = 0; t.find = t.prize = null; c.safe = c.t + K.protect; if (foe.sim) remember(c, foe, out); say(c, `You dropped your bag to escape ${foe.n}. Lost`, 'bad', Math.round(h.worth)); }
   else { out = G.road.fall(c, {by:foe}); if (foe.sim) { const g = out.pick.length ? [out.pick.sort((a, b) => G.item(b).il * 9 + G.item(b).q * 40 - G.item(a).il * 9 - G.item(a).q * 40)[0]] : []; for (const id of g) G.road.takeWorn(c, id); out.worn.push(...g); out.pick = []; if (g.length) say(c, `${foe.n} took`, 'bad', 0, g[0]); remember(c, foe, out); } }
   return out;
 };
@@ -333,7 +341,76 @@ G.road.slain = (c, m) => {
   c.grave = {at, by:m.n, type:m.type, lvl:m.lvl + 1, gold:d.gold, bag:d.bag, worn:d.worn, one:d.one ? 1 : 0, t:c.t, until:c.t + K.graveFor}; return true;
 };
 const reclaim = c => { const g = c.grave; c.grave = null; c.gold += g.gold; for (const id in g.bag) G.give(c, id, g.bag[id], 1); for (const id of g.worn) { G.give(c, id, 1, 1); const u = G.upgrade(c, id); if (u && u.can && u.pct > 1) G.equip(c, id, u.p); } say(c, `You killed ${g.by} and got back everything you lost.`, 'good', g.gold); };
-G.road.breakOff = (c, F) => { const [at, ch] = K.flee[duty(c).pace]; if (F.ran || F.hp <= 0 || F.hp > F.s.hp * at || F.m.hp < F.m.max * .18) return false; F.ran = 1; return R() < ch; };
+
+// ---------- creatures: what is ahead, and what goes wrong ----------
+const busy = G.road.busy = c => !!(c.ph && c.ph.k === 'fight' && c.F && !c.F.over);
+const crowd = G.road.crowd = p => p.busy ? 2 : p.lv && p.lv <= 6 ? 0 : 1;
+// One word for a place, and nothing more exact than that
+G.road.mood = (c, p) => { if (G.isInn(p)) return 'safe'; const k = crowd(p) + (G.risky(c, p.z) ? 1 + (G.depth(c, p) > K.deepAt * .5 ? 1 : 0) + (c.trip && c.trip.heat > c.t ? 1 : 0) : 0) + (p.lv > c.lvl + 1 ? 1 : 0); return k <= 1 ? 'quiet' : k <= 2 ? 'uneasy' : 'dangerous'; };
+G.road.restAt = c => K.calm[duty(c).pace];
+G.road.fleeSec = c => K.fleeSec / speed(c);
+const plain = (c, z) => { for (let i = 0; i < 5; i++) { const m = G.meet(c, z, G.nextQuest(c, z)); if (!m.trait && !m.elite) return m; } const l = clamp(c.lvl - 1, 1, 60), m = pick(z.all.filter(m => !m[5])); return m ? G.newMob(m[1], m[2], l) : G.newMob('Wolf', 'Beast', l); };
+const rollPull = (c, z) => { const m = G.meet(c, z, G.nextQuest(c, z)); if (m.trait || m.elite) return [m]; const [two, three] = K.pulls[duty(c).pace], k = K.crowd[crowd(L[c.trip.at])], x = c.st.kills < 3 ? 1 : R(), n = x < three * k ? 3 : x < (two + three) * k ? 2 : 1, a = [m], q = G.nextQuest(c, z);
+  if (q && q.s.leader && G.huntPairs(c, z, q) && a.length < n + (n < 2) && q.s.need - G.huntProgress(c, z, q) >= 2) { const x = G.meet(c, z, q); if (!x.trait) a.push(x); }
+  while (a.length < n) a.push(plain(c, z)); return a; };
+// The next pull is decided while you walk up to it, so that it can be seen: c.trip.ahead.m
+const lookAhead = (c, z) => { const t = c.trip; if (!t.ahead) t.ahead = {m:rollPull(c, z)}; return t.ahead; };
+G.road.nextPull = (c, z) => { const a = lookAhead(c, z); c.trip.ahead = null; return a.m; };
+const rested = c => { const t = c.trip; if (c.ph && c.ph.k === 'rest' && !c.ph.half && c.t - c.ph.from > 5) { c.ph.half = 1; t.streak = (t.streak || 0) >> 1; } };
+const side = () => R() < .5 ? -1 : 1, foes = F => 1 + F.adds.length;
+const cueIn = (F, k) => { F.next = k; F.cue = {end:F.t + K.cue, side:side()}; };
+G.road.begin = (c, F) => { const t = c.trip; F.played = t.pick === 1 ? 1 : 0; t.pick = 0; F.first = R() < K.joinPull + K.noise * (F.played ? t.streak || 0 : 0) ? rnd(1, K.joinFrom) : 1e9; if (t.cue) { F.next = t.stalk && t.stalk.on ? 'foe' : 'none'; F.cue = {...t.cue, end:Math.max(.1, t.cue.end - c.t)}; t.cue = null; } };
+// Runs after every moment of a creature fight: who joins, who runs for help, who was waiting for this, and when the plan has had enough.
+G.road.during = (c, F, d) => {
+  const t = c.trip, o = duty(c), z = G.ZONE[L[t.at].z];
+  if (F.over) return; const s = t.stalk;
+  if (F.cue) {
+    if (F.t >= F.cue.end) { const k = F.next, q = F.cue; F.next = F.cue = null; if (k === 'mob' && foes(F) < K.maxFoes) G.joinFight(F, plain(c, z), q.faced ? 1.5 : 0); else if (k === 'foe' && s) { if (F.hp >= F.s.hp * K.stalkMin) { s.faced = q.faced; s.due = 1; F.over = 'foe'; return; } s.on = 0; } }
+  } else if (foes(F) < K.maxFoes) {
+    const p = K.joinSec * Math.max(0, Math.min(d, F.t - K.joinFrom)); if (F.t >= F.first) { F.first = 1e9; cueIn(F, 'mob'); } else if (R() < p) cueIn(F, 'mob');
+    else if (s && F.hp >= F.s.hp * K.stalkMin && R() < d / 12) { s.on = 1; cueIn(F, 'foe'); }
+    else if (G.live && R() < p + K.joinPull * d / 15) cueIn(F, 'none'); // it was nothing. Only somebody watching could be fooled
+    else { const m = F.m; if (m.type === 'Humanoid' && !m.trait && m.hp > 0 && m.hp < m.max * .25) { if (m.ran == null) m.ran = R() < K.runner ? F.t : 0; else if (m.ran && !m.told && F.t - m.ran > 3) { m.told = 1; cueIn(F, 'mob'); } } }
+  }
+  const near = foes(F); if (!F.played && F.hp > 0 && (near > 2 ? F.t > 1 : F.hp < F.s.hp * (near > 1 ? K.fleeTwo : K.flee)[o.pace] && (near > 1 || F.m.hp > F.m.max * .18)) && !(F.tired > F.t)) run(F); else if (F.played && F.hp > 0 && F.hp < F.s.hp * K.flee[o.pace] * .7 && !(F.tired > F.t)) run(F); // you picked this one, so it holds on longer
+};
+const run = F => { F.tired = F.t + 5; if (R() >= K.escape) return false; F.over = 'fled'; F.hp = Math.max(1, F.hp * K.dazed); return true; };
+// After a fight on the road, whoever fought it
+G.road.after = (c, F) => {
+  const t = c.trip; if (!t) return; if (t.pairs && F.over === 'fled' && F.dead.length + F.adds.length) { delete t.pairs; say(c, 'Two at a time was too much. Back to hunting one at a time.', 'warn'); } t.streak = F.over === 'win' && F.played ? Math.min(K.streak, (t.streak || 0) + 1) : 0; if (F.over === 'fled' && t.phase === 'work' && !t.then && R() < K.into) { const m = plain(c, G.ZONE[L[t.at].z]); t.ahead = {m:[m], late:1}; t.pick = 2; c.ph = {k:'travel', end:c.t + 3, tot:3}; say(c, `You ran from ${F.m.n} and straight into ${m.n}.`, 'warn'); return; } if (F.over === 'fled') say(c, `You got away from ${F.m.n}.`, 'warn');
+  if (F.over === 'win' && F.next === 'mob') { t.ahead = {m:[plain(c, G.ZONE[L[t.at].z])], late:1}; t.pick = 2; const w = Math.max(.5, F.cue.end - F.t); c.ph = {k:'travel', end:c.t + w, tot:w}; } // it was already on its way
+  else if (F.next === 'foe' && t.stalk) t.stalk.on = 0;
+};
+// What the player can do about it
+const calmAt = c => !c.trip ? 'You are not on the road.' : c.trip.phase !== 'work' || c.act?.t !== 'road' || busy(c) || !c.trip.ahead ? 'There is nothing in front of you right now.' : '';
+G.road.skip = c => { const e = calmAt(c); if (e) return e; rested(c); c.trip.ahead = null; if (c.ph?.k !== 'rest') c.ph = {k:'travel', end:c.t + 6, tot:6}; return ''; };
+G.road.more = c => { const e = calmAt(c), a = !e && c.trip.ahead; if (e) return e; if (a.m.length >= K.maxFoes) return 'Five is already too many.'; if (a.m[0].trait) return 'This one fights alone.'; a.m.push(plain(c, G.ZONE[L[c.trip.at].z])); if (c.ph?.k !== 'rest') { const end = Math.max(c.ph ? c.ph.end : 0, c.t + 5); c.ph = {k:'travel', end, tot:end - c.t}; } return ''; };
+G.road.flee = c => { if (!c.trip || !busy(c)) return 'You are not fighting.'; if (c.F.tired > c.F.t) return 'They are too close. Try again in a moment.'; return run(c.F) ? '' : 'They cut you off.'; };
+G.road.face = (c, sd) => { const q = c.trip && (busy(c) ? c.F.cue : c.trip.cue); if (q && (sd == null || sd === q.side)) q.faced = 1; return ''; };
+// Fight the next pull yourself. G.road.pull(c, pack) opens it and returns true, or returns false and the quick maths plays it, at once and without resting first.
+G.road.pull = () => false;
+const FIGHTS = m => (G.LOOKS[m.n] || [])[6], KIND = m => FIGHTS(m) === 'v' ? 'venom' : m.type === 'Beast' ? 'beast' : m.type === 'Undead' ? 'undead' : m.type === 'Humanoid' ? FIGHTS(m) === 'h' ? 'healer' : FIGHTS(m) === 'c' ? 'caster' : 'brute' : 'beast';
+const half = x => clamp(Math.sqrt(x), .8, 1.25);
+const armed = (c, m) => { const r = G.myRate(c), mine = c.lvl < 10 ? 1 : Math.sqrt(half(G.road.power(r) / G.ref('dps', c.lvl)) * half(r.ehp / G.ref('ehp', c.lvl))), {ms, ...src} = m; return [KIND(m), {n:m.n, level:m.lvl, power:Math.round(.82 * 1.06 ** (m.lvl - c.lvl) / mine * Math.min(1, .7 + c.lvl * .03) * (m.trait ? (m.challenge ? [1.2, 1.4, 1.6] : [.85, 1, 1.2])[m.hunt < 2 ? 0 : m.hunt < 5 ? 1 : 2] : 1) * 1000) / 1000, ...(m.trait ? {leader:true} : m.elite ? {elite:1} : {}), kind:m.type.toLowerCase(), model:m.model || m.n, src}]; };
+G.road.wanderer = c => { const w = armed(c, plain(c, G.ZONE[L[c.trip.at].z])); if (c.trip.pull) (c.trip.pull.came ||= []).push(w); return w; };
+// The creature behind a fighter, as this file knows it. A server's fight only gives name, level and kind back
+const known = (P, [type, o], i) => (P.mobs[i] || [...(P.came || []), ...(P.help || [])].find(([, x]) => x.n === o.n && x.level === o.level) || [, o])[1].src || G.newMob(o.n || 'Something', type === 'undead' ? 'Undead' : /beast|venom/.test(type) ? 'Beast' : 'Humanoid', o.level || 1);
+G.road.attack = c => {
+  const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
+  const pack = {seed:Math.floor(R() * 2 ** 31), me:{cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
+  pack.streak = t.streak || 0; t.pull = pack; if (G.road.pull(c, pack)) { t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null; return ''; }
+  t.pull = null; t.pick = 1; c.ph = {k:'travel', end:c.t + 1, tot:1}; return '';
+};
+// Nobody finished it: the plan takes over from the start
+G.road.dropPull = c => { const t = c.trip; if (!t || !t.pull) return; t.ahead = {m:t.pull.mobs.map((m, i) => known(t.pull, m, i))}; t.pull = null; t.pick = 2; t.phase = 'work'; c.ph = null; };
+// The end of a fight somebody played. r: Combat.result, with mobs (everyone who was there, in order) and played
+G.road.settlePull = (c, r) => {
+  const t = c.trip; if (!t || !t.pull) return null; if (r.hp == null) { t.pull = null; t.phase = 'work'; c.ph = null; return {n:0, streak:t.streak || 0}; } const s = G.cur(c), p = L[t.at], all = (r.mobs || t.pull.mobs).map((m, i) => { if (!m) return null; const x = known(t.pull, m, i); return {...x, hp:x.max}; }), dead = (r.kills || []).map(i => all[i]).filter(Boolean); for (const m of dead) m.hp = 0;
+  t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.res === 'mana' && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
+  for (const k in r.used || {}) { const mana = k === 'manapot', id = c.bag[k] > 0 ? k : /pot/.test(k) ? Object.keys(c.bag).find(id => G.CONS[id]?.kind === 'potion' && (G.CONS[id].t === 'mp') === mana) : null; if (id && r.used[k]) G.take(c, id, 1); }
+  const left = all.filter(m => m && m.hp > 0), F = c.F = {s, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};
+  if (!F.m) return null; const n = dead.length; earn(c, p, () => { G.endFight(c, G.ZONE[p.z], F); return 0; }); return {n, streak:c.trip ? c.trip.streak : 0};
+};
 
 // ---------- the clock ----------
 const step = (c, dt) => { // everything that runs while out, whatever else is happening
@@ -343,6 +420,12 @@ const step = (c, dt) => { // everything that runs while out, whatever else is ha
 // contested shortcuts or free trips to high-level hunting grounds.
 G.road.firstRide = (c,p) => !c.st.ride && !c.st.kills && !c.st.trips && c.lvl===1 &&
   p?.k==='wild' && p.lo<=3 && p.z===c.qzone && !G.risky(c,p.z);
+// Something finds you on the road itself: creatures of the land you are crossing, never far above you
+const prowl = (c, ms) => {
+  const t = c.trip, z = G.ZONE[L[t.at].z]; if (!z || t.phase !== 'walk') return; let a = ms;
+  if (!a) { c.only = null; const near = z.all.filter(m => !m[5] && m[3] <= c.lvl + 2), pool = near.length ? near : z.all.filter(m => !m[5]), one = () => { const m = pick(pool); return G.newMob(m[1], m[2], clamp(ri(m[3], m[4]), 1, c.lvl + 2)); }; if (!pool.length) return; a = [one()]; if (R() < K.pulls[duty(c).pace][0] * 2) a.push(one()); }
+  c.F = G.startFight(G.cur(c), a[0], c, a.slice(1)); c.F.now0 = c.t; c.F.live = G.live; G.road.begin(c, c.F); c.F.tracking = true; c.ph = {k:'fight'};
+};
 const decide = c => { // where to go next, following orders. Returns true if it set something in motion.
   const t = c.trip, o = duty(c), here = L[t.at]; if (t.hunted && (t.hunted.prey || t.home1)) return false; // on somebody's trail, nothing else matters
   const n = c.t - t.since > (o.hours * H) * .6 ? nearestInn(c, t.at) : null;
@@ -380,13 +463,26 @@ G.sim.RUN.road = (c, a, max) => {
     const r = route(c, c.at, goal.i); if (!r) { G.setAct(c, null); return 0; } if (r.legs.length && r.legs[0].by === 'fly') { fly(c, r.legs[0].to); return 0.01; }
     const e = G.road.start(c); if (e) { G.setAct(c, null); return 0; } return 0.01;
   }
-  const t = c.trip; if (t.phase === 'fight') { if (c.t + max - t.from > 600 && !G.road.judge) G.road.settle(c, G.road.auto(c)); return max; } // someone else is deciding this fight; nothing else moves
-  let lim = max; if (t.hunted) lim = Math.min(lim, Math.max(0, t.hunted.until - c.t)); if (t.hunted && lim <= 0) { meet(c); return 0; }
+  const t = c.trip; if (t.phase === 'fight') { if (c.t + max - t.from > 600) { if (t.pull) { G.road.dropPull(c); return 0; } if (!G.road.judge) G.road.settle(c, G.road.auto(c)); } return max; } // someone else is deciding this fight; nothing else moves
+  if (t.then && !busy(c)) { const [f, x] = t.then; t.then = null; const e = G.road[f](c, x); if (e) say(c, e, 'warn'); return .01; }
+  let lim = max; if (t.hunted && (t.hunted.foe.pair || !busy(c))) { lim = Math.min(lim, Math.max(0, t.hunted.until - c.t)); if (lim <= 0) { meet(c); return 0; } }
+  if (!busy(c)) { // somebody watching from the trees, or nothing at all
+    const s = t.stalk; if (s && s.due) { strike(c); return 0; }
+    if (t.cue) { if (c.t >= t.cue.end - 1e-6) { const q = t.cue; t.cue = null; if (q.mob) { q.mob = 0; prowl(c); return 0; } if (s && s.on) { s.due = 1; s.faced = q.faced; return 0; } } else lim = Math.min(lim, t.cue.end - c.t); }
+    else if (s) { if (c.t >= s.end) t.stalk = null; else if (c.t >= s.at) { if ((c.hp ?? 1e9) >= G.cur(c).hp * K.stalkMin) { s.on = 1; t.cue = {end:c.t + K.cue, side:side()}; return 0; } s.at = c.t + 5; } else lim = Math.min(lim, s.at - c.t); }
+    else if (G.live && t.phase !== 'camp' && R() < max / 240) t.cue = {end:c.t + K.cue, side:side()};
+  }
   // Enemy players, checked in small steps so a long absence meets as many as a short one
-  if (!t.hunted && (t.next == null || t.next <= c.t)) { if (t.next != null && R() < 1 - Math.exp(-G.road.threat(c, L[t.phase === 'walk' && t.to != null ? t.to : t.at]) * 60 / H)) { roll(c); if (!c.trip) return 0; } t.next = c.t + 60; if (t.hunted) return 0; }
+  if (!t.hunted && !t.stalk && (t.next == null || t.next <= c.t)) { if (t.next != null && R() < 1 - Math.exp(-G.road.threat(c, L[t.phase === 'walk' && t.to != null ? t.to : t.at]) * 60 / H)) { roll(c); if (!c.trip) return 0; } t.next = c.t + 60; if (t.hunted) return 0; }
   lim = Math.min(lim, t.next > c.t ? t.next - c.t : 60);
   if (t.phase === 'camp') { if (t.stay && !t.hunted) { G.sim.recover(c, lim); return lim; } if (decide(c)) return .01; if (!c.trip) return 0; t.phase = L[t.at].k === 'wild' ? 'work' : 'camp'; if (t.phase === 'camp') { G.sim.recover(c, lim); step(c, lim); if (t.go === t.at || !o.again) return lim; if (G.isInn(L[t.at]) && G.welcome(c, L[t.at])) { arrive(c, t.at, 'walk'); return .01; } return lim; } return .01; }
   if (t.phase === 'walk') {
+    if (busy(c) || c.ph && c.ph.k === 'rest') { // the road has to wait
+      const p = L[t.at], fight = busy(c); let u; if (fight) u = earn(c, p, () => G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim)); else { u = Math.min(lim, Math.max(0, c.ph.end - c.t)); G.sim.recover(c, u); }
+      if (c.trip !== t) return u; step(c, u); t.sent = 0; if (t.phase !== 'walk') return u; t.from += u; t.end += u; if (busy(c)) return u;
+      const s = G.cur(c), need = (s.hp * .95 - (c.hp ?? s.hp)) / (s.hp * .045); if (fight && t.pick !== 2) c.ph = need > 0 && c.hp < s.hp * K.calm[o.pace] ? {k:'rest', end:c.t + u + need, tot:need, from:c.t + u} : null; else if (fight) { t.pick = 0; prowl(c, t.ahead && t.ahead.m); } else if (c.t + u >= c.ph.end - .01) c.ph = null; if (!busy(c)) t.ahead = null; return u;
+    }
+    if (!t.cue && !t.hunted && !t.stalk && c.st.kills > 2) { const w = Math.min(lim, Math.max(0, t.end - c.t)); if (w > 0 && R() < 1 - Math.exp(-w / K.prowl[G.risky(c, L[t.at].z) ? 1 : 0])) { t.cue = {end:c.t + K.cue, side:side(), mob:1}; return 0; } }
     const left = t.end - c.t; G.sim.recover(c, Math.min(lim, Math.max(0, left))); if (left > lim) { step(c, lim); return lim; }
     step(c, Math.max(0, left)); t.at = t.to; t.to = null; t.from = c.t; const p = L[t.at], u = Math.max(.01, left);
     if (G.welcome(c, p) && (t.at !== t.base || t.home1 || t.go === t.at)) { c.t += u; arrive(c, t.at, 'walk'); c.t -= u; return u; }
@@ -397,38 +493,16 @@ G.sim.RUN.road = (c, a, max) => {
   // ---------- work: fight or gather here ----------
   const p = L[t.at]; if (p.k !== 'wild') { t.phase = 'camp'; return .01; }
   const calm = !c.ph || c.ph.k !== 'fight'; if (calm && (t.look == null || t.look <= c.t)) { t.look = c.t + 30; if (o.goal === 'quests' && t.go === t.at && !t.pin) { const w = G.road.aim(c); if (w && w.i !== t.at && G.nextQuest(c, G.ZONE[w.z])) t.go = null; } if (decide(c)) return .01; if (!c.trip) return 0; }
-  const g0 = c.gold, b0 = {...c.bag}, x0 = c.ses ? c.ses.xp : 0, k0 = c.st.kills, node = /Mining|Herbalism|Fishing/.test(o.goal) ? nodesAt(c, p, o.goal) : null; let used;
-  if (c.grave && c.grave.at === t.at && calm) { const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl)); c.ph = {k:'fight'}; c.F = G.startFight(G.cur(c), m, c); c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1; }
+  const node = /Mining|Herbalism|Fishing/.test(o.goal) ? nodesAt(c, p, o.goal) : null;
+  if (c.grave && c.grave.at === t.at && calm && !(c.F && c.F.grave && busy(c))) { const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl)); c.ph = {k:'fight'}; c.F = G.startFight(G.cur(c), m, c); c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1; G.road.begin(c, c.F); }
   const target = o.goal === 'hunt' && o.place === p.i && o.quarry != null && p.m.find(m => !m[5] && m[0] === o.quarry);
   c.only = target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
-  if (node && (!c.F || c.F.over || c.ph.k !== 'fight')) { if (!c.ph || c.ph.k !== 'gather') { const T = 22 / (1 + G.cur(c).speed / 250); c.ph = {k:'gather', end:c.t + T, tot:T, n:node.n}; } const left = c.ph.end - c.t; if (left > lim) { step(c, lim); return lim; } used = Math.max(.01, left); c.t += used; c.ph = null; const y = G.sim.nodeYield(c, node); if (c.ses) c.ses.kills++; if (G.live) c.got = y; if (R() < .12) c.ph = {k:'travel', end:c.t + 1, tot:1}; c.t -= used; }
-  else {
-    used = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim);
-    if (target && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true;
-  }
-  if (!c.trip) return used; step(c, used);
-  if (c.F && c.F.grave && c.F.over === 'win') {
-    if (c._drop) c._drop.recovered = true; c.F.grave = 0; c.t += used; reclaim(c); c.t -= used; }
-  if (c.st.kills > k0 || node) { // better pay for deeper land and longer stays
-    t.kills += c.st.kills - k0; t.xp = (t.xp || 0) + (c.ses ? c.ses.xp - x0 : 0); const m = G.road.mult(c, p) - 1;
-    if (c.gold > g0) c.gold = Math.max(g0, Math.round(g0 + (c.gold - g0) * (1 + m)));
-    for (const id in c.bag) { const it = G.item(id), d = c.bag[id] - (b0[id] || 0); if (d > 0 && it.mat) { const x = d * m, k = Math.floor(Math.abs(x)) + (R() < Math.abs(x) % 1 ? 1 : 0); if (x > 0) c.bag[id] += k; else c.bag[id] = Math.max(b0[id] || 0, c.bag[id] - k) || (delete c.bag[id], 0); } }
-    for (const id in c.bag) if (!(c.bag[id] > 0)) delete c.bag[id];
-    if (c.st.kills > k0 && m > 0 && R() < .022 * m) G.loot(c, G.randomGear(Math.max(4, c.lvl + ri(0, 4)), R() < .05 ? 3 : 2));
-    if (c._drop) for (const r of c._drop.rows) {
-      if (G.item(r.id).mat) r.n = (c.bag[r.id] || 0) - (b0[r.id] || 0);
-    }
-    const extra = G.road.lifePct(c); if (extra && c.ses) G.addXP(c, (c.ses.xp - x0) * extra / 100);
-  }
-  if (c._drop) {
-    G.finishDrop(c);
-    const d = c.drops.log.at(-1), goal = G.road.goal(c);
-    if (goal && goal.done && !t.home1 && !t.hunted && !G.road.bank(c, 'walk')) {
-      d.home = goal.label;
-      say(c, 'Heading home with ' + goal.label + '.', 'good');
-      return used;
-    }
-  }
+  if (!node && !busy(c) && !t.ahead) lookAhead(c, G.ZONE[p.z]);
+  rested(c); const used = earn(c, p, () => {
+    if (node && !busy(c)) { if (!c.ph || c.ph.k !== 'gather') { const T = 22 / (1 + G.cur(c).speed / 250); c.ph = {k:'gather', end:c.t + T, tot:T, n:node.n}; } const left = c.ph.end - c.t; if (left > lim) return lim; const u = Math.max(.01, left); c.t += u; c.ph = null; const y = G.sim.nodeYield(c, node); if (c.ses) c.ses.kills++; if (G.live) c.got = y; if (R() < .12) c.ph = {k:'travel', end:c.t + 1, tot:1}; c.t -= u; return u; }
+    const u = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim); if (target && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true; return u;
+  }, node);
+  if (!c.trip || c.trip !== t) return used; step(c, used); if (t.sent) { t.sent = 0; return used; }
   // Something worth staying for
   const near = !G.risky(c, p.z); if (t.find) { if (t.find.at !== t.at) { say(c, `You left ${t.find.n} behind.`, 'warn'); t.find = null; } else if (c.t + used >= t.find.end) { const f = t.find; t.find = null; const v = Math.round(f.v); if (f.big) { t.prize = {n:f.n, v:v * K.prizePay / K.findPay}; say(c, `You have ${f.n}. It is too heavy for a hearthstone, and everyone on the road can see it.`, 'ding'); t.heat = c.t + 12 * H; } else { c.gold += v; if (R() < (near ? .35 : .8)) G.loot(c, G.randomGear(c.lvl + ri(2, 5), R() < (near ? .1 : .35) ? 3 : 2, c.cls, G.weights(c), c.lvl), 'Inside you find'); say(c, `It paid off: ${f.n}.`, 'good', v); } } }
   else if (!t.home1 && !t.prize && R() < 1 - Math.exp(-(near ? K.findNear : K.find) * used / H)) { const big = !near && R() < K.prize, sec = near ? K.findSecNear : K.findSec; t.find = {n:pick(G.FINDS[big ? 'big' : p.m.some(m => m[2] === 'Beast') && R() < .4 ? 'beast' : G.ZONE[p.z].look] || G.FINDS.any), at:t.at, t0:c.t, end:c.t + sec, big:big ? 1 : 0, v:G.road.hourly(c.lvl) * (near ? K.findPayNear : K.findPay) * rnd(.8, 1.25)}; say(c, `You found ${t.find.n}. Stay here ${near ? 'fifteen minutes' : 'two more hours'} and it is yours.`, 'find'); }
@@ -447,19 +521,38 @@ G.road.goal = c => {
   const count = Object.entries(G.road.haul(c).items).reduce((sum,[id,n]) => sum + (G.item(id)?.g === kind ? n : 0),0);
   return {label:need + ' ' + kind, count, need, done:count >= need};
 };
+// Runs some work and pays for it: better for deeper land and longer stays. Sends the character home when the standing orders are met.
+const earn = (c, p, work, node) => {
+  const t = c.trip, g0 = c.gold, b0 = {...c.bag}, x0 = c.ses ? c.ses.xp : 0, k0 = c.st.kills, F0 = c.F, used = work(), F = c.F || F0; if (!c.trip || c.trip !== t) return used;
+  if (F && F.grave && F.over === 'win') { if (c._drop) c._drop.recovered = true; F.grave = 0; c.t += used; reclaim(c); c.t -= used; }
+  if (c.st.kills > k0 || node) {
+    t.kills += c.st.kills - k0; t.xp = (t.xp || 0) + (c.ses ? c.ses.xp - x0 : 0); const m = G.road.mult(c, p) - 1;
+    if (c.gold > g0) c.gold = Math.max(g0, Math.round(g0 + (c.gold - g0) * (1 + m)));
+    for (const id in c.bag) { const it = G.item(id), d = c.bag[id] - (b0[id] || 0); if (d > 0 && it.mat) { const x = d * m, k = Math.floor(Math.abs(x)) + (R() < Math.abs(x) % 1 ? 1 : 0); if (x > 0) c.bag[id] += k; else c.bag[id] = Math.max(b0[id] || 0, c.bag[id] - k) || (delete c.bag[id], 0); } }
+    for (const id in c.bag) if (!(c.bag[id] > 0)) delete c.bag[id];
+    if (c.st.kills > k0 && m > 0 && R() < .022 * m) G.loot(c, G.randomGear(Math.max(4, c.lvl + ri(0, 4)), R() < .05 ? 3 : 2));
+    if (c._drop) for (const r of c._drop.rows) if (G.item(r.id).mat) r.n = (c.bag[r.id] || 0) - (b0[r.id] || 0);
+    const extra = G.road.lifePct(c); if (extra && c.ses) G.addXP(c, (c.ses.xp - x0) * extra / 100);
+  }
+  if (c._drop) {
+    G.finishDrop(c); const d = c.drops.log.at(-1), goal = G.road.goal(c);
+    if (goal && goal.done && !t.home1 && !t.hunted && !G.road.bank(c, 'walk')) { d.home = goal.label; say(c, 'Heading home with ' + goal.label + '.', 'good'); t.sent = 1; }
+  }
+  return used;
+};
 const local = (c, p) => { const a = p.m.filter(m => !m[5] && m[3] <= c.lvl + 2 && m[4] >= c.lvl - 7); return a.length ? a : [p.m.reduce((x, m) => Math.abs(m[3] - c.lvl) < Math.abs(x[3] - c.lvl) ? m : x)]; };
 G.FINDS = {any:['a half-buried strongbox', 'an abandoned camp, still warm', 'a dead courier with a treasure map'], beast:['fresh tracks of something very large', 'a lair full of old bones and older rings', 'the trail of a white stag'], forest:['a bandit cache under the roots', 'a hollow oak with a lock on it'], snow:['a sled frozen into the drift', 'a cave behind the ice'], night:['a moonwell nobody has drained yet', 'a sealed barrow'], plains:['a tinker’s wagon on its side', 'a burial mound with a draught coming out'], desert:['a wreck with its hold unopened', 'a well with something shining in it'], gloom:['an unopened crypt', 'a locked chapel'], jungle:['a sealed temple vault', 'the wreck of a smuggler’s ship'], swamp:['a sunken cart', 'a witch’s hut, door ajar'], fire:['a forge still burning', 'a dwarf’s safe, only slightly melted'], hyjal:['a seed pod the size of a cart', 'a shrine nobody robbed yet'], autumn:['a cider cellar with a false wall', 'an old war chest'], sky:['a nest woven out of silver wire', 'a lift shaft that still works'],
   big:['a dragon’s skull', 'half a siege engine', 'a bronze idol as tall as you', 'a king’s stone coffin']};
 // Enter a dungeon from its door. Its loot is part of the haul; a wipe costs time but not the one life, because your group gets you up.
-G.road.enter = (c, n, loop, friends = []) => { const d = G.INST[n], t = c.trip; if (!d) return 'There is no such dungeon.'; if (!t || t.phase === 'walk' || !L[t.at].d.includes(n)) return `Travel to the entrance first.`; if (t.phase === 'fight') return 'Not in the middle of a fight.'; const e = G.canEnter(c, d); if (e) return e + '.'; t.stay = 1; t.phase = 'camp'; G.setAct(c, {t:'inst', n, loop:!!loop && !d.raid, friends}); return ''; };
+G.road.enter = (c, n, loop, friends = []) => { const d = G.INST[n], t = c.trip; if (!d) return 'There is no such dungeon.'; if (!t || t.phase === 'walk' || !L[t.at].d.includes(n)) return `Travel to the entrance first.`; if (t.phase === 'fight' || busy(c)) return 'Not in the middle of a fight.'; const e = G.canEnter(c, d); if (e) return e + '.'; t.stay = 1; t.phase = 'camp'; G.setAct(c, {t:'inst', n, loop:!!loop && !d.raid, friends}); return ''; };
 G.road.doorOf = n => L.find(p => p.d.includes(n));
 { const inst = G.sim.RUN.inst; G.sim.RUN.inst = (c, a, max) => { const u = inst(c, a, max); if (c.trip) { step(c, u); c.trip.wild -= G.risky(c, L[c.trip.at].z) && c.trip.phase !== 'camp' ? u : 0; } return u; }; }
-G.road.camp = c => { const t = c.trip; if (!t) return 'You are at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (t.phase === 'walk') return 'You are on the move.'; G.forfeitTrial(c); t.stay = t.stay ? 0 : 1; t.phase = t.stay ? 'camp' : L[t.at].k === 'wild' ? 'work' : 'camp'; c.ph = c.F = null; return ''; };
+G.road.camp = c => { const t = c.trip; if (!t) return 'You are at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (t.phase === 'walk') return 'You are on the move.'; if (busy(c)) { t.then = ['camp', 0]; return ''; } G.forfeitTrial(c); t.stay = t.stay ? 0 : 1; t.phase = t.stay ? 'camp' : L[t.at].k === 'wild' ? 'work' : 'camp'; c.ph = c.F = null; return ''; };
 G.road.away = c => { if (c.trip && c.trip.phase !== 'fight') { arrive(c, c.trip.base, 'orders'); } G.setAct(c, null); }; // the twelve hours are up: they see themselves home
 
 // ---------- the weekly war ----------
-// One contested region a week. `front` runs from -100 (the Horde holds it) to 100 (the Alliance). Results move it, less the further it has gone.
-const REGIONS = ['Stranglethorn Vale', 'Hillsbrad Foothills', 'Ashenvale', 'Arathi Highlands', 'Duskwood', 'Desolace', 'Tanaris', 'Feralas', 'The Hinterlands', 'Dustwallow Marsh'];
+// One contested region a week. `front` runs from -100 (the second faction holds it) to 100 (the first). Results move it, less the further it has gone.
+const REGIONS = ['n_23', 'n_18', 'n_15', 'n_21', 'n_17', 'n_22', 'n_31', 'n_29', 'n_30', 'n_26'];
 G.war = {week:-1, region:'', front:0, given:{A:0, H:0}, last:'', held:''};
 G.road.warTick = t => {
   const W = G.war, w = G.week(t * 1000), r = REGIONS[((w % REGIONS.length) + REGIONS.length) % REGIONS.length]; if (W.week === w) { const d = Math.floor((t - W.at) / H); if (d > 0) { for (let i = 0; i < Math.min(d, 200); i++) W.front = clamp(W.front + rnd(-1.6, 1.6) - W.front * .012, -100, 100); W.at += d * H; W.dirty = 1; } return W; }

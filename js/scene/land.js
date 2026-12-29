@@ -4,7 +4,7 @@
   const T = THREE, CH = 30; // chunk length in metres
   let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rr = (a, b) => a + (b - a) * R();
-  const MOON = new T.Vector3(0.13, 0.36, -1).normalize();
+  const MOON = new T.Vector3(0.032, 0.189, -1).normalize();
   const FOG = new T.Color(0x2a484e), SKY = { top: { value: new T.Color() }, mid: { value: new T.Color() }, orb: { value: new T.Color(1, .94, .78) }, sun: { value: 0 }, ridge: { value: 1 }, cover: { value: 1 } };
   const wind = { value: 0 }, bolt = { value: 0 }, feet = { value: Array.from({ length: 4 }, () => new T.Vector3(0, 9, 0)) }, wet = { ref: { value: null }, mat: { value: new T.Matrix4() }, k: { value: 0 } };
   // Noise is baked once into a small texture. Looking it up is far cheaper than computing it for every pixel,
@@ -89,9 +89,9 @@
   }
   function leafTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-    for (let i = 0; i < 95; i++) { const a = rr(0, 6.28), r = 112 * Math.sqrt(R()), g = rr(24, 58) | 0;
+    for (let i = 0; i < 95; i++) { const a = rr(0, 6.28), r = 112 * Math.sqrt(R()), g = rr(40, 104) | 0;
       x.save(); x.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); x.rotate(rr(0, 6.28)); x.fillStyle = `rgb(${g * .8 | 0},${g},${g * .72 | 0})`;
-      x.beginPath(); x.moveTo(-13, 0); x.quadraticCurveTo(0, -8, 13, 0); x.quadraticCurveTo(0, 8, -13, 0); x.fill(); x.restore(); }
+      x.beginPath(); x.moveTo(-22, 0); x.bezierCurveTo(-13,-15,5,-11,22,0); x.bezierCurveTo(12,2,-10,16,-22,0); x.fill(); x.restore(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
   function sway(mat, amt, more) { // wind in the vertex shader, cheap on phones
@@ -100,6 +100,94 @@
       vec4 ip = instanceMatrix * vec4(0.,0.,0.,1.);
       float ph = ip.x*1.7+ip.z*.9; transformed.x += ${amt} * position.y * (sin(uW*1.6+ph)+.5*sin(uW*3.7+ph*2.)); transformed.z += ${amt}*.6 * position.y * sin(uW*1.3+ph);`); };
     return mat;
+  }
+
+  // One mesh per meadow strip. Fold each blade along its spine and paint
+  // the two halves separately so it catches light even in deep shade.
+  function meadow(inst) {
+    const saved=seed;
+    seed=573;
+    const P=[],C=[];
+    const blade=(x,y,z,angle,reach,height,width,arch,base,tip)=>{
+      const dx=Math.cos(angle), dz=Math.sin(angle);
+      const point=(u,side)=>{
+        const w=Math.sin(Math.PI*u)*width;
+        return [x+dx*reach*u-dz*w*side,y+height*u+arch*u*(1-u)-w*.38*Math.abs(side),z+dz*reach*u+dx*w*side];
+      };
+      for(let i=0;i<5;i++)for(const side of [-1,1]){
+        const a=i/5,b=(i+1)/5;
+        for(const [u,k] of [[a,0],[a,side],[b,0],[a,side],[b,side],[b,0]]){
+          P.push(...point(u,k));
+          for(let j=0;j<3;j++)C.push((base[j]*(1-u)+tip[j]*u)*(side>0?1:.65));
+        }
+      }
+    };
+    for(let i=0;i<13;i++){
+      const a=i*2.4,r=rr(.18,.55);
+      blade(0,0,0,a,r,rr(.16,.76)-r*.27,rr(.027,.088),rr(.14,.72),
+        [.008,.018,.049],i%3?[.055,.36,.33]:[.39,.64,.36]);
+    }
+    for(let i=0;i<4;i++){
+      const x=rr(-.29,.29),z=rr(-.18,.18),h=rr(.42,.84),r=rr(.052,.105);
+      blade(x,0,z,0,0,h,.014,0,[.01,.03,.06],[.44,.51,.18]);
+      const tip=i===0?[2.1,1.48,.47]:[1.6,.15,.15];
+      for(let j=0;j<5;j++)blade(x,h,z,j*1.257,r,rr(.035,.09),r*.55,.047,[.56,.018,.073],tip);
+      blade(x,h,z,0,.014,.095,.026,0,[1,.4,.08],[2,1.45,.62]);
+    }
+    const mat=sway(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),'.065',s=>{
+      s.uniforms.light=SKY.sun;
+      s.fragmentShader='uniform float light;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb*=mix(vec3(.21,.37,.57),vec3(1.),light);`);
+    });
+    const g=mesh(P,C);
+    for(let i=0;i<6;i++){
+      const list=[];
+      for(const sign of [-1,1])for(let k=0;k<4;k++){
+        const x=sign*rr(1.46,3.8),z=-5*i-rr(0,5);
+        list.push({x,z,y:hills(x,z)-.04,s:rr(.38,1.25),ry:rr(0,6.28)});
+      }
+      inst(g,mat,list,false,'meadow').userData.strip=-i*5-2.5;
+    }
+    // Four folding wings per moth. The same instanced geometry follows the
+    // flowers, with a separate flight path and wing beat at each position.
+    const wings=[],colors=[];
+    for(const side of [-1,1])for(const front of [-1,1]){
+      const tip=front>0?1:.68;
+      for(const [x,z] of [[0,0],[.45,.82],[1,1],[0,0],[1,1],[.86,.18],[0,0],[.86,.18],[.46,-.1]]){
+        wings.push(side*x*tip,0,front*z*.68);
+        colors.push(1.2+x,.18+x*.99,.085+x*.38);
+      }
+    }
+    const wingMat=new T.ShaderMaterial({
+      side:T.DoubleSide,vertexColors:true,
+      uniforms:{clock:wind,sun:SKY.sun},
+      vertexShader:`
+        uniform float clock,sun;
+        varying vec3 tint;
+        void main(){
+          vec3 home=instanceMatrix[3].xyz;
+          float phase=home.x*7.+home.z*1.85;
+          float t=clock+phase;
+          float beat=.58+.91*sin(11.*clock+phase+sin(t));
+          vec3 wing=vec3(position.x*cos(beat),abs(position.x)*sin(beat),position.z);
+          vec3 p=(instanceMatrix*vec4(wing,1.)).xyz;
+          p+=vec3(.44*sin(t),.18*cos(t*1.63)+.042*sin(beat),.57*cos(.7*t));
+          vec4 eye=modelViewMatrix*vec4(p,1.);
+          tint=mix(color.bgr*vec3(.64,1.48,1.3),color,sun)*(.9+.25*cos(t));
+          gl_Position=projectionMatrix*eye;
+        }`,
+      fragmentShader:'varying vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}'
+    });
+    const wingGeo=mesh(wings,colors);
+    for(let i=0;i<3;i++){
+      const swarm=[];
+      for(let j=0;j<8;j++){
+        const x=(j%2?1:-1)*rr(1.4,3.2),z=-10*i-rr(0,10);
+        swarm.push({x,z,y:hills(x,z)+rr(.55,1.95),ry:rr(0,6.28),rx:rr(-.8,.8),s:rr(.038,.09)});
+      }
+      inst(wingGeo,wingMat,swarm,false,'meadow').userData.strip=-i*10-5;
+    }
+    seed=saved;
   }
 
   function build(scene) {
@@ -113,13 +201,30 @@
                 vec3 c=mix(f*1.05,mid,smoothstep(0.,.26,e));c=mix(c,top,smoothstep(.2,.85,e));
         vec2 cu=n.xz/(abs(e)+.22);float cl=fbm(cu*1.25+vec2(t*.012,0.));float cl2=fbm(cu*3.1-vec2(t*.02,1.));
         float cloud=smoothstep(.42,.8,cl*.72+cl2*.32)*cover;
-        float halo=pow(max(md,0.),60.)*.26+pow(max(md,0.),420.)*.5;
-        vec3 mc=orb;halo*=1.+sun*2.2;
-        c+=halo*mc*(.55+.7*cloud);
-        c=mix(c,mix(c*.5,f*1.5+orb*.12,sun)+halo*mc*.5,cloud*(.6+.25*sun));
-        float disc=smoothstep(.99885,.99905,md);
-        vec2 q=(n.xy-m.xy)*36.;float cr=.72+.36*fbm(q*1.6+3.);
-        c=mix(c,mc*mix(2.6*cr,3.6,sun),disc*(1.-cloud*.55));
+        // A double corona and a slowly precessing satellite. Use angular
+        // distance on the sky sphere so the rings stay round as we turn.
+        float rad=length(n-m),aa=max(fwidth(rad),.0006);
+        vec3 gold=mix(vec3(.67,1.,1.6),vec3(1.5,.83,.37),sun);
+        vec3 blush=mix(vec3(.32,.066,.49),vec3(.88,.049,.085),sun);
+        c=mix(c,blush,.38*cloud);
+        c+=gold*.24*exp(-6.*rad);
+        float disc=1.-smoothstep(.078-aa,.078+aa,rad);
+        vec3 pearl=mix(vec3(.035,.042,.15),blush,.42+.25*n.y);
+        float crescent=smoothstep(.072-aa,.072+aa,length(n-m+vec3(.019,.005,0.)));
+        c=mix(c,pearl+.045*cl2+gold*(crescent*1.8+sun*.026),disc);
+        float rim=min(abs(rad-.081),abs(rad-.112));
+        c+=gold*(1.-smoothstep(.00045,.00074+aa,rim))*1.35;
+        vec2 orbit=vec2(cos(t*.074),sin(t*.074))*.112;
+        c+=gold*2.*(1.-smoothstep(.005,.005+aa,length(n.xy-m.xy-orbit)))*step(0.,md);
+        // Long ribbons of pigment drift slowly above the horizon.
+        float band=e-.22-.08*sin(n.x*6.+n.z*3.+t*.051)-.064*cl2;
+        float silk=exp(-abs(band)*15.)*(.35+.65*cl);
+        c+=silk*mix(vec3(.02,.76,.65),vec3(.9,.24,.08),sun)*(1.-disc);
+        vec2 stars=vec2(atan(n.x,-n.z),e)*45.;
+        float id=h21(floor(stars));
+        vec2 pt=abs(fract(stars)-.5);
+        float star=1.-smoothstep(.01,.12,length(pt)+pt.x*pt.y*90.);
+        c+=star*step(.84,id)*(.62+.32*sin(t*1.5+id*91.))*(1.-disc)*(1.-sun)*2.;
         float a=atan(n.x,-n.z);float tl=(.045+.05*fbm(vec2(a*7.63944,1.))+.03*vn(vec2(a*71.3014,4.)))*ridge+(1.-ridge)*(.03+.22*pow(fbm(vec2(a*2.54648,2.)),1.6));
         c+=bolt*vec3(.5,.72,.95)*(.25+cloud*1.6)*exp(-dot(n-vec3(-.45,.35,-.8),n-vec3(-.45,.35,-.8))*2.2);c=mix(f*.62,c,smoothstep(tl-.012,tl+.012,e));
         float tl2=.02+.035*fbm(vec2(a*15.2789,9.));c=mix(f*.95,c,smoothstep(-.02,tl2+.03,e));
@@ -152,18 +257,36 @@
         vec2 drops(vec2 p,float t){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i),k=fract(t+h);vec2 o=f-(vec2(h21(i+7.),h21(i+13.))-.5)*.5;float d=length(o),w=sin((d-k*.42)*62.)*smoothstep(.09,0.,abs(d-k*.42))*(1.-k);return o/max(d,.01)*w;}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float g1=fbm(vWp.xz*1.07+3.),g2=fbm(vWp.xz*6.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.25,.62,.13))),.18*exp(-vWp.x*vWp.x*.42));
-        diffuseColor.rgb*=.18+.85*g1+.95*g2;`)
+        diffuseColor.rgb*=.78+.42*g1+.15*g2;
+        // Broad pools of diluted pigment and narrow rims on the path.
+        vec2 brush=vWp.xz*vec2(1.32,.44);
+        float bed=fbm(brush+.32*g1)+.09*g2;
+        float rim=1.-smoothstep(.0,.016,abs(bed-.48));
+        float verge=smoothstep(1.,2.4,abs(vWp.x)+.9*(g1-.5));
+        vec3 bank=mix(vec3(.25,.68,.81),vec3(.43,1.03,.78),smoothstep(.42,.5,bed));
+        vec3 loam=mix(vec3(1.18,.68,.62),vec3(1.45,1.24,1.18),smoothstep(.43,.53,bed));
+        diffuseColor.rgb*=mix(loam,bank,verge)*(1.-.19*rim);`)
         .replace('#include <roughnessmap_fragment>', `float damp=smoothstep(.5,.66,fbm(vWp.xz*.8+5.))*exp(-vWp.x*vWp.x*.22)*(1.-uWet),road=exp(-vWp.x*vWp.x*.16)*uWet,pud=smoothstep(.5,.6,fbm(vWp.xz*.55+5.))*road,wet=max(pud,.42*road);
         vec2 rip=(drops(vWw.xz*2.1,uW*1.3)+drops(vWw.xz*3.3+4.,uW*1.7))*pud;float roughnessFactor=mix(mix(roughness,mix(.34,.6,uDay),damp),.16,wet);diffuseColor.rgb*=(1.-.45*damp)*(1.-.55*wet);
         float ao=1.;for(int i=0;i<4;i++){vec3 q=vWw-uFeet[i];ao*=1.-.72*exp(-dot(q.xz,q.xz)*26.)*smoothstep(.5,0.,q.y*-1.);}diffuseColor.rgb*=ao;`)
-        .replace('#include <normal_fragment_maps>', `vec2 gr=nn(vWp.xz*1.9)+.8*nn(vWp.xz*6.3);normal=normalize(normal+mat3(viewMatrix)*(vec3(gr.x,0.,gr.y)*(1.-wet)*(1.-damp)*mix(.85,.6,uWet)+vec3(rip.x,0.,rip.y)*.35));`)
+        .replace('#include <normal_fragment_maps>', `vec2 gr=nn(vWp.xz*.82)+.24*nn(vWp.xz*3.2);normal=normalize(normal+mat3(viewMatrix)*(vec3(gr.x,0.,gr.y)*(1.-wet)*(1.-damp)*mix(.13,.26,uWet)+vec3(rip.x,0.,rip.y)*.35));`)
         .replace('#include <opaque_fragment>', `vec2 ru=vRc.xy/vRc.w+rip*.05+gr*(1.-pud)*.03;vec3 rc=texture2D(uRef,ru).rgb;float fz=pow(1.-clamp(normalize(cameraPosition-vWw).y,0.,1.),2.2);
         outgoingLight=mix(outgoingLight,min(rc,vec3(6.)),clamp(pud*(.3+.65*fz)+(wet-pud)*fz*.55,0.,.92)*mix(1.,ao,.6));
+        // Threads of light follow the trail. The domain repeats exactly
+        // once per road chunk, including the flow across each seam.
+        float phase=vWp.z*(6.2831853/${CH.toFixed(1)});
+        float drift=sin(phase*2.+uW*.32)*.55+sin(phase*5.-uW*.23)*.19;
+        float path=abs(vWp.x-drift);
+        float arc=abs(path-.98-.13*sin(phase*4.+uW*.47)-.003*sin(phase*12.));
+        float thread=1.-smoothstep(.002,.005+fwidth(arc)*1.25,arc);
+        float pulse=smoothstep(.12,.95,cos(phase*3.+uW*.85+vWp.x*.9));
+        vec3 gleam=mix(vec3(.065,.78,1.),vec3(1.,.68,.22),uDay);
+        outgoingLight+=gleam*(thread*.65+.085*exp(-arc*9.))*pulse*(1.-uWet)*ao;
         #include <opaque_fragment>`);
     };
     const parts = []; const inst = (g, m, list, shadow, kind = 'all') => { const im = new T.InstancedMesh(g, m, list.length); const o = new T.Object3D();
       list.forEach((l, i) => { o.position.set(l.x, l.y, l.z); o.rotation.set(l.rx || 0, l.ry || 0, l.rz || 0); o.scale.setScalar(l.s || 1); if (l.sy) o.scale.y = l.sy; o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-      im.castShadow = !!shadow; im.receiveShadow = !!shadow; im.frustumCulled = false; im.userData = { kind, list }; parts.push(im); };
+      im.castShadow = !!shadow; im.receiveShadow = !!shadow; im.frustumCulled = false; im.userData = { kind, list }; parts.push(im); return im; };
     const wood = new T.MeshLambertMaterial({ vertexColors: true });
     wood.onBeforeCompile = s => { s.uniforms.uN = noiseTex; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\nvec2 bk=vec2((vO.x+vO.z)*7.,vO.y*1.3);float b0=fbm(bk);diffuseColor.rgb*=.25+b0*b0*3.2;').replace('#include <normal_fragment_maps>', 'vec2 bn=nn(bk);normal=normalize(normal+vec3(bn.x,0.,0.)*.7);'); };
@@ -184,9 +307,12 @@
       for (const [u, s] of [[0, 1], [0, -1], [.55, 1], [0, -1], [.55, -1], [.55, 1], [.55, 1], [.55, -1], [1, 0]]) { P.push(...q(u, s)); C.push(...c(u)); } }
       const g = mesh(P, C); { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
       const L = []; for (let i = 0; i < 1450; i++) { const sd = R() < .5 ? -1 : 1, x = sd * (1.35 + 8 * Math.pow(R(), 1.6)), z = -rr(0, CH); L.push({ x, z, y: hills(x, z) - .02, ry: rr(0, 6.28), s: rr(.6, 1.5) }); }
-      const gm2 = sway(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), '.05', s => { s.uniforms.uFeet = feet;
+      // Blades are translucent strokes. Keep the depth of the ground so the
+      // contour pass does not outline every subpixel stem.
+      const gm2 = sway(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, transparent:true, opacity:.86, depthWrite:false, forceSinglePass:true }), '.05', s => { s.uniforms.uFeet = feet;
         s.vertexShader = 'uniform vec3 uFeet[4];\n' + s.vertexShader.replace('#include <project_vertex>', 'vec3 gw=(modelMatrix*ip).xyz;float gk=0.;for(int i=0;i<4;i++){vec2 q=gw.xz-uFeet[i].xz;gk=max(gk,exp(-dot(q,q)*9.));}gk=max(gk*.75,smoothstep(2.6,1.3,distance(gw,cameraPosition)));transformed.y*=1.-gk;\n#include <project_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); });
-      for (let i = 0; i < 6; i++) { inst(g, gm2, L.filter(l => Math.floor(-l.z / 5) === i), false, 'grass'); parts[parts.length - 1].userData.strip = -i * 5 - 2.5; } }
+      for (let i = 0; i < 6; i++) { inst(g, gm2, L.filter(l => Math.floor(-l.z / 5) === i), false, 'grass').userData.strip = -i * 5 - 2.5; } }
+    meadow(inst);
     // stones, fence posts
     { const g = new T.IcosahedronGeometry(.3, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .3 * Math.sin(p.getX(i) * 19 + p.getY(i) * 11 + p.getZ(i) * 15); p.setXYZ(i, p.getX(i) * k * 1.3, p.getY(i) * k * .75, p.getZ(i) * k); } g.computeVertexNormals();
       const L = []; for (let i = 0; i < 60; i++) { const sd = R() < .5 ? -1 : 1, x = sd * rr(1.25, 7), z = -rr(0, CH); L.push({ x, z, y: hills(x, z), rx: rr(0, 3), ry: rr(0, 6), s: rr(.18, 1.25) }); }
@@ -223,7 +349,7 @@
       Object.assign(want, { sun: day > .5 ? 1 : day * 2, ridge: L.ridge == null ? 1 : L.ridge, cover: L.cover == null ? 1 : L.cover, fog: L.fog || .034, light: 3.1 + (D.light - 3.1) * day, hemi: .85 + (D.hemi - .85) * day,
         top: mix(nt(N.top), D.top, day), mid: mix(mix(nt(N.mid), D.mid, day), DUSK.mid, low * .75), haze: mix(mix(nt(N.haze), D.haze, day), DUSK.haze, low * .6), orb: mix(mix(N.orb, D.orb, Math.min(1, day * 2)), DUSK.orb, low), ray: mix(mix(N.ray, D.ray, day), DUSK.orb, low * .7), over: mix(nt(N.over), D.over, day), under: mix(N.under, D.under, day),
         ground: L.ground || [1, 1, 1], grass: L.grass || [1, 1, 1], leaf: L.leaf || [1, 1, 1], rock: L.rock || [.043, .059, .056], mist: mix(N.mist, D.haze, day) });
-      if (shown !== name) { shown = name; weather = L.weather || ''; has = { broad: L.with.includes('broad'), leaves: L.with.includes('leaves'), grass: L.with.includes('grass') }; for (const c of chunks) for (const m of c.children) if (m.userData.kind) m.userData.off = !(m.userData.kind === 'all' || L.with.includes(m.userData.kind)); }
+      if (shown !== name) { shown = name; weather = L.weather || ''; has = { broad: L.with.includes('broad'), leaves: L.with.includes('leaves'), grass: L.with.includes('grass') }; for (const c of chunks) for (const m of c.children) if (m.userData.kind) m.userData.off = !(m.userData.kind === 'all' || L.with.includes(m.userData.kind==='meadow'?'grass':m.userData.kind)); }
       if (now || !cur.top) for (const k in want) cur[k] = Array.isArray(want[k]) ? want[k].slice() : want[k];
     };
     const ease = dt => { const k = 1 - Math.exp(-dt * .9); for (const n of num) cur[n] += (want[n] - cur[n]) * k; for (const n of cols) for (let i = 0; i < 3; i++) cur[n][i] += (want[n][i] - cur[n][i]) * k;
@@ -239,7 +365,7 @@
       const seen = (x, z, r) => { const dx = x - cx, dz = z - cz, f = dx * fx + dz * fz; return f > -r && Math.abs(dx * fz - dz * fx) < Math.max(0, f) * side + r * 1.3 ? f : -99; };
       for (const w of woods) { let a = 0, p = 0, e = 0, l = 0; for (let i = 0; i < 4; i++) { const off = -(b + i - 1) * CH; for (const t of w.list) { const z = t.z + off; if (!has.broad || inRing(t.x, z)) continue; const near = Math.hypot(t.x - cx, z - cz); if (near > 42) continue; const f = seen(t.x, z, 4.5); M.copy(t.m); M.elements[14] += off;
           if(horizon.active&&!mirror) {
-            const x = t.x + Math.sign(t.x)*Math.max(0,7.8-Math.abs(t.x))*.82;
+            const x = t.x + Math.sign(t.x)*Math.max(0,8.8-Math.abs(t.x))*.96;
             M.elements[12]=x; M.elements[13]=hills(x,z)-.1;
           }
           if (mirror && near < 19 && e < 40) w.echo.setMatrixAt(e++, M); if (f === -99 && (mirror || near > 13)) continue; if (near < 13) w.full.setMatrixAt(a++, M); else w.plain.setMatrixAt(p++, M); if (has.leaves) w.leaves.setMatrixAt(l++, M); } }
@@ -251,7 +377,7 @@
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
       settle(z, kind) { const q = moon.shadow.camera, big = kind === 'inn' ? 13 : 8; Object.assign(q, { left: -big, right: big, top: big + 1, bottom: 1 - big }); q.updateProjectionMatrix(); ring = { z: kind ? z - 3 : 1e9, r: 9, w: .7 }; seenB = null; site.show(kind, z); },
       // a clearing for a fight, with or without the burning wagon; null puts the road back
-      arena(z, wagon = true) { ring = z == null ? { z: 1e9, r: 9, w: .7 } : { z, r: 9.5, w: .8 }; seenB = null; amb.group.visible = z != null && wagon; amb.group.position.z = z || 0; },
+      arena(z, wagon = true, r = 9.5) { ring = z == null ? { z: 1e9, r: 9, w: .7 } : { z, r, w: .8 }; seenB = null; amb.group.visible = z != null && wagon; amb.group.position.z = z || 0; },
       storm(v) { pour = v; rain.show(v > 0); }, get wet() { return wet.k.value; },
       size(w, h) { ref.setSize(Math.max(2, w * .4 | 0), Math.max(2, h * .4 | 0)); },
       sight(c, a, b) { sight.value[0].copy(c); sight.value[1].set(a.x, .85, a.z); sight.value[2].set(b.x, .85, b.z); },
@@ -266,7 +392,7 @@
         const b = Math.floor(-cz / CH); if (b !== seenB) { seenB = b; clear(b); } chunks.forEach((c, i) => { c.position.z = -(b + i - 1) * CH; });
         const along = -cz - b * CH; chunks[0].visible = behind || along < 7; chunks[3].visible = along > 7; for (let i = 0; i < 4; i++) for (const m of chunks[i].children) if (m.count) m.visible = !m.userData.off && !(i === 3 && m.count > 60); cull(cam, b); // skip what is off screen or lost in fog
         moon.target.position.set(0, 0, cz - 2); moon.position.set(2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
-        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .5 * (1 - .75 * cur.sun); }
+        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
       } };
   }
 
@@ -275,7 +401,7 @@
   const DAY = { top: [.035, .12, .3], mid: [.13, .27, .38], haze: [.16, .23, .235], orb: [1, .86, .62], ray: [1, .8, .54], over: [.42, .6, .75], under: [.12, .1, .065], light: 3.3, hemi: .85 };
   const DUSK = { mid: [.4, .18, .12], haze: [.21, .115, .09], orb: [1, .45, .18] };
   const LOOKS = {
-    forest: { with: ['broad', 'leaves', 'grass', 'rock', 'fence'], ground: [2.0, 1.9, 1.5], grass: [2.1, 2.7, 1.3], leaf: [2.6, 3.1, 1.6], weather: 'motes' },
+    forest: { with: ['broad', 'leaves', 'grass', 'rock', 'fence'], ground: [2.0, 1.9, 1.5], grass: [.82, 2.8, 3.3], leaf: [9.8, 1.7, 2.4], sky: { haze: [.34,.21,.225], mid: [.55,.46,.51], top: [.08,.29,.43], over: [.59,.68,.94], under: [.19,.09,.17] }, weather: 'motes' },
     autumn: { with: ['broad', 'leaves', 'grass', 'rock', 'fence'], ground: [2.6, 1.9, 1.2], grass: [4.2, 2.9, 1.1], leaf: [9, 3.6, 1], weather: 'leaves', sky: { haze: [.25, .18, .12], mid: [.2, .24, .28] } },
     snow: { with: ['pine', 'needles', 'rock', 'fence'], ground: [4.2, 4.7, 5.6], leaf: [1.6, 2.3, 2.4], rock: [.12, .14, .16], fog: .042, ridge: .35, weather: 'snow', night: [1.2, 1.15, 1.25], sky: { top: [.07, .14, .27], mid: [.18, .27, .35], haze: [.24, .3, .35], ray: [1, .84, .66], under: [.16, .19, .24], light: 2.3 } },
     night: { with: ['broad', 'leaves', 'grass', 'rock'], ground: [1.1, 1.2, 1.4], grass: [1.1, 1.6, 2.1], leaf: [1.9, 1.5, 3.4], dark: .3, night: [1.05, .95, 1.3], weather: 'wisps' },
@@ -308,8 +434,8 @@
   // merged mesh, plus the mill rotor. Move the horizon much more slowly than
   // the hedgerows and reset it only on scene cuts, never at a chunk boundary.
   function landmarks(scene) {
-    const regions = {'Elwynn Forest':'keep','Dun Morogh':'forge','Teldrassil':'moon','Durotar':'tusk',
-      'Tirisfal Glades':'belfry','Mulgore':'mill','Zephras Isle':'orrery'};
+    const regions = {'n_1':'keep','n_2':'forge','n_3':'moon','n_5':'tusk',
+      'n_7':'belfry','n_6':'mill','n_4':'orrery'};
     const material = new T.ShaderMaterial({
       vertexColors:true, side:T.DoubleSide,
       uniforms:{day:SKY.sun,haze:{value:FOG},uN:noiseTex},
@@ -322,7 +448,7 @@
           float key=.22+.78*max(0.,dot(normalize(n),vec3(-.72,.58,.37)));
           vec3 diffuse=color*key*mix(vec3(.18,.29,.38),vec3(1.15,1.02,.89),day);
           bool lamp=max(color.r,max(color.g,color.b))>1.;
-          float air=.26+.35*(1.-smoothstep(.0,3.3,position.y));
+          float air=.048+.31*(1.-smoothstep(.0,3.3,position.y));
           shade=mix(lamp?color*.33:diffuse,haze,air);
           local=position;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -658,7 +784,7 @@
         for (const k of ['position', 'c', 's']) g.attributes[k].needsUpdate = true; } };
   }
 
-  // ---- final image: bloom, moonlight shafts, film response, grade, grain
+  // ---- final image: bloom, moonlight shafts, watercolor washes and paper grain
   function finish(renderer) {
     const o = { type: T.HalfFloatType, depthBuffer: false }, main = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
     const a = new T.WebGLRenderTarget(4, 4, o), b = new T.WebGLRenderTarget(4, 4, o), c = new T.WebGLRenderTarget(4, 4, o), d = new T.WebGLRenderTarget(4, 4, o), rays = new T.WebGLRenderTarget(4, 4, o);
@@ -672,32 +798,106 @@
     const contacts=Ink.setup(main), impact=Ink.accent();
     Object.assign(U,impact.uniforms);
     Object.assign(U,contacts.u);
-    U.inkWeight.value=.96;
-    U.occlusion.value=.64;
-    const comp = M(`${Ink.relief(1)}${Ink.pigment}${Ink.strike}
-      uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
+    U.skyRay={value:new T.Matrix4()};
+    U.inkWeight.value=.53;
+    U.occlusion.value=.45;
+    const comp = M(`${Ink.relief(1)}${Ink.strike}
+      uniform mat4 skyRay;uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-      void main(){vec2 v=u-c;vec3 x;
+      void main(){
+        // Keep the paper still as the camera moves. The coarse wash and fine
+        // tooth share the landscape noise atlas, including its gradient channels.
+        vec2 paper=vec2(u.x*as,u.y)*1.6;
+        vec4 fiber=texture2D(uN,paper);
+        float wash=texture2D(uN,paper*.43+fiber.ba*.013).r-.48;
+        float tooth=h21(gl_FragCoord.xy)-.5;
+        float depth=distanceAt(u);
+        float farPlane=smoothstep(10.,24.,depth);
+        vec2 brush=px*clamp(.0016/px.y,1.,2.6);
+        vec2 uv=u+(fiber.ba-.5)*brush*(.13+.46*farPlane);
+        vec2 v=uv-c;
+        vec3 x;
+        float pool=0.;
         if(zoom>.003){x=vec3(0.);float z=zoom*smoothstep(.06,.45,length(v));for(int i=0;i<12;i++){x+=texture2D(s,c+v*(1.-z*float(i)/11.)).rgb;}x/=12.;}
-        else{x=texture2D(s,u).rgb;vec3 q=texture2D(s,u+vec2(px.x,0.)).rgb+texture2D(s,u-vec2(px.x,0.)).rgb+texture2D(s,u+vec2(0.,px.y)).rgb+texture2D(s,u-vec2(0.,px.y)).rgb;q=min(q*.25,vec3(4.));vec3 y=min(x,vec3(4.));x+=clamp((y-q)*.5,-.12*(y+.02),.35*(y+.02));}
+        else{
+          // Diffuse paint into the paper and collect pigment along the
+          // darker bank of each edge. Limit bleed from emissive surfaces.
+          x=texture2D(s,uv).rgb;
+          vec2 a=brush*vec2(1.,fiber.g-.5), b=vec2(-a.y,a.x);
+          vec3 q=(texture2D(s,uv+a).rgb+texture2D(s,uv-a).rgb+
+                  texture2D(s,uv+b).rgb+texture2D(s,uv-b).rgb)*.25;
+          vec3 delta=(q-x)/(x+.06);
+          pool=smoothstep(.08,1.,dot(delta,vec3(.25,.6,.15)));
+          x+=clamp(delta,-1.,.85)*(x+.06)*(.21+.24*farPlane);
+        }
         if(ab>.0004){float e=ab*smoothstep(.1,.45,length(v));x.r=mix(x.r,texture2D(s,u+v*e).r,step(1e-5,e));x.b=mix(x.b,texture2D(s,u-v*e).b,step(1e-5,e));}
         x=max(x,vec3(0.));x+=texture2D(b1,u).rgb*.55+texture2D(b2,u).rgb*.6+texture2D(r,u).rgb*vec3(.72,.95,.92);
         x+=flash;x*=1.-dark*.72;
         float l=dot(x,vec3(.25,.6,.15));x=mix(x,vec3(l)*vec3(.86,1.,1.06),grey);
-        x=aces(x*1.2);x=mix(x,x*x*(3.-2.*x),.38);
-        x=mix(x*mix(vec3(.93,1.01,1.05),vec3(1.),day),x*vec3(1.06,1.,.93),smoothstep(.12,.7,l)); // cool shade, warm light
-        vec2 q=(u-.5)*vec2(min(as,1.)*.35+.75,1.);float vg=dot(q,q);x*=1.-smoothstep(.12,.62,vg)*.62;
-        float ed=smoothstep(.1,.42,dot(u-.5,u-.5)+.06*fbm(u*5.+t*.3));x=mix(x,vec3(.42,.015,.02)*(.35+l),ed*hurt);
-        float farPlane=smoothstep(5.8,15.,distanceAt(u));
-        x=pigment(x,(1.-grey)*mix(.48,.32,farPlane));
-        x=mix(x,x*vec3(.60,.96,1.14)+vec3(.002,.012,.043),farPlane*.79);
-        x=strike(relief(x,u),u,as);
-        x=pow(x,vec3(1./2.2));x+=(h21(u*917.+fract(t)*13.)-.5)*.008;gl_FragColor=vec4(x,1.);}`, U);
+        x=relief(aces(x*1.1),uv);
+        // Glaze in layers by view depth. Ink stays dark on the figures,
+        // the middle distance goes turquoise, then dissolves into the sky.
+        vec3 base=mix(vec3(.57,.76,.96),vec3(1.,.955,.84),day);
+        vec3 shade=mix(vec3(.029,.034,.125),vec3(.098,.076,.195),day);
+        x=sqrt(max(x,vec3(0.)));
+        float value=dot(x,vec3(.25,.6,.15));
+        x=mix(vec3(value),x,1.14-.26*farPlane);
+        x=shade*(1.-value)+x*mix(vec3(.87,.98,1.08),vec3(1.04,1.,.94),day);
+        float air=smoothstep(10.,32.,depth);
+        vec3 mist=mix(vec3(.105,.32,.54),vec3(.24,.69,.68),day);
+        vec3 sky=mix(vec3(.42,.56,.85),vec3(.89,.60,.58),day);
+        float back=smoothstep(12.,44.,depth);
+        vec3 tint=mix(mist,sky,back);
+        x=mix(x,tint,.52*air*(1.-.65*value));
+        // Project parallel shafts into the haze. Modulate their widths
+        // with the same drifting noise as the canopy.
+        vec3 rayDir=normalize((skyRay*vec4(u*2.-1.,1.,1.)).xyz);
+        float shaft=dot(rayDir,vec3(.91,-.48,.27));
+        float beam=fbm(vec2(shaft*3.8,t*.024))+ .31*fbm(vec2(shaft*22.,t*.04));
+        float veil=smoothstep(.48,.94,beam)*smoothstep(9.,21.,depth);
+        float water=.026+.022*day+farPlane*.045+wash*.14+(fiber.r-.48)*.095;
+        x=mix(x,base,clamp(water,0.,.35));
+        x+=base*veil*(.16+.09*day)*(.45+u.y)*(1.-x*.8);
+        x*=1.-pool*.115;
+        x+=tooth*.022+(fiber.b-fiber.a)*.018;
+        vec2 q=(u-.5)*vec2(min(as,1.)*.35+.75,1.);
+        x*=1.-smoothstep(.12,.62,dot(q,q))*.16;
+        x=clamp(x,0.,1.);
+        x=x*x;
+        float ed=smoothstep(.1,.42,dot(u-.5,u-.5)+.06*fbm(u*5.+t*.3));
+        x=mix(x,vec3(.42,.015,.02)*(.35+l),ed*hurt);
+        x=strike(x,u,as);
+        x=pow(x,vec3(1./2.2));gl_FragColor=vec4(x,1.);}`, U);
+    // Depth ink and alpha-tested leaves introduce edges after MSAA. Resolve
+    // the finished painting along the tangent of high-contrast contours.
+    const painting=new T.WebGLRenderTarget(4,4,{depthBuffer:false});
+    const resolveEdges=M(`
+      uniform sampler2D page;
+      uniform vec2 px;
+      float lum(vec3 c){return dot(c,vec3(.25,.62,.13));}
+      void main(){
+        vec3 center=texture2D(page,u).rgb;
+        float y=lum(center);
+        float nw=lum(texture2D(page,u+px*vec2(-1.,1.)).rgb);
+        float ne=lum(texture2D(page,u+px).rgb);
+        float sw=lum(texture2D(page,u-px).rgb);
+        float se=lum(texture2D(page,u+px*vec2(1.,-1.)).rgb);
+        float lo=min(y,min(min(nw,ne),min(sw,se)));
+        float hi=max(y,max(max(nw,ne),max(sw,se)));
+        vec2 dir=vec2(sw+se-nw-ne,nw+sw-ne-se);
+        dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.055),-6.,6.)*px;
+        vec3 shortLine=.5*(texture2D(page,u-dir/6.).rgb+texture2D(page,u+dir/6.).rgb);
+        vec3 longLine=.5*shortLine+.25*(texture2D(page,u-dir*.5).rgb+texture2D(page,u+dir*.5).rgb);
+        float l=lum(longLine);
+        vec3 edge=l<lo||l>hi?shortLine:longLine;
+        gl_FragColor=vec4(mix(center,edge,.79*smoothstep(.055,.19,hi-lo)),1.);
+      }`,{page:{value:painting.texture},px:U.px});
     const pass = (m, to) => { q.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); };
     const mv = new T.Vector3();
     return { U, main, impact,
-      size(w, h) { main.setSize(w, h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
+      size(w, h) { main.setSize(w, h); painting.setSize(w,h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
       render(scene, camera) {
+        U.skyRay.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
         contacts.update(camera,Math.max(1.18,Math.min(2.55,main.height/510)));
         renderer.setRenderTarget(main); renderer.render(scene, camera);
         bright.uniforms.s.value = main.texture; bright.uniforms.p.value.set(1 / main.width, 1 / main.height); pass(bright, a);
@@ -705,8 +905,8 @@
         bl(a, b, 1, 0); bl(b, a, 0, 1); bl(a, c, 1, 0); bl(c, d, 0, 1); bl(d, c, 1.6, 0); bl(c, d, 0, 1.6);
         mv.copy(MOON).multiplyScalar(60).add(camera.position).project(camera);
         const vis = mv.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(mv.x, mv.y) - .7) * 1.1) : 0;
-        ray.uniforms.s.value = main.texture; ray.uniforms.m.value.set(mv.x * .5 + .5, mv.y * .5 + .5); ray.uniforms.k.value = vis * .62; pass(ray, rays);
-        U.s.value = main.texture; U.b1.value = a.texture; U.b2.value = d.texture; U.r.value = rays.texture; pass(comp, null);
+        ray.uniforms.s.value = main.texture; ray.uniforms.m.value.set(mv.x * .5 + .5, mv.y * .5 + .5); ray.uniforms.k.value = vis * .16; pass(ray, rays);
+        U.s.value = main.texture; U.b1.value = a.texture; U.b2.value = d.texture; U.r.value = rays.texture; pass(comp, painting); pass(resolveEdges,null);
       } };
   }
   window.Land = { build, particles, finish, NOISE, noiseTex, MOON, hills, LOOKS }; window.World = window.World || window.Land;

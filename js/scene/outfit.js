@@ -4,13 +4,13 @@
     human:      [1,1,.96,1,1,0,1,1],
     dwarf:      [.89,1.34,1.36,1.29,1.19,.034,.91,.62],
     gnome:      [.66,.97,1,1.62,.98,0,.78,.57],
-    nightelf:   [1.04,.94,.86,1,.94,0,1.11,1.15],
+    elf:   [1.04,.94,.86,1,.94,0,1.11,1.15],
     orc:        [1.07,1.41,1.42,1.16,1.18,.088,1.15,.94],
     undead:     [.97,.84,.69,1.05,.83,.119,1.12,1.02],
-    tauren:     [1.19,1.58,1.52,1.21,1.3,.165,1.23,.95],
+    horned:     [1.19,1.58,1.52,1.21,1.3,.165,1.23,.95],
     troll:      [1.06,.99,.86,1.09,.9,.136,1.32,1.18],
-    highorder:  [1.03,.96,.88,1.1,.95,.024,1.06,1.09],
-    windshaper: [1.01,1.08,.96,1.12,.99,.054,1.13,1.03]
+    skyhigh:  [1.03,.96,.88,1.1,.95,.024,1.06,1.09],
+    skywild: [1.01,1.08,.96,1.12,.99,.054,1.13,1.03]
   };
   const rgb = n=>new THREE.Color(n).toArray();
   const gold=rgb(0xebb557), bronze=rgb(0xaa7843), iron=rgb(0x6c777d), ink=rgb(0x211a22), ivory=rgb(0xffe3b9);
@@ -71,7 +71,7 @@
     }
   }
   function sky(K,{r,f,helm,skin,hair,eye,face,style,detail,trim}) {
-    const h=new K(), owl=r==='highorder', shadow=tone(hair,.45), beak=owl?bronze:gold;
+    const h=new K(), owl=r==='skyhigh', shadow=tone(hair,.45), beak=owl?bronze:gold;
     const feather=(col,a,b,c,w)=>sweep(h,col,[[...a,.004],[...b,w],[...c,.0005]],.42);
     h.ell(skin,0,[0,.143,-.025],[.134,.149,.137]);
     const length=[1,1.11,.95,1.18][face]*(owl?1:1.14);
@@ -165,7 +165,7 @@
     sweep(h,ink,upper);
   }
   function face(K,{r,f,helm,skin,hair,trim,eye,face,style,detail}) {
-    const h=new K(), dead=r==='undead', small=r==='gnome', elf=r==='nightelf', stout=r==='dwarf';
+    const h=new K(), dead=r==='undead', small=r==='gnome', elf=r==='elf', stout=r==='dwarf';
     const hood=helm?.arm==='c', shade=tone(skin,.48), lips=skin.map((v,i)=>v*[.69,.31,.38][i]);
     const g=new THREE.BufferGeometry(), coords=window.faceCage[r][f?1:0].map(v=>v*.0001);
     for(let i=0;i<coords.length;i+=3) {
@@ -374,7 +374,7 @@
       B[joint+side].geometry.scale(1,'ts'.includes(joint)?legs:arms,1);
     B.pelvis.geometry.scale(1,Math.min(1,legs),1);
     const ctx={r:race,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
-    const skull=['tauren','troll','orc'].includes(race) ? window.WildHead(K,ctx) : ['highorder','windshaper'].includes(race) ? sky(K,ctx) : face(K,ctx);
+    const skull=['horned','troll','orc'].includes(race) ? window.WildHead(K,ctx) : ['skyhigh','skywild'].includes(race) ? sky(K,ctx) : face(K,ctx);
     for(let i=0;i<skull.k.length;i++) if(skull.k[i]===3)skull.k[i]=4;
     B.head=skull.mesh(mat);
     B.head.geometry.scale(head,head,head).translate(0,0,lean);

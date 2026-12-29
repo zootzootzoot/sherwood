@@ -24,6 +24,7 @@ const itemRow = r => {
 };
 const upgrade = r => !!r.up && !r.outcome?.startsWith('Sold');
 const contents = (d,history=false) => `
+  ${d.pack ? `<strong class="gold">${d.pack} at once · Extra pay</strong>` : ''}
   ${d.recovered ? '<small>Grave recovered</small>' : ''}
   ${d.challenge ? `<strong class="${d.challenge==='won'?'gold':'bad'}">${d.challenge==='won'?'Double bounty won':'Challenge lost · Standard reward'}</strong>` : ''}
   ${d.quest ? '<small>Quest complete · '+e(d.quest)+'</small>' : ''}
@@ -152,8 +153,8 @@ U.huntOrders = (c,o,p,live) => {
   return target + `<label>Head home early with<select data-c="${live?'returnLive':'returnPlan'}">${choices.map(([id,label])=>`<option value="${id}" ${id===o.returnOn?'selected':''}>${label}</option>`).join('')}</select></label>` +
     (o.returnOn==='rare'?'<small>Keep rare drops instead of disenchanting them. Leave a bag slot free.</small>':'');
 };
-U.acts.huntPlan = v => U.f.o.quarry = v===''?null:+v;
-U.acts.returnPlan = v => U.f.o.returnOn = v;
+U.acts.huntPlan = (v,c) => (U.f.o ||= {...c.duty}).quarry = v===''?null:+v;
+U.acts.returnPlan = (v,c) => (U.f.o ||= {...c.duty}).returnOn = v;
 U.acts.huntLive = (v,c) => U.order('order',{orders:{place:c.trip.at, quarry:v===''?null:+v}}).catch(x=>U.toast(x.message));
 U.acts.returnLive = v => U.order('order',{orders:{returnOn:v}}).catch(x=>U.toast(x.message));
 }

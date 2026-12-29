@@ -10,7 +10,7 @@
   window.forgeArm = (Kit, mat, it) => {
     const k = new Kit();
     if (!it) return k.mesh(mat);
-    const T = THREE, slot = it.slot, n = it.n || '', fine = it.q >= 2, rare = it.q >= 3, epic = it.q >= 4;
+    const T = THREE, slot = it.slot, n = WI.hint(it), fine = it.q >= 2, rare = it.q >= 3, epic = it.q >= 4;
     const fiery = /fire|flame|magma|burn|sear|forge|blood|smolder|torch|sun/i.test(n);
     const cold = /ice|frost|pale|water|tide|wave|wind|sky|crystal/i.test(n);
     const wild = /fel|venom|rot|viper|toxic|tree|leaf|bough|poison|dream|thorn/i.test(n);

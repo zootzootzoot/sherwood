@@ -36,11 +36,11 @@
     warnBlock: d => { tone('sine', 880, 1320, .02, .055, .5, 0, .9); tone('sine', 1318, 1330, .02, .03, .6, 0, .9); nz('bandpass', 2200, 5200, 6, d * .7, .05, .2, 0, .4); },
     warnDodge: d => { tone('sawtooth', 98, 82, .03, .13, .45, 0, .8); tone('sawtooth', 103.8, 87, .03, .11, .45, 0, .8); nz('bandpass', 400, 1500, 4, d * .7, .1, .2, 0, .3); },
     ambush: () => { nz('highpass', 7000, 1200, .7, .001, .55, .3, 0, .8); tone('sawtooth', 311, 293, .004, .16, .9, -.3, 1); tone('sawtooth', 329.6, 311, .004, .16, .9, .3, 1); tone('sawtooth', 466, 440, .004, .1, .8, 0, 1); tone('sine', 82, 27, .003, 1.2, 1.2, 0, .5); S.flesh(); },
-    vanish: () => { nz('lowpass', 3200, 160, .8, .05, .4, 1.1, 0, .9); tone('sine', 240, 60, .02, .25, .8, 0, .9); },
+    disappearx: () => { nz('lowpass', 3200, 160, .8, .05, .4, 1.1, 0, .9); tone('sine', 240, 60, .02, .25, .8, 0, .9); },
     glint: side => { tone('sine', 2637, 2640, .003, .16, .7, side * .95, .8); tone('sine', 3951, 3955, .003, .07, .5, side * .95, .8); nz('lowpass', 700, 300, 1, .004, .25, .08, side * .95, .1); },
     bomb: () => { nz('lowpass', 5000, 70, .7, .002, 1.3, .95, 0, .7); tone('sine', 95, 24, .003, 1.4, .8, 0, .4); for (let i = 0; i < 7; i++) nz('highpass', r(2500, 5000), 1800, 1, .001, .1, .04, r(-.7, .7), .3, .15 + i * r(.05, .11)); },
     potion: () => { for (let i = 0; i < 4; i++) tone('sine', 300 + i * 70, 520 + i * 90, .02, .13, .07, 0, .2, .18 + i * .13); [523, 659, 784].forEach((f, i) => tone('sine', f, f, .1, .05, 1.1, 0, 1, .72 + i * .07)); },
-    insignia: () => { [392, 587, 784, 1175].forEach((f, i) => tone('triangle', f, f, .005, .12, 1.2, (i - 1.5) * .3, 1, i * .025)); tone('sine', 130, 45, .003, .9, .4, 0, .4); nz('highpass', 2000, 6500, .6, .02, .22, .35, 0, .8); },
+    warmedallion: () => { [392, 587, 784, 1175].forEach((f, i) => tone('triangle', f, f, .005, .12, 1.2, (i - 1.5) * .3, 1, i * .025)); tone('sine', 130, 45, .003, .9, .4, 0, .4); nz('highpass', 2000, 6500, .6, .02, .22, .35, 0, .8); },
     finish: () => { nz('highpass', 3000, 700, .7, .001, .6, .3, 0, .9); tone('sine', 75, 22, .003, 1.5, 1.6, 0, .6); metal(196, .12, 2.4, 0, .02); S.flesh(); },
     win: () => { [[146.8, 0], [220, .1], [293.7, .22], [370, .36], [440, .5]].forEach(([f, t], i) => { tone('sawtooth', f, f, .5, .035, 3, (i - 2) * .2, 1, t); tone('triangle', f * 2, f * 2, .3, .04, 2.6, (2 - i) * .2, 1, t); }); },
     lose: () => { [73.4, 146, 174].forEach((f, i) => tone('triangle', f, f * .985, .01, .3 / (i + 1), 4, 0, 1)); metal(98, .1, 3.5, 0); },
@@ -57,20 +57,22 @@
     owl: () => { tone('sine', 392, 370, .05, .022, .28, -.6, 1); tone('sine', 392, 349, .06, .026, .6, -.6, 1, .5); },
     taiko: (p, f) => { tone('sine', f * 1.9, f, .002, p, .34, 0, .3); nz('lowpass', 700, 130, .8, .001, p * .4, .08, 0, .25); }, tick: p => nz('bandpass', 2600, 2000, 4, .001, p, .03, r(-.4, .4), .15),
   };
+  // Something moving out there. The same sound whatever it is, from the side it is on (-1 left, 1 right).
+  S.rustle = side => { for (const [t, p] of [[0, .3], [.13, .2], [.42, .34], [.52, .22], [1.05, .3]]) { nz('highpass', r(2600, 3600), 1500, .7, .012, p, .11, side * .95, .25, t); nz('bandpass', 700, 420, 1.2, .01, p * .7, .08, side * .95, .2, t); } tone('sine', 74, 58, .25, .3, 1.5, side * .6, .5); };
   Object.assign(S, {
     sheep: () => { for (let i = 0; i < 7; i++) { tone('sawtooth', 430 - i * 9, 405 - i * 10, .008, .11, .055, 0, .25, i * .062); nz('bandpass', 1150, 980, 4, .008, .09, .05, 0, .2, i * .062); } },
     chill: () => { [1865, 2489, 3322].forEach((f, i) => tone('sine', f, f * .99, .002, .09 / (i + 1), .7, i * .3 - .3, .8, i * .03)); nz('highpass', 6500, 2400, .8, .001, .34, .22, 0, .5); },
     dread: () => { tone('sawtooth', 208, 104, .03, .13, .7, -.3, .9); tone('sawtooth', 220, 98, .03, .13, .8, .3, .9); nz('bandpass', 1500, 380, 3, .05, .3, .6, 0, .9); },
     roar: () => { tone('sawtooth', 105, 62, .04, .4, .55, 0, .5); nz('bandpass', 620, 210, 1.6, .04, .6, .5, 0, .5); }, roots: () => { nz('bandpass', 420, 180, 2, .01, .6, .3, 0, .3); tone('triangle', 120, 70, .01, .4, .3, 0, .2); },
     holy: () => { [523, 784, 1047].forEach((f, i) => tone('sine', f, f * 1.002, .04, .09, .9, i * .3 - .3, .9, i * .05)); }, zap: () => { nz('highpass', 4200, 900, .7, .001, .5, .16, 0, .5); tone('square', 190, 60, .001, .16, .13, 0, .3); },
-    dispel: () => { [1568, 1175, 880].forEach((f, i) => tone('triangle', f, f * .98, .004, .1, .3, 0, .7, i * .05)); }, bow1: () => { tone('triangle', 240, 90, .001, .4, .09, 0, .15); nz('bandpass', 1500, 3200, 1.6, .01, .2, .12, 0, .2); },
-    thunder: (d = 1) => { nz('lowpass', 900, 60, .6, .03, .55, 2.8, r(-.5, .5), .9, d); nz('lowpass', 260, 40, .8, .2, .7, 3.4, 0, .6, d + .15); for (let i = 0; i < 4; i++) nz('bandpass', r(300, 900), 120, .8, .01, .22, .5, r(-.6, .6), .8, d + i * r(.08, .2)); },
+    unravelenemy: () => { [1568, 1175, 880].forEach((f, i) => tone('triangle', f, f * .98, .004, .1, .3, 0, .7, i * .05)); }, bow1: () => { tone('triangle', 240, 90, .001, .4, .09, 0, .15); nz('bandpass', 1500, 3200, 1.6, .01, .2, .12, 0, .2); },
+    groundslam: (d = 1) => { nz('lowpass', 900, 60, .6, .03, .55, 2.8, r(-.5, .5), .9, d); nz('lowpass', 260, 40, .8, .2, .7, 3.4, 0, .6, d + .15); for (let i = 0; i < 4; i++) nz('bandpass', r(300, 900), 120, .8, .01, .22, .5, r(-.6, .6), .8, d + i * r(.08, .2)); },
     ready: () => { tone('sine', 880, 884, .002, .035, .1, 0, .2); }, flow: n => { const f = [293.7, 349.2, 392, 440, 523.3][n - 1] || 523.3; tone('triangle', f * 2, f * 2, .003, .05, .35, 0, .7); },
     kick: () => { nz('lowpass', 800, 90, .9, .001, .8, .14, 0, .2); tone('sine', 150, 45, .002, .7, .14, 0, .1); }, step2: () => { nz('bandpass', 900, 350, .8, .004, .16, .09, r(-.3, .3), .1); nz('highpass', 3500, 5200, .7, .01, .04, .12, r(-.3, .3), .1); },
     bow: (f, p, d, pan) => { tone('sawtooth', f, f * 1.002, .02, p, d, pan, .5); tone('sawtooth', f * 1.004, f, .02, p * .7, d, -pan, .5); }, brass: (f, p, d) => { for (const [m, a] of [[1, 1], [1.5, .6], [2, .45]]) tone('sawtooth', f * m * .985, f * m, .09, p * a, d, 0, .8); },
     snare: p => { nz('bandpass', 1900, 900, .8, .001, p, .13, 0, .3); tone('triangle', 210, 130, .002, p * .5, .08, 0, .1); },
   });
-  // battle music in layers: drums first, then running strings, then brass as the fight gets desperate
+  // battle music in layers: drums first, then running strings, then brass as the fight gets lastprayer
   const LINE = [[0, 0, 7, 0, 3, 0, 7, 3], [0, 0, 7, 0, 3, 5, 7, 8], [-4, -4, 3, -4, 0, -4, 3, 0], [-2, -2, 5, -2, 2, -2, 5, 7]], ROOT = 146.8, hz = n => ROOT * Math.pow(2, n / 12);
   const PAT = [1, 0, .35, 0, .7, 0, 0, .4, 1, 0, .3, .35, .75, 0, .45, .3];
   window.Sound = {

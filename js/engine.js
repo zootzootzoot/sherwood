@@ -12,7 +12,7 @@ const pick = a => a[Math.floor(R() * a.length)];
 G.util = {rnd, ri, clamp, pick};
 
 // ---------- tables ----------
-// XP to next level, levels 1-59 (WoW Forever live values; 4,084,700 in total)
+// XP to next level, levels 1-59 (4,084,700 in total)
 G.XP = [0,400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,12900,14400,16000,17700,19400,21300,23200,25200,27300,29400,31700,34000,36400,38900,41400,44300,47400,50800,54500,58600,62800,67100,71600,76100,80800,85700,90700,95800,101000,106300,111800,117500,123200,129100,135100,141200,147500,153900,160400,167100,173900,180800,187900,195000,202300,209800];
 const lerpT = (t, x) => { for (let i = 1; i < t.length; i++) if (x <= t[i][0]) { const [a, b] = t[i - 1], [c, d] = t[i]; return b + (d - b) * (x - a) / (c - a); } return t[t.length - 1][1]; };
 const MHP = [[1,42],[5,102],[10,198],[15,328],[20,484],[25,712],[30,1002],[35,1342],[40,1752],[45,2215],[50,2672],[55,3100],[60,3700],[63,4100]];
@@ -20,7 +20,7 @@ const MDPS = [[1,1.3],[5,4],[10,8.5],[15,13],[20,19],[25,26],[30,34],[35,43],[40
 const ZD = l => l < 8 ? 5 : l < 10 ? 6 : l < 12 ? 7 : l < 16 ? 8 : l < 20 ? 9 : l < 30 ? 11 : l < 40 ? 12 : l < 45 ? 13 : l < 50 ? 14 : l < 55 ? 15 : l < 60 ? 16 : 17;
 const gray = l => l < 6 ? 0 : l < 40 ? l - 5 - Math.floor(l / 10) : l < 60 ? l - 1 - Math.floor(l / 5) : l - 9;
 G.mobXP = (L, m) => { const b = 45 + 5 * L; return m >= L ? Math.round(b * (1 + .05 * Math.min(4, m - L))) : m <= gray(L) ? 0 : Math.round(b * (1 - (L - m) / ZD(L))); };
-// Forever's hit table by how far the target is above you: miss, spell miss, dodge, parry, glancing chance, glancing damage
+// Hit table by how far the target is above you: miss, spell miss, dodge, parry, glancing chance, glancing damage
 const TAB = d => d >= 3 ? [8,17,6.5,14,40,.65] : d === 2 ? [6,6,6,6,30,.85] : d === 1 ? [5.5,5,5.5,5.5,20,.93] : [Math.max(1, 5 + d * .4), Math.max(1, 4 + d), Math.max(2, 5 + d * .3), Math.max(2, 5 + d * .3), 10, .95];
 G.HITTAB = TAB;
 const armorDR = (a, lvl) => Math.min(.75, a / (a + 400 + 85 * lvl));
@@ -45,7 +45,7 @@ G.spec = c => G.SPECS[c.cls][c.spec] || G.SPECS[c.cls][0];
 G.weights = c => G.parseFx(G.spec(c).w);
 G.talRank = (c, n) => c.tal[c.ts][n] || 0;
 G.knows = (c, a) => { const l1 = +a.r.split(':')[0]; return c.lvl >= l1 && (!a.tal || G.talRank(c, a.n) > 0); };
-G.talPoints = c => { const start = 10 - (c.perks.Talented || 0); return Math.min(51, Math.max(0, c.lvl - start + 1)); };
+G.talPoints = c => { const start = 10 - (c.perks.n_5404 || 0); return Math.min(51, Math.max(0, c.lvl - start + 1)); };
 G.talSpent = c => Object.values(c.tal[c.ts]).reduce((a, b) => a + b, 0);
 G.treeSpent = (c, i, t = c.tal[c.ts]) => G.TREES[c.cls][i].t.reduce((a, x) => a + (t[x.n] || 0), 0);
 G.canTalent = (c, i, x) => G.talSpent(c) < G.talPoints(c) && (c.tal[c.ts][x.n] || 0) < x.max && G.treeSpent(c, i) >= (x.row - 1) * 5;
@@ -108,9 +108,9 @@ G.sheet = (c, now = c.t) => {
   const sh = eq.oh && eq.oh.slot === 'sd'; s.shield = sh;
   s.block = sh ? 5 + g('block') + g('def') * .04 : 0; s.bv = sh ? (eq.oh.bv + b.str / 20) * (1 + g('blockv') / 100) : 0;
   let gearArmor = Object.values(eq).reduce((a, it) => a + (it.st.armor || 0), 0);
-  const armMul = form === 'bear' ? (L < 40 ? 1.8 : 3.6) : 1; // Moonkin's bonus arrives through `armor`
+  const armMul = form === 'bear' ? (L < 40 ? 1.8 : 3.6) : 1; // the owl form's bonus arrives through `armor`
   s.armor = Math.round(gearArmor * armMul * (1 + g('armorp') / 100) + (g('armor') - gearArmor) + b.agi * 2 + g('armorint') / 100 * b.int + (form ? g('armorlvl') * L : 0));
-  if (c.tal[c.ts]['Moonkin Form']) s.armor += Math.round(gearArmor * 3.6) - 360;
+  if (c.tal[c.ts]['n_4981']) s.armor += Math.round(gearArmor * 3.6) - 360;
   s.dr = g('dr');
   // weapons
   const W = (it, sp) => it && it.dps ? {min:it.min + g('wdmg'), max:it.max + g('wdmg'), spd:it.spd, it} : sp;
@@ -184,7 +184,7 @@ G.unequip = (c, p) => { if (!c.eq[p]) return; G.give(c, c.eq[p], 1, 1); delete c
 G.slots = c => 16 + c.bags.reduce((a, n) => a + (G.CONS[n] ? G.CONS[n].slots : 0), 0);
 G.used = c => { let n = 0; for (const id in c.bag) { const it = G.item(id); if (it && !it.mat) n += it.slot ? c.bag[id] : Math.ceil(c.bag[id] / 20); } return n; };
 G.count = (c, id) => c.bag[id] || 0;
-G.take = (c, id, n) => { if ((c.bag[id] || 0) < n) return false; c.bag[id] -= n; if (c.bag[id] <= 0) delete c.bag[id]; return true; };
+G.take = (c, id, n) => { if (!(n >= 0) || (c.bag[id] || 0) < n) return false; c.bag[id] -= n; if (c.bag[id] <= 0) delete c.bag[id]; return true; };
 // force: never bounce (used when unequipping or buying)
 // One record per encounter. Keep it open until road bonuses have been applied.
 // Never infer gear from a bag diff: an equipped drop puts the old item there.
@@ -209,7 +209,7 @@ const finishDrop = G.finishDrop = c => {
   }
 };
 G.give = (c, id, n = 1, force) => {
-  const it = G.item(id); if (!it) return false;
+  const it = G.item(id); if (!it || !(n > 0)) return false; // a missing number must never end up in a bag
   if (!force && !it.mat && !(id in c.bag && !it.slot) && G.used(c) >= G.slots(c)) { c.gold += it.v * n; G.log(c, `Bags full: sold ${it.n} for`, 'warn', it.v * n); return false; }
   if (it.mat && c._drop && !force) {
     const rows = c._drop.rows, row = rows.find(r => r.id === id);
@@ -263,25 +263,25 @@ G.addXP = (c, x, kill) => {
   if (c.lvl >= 60) c.xp = 0;
   return x;
 };
-G.addRest = (c, sec) => { if (c.lvl >= 60) return; const m = 1 + (c.perks['Well Rested'] || 0) * .04, need = G.XP[c.lvl]; c.rest = Math.min(Math.max(c.rest, need * 1.5 * m), c.rest + need * .05 * m * sec / 28800); };
+G.addRest = (c, sec) => { if (c.lvl >= 60) return; const m = 1 + (c.perks['n_5401'] || 0) * .04, need = G.XP[c.lvl]; c.rest = Math.min(Math.max(c.rest, need * 1.5 * m), c.rest + need * .05 * m * sec / 28800); };
 
 // ---------- professions ----------
 G.skillUp = (c, p, req) => {
   const s = c.prof[p]; if (!s || s.s >= s.cap) return;
   const d = s.s - req, g = G.PROFS[p] === 'gather' || p === 'Fishing' ? [25, 50, 100] : [15, 35, 60];
   let ch = d < g[0] ? 100 : d < g[1] ? 70 : d < g[2] ? 25 : 0; if (!ch) return;
-  ch += (c.perks['Working Overtime'] || 0) * 4;
+  ch += (c.perks['n_5394'] || 0) * 4;
   if (p === 'Fishing') ch *= .7;
   if (R() * 100 < ch) { s.s++; if (s.s % 25 === 0 || s.s === s.cap) G.log(c, `Your skill in ${p} has increased to ${s.s}.`, 'skill'); G.legacy && s.s % 75 === 0 && G.legacy(c); }
 };
 G.skillColor = (s, req, p) => { const g = G.PROFS[p] === 'gather' || p === 'Fishing' ? [25, 50, 100] : [15, 35, 60], d = s - req; return d < 0 ? 'red' : d < g[0] ? 'orange' : d < g[1] ? 'yellow' : d < g[2] ? 'green' : 'gray'; };
-G.nextTier = (c, p) => { const s = c.prof[p]; if (!s) return null; const i = G.TIERS.findIndex(t => t[1] > s.cap); if (i < 0) return null; const t = G.TIERS[i], lv = t[2 + (G.PROFS[p] === 'gather' ? 0 : 1)]; return {n:t[0], cap:t[1], lvl:lv, skill:t[4], cost:Math.round(t[5] * (1 - (c.perks.Bartering || 0) * .05)), ok:c.lvl >= lv && s.s >= t[4] && c.gold >= t[5]}; };
+G.nextTier = (c, p) => { const s = c.prof[p]; if (!s) return null; const i = G.TIERS.findIndex(t => t[1] > s.cap); if (i < 0) return null; const t = G.TIERS[i], lv = t[2 + (G.PROFS[p] === 'gather' ? 0 : 1)]; return {n:t[0], cap:t[1], lvl:lv, skill:t[4], cost:Math.round(t[5] * (1 - (c.perks.n_5397 || 0) * .05)), ok:c.lvl >= lv && s.s >= t[4] && c.gold >= t[5]}; };
 G.trainTier = (c, p) => { const t = G.nextTier(c, p); if (!t || !t.ok) return false; c.gold -= t.cost; c.prof[p].cap = t.cap; G.log(c, `${p}: ${t.n}`, 'skill'); return true; };
 G.learnProf = (c, p) => { if (c.prof[p] || G.PROFS[p] === 'second') return false; if (Object.keys(c.prof).filter(x => G.PROFS[x] !== 'second').length >= 2) return false; if (G.PROFS[p] === 'craft' && c.lvl < 5) return false; c.prof[p] = {s:1, cap:75}; return true; };
 const nodeYield = (c, n) => {
-  const got = [], hv = 1 + (c.perks['Bountiful Harvest'] || 0) * .2;
+  const got = [], hv = 1 + (c.perks['n_5395'] || 0) * .2;
   for (const y of n.y) { const scarce = y.c <= 10; if (R() * 100 < y.c * (scarce ? hv : 1)) got.push([y.n, ri(y.a, y.b) * (n.p === 'Herbalism' && G.RACES[c.race].cultivate && R() < .15 ? 2 : 1)]); }
-  if (n.p === 'Fishing' && got.length && R() < (c.perks.Luremaster || 0) * .25) got[0][1]++;
+  if (n.p === 'Fishing' && got.length && R() < (c.perks.n_5399 || 0) * .25) got[0][1]++;
   for (const [i, q] of got) { G.give(c, i, q); if (c.ses) c.ses.loot[i] = (c.ses.loot[i] || 0) + q; }
   G.skillUp(c, n.p, n.s); return got;
 };
@@ -289,18 +289,18 @@ G.bestNode = (c, p) => { const s = c.prof[p]; return s && G.NODES.filter(n => n.
 G.canCraft = (c, r) => { const s = c.prof[r.p]; if (!s || s.s < r.sk || (r.favor && !c.done['rec:' + r.n])) return 0; let n = 1e9; for (const x of r.re) { const have = G.count(c, x.n), m = G.MATS[x.n]; const buy = m && m.buy ? Math.floor(c.gold / (m.buy * x.c)) : 0; n = Math.min(n, Math.floor(have / x.c) + buy); } return Math.min(n, 9999); };
 const doCraft = (c, r) => {
   if (!G.canCraft(c, r)) return false;
-  for (const x of r.re) { const have = Math.min(G.count(c, x.n), x.c); if (have) G.take(c, x.n, have); if (have < x.c) c.gold -= Math.round(G.MATS[x.n].buy * (x.c - have) * (1 - (c.perks.Bartering || 0) * .05)); }
-  let q = r.q; if (r.p === 'Cooking' && r.kind === 'food' && R() < (c.perks['Master Chef'] || 0) * .1) q++;
+  for (const x of r.re) { const have = Math.min(G.count(c, x.n), x.c); if (have) G.take(c, x.n, have); if (have < x.c) c.gold -= Math.round(G.MATS[x.n].buy * (x.c - have) * (1 - (c.perks.n_5397 || 0) * .05)); }
+  let q = r.q; if (r.p === 'Cooking' && r.kind === 'food' && R() < (c.perks['n_5396'] || 0) * .1) q++;
   if (r.gear) G.loot(c, r.n, 'You create:'); else { G.give(c, r.n, q, 1); if (c.ses) c.ses.loot[r.n] = (c.ses.loot[r.n] || 0) + q; }
   G.skillUp(c, r.p, r.sk); return true;
 };
-G.craftTime = (c, r) => (r.gear ? 12 : r.p === 'Mining' ? 2.5 : r.n.startsWith('Bolt') ? 3 : 4) / (1 + ((c.camp && c.camp.until > c.t && c.camp.obj.includes('bot')) ? .1 : 0));
+G.craftTime = (c, r) => (r.gear ? 12 : r.p === 'Mining' ? 2.5 : (G.HINTS[r.n] || '').startsWith('Bolt') ? 3 : 4) / (1 + ((c.camp && c.camp.until > c.t && c.camp.obj.includes('bot')) ? .1 : 0));
 
 // ---------- consumables ----------
 G.use = (c, id) => {
   const it = G.item(id), o = it && it.cons; if (!o || !c.bag[id]) return 'Not in your bags';
   if (o.kind === 'bag') { const i = c.bags.length < 4 ? c.bags.length : c.bags.map((n, i) => [G.CONS[n].slots, i]).sort((a, b) => a[0] - b[0])[0][1]; if (c.bags[i] && G.CONS[c.bags[i]].slots >= o.slots) return 'Your bags are already as big'; G.take(c, id, 1); if (c.bags[i]) G.give(c, c.bags[i], 1, 1); c.bags[i] = id; return ''; }
-  if (/food|elixir|flask/.test(o.kind)) { G.take(c, id, 1); const m = o.kind === 'food' ? 1 + (c.perks.Gourmand || 0) / 3 : c.camp && c.camp.until > c.t && c.camp.obj.includes('elixir') ? 1.5 : 1; c.buff[o.kind] = {n:id, until:c.t + o.min * 60 * m}; c._d = 1; return ''; }
+  if (/food|elixir|flask/.test(o.kind)) { G.take(c, id, 1); const m = o.kind === 'food' ? 1 + (c.perks.n_5408 || 0) / 3 : c.camp && c.camp.until > c.t && c.camp.obj.includes('elixir') ? 1.5 : 1; c.buff[o.kind] = {n:id, until:c.t + o.min * 60 * m}; c._d = 1; return ''; }
   if (o.kind === 'potion' || o.kind === 'bandage') { const s = c._s || G.sheet(c); G.take(c, id, 1); if (o.t === 'mp') c.mp = Math.min(s.mana, (c.mp || 0) + o.amt); else c.hp = Math.min(s.hp, (c.hp || s.hp) + o.amt); return ''; }
   if (o.kind === 'camp' || o.kind === 'fire') return 'Set this up from Camp';
   return 'Pick a slot on your character sheet';
@@ -309,14 +309,14 @@ G.enchant = (c, id, p) => { const o = G.CONS[id], it = c.eq[p] && G.item(c.eq[p]
 // Camp: a fire kit plus your own feature; other players' fires add theirs (one feature per player)
 G.makeCamp = (c, id, extra = []) => {
   const o = G.CONS[id]; if (c.campcd > c.t) return 'Your camp is on cooldown';
-  const fire = ['Expert Campfire Kit','Journeyman Campfire Kit','Basic Campfire Kit'].find(k => c.bag[k]); if (!fire) return 'Cook a Campfire Kit first';
+  const fire = ['n_4104','n_4103','n_4102'].find(k => c.bag[k]); if (!fire) return 'Cook a Campfire Kit first';
   if (o && (o.kind !== 'camp' || !c.bag[id])) return 'You need that feature in your bags';
   if (o && c.prof[o.p] == null) return `Placing this needs ${o.p}`;
-  G.take(c, fire, 1); if (o && !(o.tier === 1 && c.perks['Reagent Economy'])) G.take(c, id, 1);
+  G.take(c, fire, 1); if (o && !(o.tier === 1 && c.perks['n_5414'])) G.take(c, id, 1);
   const obj = [...new Set([...(o ? [o.buff] : []), ...extra])].slice(0, G.CONS[fire].slots);
-  c.camp = {obj, until:c.t + 3600 * (1 + (c.perks.Permanence || 0) * .5)}; c.campcd = c.t + 3600 * (1 - [0, .08, .17, .25][c.perks['Field Guide'] || 0]);
+  c.camp = {obj, until:c.t + 3600 * (1 + (c.perks.n_5412 || 0) * .5)}; c.campcd = c.t + 3600 * (1 - [0, .08, .17, .25][c.perks['n_5405'] || 0]);
   if (obj.includes('rest') && c.lvl < 60) c.rest = Math.max(c.rest, G.XP[c.lvl] * .05);
-  c._d = 1; G.log(c, `You rest by the ${fire.replace(' Kit', '').toLowerCase()}.`, 'camp'); return '';
+  c._d = 1; G.log(c, 'You rest by the campfire.', 'camp'); return '';
 };
 
 // ---------- solo combat ----------
@@ -324,14 +324,27 @@ const MOBSPD = 2;
 const newMob = (n, type, lvl, x = {}) => { const hp = Math.round(lerpT(MHP, lvl) * rnd(.93, 1.07) * (x.hp || 1)); return {n, type, lvl, hp, max:hp, dps:lerpT(MDPS, lvl) * (x.dps || 1), armor:lvl * 45 * (type === 'Beast' || type === 'Elemental' ? 1 : .85), ...x.o}; };
 G.newMob = newMob;
 const rageC = L => .0091107836 * L * L + 3.225598133 * L + 4.2652911;
-G.startFight = (s, m, c) => {
-  const F = {s, m, t:0, cd:c.cds || (c.cds = {}), bx:{}, bufs:[], dots:[], gcd:0, cast:null, cp:Math.min(5, s.b.pullcp || 0), pr:{}, ms:s.ranged || s.caster ? 4 : .8, mh:s.ranged ? .3 : .3, oh:s.oh ? .9 : 1e9, pet:1.5, dealt:0, healed:0, taken:0, ev:[], last5:-9, opened:0, flur:0, mael:0, ab:0, dm:0};
+// adds: more creatures in the same fight. The first target is m; the others swing too, and are fought one after the other.
+G.startFight = (s, m, c, adds = []) => {
+  const F = {s, m, adds:[], dead:[], t:0, cd:c.cds || (c.cds = {}), bx:{}, bufs:[], dots:[], gcd:0, cast:null, cp:Math.min(5, s.b.pullcp || 0), pr:{}, ms:s.ranged || s.caster ? 4 : .8, mh:s.ranged ? .3 : .3, oh:s.oh ? .9 : 1e9, pet:1.5, dealt:0, healed:0, taken:0, ev:[], last5:-9, opened:0, flur:0, mael:0, ab:0, dm:0};
   F.hp = c.hp == null ? s.hp : Math.min(c.hp, s.hp);
   F.r = s.res === 'mana' ? (c.mp == null ? s.mana : Math.min(c.mp, s.mana)) : s.res === 'energy' ? 100 + (s.b.energy ? 5 : 0) : Math.min(60, (s.b.pullrage || 0) + (s.cls === 'warrior' ? 12 : 10));
   F.mana2 = s.form ? (c.mp == null ? s.mana : c.mp) : 0;
   F.absorb = 0; F.tk = 1; F.tab = TAB(m.lvl - s.lvl);
+  for (const x of adds) G.joinFight(F, x);
   return F;
 };
+// How long each class keeps a second creature busy with what it knows: a sheep, a trap, a fear, a stun.
+const STOPS = {rogue:.75, warrior:.7, mage:.7, shaman:.7, paladin:.6, druid:.55, priest:.5, warlock:.6, hunter:.5}; // how often each class's plan stops a cast
+const HOLD = G.HOLD = {mage:9, priest:7, warlock:9, druid:6, hunter:9, rogue:5, shaman:3, paladin:4, warrior:2};
+// And how well it stands several at once, beyond what this quick maths can show: dodges and freezes on one side, no trick at all on the other.
+const MANY = {paladin:2.05, hunter:1.8, shaman:1.9, warlock:1.6, druid:1.08, warrior:1.25, priest:1.07, mage:.93, rogue:.76};
+G.joinFight = (F, m, delay = 0) => { m.ms = F.t + .8 + delay + (F.adds.length ? 0 : HOLD[F.s.cls] * Math.min(1, .4 + F.s.lvl / 50)); F.adds.push(m); note(F, 'j', F.adds.length); };
+const nextFoe = F => { // the one in front is dead
+  F.dead.push(F.m); if (!F.adds.length) { F.over = 'win'; return; }
+  F.m = F.adds.shift(); F.ms = Math.max(F.t + .3, Math.min(F.m.ms, F.t + MOBSPD)); F.tab = TAB(F.m.lvl - F.s.lvl); F.dots = F.dots.filter(d => d.area); F.cp = F.ab = 0; F.frozen = 0; F.m0 = F.t;
+};
+const splash = (F, v) => { if (v > 0) for (const m of [...F.adds]) { m.hp -= v; F.dealt += v; if (m.hp <= 0) { F.adds.splice(F.adds.indexOf(m), 1); F.dead.push(m); } } };
 const V = (F, k) => (F.s.b[k] || 0) + (F.bx[k] || 0);
 const note = (F, who, v, x) => { if (F.live) F.ev.push([who, Math.round(v), x || '']); };
 function dealt(F, dmg, a, sch, crit) {
@@ -339,12 +352,12 @@ function dealt(F, dmg, a, sch, crit) {
   if (sch === 'Physical' || sch === 'Bleed') v *= 1 + V(F, 'phys') / 100; else v *= 1 + V(F, 'd.' + sch) / 100;
   if (V(F, 'exec') && m.hp < m.max * .35) v *= 1 + V(F, 'exec') / 100;
   if (sch === 'Fire' && V(F, 'scorch')) v *= 1 + V(F, 'scorch') / 100;
-  if (V(F, 'aoe') && m.pack) v *= 1 + V(F, 'aoe') / 100;
-  if (m.trait==='guard' && F.t < 3) v *= .55;
+  if (V(F, 'aoe') && F.adds.length) v *= 1 + V(F, 'aoe') / 100;
+  if (m.trait==='guard' && F.t - (F.m0 || 0) < 3) v *= .55;
   if (m.dummy !== 1) m.hp -= v; F.dealt += v;
   const ls = V(F, 'ls') + (a && a.leech || 0); if (ls) heal(F, v * ls / 100, 1);
   note(F, 'm', v, crit ? 'crit' : '');
-  if (m.challenge && m.hp > 0 && m.hp <= m.max * .7 && m.strikeAt == null) m.strikeAt = F.t + 4;
+  if (m.challenge && m.hp > 0 && m.hp <= m.max * .7 && m.strikeAt == null) { m.strikeAt = F.t + 3; note(F, 'w', 3, 'cast'); }
   return v;
 }
 function heal(F, v, quiet) { const h = Math.min(v, F.s.hp - F.hp); F.hp += h; F.healed += v; if (!quiet && h > 0) note(F, 'h', h); }
@@ -374,15 +387,15 @@ function onHit(F, w, crit, special, d, off) {
   if (V(F, 'onhit.Holy')) dealt(F, (V(F, 'onhit.Holy') * w.spd * .55 + spNow(F) * .05 * w.spd) * (1 + (b.seal || 0) / 100), null, 'Holy');
   if (V(F, 'onhit.Fire')) dealt(F, V(F, 'onhit.Fire'), null, 'Fire');
   if (V(F, 'proc7') && R() < 7 * w.spd / 60) dealt(F, (rnd(w.min, w.max) + apNow(F) / 14 * w.spd) * .7 * (1 + (b.seal || 0) / 100), null, 'Holy');
-  if (b.poison && s.cls === 'rogue') { const a = G.ABIL.rogue['Instant Poison'], v = rank(a, s.lvl)[0]; if (v && R() < (.2 + (F.s.c.tal[F.s.c.ts]['Improved Poisons'] || 0) * .02)) dealt(F, v * (1 + ((b.poison || 0) - v) / 100), null, 'Nature'); }
+  if (b.poison && s.cls === 'rogue') { const a = G.ABIL.rogue['n_4910'], v = rank(a, s.lvl)[0]; if (v && R() < (.2 + (F.s.c.tal[F.s.c.ts]['n_5137'] || 0) * .02)) dealt(F, v * (1 + ((b.poison || 0) - v) / 100), null, 'Nature'); }
   if (b.windfury && !F.wf && F.t > (F.wfcd || 0) && R() < .2) { F.wf = 1; F.wfcd = F.t + 3; for (let i = 0; i < 2; i++) swing(F, w, 0, 0, 1 + (b.wf || 0) / 100 * .4, b.windfury / 14 * w.spd); F.wf = 0; }
   if (b.maelstrom && R() < w.spd * .13) F.mael = Math.min(5, F.mael + 1);
   if (crit) {
     if (b.flurry && !s.ranged) F.flur = 3;
-    if (b.deep) F.dots.push({n:'Deep Wounds', tick:3, next:F.t + 3, end:F.t + 12, d:(w.min + w.max) / 2 * b.deep / 100 / 4, sch:'Bleed'}), F.dots = F.dots.filter((x, i, a) => x.n !== 'Deep Wounds' || i === a.findLastIndex(y => y.n === 'Deep Wounds'));
+    if (b.deep) F.dots.push({n:'n_5000', tick:3, next:F.t + 3, end:F.t + 12, d:(w.min + w.max) / 2 * b.deep / 100 / 4, sch:'Bleed'}), F.dots = F.dots.filter((x, i, a) => x.n !== 'n_5000' || i === a.findLastIndex(y => y.n === 'n_5000'));
     if (b.sealfate && special) { if (s.res === 'energy' && R() * 100 < b.sealfate) F.cp = Math.min(5, F.cp + 1); else if (s.res === 'rage') F.r = Math.min(100, F.r + 5); }
   }
-  if (b.opproc && F.dots.some(x => x.n === 'Rend') && R() * 100 < b.opproc) F.pr.dodge = F.t + 5;
+  if (b.opproc && F.dots.some(x => x.n === 'n_4856') && R() * 100 < b.opproc) F.pr.dodge = F.t + 5;
 }
 function spell(F, a, dmg) {
   const s = F.s, T = F.tab, ph = a.sch === 'Physical';
@@ -390,11 +403,11 @@ function spell(F, a, dmg) {
   if (ph) dmg = phys(F, dmg);
   let v = dmg * (1 + V(F, 'ab.' + a.n) / 100), cr = (ph ? s.crit + (F.bx.crit || 0) : s.scrit + (F.bx.scrit || 0)) + V(F, 'abc.' + a.n), crit = 0, frozen = 0;
   if (a.sch === 'Frost' && s.b.freeze && R() * 100 < s.b.freeze) { frozen = 1; }
-  if (F.frozen) { frozen = 1; F.frozen = 0; } if (frozen && a.n !== 'Ice Lance') { F.frozen = 1; F.cd['Ice Lance'] = 0; }
-  if (frozen) { cr += V(F, 'shatter'); if (a.n === 'Ice Lance') v *= 4; }
+  if (F.frozen) { frozen = 1; F.frozen = 0; } if (frozen && a.n !== 'n_4952') { F.frozen = 1; F.cd['n_4952'] = 0; }
+  if (frozen) { cr += V(F, 'shatter'); if (a.n === 'n_4952') v *= 4; }
   if (R() * 100 < cr) { crit = 1; v *= ph ? 2 + V(F, 'cdm') / 100 : 1.5 + V(F, 'scdm') / 200 + (a.sch === 'Shadow' ? V(F, 'cdm') / 200 : 0); }
   v = dealt(F, v, a, a.sch, crit);
-  if (crit && a.sch === 'Fire' && s.b.ignite) F.dots.push({n:'Ignite', tick:2, next:F.t + 2, end:F.t + 4, d:v * s.b.ignite / 200, sch:'Fire', raw:1});
+  if (crit && a.sch === 'Fire' && s.b.ignite) F.dots.push({n:'n_5275', tick:2, next:F.t + 2, end:F.t + 4, d:v * s.b.ignite / 200, sch:'Fire', raw:1});
   if (crit && s.b.sealfate && a.cp) F.cp = Math.min(5, F.cp + 1);
   return v;
 }
@@ -409,8 +422,8 @@ function ready(F, a) {
   if (a.form && a.form !== s.form) return false; if (!a.form && s.form && !(a.k === 'b')) return false;
   if (a.melee && s.ranged && F.t > 1) return false; if (a.rng && !s.rg) return false;
   if (a.need && F.mael < 5) return false;
-  if (a.ex && F.m.hp > F.m.max * (a.n === 'Shadow Word: Death' ? .35 : .2)) return false;
-  if (a.open && F.t > .5 && a.n !== 'Pyroblast') return false; if (a.n === 'Pyroblast' && F.t > .5 && !(V(F, 'ct.Pyroblast') && F.cd.Pyroblast < F.now0)) return false;
+  if (a.ex && F.m.hp > F.m.max * (a.n === 'n_4921' ? .35 : .2)) return false;
+  if (a.open && F.t > .5 && a.n !== 'n_4953') return false; if (a.n === 'n_4953' && F.t > .5 && !(V(F, 'ct.n_4953') && F.cd.n_4953 < F.now0)) return false;
   if (a.vs && !a.vs.includes(F.m.type)) return false;
   if (a.pr && !(F.pr[a.pr] > F.t)) return false;
   if (a.low && F.hp > s.hp * a.low / 100) return false;
@@ -426,37 +439,37 @@ function ready(F, a) {
 function fire(F, a) { // the ability lands
   const s = F.s, L = s.lvl, [v] = rank(a, L), cost = costOf(F, a);
   if (cost > 0) { F.r -= cost; if (s.res === 'mana') F.last5 = F.t; } else if (cost < 0) F.r = Math.min(100, F.r - cost);
-  let cd = Math.max(0, ((a.cd || 0) - V(F, 'cd.' + a.n)) * (1 - V(F, 'cdp.' + a.n) / 100)); if (a.n === 'Pyroblast') cd = V(F, 'ct.Pyroblast') ? 18 : 0; if (cd) F.cd[a.n] = F.now0 + F.t + cd;
+  let cd = Math.max(0, ((a.cd || 0) - V(F, 'cd.' + a.n)) * (1 - V(F, 'cdp.' + a.n) / 100)); if (a.n === 'n_4953') cd = V(F, 'ct.n_4953') ? 18 : 0; if (cd) F.cd[a.n] = F.now0 + F.t + cd;
   if (a.pr) F.pr[a.pr] = 0; if (a.need) F.mael = 0;
   let cpm = 1; if (a.fin) { cpm = F.cp / 5; const k = F.cp; F.cp = 0; if (R() * 100 < V(F, 'cpfin')) F.cp = 1; if (V(F, 'relent') && R() * 100 < V(F, 'relent') * k) F.r = Math.min(110, F.r + 25); }
   const spw = spNow(F), apw = apNow(F), co = (a.co || 0) * Math.min(1, .4 + L / 50);
   const direct = v * rnd(.94, 1.06) * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw * (a.k === 's' ? 1 : 1);
-  if (a.k === 'w') { const w = a.rng ? s.rg : s.mh, d = swing(F, w, 0, 1, a.wm, v, a); if (d >= 0) { if (a.cp) F.cp = Math.min(5, F.cp + a.cp + (a.n === 'Shank' ? V(F, 'shankcp') : 0)); if (a.aoe && F.m.pack) dealt(F, d * .5, null, 'Physical'); } }
-  else if (a.k === 's') { const d = spell(F, a, a.ex && s.res === 'rage' ? direct + (F.r * v / 45) : direct); if (a.ex && s.res === 'rage') F.r = 0; if (d && a.healp) heal(F, s.hp * a.healp / 100);
-    if (a.n === 'Arcane Blast') { F.ab = Math.min(4, F.ab + 1); buff(F, 'ArcaneBlast', 18, {sp:s.int * .12 * F.ab}); } }
-  else if (a.k === 'd') { const dur = (a.dur || 12), tick = a.n === 'Consecration' ? 1 : a.sch === 'Bleed' ? 2 : 3, n = Math.round(dur / tick), tot = (v * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw) * (1 + V(F, 'ab.' + a.n) / 100) * (1 + V(F, 'dot') / 100) * (1 + (V(F, 'dotcdm') && a.sch === 'Shadow' ? s.scrit / 100 : 0)) * (a.aoe && F.m.pack ? 2 : 1); F.dots = F.dots.filter(d => d.n !== a.n); F.dots.push({n:a.n, tick, next:F.t + tick, end:F.t + dur + .01, d:tot / n, sch:a.sch, leech:a.leech}); if (a.cp) F.cp = Math.min(5, F.cp + 1); }
+  if (a.k === 'w') { const w = a.rng ? s.rg : s.mh, d = swing(F, w, 0, 1, a.wm, v, a); if (d >= 0) { if (a.cp) F.cp = Math.min(5, F.cp + a.cp + (a.n === 'n_4902' ? V(F, 'shankcp') : 0)); if (a.aoe) splash(F, d * .7); } }
+  else if (a.k === 's') { const d = spell(F, a, a.ex && s.res === 'rage' ? direct + (F.r * v / 45) : direct); if (a.aoe) splash(F, d * .7); if (a.ex && s.res === 'rage') F.r = 0; if (d && a.healp) heal(F, s.hp * a.healp / 100);
+    if (a.n === 'n_4950') { F.ab = Math.min(4, F.ab + 1); buff(F, 'ArcaneBlast', 18, {sp:s.int * .12 * F.ab}); } }
+  else if (a.k === 'd') { const dur = (a.dur || 12), tick = a.n === 'n_4878' ? 1 : a.sch === 'Bleed' ? 2 : 3, n = Math.round(dur / tick), tot = (v * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw) * (1 + V(F, 'ab.' + a.n) / 100) * (1 + V(F, 'dot') / 100) * (1 + (V(F, 'dotcdm') && a.sch === 'Shadow' ? s.scrit / 100 : 0)) ; F.dots = F.dots.filter(d => d.n !== a.n); F.dots.push({n:a.n, tick, next:F.t + tick, end:F.t + dur + .01, d:tot / n, sch:a.sch, leech:a.leech, area:a.aoe}); if (a.cp) F.cp = Math.min(5, F.cp + 1); }
   else if (a.k === 'h') { let h = (v + (a.co || 0) * s.healp * Math.min(1, .4 + L / 50)) * s.healm * (1 + V(F, 'ab.' + a.n) / 100); heal(F, h * (R() * 100 < s.scrit ? 1.5 : 1)); }
-  else if (a.k === 'b') { const fx = {...G.parseFx(a.fx)}; if (a.fxr === 'absorb') F.absorb = (v + spw * .3) * (1 + V(F, 'absorb') / 100); else if (a.fxr) fx[a.fxr] = (fx[a.fxr] || 0) + v; if (a.manap) F.r = Math.min(s.mana, F.r + s.mana * a.manap / 100); if (a.tap) { F.hp -= v; F.r = Math.min(s.mana, F.r + v * (1 + V(F, 'ab.Life Tap') / 100)); }
-    if (a.excl) F.bufs = F.bufs.filter(b => b.excl !== a.excl); if (a.dur > 1) buff(F, a.n, a.dur * (a.n === 'Slice and Dice' ? .4 + .6 * cpm : 1) * (1 + V(F, 'dur.' + a.n) / 100), fx, a.excl); }
+  else if (a.k === 'b') { const fx = {...G.parseFx(a.fx)}; if (a.fxr === 'absorb') F.absorb = (v + spw * .3) * (1 + V(F, 'absorb') / 100); else if (a.fxr) fx[a.fxr] = (fx[a.fxr] || 0) + v; if (a.manap) F.r = Math.min(s.mana, F.r + s.mana * a.manap / 100); if (a.tap) { F.hp -= v; F.r = Math.min(s.mana, F.r + v * (1 + V(F, 'ab.n_4972') / 100)); }
+    if (a.excl) F.bufs = F.bufs.filter(b => b.excl !== a.excl); if (a.dur > 1) buff(F, a.n, a.dur * (a.n === 'n_4907' ? .4 + .6 * cpm : 1) * (1 + V(F, 'dur.' + a.n) / 100), fx, a.excl); }
   if (a.self) buff(F, a.n, a.sdur, G.parseFx(a.self));
   F.lastAb = a.n;
 }
 function buff(F, n, dur, fx, excl) { F.bufs = F.bufs.filter(b => b.n !== n); F.bufs.push({n, end:F.t + dur, fx, excl}); recalc(F); }
 function recalc(F) { F.bx = {}; for (const b of F.bufs) addFx(F.bx, b.fx); }
-function hitMe(F) { // monster swing
-  const s = F.s, m = F.m, d = m.lvl - s.lvl; let r = R() * 100;
-  if (s.pet >= .5 && !m.group && R() < .62) return; // the pet has its attention
+function hitMe(F, m) { // monster swing
+  const s = F.s, d = m.lvl - s.lvl; let r = R() * 100;
+  if (s.pet >= .5 && !m.group && R() < (m === F.m ? .62 : .25)) return; // the pet has its attention
   if ((r -= 5 - d * .4) < 0) return note(F, 'p', 0, 'miss');
   if ((r -= s.dodge + (F.bx.dodge || 0) - d * .4) < 0) { note(F, 'p', 0, 'dodge'); F.pr.dodge = F.t + 5; if (s.res === 'rage' && s.b.rageblock) F.r = Math.min(100, F.r + 3); return; }
   if ((r -= s.parry) < 0) { F.pr.parry = F.t + 5; return note(F, 'p', 0, 'parry'); }
-  let v = m.dps * MOBSPD * rnd(.8, 1.2) * (1 - armorDR(s.armor + (F.bx.armor || 0), m.lvl)) * (1 - Math.min(90, s.dr + (F.bx.dr || 0)) / 100);
+  let v = m.dps * MOBSPD * rnd(.8, 1.2) * (1 - armorDR(s.armor + (F.bx.armor || 0), m.lvl)) * (1 - Math.min(90, s.dr + (F.bx.dr || 0)) / 100) * (F.adds.length || F.dead.length ? MANY[s.cls] : s.cls === 'rogue' ? .85 : 1);
   if (R() * 100 < clamp(5 + d * .6 - (s.b.def || 0) * .04, 0, 20)) v *= 2;
   if (s.block && R() * 100 < s.block + (F.bx.block || 0)) { v = Math.max(0, v - s.bv); F.pr.block = F.t + 5; if (V(F, 'thorn')) dealt(F, V(F, 'thorn') * .8, null, 'Holy'); if (s.res === 'rage') F.r = Math.min(100, F.r + (s.b.rageblock || 0)); if (s.b.manablock) F.r = Math.min(s.mana, F.r + s.mana * .02); }
-  else if (s.cls === 'shaman' && V(F, 'thorn') && F.t > (F.lsc || 0)) { F.lsc = F.t + 3; dealt(F, V(F, 'thorn') * (1 + V(F, 'ab.Lightning Shield') / 100), null, 'Nature'); }
+  else if (s.cls === 'shaman' && V(F, 'thorn') && F.t > (F.lsc || 0)) { F.lsc = F.t + 3; dealt(F, V(F, 'thorn') * (1 + V(F, 'ab.n_4932') / 100), null, 'Nature'); }
   if (F.absorb > 0) { const a = Math.min(F.absorb, v); F.absorb -= a; v -= a; }
   if (m.trait==='fury' && m.hp < m.max*.5) v *= 1.6;
   if (m.trait==='drain' && m.hp>0) m.hp = Math.min(m.max,m.hp+v*.4);
-  F.hp -= v; F.taken += v; note(F, 'p', v);
+  F.hp -= v; F.taken += v; note(F, 'p', v); if (F.hp <= 0 && !F.killer) F.killer = m;
   if (F.cast && !s.b.castkeep) F.cast.end += .3; else if (F.cast && R() * 100 > s.b.castkeep) F.cast.end += .3;
   if (s.res === 'rage') F.r = Math.min(100, F.r + v / rageC(s.lvl) * 2.5);
 }
@@ -467,26 +480,23 @@ G.stepFight = (F, max) => {
   let nt = Math.min(F.ms, F.tk, casting ? casting.end : F.gcd > F.t ? F.gcd : F.t + .1);
   const wand = s.caster && s.rg && s.eq.rg.wt === 'wand', meleeOn = !s.ranged && !(s.caster && (casting || F.ms > F.t + 1.9 && F.t < 4));
   if (s.ranged ? !casting || true : meleeOn && !wand) nt = Math.min(nt, Math.max(F.mh, F.t)); if (s.oh) nt = Math.min(nt, F.oh);
-  if (s.petdps) nt = Math.min(nt, F.pet); for (const d of F.dots) nt = Math.min(nt, d.next);
+  for (const m of F.adds) nt = Math.min(nt, m.ms); if (s.petdps) nt = Math.min(nt, F.pet); for (const d of F.dots) nt = Math.min(nt, d.next);
   if (F.m.strikeAt != null && !F.m.struck) nt = Math.min(nt, F.m.strikeAt);
   nt = Math.max(nt, F.t); const dt = nt - F.t; if (dt > max) return -1; F.t = nt;
-  if (F.m.strikeAt != null && F.m.strikeAt <= F.t && !F.m.struck) {
-    F.m.struck = true;
-    const damage = F.m.braced ? 0 : Math.ceil(s.hp / 2);
-    F.hp -= damage;
-    F.taken += damage;
-    note(F, 'p', damage, damage ? 'crush' : 'blocked');
-    if (F.hp <= 0) { F.over = 'lose'; return dt; }
+  if (F.m.strikeAt != null && F.m.strikeAt <= F.t && !F.m.struck) { // the plan stops the cast if it can, or braces for it. Fighting it yourself is surer
+    F.m.struck = true; const stop = R() < (STOPS[s.cls] || .4) * Math.min(1, .5 + s.lvl / 40), hit = stop ? 0 : Math.ceil(s.hp / 2 * (R() < .3 ? .5 : 1));
+    F.hp -= hit; F.taken += hit; note(F, 'p', hit, hit ? 'crush' : 'stopped'); if (F.hp <= 0) { F.over = 'lose'; return dt; }
   }
   if (s.res === 'energy') F.r = Math.min(100 + (s.b.energy ? 10 : 0), F.r + dt * 10 * (1 + V(F, 'energy') / 100)); else if (s.res === 'rage') F.r = Math.min(100, F.r + dt * (s.b.rps || 0));
   if (F.bufs.length && F.bufs.some(b => b.end <= F.t)) { F.bufs = F.bufs.filter(b => b.end > F.t); recalc(F); }
   if (F.t >= F.tk) { F.tk += 2; if (s.res === 'mana') F.r = Math.min(s.mana, F.r + 2 * ((F.t - F.last5 > 5 ? s.regenOOC : 0) + s.regenC)); if (s.b.hregen) heal(F, s.hp * s.b.hregen / 100 * 2, 1); if (G.RACES[s.c.race].regen) heal(F, s.spi * .15, 1); }
-  for (const d of F.dots) if (F.t >= d.next - 1e-6) { d.next += d.tick; const v = dealt(F, d.d, null, d.sch); if (d.leech) heal(F, v * d.leech / 100, 1); } F.dots = F.dots.filter(d => d.next <= d.end + .01);
+  for (const d of F.dots) if (F.t >= d.next - 1e-6) { d.next += d.tick; const v = dealt(F, d.d, null, d.sch); if (d.area) splash(F, v); if (d.leech) heal(F, v * d.leech / 100, 1); } F.dots = F.dots.filter(d => d.next <= d.end + .01);
   if (s.petdps && F.t >= F.pet) { F.pet += 2; dealt(F, s.petdps * 2 * rnd(.8, 1.2) * (1 + (F.bx.pet || 0) / 100) * (R() < .1 ? 2 : 1) * (1 - armorDR(F.m.armor, s.lvl) * .8), null, 'Physical'); }
   if (s.ranged) { if (F.t >= F.mh && s.rg) { F.mh = F.t + s.rg.spd / hasteM; swing(F, s.rg); } else if (F.t >= F.mh) { F.mh = F.t + s.mh.spd; swing(F, s.mh); } }
   else if (meleeOn && !wand && F.t >= F.mh) { F.mh = F.t + s.mh.spd / hasteM; if (F.flur > 0) F.flur--; swing(F, s.mh); }
   if (s.oh && F.t >= F.oh) { F.oh = F.t + s.oh.spd / hasteM; if (F.flur > 0) F.flur--; swing(F, s.oh, 1); }
-  if (F.t >= F.ms) { F.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1); if (!F.m.dummy) hitMe(F); }
+  if (F.t >= F.ms) { F.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1); if (!F.m.dummy) hitMe(F, F.m); }
+  for (const m of F.adds) if (F.t >= m.ms) { m.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1); hitMe(F, m); }
   if (casting && F.t >= casting.end) { F.cast = null; if (casting.wand) { F.lastAb = casting.a.n; const w = s.rg; let d = rnd(w.min, w.max) * (1 + V(F, 'wand') / 100); if (R() < .05) d *= 1.5; dealt(F, d, null, 'Arcane'); } else fire(F, casting.a); }
   if (!F.cast && F.gcd <= F.t && F.m.hp > 0) {
     if (F.hp < s.hp * .35 && !F.m.dummy) { const p = s.c.set.potion; if (p && s.c.bag[p] && G.CONS[p] && (F.cd.pot || 0) <= F.now0 + F.t) { F.cd.pot = F.now0 + F.t + 120; G.take(s.c, p, 1); const o = G.CONS[p]; if (o.t === 'mp') F.r = Math.min(s.mana, F.r + o.amt); else heal(F, o.amt); } }
@@ -497,7 +507,7 @@ G.stepFight = (F, max) => {
       fire(F, a); if (g) { F.gcd = F.t + g / (s.caster ? hasteM : 1); did = 1; break; } }
     if (!did && !F.cast) { if (wand) { F.cast = {wand:1, a:{n:'Shoot'}, start:F.t, end:F.t + s.rg.spd}; F.gcd = F.cast.end; } else F.gcd = F.t + .25; }
   }
-  if (F.m.hp <= 0) F.over = 'win'; else if (F.hp <= 0) F.over = 'lose';
+  if (F.m.hp <= 0) nextFoe(F); if (!F.over && F.hp <= 0) F.over = 'lose';
   return dt;
 };
 
@@ -519,7 +529,7 @@ G.REF = REF; G.ref = (k, l) => lerpT(REF[k], l);
 G.myRate = c => { const k = [c.lvl, c.spec, c.ts, JSON.stringify(c.eq), JSON.stringify(c.ench), JSON.stringify(c.tal[c.ts]), JSON.stringify(c.rot[c.cls + c.spec] || 0), c.camp && c.camp.until > c.t, c.buff.flask && c.buff.flask.until > c.t, c.buff.elixir && c.buff.elixir.until > c.t].join(); if (c._rk !== k) { c._rk = k; c._rt = G.rate(c); } return c._rt; };
 
 // ---------- groups ----------
-const NPCN = {tank:['Brannok','Thessa','Hargrim','Odelle'], heal:['Maren','Ysolde','Tuvak','Pelle'], dps:['Korrin','Vexa','Dunstan','Ilyra','Rasko','Nim','Fenwick','Sable','Jorun','Tamsin','Grik','Lorelei','Osric','Zuri','Brill','Hask']};
+const NPCN = {tank:['Brannok','Thessa','Hargrim','Odelle'], heal:['Maren','Ysolde','Tuvak','Pelle'], dps:['Korrin','Vexa','Dunstan','Ilyra','Rasko','Nim','Fenwick','Sable','Jorun','Tamsin','Grik','Lorelei','Osric','Zuri','Bram','Hask']};
 const CLSFOR = {tank:['warrior','paladin','druid'], heal:['priest','druid','shaman','paladin'], dps:['mage','rogue','hunter','warlock','warrior','shaman','priest']};
 G.party = (c, d, friends = []) => { // friends: armory snapshots {n,cls,role,lvl,rate}
   const size = d.raid ? d.size : 5, want = d.raid ? {tank:Math.max(2, Math.round(size / 10)), heal:Math.round(size / 5)} : {tank:1, heal:1}; want.dps = size - want.tank - want.heal;
@@ -549,7 +559,7 @@ G.canEnter = (c, d) => c.lvl < d.lo ? `Requires level ${d.lo}` : d.need && !c.do
 
 // ---------- activities ----------
 G.setAct = (c, a) => { c.act = a; if (a && !a.t) c.act = null; c.ph = null; c.F = null; c.E = null; if (a) c.ses = {t0:c.t, xp:0, gold0:c.gold, kills:0, deaths:0, loot:{}, k:a.t}; };
-G.zoneOK = (c, z) => (z.f === 'B' || z.f === c.f || (z.f === 'S' && /order|shaper/.test(c.race))) && c.lvl >= z.lo - 2;
+G.zoneOK = (c, z) => (z.f === 'B' || z.f === c.f || (z.f === 'S' && /^sky/.test(c.race))) && c.lvl >= z.lo - 2;
 // Each side's quests in a zone, in playthrough order. Real hunting quests take the slots nearest their level;
 // the rest are open slots, spent on whatever creatures of that level live there. The number of quests never changes, so saves stay valid.
 for (const z of G.ZONES) {
@@ -563,52 +573,52 @@ for (const z of G.ZONES) {
 // Authored opening hunts use actual local creature IDs, not the indices of
 // G.MOB. Keep the zone counters intact for characters already on the road.
 const openings = {
-  'Elwynn Forest':[
-    [299,'The Missing Flock','Old Greyjaw'],[6,'Wax on the Well Rope','Tallow Jack'],
-    [69,'Tracks Inside the Fence','The White Wolf'],[257,'The Stolen Bell','Clapper Tom'],
-    [38,'A Toll on the Bridge','Red Rafe'],[80,'The Tunnel Under the Inn','Molefinger'],
-    [257,'The Last Lantern','Wick the Blind'],[38,'Cut the Purse Strings','The Tollmaster']],
-  'Dun Morogh':[
-    [705,'Blood in the Snow','Old Splitpaw'],[704,'Howls at the Pass','Rimefang'],
-    [708,'Rooting for Powder','Black Tusk'],[706,'The Missing Powder Kegs','Fusebite'],
-    [946,'Blue Fire','Hailcaller'],[1718,'The Broken Gate','Ironjaw'],
-    [706,'Smoke on the Ridge','Ashfoot'],[1718,'Break the Siege','The Ramkeeper']],
-  'Durotar':[
-    [3098,'Tusks in the Dust','Flintback'],[3098,'The Red Wallow','Sow of the Salt Flats'],
-    [3124,'A Sting in the Heel','Needletail'],[3124,'The Egg Thief','Amberclaw'],
-    [3101,'Ash in the Water','The Cinder Imp'],[3102,'Hounds of the Ravine','Sulfur Fang'],
-    [3101,'The Burning Cairn','Embertongue'],[3102,'The Last Chain','The Unleashed']],
-  'Mulgore':[
-    [2955,'A Trail of Feathers','Quillfoot'],[2955,'The Trampled Fields','Thunderbeak'],
-    [2961,'Eyes in the Grass','Nightpelt'],[2966,'The Stampede','Scar Tusk'],
-    [2952,'Spears at the Well','Quilljaw'],[2953,'The Dry Spring','Dustrattle'],
-    [2954,'The War Herd','Bronzeback'],[2953,'Call Down the Rain','The Cloud Thief']],
-  'Teldrassil':[
-    [1984,'Thistles in the Orchard','Red Snout'],[2032,'Claws on the Door','Velvet Paw'],
-    [1985,'Uprooted','Old Mossback'],[1988,'The Stolen Seeds','Pip the Pilferer'],
-    [1986,'Silk on the Bough','Spindle'],[1989,'The Hollow Tree','Barkbite'],
-    [1986,'A Thousand Eyes','The Widow'],[1989,'The Poisoned Grove','The Root Eater']],
-  'Tirisfal Glades':[
-    [1501,'Six Feet Too Shallow','The Gravedigger'],[1512,'Bells at Dusk','Bellwing'],
-    [1502,'The Open Crypt','The Undertaker'],[1890,'A Key of Bone','Old Knuckles'],
-    [1504,'Silk Shrouds','Pale Spinner'],[1506,'The Empty Chapel','Brother Flint'],
-    [1505,'A Web of Lies','The Crypt Spider'],[1507,'The Last Sermon','The Red Deacon']],
-  'Zephras Isle':[
-    [250873,'Claw Marks in the Grove','Needlebeak'],[251169,'The Swarm','Bluewing'],
-    [251402,'A Nest of Glass','The Glass Queen'],[251143,'Voices in the Gale','The North Wind'],
-    [251160,'The Broken Vane','Gale Reader'],[250926,'A Den of Bones','Rainpelt'],
-    [250937,'Carrion on the Wind','Stormclaw'],[251145,'The Eye of the Storm','The Lightning Rod']]
+  'n_1':[
+    [1,'The Missing Flock','Old Greyjaw'],[2,'Wax on the Well Rope','Tallow Jack'],
+    [3,'Tracks Inside the Fence','The White Wolf'],[4,'The Stolen Bell','Clapper Tom'],
+    [5,'A Toll on the Bridge','Red Rafe'],[6,'The Tunnel Under the Inn','Molefinger'],
+    [4,'The Last Lantern','Wick the Blind'],[5,'Cut the Purse Strings','The Tollmaster']],
+  'n_2':[
+    [33,'Blood in the Snow','Old Splitpaw'],[34,'Howls at the Pass','Rimefang'],
+    [35,'Rooting for Powder','Black Tusk'],[36,'The Missing Powder Kegs','Fusebite'],
+    [37,'Blue Fire','Hailcaller'],[38,'The Broken Gate','Irontooth'],
+    [36,'Smoke on the Ridge','Ashfoot'],[38,'Break the Siege','The Ramkeeper']],
+  'n_5':[
+    [198,'Tusks in the Dust','Flintback'],[198,'The Red Wallow','Sow of the Salt Flats'],
+    [199,'A Sting in the Heel','Needletail'],[199,'The Egg Thief','Amberclaw'],
+    [200,'Ash in the Water','The Cinder Imp'],[201,'Hounds of the Ravine','Sulfur Fang'],
+    [200,'The Burning Cairn','Embertongue'],[201,'The Last Chain','The Unleashed']],
+  'n_6':[
+    [253,'A Trail of Feathers','Quillfoot'],[253,'The Trampled Fields','Thunderbeak'],
+    [254,'Eyes in the Grass','Nightpelt'],[256,'The Stampede','Scar Tusk'],
+    [255,'Spears at the Well','Quilljaw'],[257,'The Dry Spring','Dustrattle'],
+    [258,'The War Herd','Bronzeback'],[257,'Call Down the Rain','The Cloud Thief']],
+  'n_3':[
+    [79,'Thistles in the Orchard','Red Snout'],[80,'Claws on the Door','Velvet Paw'],
+    [81,'Uprooted','Old Mossback'],[82,'The Stolen Seeds','Pip the Pilferer'],
+    [83,'Silk on the Bough','Spindle'],[84,'The Hollow Tree','Barkbite'],
+    [83,'A Thousand Eyes','The Widow'],[84,'The Poisoned Grove','The Root Eater']],
+  'n_7':[
+    [291,'Six Feet Too Shallow','The Gravedigger'],[293,'Bells at Dusk','Bellwing'],
+    [294,'The Open Crypt','The Undertaker'],[296,'A Key of Bone','Old Knuckles'],
+    [295,'Silk Shrouds','Pale Spinner'],[298,'The Empty Chapel','Brother Flint'],
+    [300,'A Web of Lies','The Crypt Spider'],[299,'The Last Sermon','The Red Deacon']],
+  'n_4':[
+    [133,'Claw Marks in the Grove','Needlebeak'],[134,'The Swarm','Bluewing'],
+    [135,'A Nest of Glass','The Glass Queen'],[136,'Voices in the Gale','The North Wind'],
+    [137,'The Broken Vane','Gale Reader'],[138,'A Den of Bones','Rainpelt'],
+    [139,'Carrion on the Wind','Stormclaw'],[140,'The Heart of the Storm','The Lightning Rod']]
 };
 // The regional finale offers a lasting choice between damage and recovery.
 // Stable named item ids let a trophy keep its origin after a save or trade.
 const trophies = {
-  'Elwynn Forest': ["Tollmaster's Signet", "Greyjaw's Last Fang"],
-  'Dun Morogh': ['Powderburn Band', 'Ramkeeper’s Bell'],
-  'Durotar': ['Cinderbrand Ring', 'Unbroken Chain'],
-  'Mulgore': ['Bronzeback Coil', 'Raincaller’s Beads'],
-  'Teldrassil': ['Thornwoven Band', 'A Seed in Amber'],
-  'Tirisfal Glades': ['Red Deacon’s Seal', 'Bellwing’s Wishbone'],
-  'Zephras Isle': ['Ring of Fused Sand', 'Lightning in Glass']
+  'n_1': ["Tollmaster's Signet", "Greyjaw's Last Fang"],
+  'n_2': ['Powderburn Band', 'Ramkeeper’s Bell'],
+  'n_5': ['Cinderbrand Ring', 'Unbroken Chain'],
+  'n_6': ['Bronzeback Coil', 'Raincaller’s Beads'],
+  'n_3': ['Thornwoven Band', 'A Seed in Amber'],
+  'n_7': ['Red Deacon’s Seal', 'Bellwing’s Wishbone'],
+  'n_4': ['Ring of Fused Sand', 'Lightning in Glass']
 };
 G.TROPHIES = Object.create(null);
 for (const [ring, necklace] of Object.values(trophies)) {
@@ -633,9 +643,7 @@ for (const [zone, hunts] of Object.entries(openings)) {
 // A mount acquisition is not a kill order. Other gaps in the source data
 // become named patrols, without inventing a specific target to kill.
 for (const z of G.ZONES) for (const list of Object.values(z.qs)) for (const s of list) {
-  if (/^Your First (Horse|Mechanostrider|Ram|Raptor|Wolf|Kodo|Tiger|Saber|Mount)|^An Epic Ride$/.test(s.n)) {
-    delete s.aim; delete s.n;
-  }
+  if (s.n === 0) { delete s.aim; delete s.n; }
   if (!s.n) s.n = 'Patrol '+z.n;
 }
 G.huntProgress = (c,z,q) => Math.min(q.s.need ?? 14,c.qz===z.n ? c.qk || 0 : 0);
@@ -710,27 +718,28 @@ G.meet = (c, z, q) => {
   const m = pick(a); return newMob(m[1], m[2], ri(m[3], Math.max(m[3], Math.min(m[4], c.lvl + 2))));
 };
 // The zone whose next quest is closest to the character's level, leaning toward where players of that race usually are by then
-G.onRoute = (c, z) => (G.ROUTE[G.RACES[c.race].n] || []).some(([n, a, b]) => n === z.n && c.lvl >= Math.floor(a) && c.lvl <= Math.ceil(b));
+G.onRoute = (c, z) => (G.ROUTE[c.race] || []).some(([n, a, b]) => n === z.n && c.lvl >= Math.floor(a) && c.lvl <= Math.ceil(b));
 G.bestZone = c => G.ZONES.filter(z => G.zoneOK(c, z) && z.hi >= c.lvl - 1).map(z => { const q = G.nextQuest(c, z); return [q ? 100 - Math.abs(c.lvl - q.lvl) + (G.onRoute(c, z) ? 6 : 0) : z.hi < c.lvl ? -50 : 0, z]; }).sort((a, b) => b[0] - a[0]).map(x => x[1])[0];
 G.questXP = q => Math.round((45 + 5 * q) * (5.5 + q * .27));
 G.nextQuest = (c, z) => { const i = c.zones[z.n] || 0, s = z.qs[c.f][i]; return s && s.lvl <= c.lvl + 3 ? {i, lvl:s.lvl, n:s.n, s} : null; };
-const cloth = l => l < 16 ? 'Linen Cloth' : l < 27 ? 'Wool Cloth' : l < 39 ? 'Silk Cloth' : l < 51 ? 'Mageweave Cloth' : 'Runecloth';
+const cloth = l => l < 16 ? 'n_3934' : l < 27 ? 'n_3935' : l < 39 ? 'n_3936' : l < 51 ? 'n_3937' : 'n_3938';
 // Species without a matching ingredient earn provisions from the inn.
 const meat = (name,l) => {
-  if (/wolf|worg/i.test(name)) return {ids:[l < 36 ? 'Stringy Wolf Meat' : 'Tender Wolf Meat']};
-  if (/boar/i.test(name)) return {ids:['Boar Meat']};
-  if (/\b(?:bear|ursera)\b/i.test(name)) return {ids:['Chunk of Bear Meat']};
-  if (/kodo/i.test(name)) return {ids:['Heavy Kodo Meat']};
-  const ids = l < 12 ? ['Stringy Wolf Meat','Boar Meat'] : [l < 25 ? 'Chunk of Bear Meat' : l < 36 ? 'Heavy Kodo Meat' : 'Tender Wolf Meat'];
+  const of = (G.LOOKS[name] || [])[7]; // w wolf, b boar, r bear, k the big herd beasts
+  if (of === 'w') return {ids:[l < 36 ? 'n_3971' : 'n_3975']};
+  if (of === 'b') return {ids:['n_3972']};
+  if (of === 'r') return {ids:['n_3976']};
+  if (of === 'k') return {ids:['n_3974']};
+  const ids = l < 12 ? ['n_3971','n_3972'] : [l < 25 ? 'n_3976' : l < 36 ? 'n_3974' : 'n_3975'];
   return {ids, source:'Innkeeper’s provisions'};
 };
 // A relic is attuned at the inn. Unbanked copies travel with this trip only.
 // One rank per return keeps the decision to turn back meaningful.
 G.RELICS = {
-  fang:{n:'Moonfang', art:0, types:['Beast'], cap:20, effect:r => 'Recover ' + (2*r) + '% of maximum health after each outdoor kill.'},
+  fang:{n:'Moonfang', art:0, types:['Beast'], cap:20, effect:r => 'Recover ' + r + '% of maximum health after each outdoor kill.'},
   candle:{n:"The Rat King's Candle", art:1, types:['Humanoid'], cap:25, effect:r => 'Find ' + (10*r) + '% more coin on outdoor creatures.'},
   key:{n:'Thorn Key', art:2, types:['Undead','Demon'], cap:30, effect:r => 'Outdoor gear drops are ' + (25*r) + '% more frequent.'},
-  eye:{n:'Storm Eye', art:3, types:['Elemental','Dragonkin'], cap:35, effect:r => 'Spend ' + (10*r) + '% less time searching between outdoor fights.'}
+  eye:{n:'Storm Eye', art:3, types:['Elemental','Dragon'], cap:35, effect:r => 'Spend ' + (10*r) + '% less time searching between outdoor fights.'}
 };
 G.attuned = (c, k) => c.duty?.relic === k ? c.relics?.[k] || 0 : 0;
 G.relicFor = type => Object.keys(G.RELICS).find(k => G.RELICS[k].types.includes(type));
@@ -742,7 +751,7 @@ const rollRelic = (c,m) => {
   progress[k] = (progress[k] || 0) + 1;
   if (progress[k] < limit && R() >= 1/limit) return;
   progress[k] = 0;
-  (t.relics ||= []).push(k);
+  (t.relics ||= []).push(k); (t.found ||= {})[k] = c.t; (t.found ||= {})[k] = c.t;
   c._drop.relic = k;
   G.log(c, 'Found ' + G.RELICS[k].n + '. Bring it to an inn.', 'loot');
 };
@@ -753,7 +762,7 @@ G.preyDrops = (c, m) => {
   for (let l = lo; l <= Math.max(lo, Math.min(hi, c.lvl + 2)); l++) {
     if (clothMob) {
       for (let i=-2;i<=1;i++) ids.add(cloth(l+i));
-      if (l >= 52) ids.add('Felcloth');
+      if (l >= 52) ids.add('n_3939');
     } else if (type === 'Beast') {
       const reward = meat(name,l);
       source = reward.source;
@@ -762,11 +771,11 @@ G.preyDrops = (c, m) => {
   }
   return {ids:[...ids], source, chance:clothMob ? (c.camp?.until > c.t && c.camp.obj.includes('cloth') ? 50 : 38) : type === 'Beast' ? 30 : 0};
 };
-const killLoot = (c, m, z) => {
-  const L = m.lvl, bo = G.RACES[c.race].treasure ? 1.05 : 1; c.gold += Math.round((2 + L * 1.6 + L * L * .1) * rnd(.5, 1.5) * bo * (1 + .1 * G.attuned(c, 'candle')));
+const killLoot = (c, m, z, k = 1) => { // k: how much this one is worth
+  const L = m.lvl, bo = G.RACES[c.race].treasure ? 1.05 : 1; c.gold += Math.round((2 + L * 1.6 + L * L * .1) * rnd(.5, 1.5) * bo * k * (1 + .1 * G.attuned(c, 'candle')));
   const hum = m.type === 'Humanoid' || m.type === 'Undead', wheel = c.camp && c.camp.until > c.t && c.camp.obj.includes('cloth');
-  if (hum && R() < (wheel ? .5 : .38)) { const n = ri(1, 2), k = L >= 52 && R() < .015 ? 'Felcloth' : cloth(L + ri(-2, 1)); G.give(c, k, n); c.ses.loot[k] = (c.ses.loot[k] || 0) + n; }
-  if (m.type === 'Beast' && R() < .3) {
+  if (hum && R() < (wheel ? .5 : .38) * k) { const n = ri(1, 2), k = L >= 52 && R() < .015 ? 'n_3939' : cloth(L + ri(-2, 1)); G.give(c, k, n); c.ses.loot[k] = (c.ses.loot[k] || 0) + n; }
+  if (m.type === 'Beast' && R() < .3 * k) {
     const {ids,source} = meat(m.model || m.n,L), k = ids.length > 1 ? pick(ids) : ids[0];
     G.give(c,k,1);
     if (source) c._drop.rows.find(r=>r.id===k).source = source;
@@ -774,12 +783,12 @@ const killLoot = (c, m, z) => {
   }
   if (m.type === 'Beast' && c.prof.Skinning) { const n = G.NODES.filter(n => n.p === 'Skinning' && n.s <= c.prof.Skinning.s && n.lv <= L + 6).pop(); if (n && R() < .7) nodeYield(c, n); }
   for (const p of ['Mining','Herbalism']) if (c.prof[p] && R() < .07) { const n = G.NODES.filter(n => n.p === p && n.s <= c.prof[p].s && n.lv <= L + 6).pop(); if (n) nodeYield(c, n); }
-  const r = R() / (1 + .25 * G.attuned(c, 'key')); if (r < .022) G.loot(c, G.randomGear(Math.max(4, L + ri(0, 4)), r < .00005 ? 4 : r < .0009 ? 3 : 2));
+  const r = R() / k / (1 + .25 * G.attuned(c, 'key')); if (r < .022) G.loot(c, G.randomGear(Math.max(4, L + ri(0, 4)), r < .00005 ? 4 : r < .0009 ? 3 : 2));
 };
 const die = (c, F) => {
-  c.st.deaths++; c.ses.deaths++; const re = 1 - (c.perks.Reinforce || 0) * .08, safe = c.camp && c.camp.until > c.t && c.camp.obj.includes('repair'), cost = safe ? 0 : Math.min(c.gold, Math.round(c.lvl ** 1.9 * 2.5 * re)); c.gold -= cost; delete c.buff.food;
+  c.st.deaths++; c.ses.deaths++; const re = 1 - (c.perks.n_5410 || 0) * .08, safe = c.camp && c.camp.until > c.t && c.camp.obj.includes('repair'), cost = safe ? 0 : Math.min(c.gold, Math.round(c.lvl ** 1.9 * 2.5 * re)); c.gold -= cost; delete c.buff.food;
   G.log(c, `You died${F ? ` to ${F}` : ''}. Repairs cost`, 'bad', cost); c._d = 1;
-  const s = c._s || G.sheet(c); c.hp = Math.round(s.hp * .5); c.mp = Math.round(s.mana * .5); return 75 / (1 + ((s.b.ghost || 0) + (c.perks['The Quick and the Dead'] || 0) * 5) / 100);
+  const s = c._s || G.sheet(c); c.hp = Math.round(s.hp * .5); c.mp = Math.round(s.mana * .5); return 75 / (1 + ((s.b.ghost || 0) + (c.perks['n_5409'] || 0) * 5) / 100);
 };
 const upkeep = c => { // auto-eat, auto-drink elixirs, picked by the player
   for (const k of ['food','elixir']) { const n = c.set[k]; if (n && c.bag[n] && !(c.buff[k] && c.buff[k].until > c.t)) G.use(c, n); }
@@ -788,6 +797,42 @@ const upkeep = c => { // auto-eat, auto-drink elixirs, picked by the player
 };
 const sheetOf = c => { if (c._d || !c._s) { c._s = G.sheet(c); c._d = 0; } return c._s; };
 G.cur = sheetOf;
+
+// Pays for every creature that fell. Each one after the first is worth more, and so is a streak of fights you played yourself.
+G.EXTRA = .6;
+const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or before you ran. Experience only
+  const s = F.s, first = dead[0]; if (!first) return 0; let extra = 0, xp = 0; const lead = dead.find(m => m.trait) || first, streak = c.trip && F.played ? 1 + .1 * Math.min(10, c.trip.streak || 0) : 1;
+  if (!bare) { beginDrop(c, lead.n, lead.lvl, !!lead.trait); if (dead.length > 1) c._drop.pack = dead.length; }
+  dead.forEach((m, i) => {
+    const k = (i ? 1 + G.EXTRA : 1) * streak; c.st.kills++; c.ses.kills++; xp += G.addXP(c, G.mobXP(c.lvl, m.lvl) * k, 1);
+    const p = c.perks['n_5402'] || 0; if (!bare) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * p / 100); if (s.mana) c.mp = Math.min(s.mana, (c.mp || 0) + s.mana * (p + (s.b.mkill || 0)) / 100);
+    if (!bare) {
+      killLoot(c, m, z, k);
+      // A one-time starter bounty, separate from the creature's gear roll.
+      if (c.trip && c.st.kills === 3 && c.lvl <= 2) G.loot(c, 'g/fe/' + [...'mlc'].find(a => G.usable(c.cls, c.lvl, {arm:a})) + '/5/' + huntSuffix(c) + '/2', 'Innkeeper’s bounty');
+      rollRelic(c, m); const fang = G.attuned(c, 'fang'); if (fang) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * .01 * fang);
+    }
+    const q = F.tracking || bare ? null : G.nextQuest(c, z);
+    if (q && (!q.s.leader || m.hunt === q.i)) {
+      c.qk = Math.min(q.s.need ?? 14, G.huntProgress(c, z, q) + 1); c.qz = z.n;
+      if (q.s.leader ? m.trait : c.qk >= 14) { c.qk = 0; c._drop.quest = q.n; extra = (q.s.leader ? 5 : 25) / (1 + s.speed / 100); questDone(c, z, q, m); }
+    }
+  });
+  if (!bare && G.RACES[c.race].cannibal && c.hp < s.hp * .6 && (c.cann || 0) < c.t && dead.some(m => /Humanoid|Undead/.test(m.type))) { c.cann = c.t + 120; c.hp = Math.min(s.hp, c.hp + s.hp * .35); }
+  F.xp = xp; return extra;
+};
+// What happens when a creature fight is over, however it was fought. False when the trip ended with it.
+const endFight = (c, z, F) => {
+  const s = F.s, T = c.trip, all = [F.m, ...F.adds, ...F.dead]; if (F.over === 'win' && !F.dead.includes(F.m)) F.dead.push(F.m);
+  if (F.over !== 'win' && all.some(m => m.challenge && m.hp > 0)) G.forfeitTrial(c);
+  if (F.over === 'win' || F.over === 'fled' || F.over === 'foe') {
+    const extra = spoil(c, z, F, F.dead), tr = F.over === 'fled' ? G.road.fleeSec(c) : 10 * (1 - .1 * G.attuned(c, 'eye')) / (1 + s.speed / 100) + extra;
+    c.ph = {k:F.over === 'fled' ? 'flee' : extra ? 'turnin' : 'travel', end:c.t + tr, tot:tr}; if (T) G.road.after(c, F); return true;
+  }
+  spoil(c, z, F, F.dead, 1); if (T && G.road.slain(c, F.killer || F.m)) return false;
+  const g = die(c, (F.killer || F.m).n); c.ph = {k:'ghost', end:c.t + g, tot:g}; if (T) G.road.after(c, F); return true;
+};
+G.endFight = endFight;
 
 // Each handler uses up to `max` seconds and returns how many it used.
 const RUN = {
@@ -798,45 +843,15 @@ const RUN = {
       const left = c.ph.end - c.t; if (left > max) { recover(c, max); return max; } recover(c, Math.max(0, left));
       const used = Math.max(0, left); c.t += used; upkeep(c); const s = sheetOf(c);
       if (c.hp == null) c.hp = s.hp; if (c.mp == null) c.mp = s.mana;
-      if (c.ph.k !== 'rest' && (c.hp < s.hp * .68 || (s.res === 'mana' && c.mp < s.mana * .45))) { const need = Math.max((s.hp * .95 - c.hp) / (s.hp * .045), s.res === 'mana' ? (s.mana * .95 - c.mp) / (s.mana * .045) : 0); c.ph = {k:'rest', end:c.t + need, tot:need}; c.t -= used; return used; }
-      const q = G.nextQuest(c, z);
-      c.F = G.startFight(s, G.meet(c, z, q), c); c.F.now0 = c.t; c.F.live = a.live; c.ph = {k:'fight'}; c.t -= used; return used;
+      const T = c.trip, low = T ? G.road.restAt(c) : .68;
+      if (c.ph.k !== 'rest' && !(T && T.pick) && (c.hp < s.hp * low || (s.res === 'mana' && c.mp < s.mana * Math.min(.45, low)))) { const need = Math.max((s.hp * .98 - c.hp) / (s.hp * .045), s.res === 'mana' ? (s.mana * .95 - c.mp) / (s.mana * .045) : 0); c.ph = {k:'rest', end:c.t + need, tot:need, from:c.t}; c.t -= used; return used; }
+      const [m, ...adds] = T ? G.road.nextPull(c, z) : [G.meet(c, z, G.nextQuest(c, z))];
+      c.F = G.startFight(s, m, c, adds); c.F.now0 = c.t; c.F.live = a.live; if (T) G.road.begin(c, c.F); c.ph = {k:'fight'}; c.t -= used; return used;
     }
     const F = c.F; F.live = G.live; let used = 0;
-    while (!F.over) { const d = G.stepFight(F, max - used); if (d < 0) { c.F.wait = max - used; return max; } used += d; if (!F.over && c.trip && G.road.breakOff(c, F)) F.over = 'fled'; if (G.live && used > .001) break; }
+    while (!F.over) { const d = G.stepFight(F, max - used); if (d < 0) { c.F.wait = max - used; return max; } used += d; if (c.trip) G.road.during(c, F, d); if (G.live && used > .001) break; }
     c.hp = F.hp; if (F.s.res === 'mana') c.mp = F.r;
-    if (F.over) {
-      c.t += used; const s = F.s;
-      if (F.m.challenge && F.over !== 'win') G.forfeitTrial(c);
-      if (F.over === 'win') {
-        beginDrop(c, F.m.n, F.m.lvl, !!F.m.trait);
-        c.st.kills++; c.ses.kills++; let x = G.addXP(c, G.mobXP(c.lvl, F.m.lvl), 1); F.xp = x;
-        const p = c.perks['Thrill of Adventure'] || 0; c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * p / 100); if (s.mana) c.mp = Math.min(s.mana, (c.mp || 0) + s.mana * (p + (s.b.mkill || 0)) / 100); if (G.RACES[c.race].cannibal && c.hp < s.hp * .6 && (c.cann || 0) < c.t && /Humanoid|Undead/.test(F.m.type)) { c.cann = c.t + 120; c.hp = Math.min(s.hp, c.hp + s.hp * .35); }
-        (c.F.pr = c.F.pr || {}); killLoot(c, F.m, z);
-        // A one-time starter bounty, separate from the creature's gear roll.
-        if (c.trip && c.st.kills === 3 && c.lvl <= 2) {
-          const arm = [...'mlc'].find(a=>G.usable(c.cls,c.lvl,{arm:a}));
-          const suffix = huntSuffix(c);
-          G.loot(c, 'g/fe/'+arm+'/5/'+suffix+'/2', 'Innkeeper’s bounty');
-        }
-        rollRelic(c, F.m);
-        const fang = G.attuned(c, 'fang');
-        if (fang) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * .02 * fang);
-        let extra = 0; const q = F.tracking ? null : G.nextQuest(c, z);
-        if (q && (!q.s.leader || F.m.hunt===q.i)) {
-          c.qk = Math.min(q.s.need ?? 14, G.huntProgress(c,z,q) + 1); c.qz = z.n;
-          if (q.s.leader ? F.m.trait : c.qk>=14) {
-            c.qk = 0; c._drop.quest = q.n;
-            extra = (q.s.leader ? 5 : 25) / (1 + s.speed / 100);
-            questDone(c,z,q);
-          }
-        }
-        const tr = 10 * (1 - .1 * G.attuned(c, 'eye')) / (1 + s.speed / 100) + extra; c.ph = {k:extra ? 'turnin' : 'travel', end:c.t + tr, tot:tr};
-      } else if (F.over === 'fled') c.ph = {k:'travel', end:c.t + 8, tot:8};
-      else if (c.trip && G.road.slain(c, F.m)) { c.t -= used; return used; }
-      else { const g = die(c, F.m.n); c.ph = {k:'ghost', end:c.t + g, tot:g}; }
-      c.t -= used;
-    }
+    if (F.over) { c.t += used; endFight(c, z, F); c.t -= used; }
     return used;
   },
   inst(c, a, max) {
@@ -864,8 +879,8 @@ const RUN = {
   },
   bg(c, a, max) {
     if (c.lvl < 20) { G.setAct(c, null); return 0; } if (!c.ph) { const T = ri(660, 960); c.ph = {k:'bg', end:c.t + T, tot:T}; const r = G.myRate(c), q = r.dps / G.ref('dps', c.lvl) * .5 + r.ehp / G.ref('ehp', c.lvl) * .5; c.bgw = clamp(.5 + (q - .8) * .2, .35, .68); }
-    const left = c.ph.end - c.t; if (left > max) return max; const win = R() < c.bgw; c.ph = null; const h = Math.round((win ? 420 : 170) * rnd(.85, 1.15) * (.4 + c.lvl / 100) * (1 + (c.perks['For Great Honor'] || 0) * .02));
-    c.honor += h; c.st.bg++; if (win) c.st.wins++; c.ses.kills++; const xp = c.lvl < 60 ? Math.round(G.XP[c.lvl] * (win ? .03 : .012)) : 0; G.addXP(c, xp); G.log(c, `Darkspear Islands: ${win ? 'victory' : 'defeat'}. +${h} Honor`, win ? 'good' : 'warn'); G.legacy && G.legacy(c); return Math.max(.01, left);
+    const left = c.ph.end - c.t; if (left > max) return max; const win = R() < c.bgw; c.ph = null; const h = Math.round((win ? 420 : 170) * rnd(.85, 1.15) * (.4 + c.lvl / 100) * (1 + (c.perks['n_5411'] || 0) * .02));
+    c.honor += h; c.st.bg++; if (win) c.st.wins++; c.ses.kills++; const xp = c.lvl < 60 ? Math.round(G.XP[c.lvl] * (win ? .03 : .012)) : 0; G.addXP(c, xp); G.log(c, `n_5455 Islands: ${win ? 'victory' : 'defeat'}. +${h} Honor`, win ? 'good' : 'warn'); G.legacy && G.legacy(c); return Math.max(.01, left);
   },
 };
 const recover = (c, dt) => { const s = sheetOf(c), rest = c.ph && c.ph.k === 'rest'; if (c.hp == null) c.hp = s.hp; if (c.mp == null) c.mp = s.mana; if (c.ph && c.ph.k === 'ghost') return; c.hp = Math.min(s.hp, c.hp + dt * (rest ? s.hp * .045 : s.hp * .004 + s.spi * .1)); c.mp = Math.min(s.mana, c.mp + dt * (rest ? s.mana * .045 : s.regenOOC)); };
@@ -892,14 +907,14 @@ G.patrolOffer=(c,z,i)=>{
   const saved=c.commission;
   return {index,ids,pick:saved?.zone===z.n&&saved.index===index?saved.pick:null};
 };
-const questDone = (c, z, q) => {
+const questDone = (c, z, q, m) => {
   c.zones[z.n] = q.i + 1; c.st.quests++; const pay=G.questPay(c,q), xp=G.addXP(c,pay.xp), g=pay.gold; c.gold+=g; G.log(c, `${q.n ? `Quest complete: ${q.n}.` : `Quest complete in ${z.n}.`} ${xp ? `+${xp.toLocaleString('en-US')} XP,` : ''}`, 'quest', g);
   if (q.s.leader) {
     const pick = G.huntReward(c,z,q), trial = c.trials?.[z.n];
     // Only the actual challenge mob can pay the bonus. Quest advancement
     // and both rows are committed together, never by opening a loot window.
     const paid = trial?.index === q.i;
-    const won = paid && !trial.failed && c.F.m.challenge === z.n;
+    const won = paid && !trial.failed && m?.challenge === z.n;
     G.loot(c,pick,paid && !won ? 'Bounty · Challenge lost' : 'Bounty');
     if (won) {
       const other = G.huntRewards(c,q).find(id=>id!==pick);
@@ -920,7 +935,7 @@ const questDone = (c, z, q) => {
     if(c.commission?.zone===z.n && c.commission.index===q.i)delete c.commission;
   }
   if (q.i + 1 === z.q) { G.log(c, `${z.n} is complete.`, 'ding'); G.legacy && G.legacy(c); }
-  if (z.n === 'Burning Steppes' && q.i + 1 === z.q && c.lvl >= 55) { c.done['Drakefire Amulet'] = 1; G.log(c, 'You forge the Drakefire Amulet. Onyxia awaits.', 'ding'); }
+  if (z.n === 'n_37' && q.i + 1 === z.q && c.lvl >= 55) { c.done['n_86'] = 1; G.log(c, 'You forge the n_86. n_295 awaits.', 'ding'); }
 };
 G.wantsLoot = (c, id) => { const it = G.item(id); return G.usable(c.cls, c.lvl, it) && G.score(c, it) > 0 && G.upgrade(c, id) && G.upgrade(c, id).pct > -35; };
 const groupEnd = (c, d, E, o) => {
@@ -965,7 +980,7 @@ G.advance = (c, sec) => {
 G.clean = c => { const o = {}; for (const k in c) if (!/^(_|F$|E$|ph$|got$|run$|pt$|frac$|carry$|bgw$|only$)/.test(k)) o[k] = c[k]; return o; };
 
 // ---------- honor ----------
-G.RANKS = {A:['Private','Corporal','Sergeant','Master Sergeant','Sergeant Major','Knight','Knight-Lieutenant','Knight-Captain','Knight-Champion','Lieutenant Commander','Commander','Marshal','Field Marshal','Grand Marshal'], H:['Scout','Grunt','Sergeant','Senior Sergeant','First Sergeant','Stone Guard','Blood Guard','Legionnaire','Centurion','Champion','Lieutenant General','General','Warlord','High Warlord']};
+G.RANKS = {A:['n_6526','n_6527','n_6528','n_6529','n_6530','n_6531','n_6532','n_6533','n_6534','n_6535','n_6536','n_6537','n_6538','n_6539'], H:['n_6540','n_6541','n_6528','n_6542','n_6543','n_6544','n_6545','n_6546','n_6547','n_6548','n_6549','n_6550','n_6551','n_6552']};
 G.RANKH = [500,1500,3500,7000,12000,20000,32000,50000,75000,110000,160000,230000,320000,450000];
 G.rankOf = c => { let r = 0; while (r < 14 && c.honor >= G.RANKH[r]) r++; return r; };
 
@@ -975,7 +990,7 @@ for (const k in G.CLASSES) for (const l of [25, 45, 60]) G.CHALLENGES.push({id:`
 for (const p of ['Alchemy','Blacksmithing','Enchanting','Engineering','Leatherworking','Tailoring']) for (const l of [150, 225, 300]) G.CHALLENGES.push({id:`p:${p}:${l}`, g:'Professions', n:`Reach ${l} ${p}`, f:c => c.prof[p] && c.prof[p].s >= l});
 for (const r of [3, 7, 10, 13, 14]) G.CHALLENGES.push({id:`h:${r}`, g:'Player vs. Player', n:`Reach Honor rank ${r}`, f:c => G.rankOf(c) >= r});
 G.CHALLENGES.push({id:'d1', g:'Dungeons', n:'Clear every dungeon up to level 30', f:c => G.DUNGEONS.filter(d => d.lo < 30 && d.hi <= 33).every(d => c.done[d.n])}, {id:'d2', g:'Dungeons', n:'Clear every dungeon from level 30 to 54', f:c => G.DUNGEONS.filter(d => d.lo >= 28 && d.lo < 52).every(d => c.done[d.n])}, {id:'d3', g:'Dungeons', n:'Clear every level 60 dungeon', f:c => G.DUNGEONS.filter(d => d.hi === 60).every(d => c.done[d.n])});
-for (const d of G.RAIDS) G.CHALLENGES.push({id:'r:' + d.n, g:'Raids', n:d.size === 40 ? 'Defeat Onyxia' : `Defeat every boss in ${d.n}`, f:c => d.bosses.every(b => c.locks[b.n]) });
+for (const d of G.RAIDS) G.CHALLENGES.push({id:'r:' + d.n, g:'Raids', n:d.size === 40 ? 'Defeat n_295' : `Defeat every boss in ${d.n}`, f:c => d.bosses.every(b => c.locks[b.n]) });
 G.CHALLENGES.push({id:'x', g:'Adventure', n:'Finish a quest in every zone open to your faction', f:c => G.ZONES.filter(z => z.f === 'B' || z.f === c.f).every(z => c.zones[z.n])});
 G.acct = null;
 G.legacy = c => { const A = G.acct; if (!A) return; for (const h of G.CHALLENGES) if (!A.leg[h.id] && h.f(c)) { A.leg[h.id] = c.t; G.log(c, `Legacy challenge complete: ${h.n}. +1 Legacy Point`, 'ding'); } };
@@ -985,7 +1000,7 @@ G.canPerk = (A, c, p) => p.fx !== undefined && (c.perks[p.n] || 0) < p.max && G.
 // ---------- Trade camp ----------
 G.crates = c => { // three offers, refreshed every 4 hours
   const k = Math.floor(c.t / 14400); if (!c.cr || c.cr.k !== k) { let seed = k * 7919 + c.id.charCodeAt(0) * 31 + c.id.charCodeAt(1); const r = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n; const top = G.CRATES.filter((x, i) => c.lvl >= x[1] && (i !== 1 || c.lvl >= 15)).length; c.cr = {k, o:[]}; if (top) for (let i = 0; i < 3; i++) { const t = Math.max(0, top - 1 - (i === 2 ? r(2) : 0)); c.cr.o.push({t, a:G.CRATE_ASKS[t][r(G.CRATE_ASKS[t].length)], d:0}); } } return c.cr.o; };
-G.fillCrate = (c, i) => { const o = G.crates(c)[i]; if (!o || o.d) return false; const [n, q] = o.a.split('*'); if (!G.take(c, n, +q)) return false; const T = G.CRATES[o.t]; o.d = 1; let f = T[4]; if (R() * 100 < (c.perks['Performance Bonus'] || 0) * 5) f *= 2; c.favor += f; c.rep += Math.round(T[2] * (1 + (c.perks.Diplomat || 0) * .02)); c.gold += T[3]; c.st.crates = (c.st.crates || 0) + 1; if (c.st.crates === 3) { c.rep += 3000; c.favor += 25; G.log(c, "You're Hired! +3,000 reputation, +25 Favor", 'quest'); } return true; };
+G.fillCrate = (c, i) => { const o = G.crates(c)[i]; if (!o || o.d) return false; const [n, q] = o.a.split('*'); if (!G.take(c, n, +q)) return false; const T = G.CRATES[o.t]; o.d = 1; let f = T[4]; if (R() * 100 < (c.perks['n_5398'] || 0) * 5) f *= 2; c.favor += f; c.rep += Math.round(T[2] * (1 + (c.perks.n_5413 || 0) * .02)); c.gold += T[3]; c.st.crates = (c.st.crates || 0) + 1; if (c.st.crates === 3) { c.rep += 3000; c.favor += 25; G.log(c, "You're Hired! +3,000 reputation, +25 Favor", 'quest'); } return true; };
 G.repOf = c => { let r = G.REPS[0]; for (const x of G.REPS) if (c.rep >= x[1]) r = x; return r[0]; };
 
 // ---------- Duels ----------

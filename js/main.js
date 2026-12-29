@@ -1,13 +1,13 @@
 // Start-up, the clock, saving, offline progress and character creation.
 {
-const G = globalThis.WI, N = G.net, U = G.ui, e = U.e, $ = id => document.getElementById(id), KEY = 'sherwood.save', CAP = 12 * 3600, X = G.road;
+const G = globalThis.WI, N = G.net, U = G.ui, e = U.e, $ = id => document.getElementById(id), KEY = 'sherwood.save.2', CAP = 12 * 3600, X = G.road;
 let skew = 0; const now = () => Date.now() / 1000 + skew; // skew: hours skipped with the preview button
 let dev = ''; try { dev = localStorage.getItem('sherwood.dev') || ''; if (!dev) localStorage.setItem('sherwood.dev', dev = Math.random().toString(36).slice(2, 10)); } catch (x) { dev = Math.random().toString(36).slice(2, 10); }
 let claim = 0, last = 0, busy = 0, again = 0, paused = 0, synced = 0, lastPub = 0, pubKey = '';
-const pack = () => ({v:1, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(G.clean)});
+const pack = () => ({v:2, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(G.clean)});
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (x) { return null; } };
-const good = o => o && Array.isArray(o.chars) && o.chars.every(c => c && G.CLASSES[c.cls] && G.RACES[c.race] && c.eq && c.bag && c.tal);
-const adopt = o => { G.acct = {v:1, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id; };
+const good = o => o && o.v === 2 && Array.isArray(o.chars) && o.chars.every(c => c && G.CLASSES[c.cls] && G.RACES[c.race] && c.eq && c.bag && c.tal);
+const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id; };
 
 // Saves go to this browser at once and to the account at most once a minute. `claim` marks the device that last took over play.
 const cloud = async () => { if (!N.db || !synced || paused || !G.acct) return; if (busy) { again = 1; return; } busy = 1; try { const s = await N.loadSave(); if (s && s.dev !== dev && s.claim > claim) { hold(s); return; } const o = pack(); await N.save({s:JSON.stringify(o), savedAt:o.savedAt, dev, claim}); last = Date.now(); } catch (x) { console.warn('save', x); } finally { busy = 0; if (again) { again = 0; cloud(); } } };
@@ -22,7 +22,7 @@ const chores = c => { X.warTick(c.t); if (!X.parked(c)) return; X.resume(c); }; 
 const catchUp = () => {
   const c = U.c; if (!c) return; const gap = now() - c.t - (c.carry || 0); if (gap < 2) return; G.live = 0;
   const was = {lvl:c.lvl, xp:c.xp, act:c.act, kills:c.st.kills, q:c.st.quests, d:c.st.deaths, du:c.st.dung, trips:c.st.trips || 0, banked:c.st.banked || 0, pk:c.st.pk || 0, prof:Object.fromEntries(Object.entries(c.prof).map(([k, v]) => [k, v.s]))};
-  if (c.trip && c.trip.phase === 'fight' && !U.fighting) X.settle(c, X.auto(c));
+  if (c.trip && c.trip.phase === 'fight' && !U.fighting) c.trip.pull ? X.dropPull(c) : X.settle(c, X.auto(c));
   if (c.act) { step(c, Math.min(gap, CAP)); if (gap > CAP) { X.away(c); G.advance(c, gap - CAP); } } else G.advance(c, gap);
   chores(c); G.live = 1; told = c.last ? c.last.t : 0; if (gap > 120) { U.away = {gap, was}; U.show('away'); } U.save(1);
 };
@@ -34,6 +34,16 @@ let told = 0;
 X.judge = c => { if (!G.live || document.hidden || c !== U.c || G.online || $('app').hidden) return false; // nobody watching: the plan decides at once
   U.cancelLook?.(); U.fighting = 1; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.paint(1);
   G.fights.open(X.spec(c)).then(r => { U.fighting = 0; if (!c.trip || !c.trip.hunted) return; X.settle(c, {result:r.win ? 'win' : r.how === 'fled' ? 'away' : r.how === 'dropped' ? 'dropped' : 'dead', hp:r.hp, used:r.used}); U.save(1); if (r.win && c.spoils) U.show('spoils'); U.paint(1); }); };
+// A pull you fight yourself. What wanders in was rolled before it starts; only the picture of the fight knows, and it doesn't tell.
+X.pull = (c, pack) => {
+  if (!G.live || !G.fights.pack || !G.stage?.on || G.stage.manual && !G.fights.step || c !== U.c || G.online) return false; const flat = ([type, o]) => ({...o, type}), K = G.ROAD, t = c.trip, adds = [], cues = [], sp = X.spec(c, {n:'', race:c.race, cls:c.cls, lvl:c.lvl, rate:{dps:1, hps:0, ehp:1, hp:1}, eq:{}});
+  for (let s = 1; s < 90; s++) { const p = s < K.joinFrom ? (K.joinPull + K.noise * (t.streak || 0)) / K.joinFrom : K.joinSec; if (adds.length < 2 && Math.random() < p) adds.push({at:s, mob:flat(X.wanderer(c))}); else if (Math.random() < p) cues.push({at:s}); }
+  U.cancelLook?.(); U.fighting = 1; U.close(); const known = pack.mobs.map(flat), more = [...adds.map(a => a.mob), ...pack.help.map(flat)];
+  G.fights.pack({seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {
+    U.fighting = 0; if (c.trip !== t || !t.pull) return; const s = G.cur(c), F = r.F, all = known.slice(); for (const f of (F ? F.foes : []).slice(all.length)) all.push(more.find(m => m.n === f.n && m.level === f.level) || more[0]);
+    X.settlePull(c, {win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
+  }).catch(x => { console.error(x); U.fighting = 0; X.dropPull(c); U.paint(1); }); return true;
+};
 const news = c => { const L = c.last; if (!L || L.t === told || U.tailor) return; told = L.t; if ((!c.trip && !c.fly || L.how==='death') && !U.sheet && !U.fighting && !document.hidden) { U.show('report'); if (G.stage && G.stage.sound) Sound.play(L.how === 'death' ? 'lose' : 'win'); } };
 let lastPaint = 0;
 const tick = () => {
@@ -94,7 +104,7 @@ const intro = () => {
     const i=Object.keys(G.RACES).indexOf(k)+(mk.body==='female'?10:0);
     return `<span class="faceTile" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></span>`;
   };
-  const side = r.n.split(' (')[0];
+  const side = G.t(r.n).split(' (')[0];
   const h = `<div class="crest">
     <h1><svg viewBox="-32 -31 64 66" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M0 30V-28m-5 9 5-10 5 10M-6 19l6 6 6-6M-6 24l6 6 6-6"/>
@@ -107,11 +117,11 @@ const intro = () => {
     <div class="origin">
     <header><h2>Create character</h2>${G.acct?.chars.length ? '<button type="button" data-a="back">Cancel</button>' : ''}</header>
     <div class="pair factions">
-      <section><h3>Faction</h3><div class="picks">${pk('f','A','Alliance',mk.f==='A')}${pk('f','H','Horde',mk.f==='H')}</div></section>
+      <section><h3>Faction</h3><div class="picks">${pk('f','A','n_5470',mk.f==='A')}${pk('f','H','n_5472',mk.f==='H')}</div></section>
       <section><h3>Body</h3><div class="picks">${pk('body','male','Male',mk.body==='male')}${pk('body','female','Female',mk.body==='female')}</div></section>
     </div>
     <section class="heritage"><h3>Race</h3>
-      <div class="picks">${R.map(([k,x]) => pk('race',k,lineage(k)+e(x.n.split(' (')[0]),k===mk.race)).join('')}</div>
+      <div class="picks">${R.map(([k,x]) => pk('race',k,lineage(k)+e(G.t(x.n).split(' (')[0]),k===mk.race)).join('')}</div>
       <details ${old?.querySelector('details[open]')?'open':''}><summary>${e(side)} traits</summary><ul>${r.t.map(t => `<li>${e(t)}</li>`).join('')}</ul></details>
     </section>
     <button type="button" class="customize" data-a="customize" data-v="new">Customize appearance</button>
@@ -149,7 +159,7 @@ const boost = (c, l, outfit) => {
       if (u?.can && u.pct > 0) { c.bag[g] = 1; G.equip(c, g, u.p); }
     }
   }
-  c.bag = {[l < 35 ? 'Healing Potion' : 'Greater Healing Potion']:10};
+  c.bag = {[l < 35 ? 'n_4037' : 'n_4043']:10};
   c.set.potion = Object.keys(c.bag)[0];
   c.gold = l * 1e4;
   for (const z of G.ZONES) if (z.hi < l - 4) c.zones[z.n] = z.q;
@@ -170,13 +180,13 @@ Object.assign(U.acts, {
     intro();
     $('creation').querySelector('[data-v="' + v + '"]')?.focus({preventScroll:true});
   },
-  create:() => { const ok = s => s.replace(/[^\p{L}' -]/gu, '').trim(), a = ok(U.f.mkname || ''), b = ok(U.f.mksur || ''); if (a.length < 2) throw Error('Pick a first name of at least two letters.'); if (G.acct && G.acct.chars.length >= X.slots(G.acct)) throw Error('You have no room for another character yet.'); const c = G.newChar(a, b, mk.race, mk.cls); c.spec = mk.spec; c.body=mk.body; c.appearance=G.look(mk); c.t = now(); if (!G.acct) G.acct = {v:1, leg:{}, chars:[], cur:''}; if (U.c && (U.c.trip || U.c.fly)) throw Error('Get your other character back to an inn first.'); if (U.c) park(U.c); G.acct.chars.push(c); G.acct.cur = c.id; if (mk.lvl > 1) boost(c, mk.lvl, shown?.cls === c.cls && shown.lvl === mk.lvl && shown.spec === c.spec ? shown : null); else G.give(c, 'Minor Healing Potion', 3, 1), c.set.potion = 'Minor Healing Potion'; const inn = X.first(c); G.log(c, `Welcome to ${inn.n}.`, 'ding'); mk.lvl = 1; told = 0; U.tab = 'adv'; U.f = {}; claim = claim || Date.now(); enter(); U.show('welcome'); U.save(1); },
+  create:() => { const ok = s => s.replace(/[^\p{L}' -]/gu, '').trim(), a = ok(U.f.mkname || ''), b = ok(U.f.mksur || ''); if (a.length < 2) throw Error('Pick a first name of at least two letters.'); if (G.acct && G.acct.chars.length >= X.slots(G.acct)) throw Error('You have no room for another character yet.'); const c = G.newChar(a, b, mk.race, mk.cls); c.spec = mk.spec; c.body=mk.body; c.appearance=G.look(mk); c.t = now(); if (!G.acct) G.acct = {v:1, leg:{}, chars:[], cur:''}; if (U.c && (U.c.trip || U.c.fly)) throw Error('Get your other character back to an inn first.'); if (U.c) park(U.c); G.acct.chars.push(c); G.acct.cur = c.id; if (mk.lvl > 1) boost(c, mk.lvl, shown?.cls === c.cls && shown.lvl === mk.lvl && shown.spec === c.spec ? shown : null); else G.give(c, 'n_4106', 3, 1), c.set.potion = 'n_4106'; const inn = X.first(c); G.log(c, `Welcome to ${inn.n}.`, 'ding'); mk.lvl = 1; told = 0; U.tab = 'adv'; U.f = {}; claim = claim || Date.now(); enter(); U.show('welcome'); U.save(1); },
   back:enter, newchar:() => { delete mk.appearance; U.close(); rename(); intro(); }, swap:(id, c) => { if (c.trip || c.fly) throw Error('Get back to an inn first.'); park(c); told = 0; G.acct.cur = id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); told = x.last ? x.last.t : 0; U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.save(1); },
   slot:() => U.order('slot').then(() => U.toast('There is room for one more')), sound:v => { G.stage.sound = v; if (v) Sound.start(); try { localStorage.setItem('sherwood.sound', v ? '1' : ''); } catch (x) {} },
   skip:v => { if (U.fighting) return; skew += +v; U.close(); catchUp(); },
   delchar:(v, c) => { if ((U.f.delname || '').trim().toLowerCase() !== c.name.toLowerCase()) throw Error('The name does not match.'); G.acct.chars = G.acct.chars.filter(x => x !== c); U.close(); U.f = {}; if (G.acct.chars[0]) { G.acct.cur = G.acct.chars[0].id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); U.save(1); } else { try { localStorage.removeItem(KEY); } catch (x) {} cloud(); rename(); intro(); } },
   exp:async () => { await navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(pack()))))); U.toast('Backup copied. Paste it somewhere safe.'); },
-  impgo:() => { let o; try { o = JSON.parse(decodeURIComponent(escape(atob($('imptext').value.trim())))); } catch (x) {} if (!good(o) || !o.chars.length) throw Error('That is not a Sherwood Idle backup.'); adopt(o); U.close(); catchUp(); U.save(1); },
+  impgo:() => { let o; try { o = JSON.parse(decodeURIComponent(escape(atob($('imptext').value.trim())))); } catch (x) {} if (o && o.v === 1) throw Error('That backup is from before the new names, so this version can’t read it.'); if (!good(o) || !o.chars.length) throw Error('That is not a Sherwood Idle backup.'); adopt(o); U.close(); catchUp(); U.save(1); },
 });
 const park = c => { G.setAct(c, null); };
 U.sheets.welcome = c => {

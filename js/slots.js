@@ -54,89 +54,94 @@
     root: 'M11 2h2v7c1.500 3 4 3.500 7 4l1 3c-3.500 0-6-1-7.500-2.500L14 22h-4l.5-8.500C9 15 6.500 16 3 16l1-3c3-.5 5.500-1 7-4Z', cloth: 'M3 14 14 3a4.900 4.900 0 0 1 7 7L10 21a4.900 4.900 0 0 1-7-7Zm7-3.500 3.500 3.500 1.500-1.500L11.500 9Z',
     aim: 'M11 1h2v4.100A7 7 0 0 1 18.900 11H23v2h-4.100A7 7 0 0 1 13 18.900V23h-2v-4.100A7 7 0 0 1 5.100 13H1v-2h4.100A7 7 0 0 1 11 5.100ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
   };
-  const PIC = {}; for (const l of `sword spearing heroic crusader sealr whirlwind swing
-axe mortal bloodthirst reckswing reckless sealc
-claws rend raptor claw rake shred lacerate garrote ravage tiger
-crack sunder expose shatter
-cut hamstring slam wing piercing
-turn revenge overpower riposte counteratk retaliate flurry
-skull execute death sap deathmark skull coil feign weakness
-rush charge intercept leap rockethelm
-shove bash shieldslam
-fist concblow cheap kidney gouge maul dbash warstomp
-boot pummel kick strider sprint dash swift stopwatch slow daze travelspd cripple cheetah travel
-twin disarm evis slice mutilate hemo storm ampbrooch
-horn shout demoshout battleshout howl
-hammer thunder judge swiftj hammer sealj wrath
-flame bersrage bloodrage bloodfury enrage immolate fireblast burn lava flame conflag fireward firetrap innerfocus deathwish vengeance firebolt
-shield shieldblock shieldwall holyshield pwshield barrier sward frostward manashield bulwark skullshield lshield stoneform
-heart laststand loh desperate soullink devour
-sun consecr exorcism holynova holyfire repent sealjstun combust blastwave flare searing
-bolt holyshock bolt chain maelstrom lightmast
-eye turnevil pain mark blind agony charm evocation
-cross holylight flashl flash gheal penheal renew mending vigil wave hwave riptide htouch swiftmend heal2
-up divfavor coldblood beastwrath rapid adrenaline berserking pinfusion apower farseer eureka prep coldsnap pom natswift cleanrage nightfall
-ring bubble bop reflfire reflfrost reflshadow
-wing freedom hawk glide skysight moonkin
-spark cleanse dispel dispelme abolish purge curepoison decurse devourfoe uncurse unpoison faerie magicdust
-arrow aimed sniper shot concuss scatter
-arrows arcane multi missiles
-snake sting viper mongoose
-paw intimid pounce beastshadow pet
-jaws trap frosttrap bite rip
-aim premed taunt scarebeast
-step disengage blink escape
-blur deterrence evasion ghostly shadowmeld
-hood sneak vanish prowl meld shadowform
-dagger sinister backstab ambush shank rupture2
-drop rupture corrupt siphon drain drainmana lifetap plague vampiric wound manaburn
-comet mindblast fireball pyro soulfire ablast awrath shadow incin starfire smite
-wave mindflay wrack penance scorch
-scream scream fear seduce tongues sacrifice
-hush silence counter earth spelllock
-medal insignia wts wotf tidal fearward
-flake frostbolt nova frost cone frostbite
-cube iceblock
-shard lance
-sheep poly sleepsheep
-totem ground tremor earthbind
-root earthroot roots grasp rootscc hamroot
+  const PIC = {}; for (const l of `sword impalingthrust valiantblow sacredstrike sigilvirtue spinningblades swing
+axe grievousstrike bloodluststrike wildswings abandon sigilauthority
+claws gash talonstrike claw rakingclaws tearapart raggedwound stranglewire ravage tigerhunger
+crack breakarmor findgap hexbreaker
+cut hamstring heavyblow wing cripplinghowl
+turn payback overwhelm riposte answeringblow strikeback stormblades
+skull finishoff death knockout markedgrave skull gravecoil playdead cursefrailty
+rush charge cutoff leap rockethelmx
+shove shieldbutt shieldcrush
+fist skullrattle lowblow gutpunch eyejab maul dbash wartremor
+boot pommelstrike kick runningkick sprint dash swift cleverpocketwatch slow daze stagform hobblingpoison cheetahstride travel
+twin disarm disembowel slice maim openvein storm warbrooch
+horn shout witheringshout warcry dreadfulhowl
+hammer groundslam judge swiftverdict hammer sigiljustice hammerreckoning
+flame berserkfury boilingblood bloodwrath enrage setablaze fireburst burn lava flame burstflame wardfire firetrapx clearmind deathoath retributionedge firedart
+shield raiseshield ironbulwark sacredshield wordwarding barrier wardshadow wardfrost manaward knightbulwark skullshield stormshield stoneskin
+heart finalstand healinghands lastprayer sharedsoul eatmagic
+sun hallowedground banishevil sacredburst sacredflame atonement sigiljusticestun ignition wavefire flare burningtotem
+bolt sacredjolt bolt chain whirlpoolbolt commandlightning
+eye repelevil pain mark blind cursetorment charm drawmana
+cross sacredlight gleamlight flash greatheal contritionheal restorex travelingprayer vigillight wave mendingtide healingcurrent mendingtouch rapidmending heal2
+up blessedfavor iceveins beastfury quickdraw racingpulse battletrance surgepower arcanemight furyseer brightidea forethought suddenwinter readymind naturehaste cleanrage duskfalls
+ring bubble wardingblessing firemirror frostmirror shadowmirror
+wing freedom hawk glide eagleview owlform
+spark purify unravelenemy unravelmagic purgedisease stripmagic drawoutpoison liftcurse eatenemymagic liftcursewild purgepoison fairylight dustmagic
+arrow steadyshot longshot shot dazingshot disorientingshot
+arrows arcane multi arcanedarts
+snake snakebitearrow drainingarrow weaselbite
+paw menace pounce beastshadow pet
+jaws trap chillingtrap bite ripopen
+aim plannedkill taunt frightenbeast
+step leapback shortjump escape
+blur parryingstance sidestep phantomstrike shadowmeld
+hood sneak disappearx prowl shadeveil shadeform
+dagger wickedstrike backthrust ambush shiv rupture2
+drop deepbleed creepingrot saplife drain stealmana bloodmana raveningplague leechingembrace wound searmana
+comet mindspike fireball greatfireball spiritflame arcanesurge arcanefury shadow burnash fallingstar smite
+wave mindlash torture contrition singe
+scream scream fear beguile cursebabbling offeringx
+hush silence counter earth sealmagic
+medal warmedallion refusefall breakfree tidewatercharm wardfear
+flake icebolt ringfrost frost cone bittercold
+cube encaseice
+shard iciclespear
+sheep turnsheep sleepsheep
+totem ground quakingtotem clingingearthtotem
+root graspingearth roots thornygrasp rootscc betterhamstring
 wolf wolf
-moon elune moonfire hibernate sleep
-leaf rejuv regrowth wildgrowth swarm wrathd innervate leyline rapidregen
+moon moonlight moonbeam wintersleep sleep
+leaf slowbloom newgrowth spreadingbloom swarm natureanger quickenspirit readley rapidhealing
 bark bark
 cat catform cat
-bear bearform bear frenzied primal
-clock exhaust
-flask heal manapot ragepot freeact livingact lip restore shadowpot frostpot firepot naturepot tea
+bear bearform bear furioushealing feralbite
+clock curseweariness
+flask heal manapot ragepot unboundpotion potionloosening lip restore shadowpot frostpot firepot naturepot tea
 cloth bandage
-bomb grenade sapper
-star stun incap impact blackout pyroclasm
-chain netomatic root
+bomb ironbomb demolitioncharge
+star stun incap impact lightsout eruption
+chain netlauncher root
 drop stone`.split('\n')) { const [g, ...ids] = l.split(' '); for (const k of ids) PIC[k] = g; }
-  const TINT = { physical: '#e9ece2', fire: '#ff9a4d', frost: '#8fd6ff', shadow: '#c79bff', holy: '#ffe08a', nature: '#93e07a', arcane: '#f2a8f0' }, DYE = { insignia: '#ffd873', wts: '#ffd873', heal: '#ff7a6b', stone: '#93e07a', manapot: '#7ab8ff', ragepot: '#ff8a4a', freeact: '#ffe08a', livingact: '#ffb04d', swift: '#93e07a', poly: '#f2c8f0', bloodfury: '#ff7a6b', bandage: '#f2e4d0' };
+  const TINT = { physical: '#e9ece2', fire: '#ff9a4d', frost: '#8fd6ff', shadow: '#c79bff', holy: '#ffe08a', nature: '#93e07a', arcane: '#f2a8f0' }, DYE = { warmedallion: '#ffd873', refusefall: '#ffd873', heal: '#ff7a6b', stone: '#93e07a', manapot: '#7ab8ff', ragepot: '#ff8a4a', unboundpotion: '#ffe08a', potionloosening: '#ffb04d', swift: '#93e07a', turnsheep: '#f2c8f0', bloodwrath: '#ff7a6b', bandage: '#f2e4d0' };
   // What an ability is for. The groups are in the order a player needs them in a hurry.
   const USE = [['break', 'Break free'], ['stop', 'Interrupt'], ['hold', 'Control'], ['save', 'Defend'], ['heal', 'Heal'], ['clean', 'Dispel'], ['boost', 'Power up'], ['form', 'Change form'], ['move', 'Move'], ['item', 'Items'], ['hurt', 'Damage']];
   const HARDS = Combat.HARD, isHard = x => HARDS.includes(x), base = k => A[k] ? k : A[String(k).replace(/(slow|cc)$/, '')] ? String(k).replace(/(slow|cc)$/, '') : k; // the rules name some effects after the ability that caused them
-  const use = k => { const a = A[k] || {}, b = a.buff || {}; if (a.trinket && k !== 'insignia' && !a.cc && !a.frees && !b.refl) return b.spd ? 'move' : 'boost'; if (a.item) return 'item'; if (a.brk || a.frees && a.frees.some(isHard) && !a.shift && !b.immAll && !a.push) return 'break'; if (a.kick) return 'stop'; if (a.shift) return 'form'; if (a.push && a.me || b.spd || a.leap && !a.cc || a.sneak && !a.vanish) return 'move';
-    if (a.cc || a.petcc || a.slow && (a.dmg || 0) < 150 || a.foe && a.foe.castx) return 'hold'; if (a.strip && !a.dmg || a.cures && !a.buff) return 'clean'; if (a.me && (a.heal || a.healPct || a.hot)) return 'heal'; if (a.abs || a.vanish || a.dropcast || b.immAll || b.immPhys || b.inp < 1 || b.inPhys < 1 || b.inMagic < 1 || b.dodge && a.me || b.block || b.refl || b.imm || b.ground || b.ward || b.tremor || b.mend || b.grasp || b.thorns) return 'save';
+  const use = k => { const a = A[k] || {}, b = a.buff || {}; if (a.trinket && k !== 'warmedallion' && !a.cc && !a.frees && !b.refl) return b.spd ? 'move' : 'boost'; if (a.item) return 'item'; if (a.brk || a.frees && a.frees.some(isHard) && !a.shift && !b.immAll && !a.push) return 'break'; if (a.kick) return 'stop'; if (a.shift) return 'form'; if (a.push && a.me || b.spd || a.leap && !a.cc || a.sneak && !a.disappearx) return 'move';
+    if (a.cc || a.petcc || a.slow && (a.dmg || 0) < 150 || a.foe && a.foe.castx) return 'hold'; if (a.strip && !a.dmg || a.cures && !a.buff) return 'clean'; if (a.me && (a.heal || a.healPct || a.hot)) return 'heal'; if (a.abs || a.disappearx || a.dropcast || b.immAll || b.immPhys || b.inp < 1 || b.inPhys < 1 || b.inMagic < 1 || b.dodge && a.me || b.block || b.refl || b.imm || b.ground || b.ward || b.quakingtotem || b.mend || b.thornygrasp || b.thorns) return 'save';
     if (a.me || a.gain && !a.dmg || !a.dmg && !a.dot && a.cp) return 'boost'; return 'hurt'; };
   const FALL = { break: 'medal', stop: 'hush', hold: 'star', save: 'shield', heal: 'cross', clean: 'spark', boost: 'up', form: 'paw', move: 'step', item: 'flask', hurt: 'sword', dot: 'drop', hot: 'cross', immune: 'ring', buff: 'up', magic: 'spark', curse: 'eye', poison: 'snake', disease: 'drop' };
+  if (!N.ability.mcrush) N.ability.mcrush = 'Crushing Blow';
+  // Spells that hit everything near them have their own pictures, found by id
+  Object.assign(G, {hail:'M7 2a5 5 0 0 1 9.500 1A4.500 4.500 0 0 1 17 12H6.500A5 5 0 0 1 7 2ZM5 14l2.200 4L5 22l-2.200-4ZM12 14l2.200 4L12 22l-2.200-4ZM19 14l2.200 4L19 22l-2.200-4Z', firerain:'M8 1.500 6 9.500 9.500 8.500 7 16.500 1.500 21 3 13.500 1.500 11ZM16 1.500 14 9.500 17.500 8.500 15 16.500 9.500 21 11 13.500 9.500 11ZM22 5.500 21 11.500 22.500 11 20 18 16.500 21 17.500 15 18.500 11Z', volley:'M5 1.500 7.500 6H6v9H4V6H2.500ZM12 6l2.500 4.500H13V20h-2v-9.500H9.500ZM19 1.500 21.500 6H20v9h-2V6h-1.500ZM3 17h4l-2 5ZM17 17h4l-2 5Z', storm:'M3 3h18v3H3ZM5 8h14v3H7.500ZM8 13h10v3h-7.500ZM10.500 18H16l-4.500 4.500Z', nova2:'M12 1l2 6.500L20 4l-3.500 6L23 12l-6.500 2L20 20l-6-3.500L12 23l-2-6.500L4 20l3.500-6L1 12l6.500-2L4 4l6 3.500ZM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z', sweep:'M2 13C5 5 12 1.500 22 3c-7 1-12 4-14.500 9H11l-6 7-5-7ZM11 20c5-1 9-4 11-9 .5 6-3 10.500-11 12Z'});
+  const WIDE = {icestorm:'hail', firefromabove:'firerain', volley:'volley', howlingstorm:'storm', arcaneburst:'nova2', explodingtotem:'nova2', sacredburst:'nova2', pillarfire:'flame', cleave:'sweep', swipe:'sweep', hallowedground:'sweep'};
+  for (const k in WIDE) if (A[k] && !PIC[k]) PIC[k] = WIDE[k];
   const svg = (k, kind) => { k = base(k); return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${G[PIC[k] || PIC[kind] || FALL[kind] || FALL[use(k)]]}"/></svg>`; };
   const EXTRA = { ...N.cc, slow: 'Slowed' }, name = k => T(N.ability[k] || N.ability[base(k)] || EXTRA[k] || k), tint = k => { k = base(k); return DYE[k] || TINT[(A[k] || {}).school] || TINT.physical; };
-  const short = k => { if (k === 'pom') return 'Presence'; let n = name(k).replace(/^.*: /, '').replace(/ (Potion|Totem)$/, ''); while (n.length > 14 && / /.test(n)) n = n.replace(/^\S+ /, '').replace(/^((of|to|the|for) )+/i, ''); return n; }; // room for about fourteen letters under a button
+  const short = k => { if (k === 'readymind') return 'Presence'; let n = name(k).replace(/^.*: /, '').replace(/ (Potion|Totem)$/, ''); while (n.length > 14 && / /.test(n)) n = n.replace(/^\S+ /, '').replace(/^((of|to|the|for) )+/i, ''); return n; }; // room for about fourteen letters under a button
   const sec = n => n >= 60 ? `${+(n / 60).toFixed(1)} min` : `${+n.toFixed(1)} s`, pct = n => Math.round(Math.abs(n) * 100) + '%', and = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
-  const CC = { stun: 'Stuns', fear: 'Fears', incap: 'Incapacitates', poly: 'Turns them into a sheep', blind: 'Blinds', sleep: 'Puts them to sleep', charm: 'Charms', root: 'Roots', silence: 'Silences', disarm: 'Disarms' }, CCN = { stun: 'stuns', fear: 'fears', incap: 'saps and traps', poly: 'polymorphs', blind: 'blinds', sleep: 'sleep', charm: 'charms', root: 'roots', slow: 'slows', silence: 'silences', disarm: 'disarms' };
-  const NEED = { stealth: 'only while hidden', stealthBehind: 'only while hidden and behind them', behind: 'only from behind', front: 'only from the front', dodged: 'only after they dodge', dodgedMe: 'only after you dodge', parried: 'only after you parry', guarded: 'only after you block', calm: 'only out of combat', sap: 'only while hidden, before the fight', fresh: 'only to open the fight', undead: 'only against undead and demons', evil: 'only against a demon', beast: 'only against beast forms', mortalform: 'not on shapeshifters', burning: 'only while Immolate burns', hot: 'only with a heal over time on you' };
-  const about = k => { const a = A[k]; if (!a) return ''; const trap = a.arm ? 'Leaves a trap at your feet. ' : ''; const b = a.buff || {}, e = a.foe || {}, n = a.next || {}, o = [], w = b.dur || e.dur, soft = ['incap', 'poly', 'blind', 'sleep', 'charm'], add = (x, t) => { if (x) o.push(t); };
-    add(a.frees && a.frees.length, k === 'insignia' ? 'Breaks anything that holds you' : `Breaks ${and((a.frees || []).map(x => CCN[x]).filter((x, i, l) => l.indexOf(x) === i))}`); add(a.kick, `Interrupts a cast and locks that school for ${sec(a.kick || 0)}`);
+  const CC = { stun: 'Stuns', fear: 'Fears', incap: 'Incapacitates', turnsheep: 'Turns them into a sheep', blind: 'Blinds', sleep: 'Puts them to sleep', charm: 'Charms', root: 'Roots', silence: 'Silences', disarm: 'Disarms' }, CCN = { stun: 'stuns', fear: 'fears', incap: 'saps and traps', turnsheep: 'polymorphs', blind: 'blinds', sleep: 'sleep', charm: 'charms', root: 'roots', slow: 'slows', silence: 'silences', disarm: 'disarms' };
+  const NEED = { stealth: 'only while hidden', stealthBehind: 'only while hidden and behind them', behind: 'only from behind', front: 'only from the front', dodged: 'only after they dodge', dodgedMe: 'only after you dodge', parried: 'only after you parry', guarded: 'only after you block', calm: 'only out of combat', knockout: 'only while hidden, before the fight', fresh: 'only to open the fight', undead: 'only against undead and demons', evil: 'only against a demon', beast: 'only against beast forms', mortalform: 'not on shapeshifters', burning: `only while ${N.ability.setablaze} burns`, hot: 'only with a heal over time on you' };
+  const about = k => { const a = A[k]; if (!a) return ''; const trap = a.arm ? 'Leaves a trap at your feet. ' : ''; const b = a.buff || {}, e = a.foe || {}, n = a.next || {}, o = [], w = b.dur || e.dur, soft = ['incap', 'turnsheep', 'blind', 'sleep', 'charm'], add = (x, t) => { if (x) o.push(t); };
+    add(a.frees && a.frees.length, k === 'warmedallion' ? 'Breaks anything that holds you' : `Breaks ${and((a.frees || []).map(x => CCN[x]).filter((x, i, l) => l.indexOf(x) === i))}`); add(a.kick, `Interrupts a cast and locks that school for ${sec(a.kick || 0)}`);
     if (a.cc) o.push(`${CC[a.cc[0]]} for ${a.ccPer ? `up to ${sec(a.cc[1] + a.ccPer * 4)}` : sec(a.cc[1])}${soft.includes(a.cc[0]) ? ', until hit' : ''}`); if (a.slow) o.push(`Slows by ${pct(a.slow[0])} for ${sec(a.slow[1])}`); add(a.leap, 'Leaps to them'); add(a.petcc, 'Drives off their demon');
     add(a.cures, `Removes ${and((a.cures || []).map(x => ({ magic: 'magic', poison: 'poison', disease: 'disease', curse: 'curses', bleed: 'bleeding' })[x]))}`); add(a.strip, 'Strips a magic buff from them'); add(a.heal || a.healPct || a.hot && a.me, a.healPct === 1 ? 'Heals you completely' : a.hot ? `Heals over ${sec(a.hot[1])}` : a.dmg ? 'Hurts them and heals you' : 'Heals you'); add(a.leech, 'Heals you for part of the damage'); add(a.abs, `Absorbs ${a.only ? a.only + ' ' : ''}damage`); add(a.mana, 'Restores mana'); add(a.tap, 'Turns health into mana'); add(a.gain && a.me, a.gain && `Gives ${a.gain} ${k === 'tea' ? 'energy' : 'rage'}`);
-    add(b.immAll, b.frozen ? 'Nothing can hurt you, but you can’t act' : 'Nothing can hurt or hold you'); add(b.immPhys, 'Weapons can’t hurt you'); add(b.inp < 1 || b.inPhys < 1 || b.inMagic < 1, `Take ${pct(1 - (b.inp || b.inPhys || b.inMagic || 1))} less ${b.inPhys ? 'weapon ' : b.inMagic ? 'spell ' : ''}damage`); add(b.dodge && !b.parry, `Dodge ${pct(b.dodge || 0)} more`); add(b.parry, 'Dodge and parry far more'); add(b.block, `Block ${pct(b.block || 0)} more`); add(b.thorns, 'Hurts whoever hits you'); add(b.orbs, 'Shocks whoever hits you'); add(b.ground, 'Swallows the next spell cast at you'); add(b.tremor, 'Keeps breaking fears, charms and sleep'); add(b.ward, 'Stops the next fear'); add(b.refl, `Sends the next ${b.refl} spell back`); add(b.mend, 'Heals you when you’re hit'); add(b.grasp, 'Roots whoever hits you'); add(b.imm && !a.frees || b.imm && a.item, `Immune to ${and((b.imm || []).map(x => CCN[x]))}`);
+    add(b.immAll, b.frozen ? 'Nothing can hurt you, but you can’t act' : 'Nothing can hurt or hold you'); add(b.immPhys, 'Weapons can’t hurt you'); add(b.inp < 1 || b.inPhys < 1 || b.inMagic < 1, `Take ${pct(1 - (b.inp || b.inPhys || b.inMagic || 1))} less ${b.inPhys ? 'weapon ' : b.inMagic ? 'spell ' : ''}damage`); add(b.dodge && !b.parry, `Dodge ${pct(b.dodge || 0)} more`); add(b.parry, 'Dodge and parry far more'); add(b.block, `Block ${pct(b.block || 0)} more`); add(b.thorns, 'Hurts whoever hits you'); add(b.orbs, 'Shocks whoever hits you'); add(b.ground, 'Swallows the next spell cast at you'); add(b.quakingtotem, 'Keeps breaking fears, charms and sleep'); add(b.ward, 'Stops the next fear'); add(b.refl, `Sends the next ${b.refl} spell back`); add(b.mend, 'Heals you when you’re hit'); add(b.thornygrasp, 'Roots whoever hits you'); add(b.imm && !a.frees || b.imm && a.item, `Immune to ${and((b.imm || []).map(x => CCN[x]))}`);
     const up = (b.out > 1 ? b.out : 0) || b.outPhys || b.outMagic; add(up, up && `Deal ${pct(up - 1)} more damage`); add(b.pet, 'Enrages your pet'); add(b.haste, `Attack ${pct((b.haste || 1) - 1)} faster`); add(b.castx, 'Cast faster'); add(b.crit, `${pct(b.crit || 0)} more critical strikes`); add(b.regen, 'Energy returns twice as fast'); add(b.mregen, 'Mana returns faster'); add(b.spd, `Run ${pct((b.spd || 1) - 1)} faster`); add(b.onhit || b.proc, 'Your swings deal extra holy damage'); add(b.stunhit, 'Your swings can stun');
-    add(n.instant, 'Your next spell is instant'); add(n.crit, 'Your next attack is a critical strike'); add(a.reset, 'Resets your other big cooldowns'); add(a.sneak, 'Vanish from sight'); add(a.dropcast, 'Makes them lose their target'); add(a.sees, 'Reveals the hidden'); add(a.push && a.me, 'Leap out of reach'); if (a.shift) o.push(({ cat: 'Turn into a cat, for combo points and stealth', bear: 'Turn into a bear, for armor and stuns', travel: 'Turn into a cheetah and run', moonkin: 'Moonkin form, for stronger spells', shadow: 'Stronger shadow spells, and weapons hurt less' })[a.shift] || 'Changes your form');
-    add(a.wound, 'Halves their healing'); add(a.sunder, 'Weakens their armor'); add(e.castx, 'They cast slower'); add(e.outPhys, 'They hit softer'); add(e.haste, 'They attack slower'); add(e.inPhys || e.inShot || e.inNature, `They take more ${e.inShot ? 'shot' : e.inNature ? 'nature' : 'weapon'} damage`); add(e.vamp, 'Your shadow damage heals you'); add(e.seen, 'They can’t hide'); add(a.burn || e.drain, 'Burns their mana'); add(a.dot && !a.leech, a.dot && `Damage over ${sec(a.dot[1])}`); add(a.held, 'Hits hard while they’re frozen'); add(a.fin, 'Uses combo points'); add(a.cp && !a.dmg, 'Gives combo points'); if (!o.length && (a.dmg || a.dmgPer)) o.push(a.dmg > 290 ? 'A heavy hit' : 'A quick hit'); else add(a.dmg > 290, 'Hits hard');
-    const lower = x => /^(Your|You|They|Nothing|Turn|Leaps|Moonkin)/.test(x) ? x[0].toLowerCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1), t = o.slice(0, 4).map((x, i) => i ? lower(x) : x).join('. ').replace(/\. (.)/g, (m, c) => '. ' + c.toUpperCase()) + '.', q = [];
+    add(n.instant, 'Your next spell is instant'); add(n.crit, 'Your next attack is a critical strike'); add(a.reset, 'Resets your other big cooldowns'); add(a.sneak, 'Hide from sight'); add(a.dropcast, 'Makes them lose their target'); add(a.sees, 'Reveals the hidden'); add(a.push && a.me, 'Leap out of reach'); if (a.shift) o.push(({ cat: 'Turn into a cat, for combo points and stealth', bear: 'Turn into a bear, for armor and stuns', travel: 'Turn into a cheetahstride and run', owlform: `${N.form.owlform}, for stronger spells`, shadow: 'Stronger shadow spells, and weapons hurt less' })[a.shift] || 'Changes your form');
+    add(a.wound, 'Halves their healing'); add(a.breakarmor, 'Weakens their armor'); add(e.castx, 'They cast slower'); add(e.outPhys, 'They hit softer'); add(e.haste, 'They attack slower'); add(e.inPhys || e.inShot || e.inNature, `They take more ${e.inShot ? 'shot' : e.inNature ? 'nature' : 'weapon'} damage`); add(e.vamp, 'Your shadow damage heals you'); add(e.seen, 'They can’t hide'); add(a.burn || e.drain, 'Burns their mana'); add(a.dot && !a.leech, a.dot && `Damage over ${sec(a.dot[1])}`); add(a.held, 'Hits hard while they’re frozen'); add(a.fin, 'Uses combo points'); add(a.cp && !a.dmg, 'Gives combo points'); if (!o.length && (a.dmg || a.dmgPer)) o.push(a.dmg > 290 ? 'A heavy hit' : 'A quick hit'); else add(a.dmg > 290, 'Hits hard');
+    const lower = x => /^(Your|You|They|Nothing|Turn|Leaps)/.test(x) ? x[0].toLowerCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1), t = o.slice(0, 4).map((x, i) => i ? lower(x) : x).join('. ').replace(/\. (.)/g, (m, c) => '. ' + c.toUpperCase()) + '.', q = [];
     if (w && w < 60) q.push(`lasts ${sec(w)}`); if (a.need === 'foeBelow') q.push(`only below ${pct(a.below)} health`); else if (NEED[a.need]) q.push(NEED[a.need]); if (a.cast) q.push(`${sec(a.cast)} ${a.chan ? 'channel' : 'cast'}`); if (a.cd) q.push(`${sec(a.cd)} cooldown`); if (a.form && !a.shift) q.push(T(N.form[a.form]).toLowerCase()); if (a.item) q.push('one per fight'); return T(trap + t + (q.length ? ' ' + q.join(', ').replace(/^./, c => c.toUpperCase()) + '.' : '')); };
   const why = (code, cc, res) => code === 'cc' ? `You’re ${(cc && EXTRA[cc.kind] || 'held').toLowerCase()}` : code === 'res' ? `Not enough ${(res || 'mana').toLowerCase()}` : code === 'locked' ? 'That’s locked right now' : N.why[code] || N.why.target;
 
@@ -147,12 +152,12 @@ drop stone`.split('\n')) { const [g, ...ids] = l.split(' '); for (const k of ids
 
   // ---- the screen where you assign them
   let L = null, at = 0, done = null, btns = null, box = null;
-  const PETS = { felhunter: 'Felhunter', succubus: 'Succubus', voidwalker: 'Voidwalker', imp: 'Imp' };
+  const PETS = N.pet;
   function draw() {
     fill(btns, L.slots); btns.forEach((b, i) => b.classList.toggle('sel', i === at)); const k = L.slots[at], loop = L.loop.map(s => s.do || s);
     $('kitName').textContent = k ? name(k) : 'Empty slot'; $('kitAbout').textContent = k ? about(k) : 'Pick an ability above to put it here.'; $('kitOff').hidden = !k;
     const all = Combat.options(L.cls, L.spec, L.race).filter(x => !Loadout.wrongPet(x, L.pet)), one = { item: 'one potion, one bomb' };
-    $('kitList').innerHTML = (L.pet ? `<h3>Your demon</h3><div class="pets">${Combat.LIMIT.pets.map(p => `<button type="button" data-pet="${p}" class="${p === L.pet ? 'sel' : ''}">${T(PETS[p])}</button>`).join('')}</div>` : '') + USE.map(([u, t]) => { const l = all.filter(x => use(x) === u); return l.length ? `<h3>${t}${one[u] ? `<small>${one[u]}</small>` : ''}</h3>` + l.map(x => `<button type="button" data-k="${x}" class="${L.slots.includes(x) ? 'in' : ''}${x === k ? ' sel' : ''}" style="--tint:${tint(x)}">${svg(x)}<span>${name(x)}${loop.includes(x) ? '<small>in Attack</small>' : A[x].trinket && x !== 'insignia' ? '<small>second trinket</small>' : ''}</span></button>`).join('') : ''; }).join('');
+    $('kitList').innerHTML = (L.pet ? `<h3>Your demon</h3><div class="pets">${Combat.LIMIT.pets.map(p => `<button type="button" data-pet="${p}" class="${p === L.pet ? 'sel' : ''}">${T(PETS[p])}</button>`).join('')}</div>` : '') + USE.map(([u, t]) => { const l = all.filter(x => use(x) === u); return l.length ? `<h3>${t}${one[u] ? `<small>${one[u]}</small>` : ''}</h3>` + l.map(x => `<button type="button" data-k="${x}" class="${L.slots.includes(x) ? 'in' : ''}${x === k ? ' sel' : ''}" style="--tint:${tint(x)}">${svg(x)}<span>${name(x)}${loop.includes(x) ? '<small>in Attack</small>' : A[x].trinket && x !== 'warmedallion' ? '<small>second trinket</small>' : ''}</span></button>`).join('') : ''; }).join('');
   }
   const put = k => { Loadout.put(L, at, k); draw(); };
   function shut() { box.classList.remove('open'); box.inert = true; if (done) done(L); }

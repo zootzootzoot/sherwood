@@ -17,7 +17,7 @@ const portraits = document.querySelectorAll('.cast button');
 portraits.forEach((portrait, index) => {
   portrait.addEventListener('click', () => {
     for (const button of portraits) button.setAttribute('aria-pressed', String(button === portrait));
-    const faction = index < 5 ? 'Dalliance' : 'Hoard';
+    const faction = index < 5 ? 'D’Alliance' : 'The Hoard';
     document.querySelector('.stats strong').textContent = portrait.getAttribute('aria-label') + ' · ' + faction;
     document.querySelector('.stats span').textContent = portrait.dataset.classes;
   });

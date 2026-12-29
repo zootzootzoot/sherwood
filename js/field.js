@@ -31,6 +31,6 @@ U.compass=p=>{
   </svg><b>N</b></button>`;
   if(maps.size>20) maps.clear(); maps.set(p.i,art); return art;
 };
-U.field=c=>U.dock()&&c.trip&&!c.trip.hunted&&c.act?.t==='road';
+U.field=c=>U.dock()&&c.trip&&c.act?.t==='road';
 U.sheets.journal=()=>U.head('Adventure')+U.subs.adv.slice(1).map(([s,n])=>U.btn('goto','adv:'+s,n,'alt')).join('');
 }

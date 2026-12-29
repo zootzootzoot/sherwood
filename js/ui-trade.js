@@ -26,7 +26,7 @@ Object.assign(U.acts, {
 });
 
 // ---------- camp ----------
-const kits = ['Basic Campfire Kit','Journeyman Campfire Kit','Expert Campfire Kit'];
+const kits = ['n_4102','n_4103','n_4104'];
 U.views.camp = c => {
   const on = c.camp && c.camp.until > c.t, cd = c.campcd > c.t, kit = [...kits].reverse().find(k => c.bag[k]), mine = Object.keys(c.bag).filter(id => G.CONS[id] && G.CONS[id].kind === 'camp'), near = nearby(c);
   return `<h2>${on ? `Camp buff, ${U.dur(c.camp.until - c.t)} left` : 'Make camp'}</h2>${on ? `<p>${c.camp.obj.map(o => U.fxText(G.CAMPFX[o](c.lvl)) || {rest:'Rested XP', elixir:'Elixirs last longer', repair:'No repair costs', salvage:'Salvage', tan:'Tanning rack', cloth:'More cloth from humanoids'}[o] || o).join('. ')}.</p>` : ''}<p class="lead">A campfire holds one feature from each player. You place yours, and the camps other players have lit recently add theirs.</p>
@@ -56,7 +56,7 @@ const CATS = [['all','Everything',() => 1],['gear','Gear',i => i.slot],['up','My
 const off = () => N.state === 'solo' ? '<p class="note">You are playing offline from other players, so only the broker is trading. Open the game signed in to use the player market.</p>' : N.state === 'connecting' ? '<p class="note">Connecting to the player market…</p>' : N.state === 'readonly' ? '<p class="note">You can look at the player market here, but only people invited as editors of this page can trade on it.</p>' : '';
 U.views.browse = c => {
   const cat = CATS.find(x => x[0] === (U.f.cat || 'all')), q = (U.f.ahq || '').trim().toLowerCase(), ids = new Set(live('sell').map(a => a.item).concat(live('buy').map(a => a.item))), player = new Set(ids); for (const m in G.MATS) if (broker(G.item(m))) ids.add(m);
-  let l = [...ids].filter(id => { const it = G.item(id); return cat[2](it, c) && (!q || G.t(it.n).toLowerCase().includes(q)); }).sort((a, b) => player.has(b) - player.has(a) || G.item(a).n.localeCompare(G.item(b).n)); const more = l.length - 60; l = l.slice(0, 60);
+  let l = [...ids].filter(id => { const it = G.item(id); return cat[2](it, c) && (!q || G.t(it.n).toLowerCase().includes(q)); }).sort((a, b) => player.has(b) - player.has(a) || G.t(G.item(a).n).localeCompare(G.t(G.item(b).n))); const more = l.length - 60; l = l.slice(0, 60);
   return `<h2>Auction house</h2>${off()}${away(c)}<form class="head"><input type="text" id="ahq" aria-label="Search items" placeholder="Search items" value="${e(U.f.ahq || '')}" autocomplete="off" enterkeyhint="search"><button type="button" class="btn" data-a="noop">Search</button></form>${U.chips('set', 'cat:' + cat[0], CATS.map(x => ['cat:' + x[0], x[1]]))}
   <div class="list">${l.map(id => { const it = G.item(id), s = live('sell', id), b = live('buy', id), br = broker(it), h = G.count(c, id); return `<button type="button" class="row" data-a="sheet" data-v="book:${e(id)}"><span class="ic q${it.q}">${G.icon(it)}</span><span class="m"><b class="q${it.q}">${e(it.n)}</b><small>${s.length ? `${n(s.reduce((a, x) => a + x.left, 0))} for sale` : br ? 'Broker only' : 'None for sale'}${b.length ? `, ${n(b.reduce((a, x) => a + x.left, 0))} wanted` : ''}${h ? `, you have ${n(h)}` : ''}</small></span><b>${s[0] || br ? U.money(Math.min(s[0] ? s[0].price : 1e12, br ? br.sell : 1e12)) : ''}</b></button>`; }).join('') || '<p style="padding:12px 0">Nothing listed here yet. Place a buy order and let sellers come to you.</p>'}</div>${more > 0 ? `<p class="lead">${more} more. Search to narrow it down.</p>` : ''}<p class="lead">Sellers pay a 5% cut, as in the real auction house.</p>`;
 };

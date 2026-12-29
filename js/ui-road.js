@@ -1,10 +1,10 @@
 // The Road tab: what is happening right now, and everything you decide about a trip. At an inn: setting out, travel, the garrison, post.
 {
 const G = globalThis.WI, U = G.ui, e = U.e, n = U.n, X = G.road, H = 3600, K = G.ROAD;
-const at = U.at, zone = z => G.t(z), pn = p => e(G.t(p.n)), cls = f => `level ${f.lvl} ${e(G.RACES[f.race].n.replace(/ \(.*/, ''))} ${G.CLASSES[f.cls].n}`;
+const at = U.at, zone = z => G.t(z), pn = p => e(G.t(p.n)), cls = f => `level ${f.lvl} ${e(G.t(G.RACES[f.race].n).replace(/ \(.*/, ''))} ${G.CLASSES[f.cls].n}`;
 const GOAL = {quests:['Quests', 'Do quests, moving on as you level'], hunt:['Hunt', 'Kill creatures in one place'], Mining:['Mine', 'Dig ore and stone'], Herbalism:['Pick herbs', 'Gather herbs'], Fishing:['Fish', 'Fish the waters there']};
-const FOE = {avoid:['Run', 'Run for the nearest inn as soon as someone is on your trail.'], even:['If it is even', 'Fight when the odds are fair, run when they are not.'], fight:['Always fight', 'Carry on working, and fight whoever comes.'], hunt:['Hunt them', 'Go looking for the other side. About two fights an hour.']};
-const PACE = {careful:['Careful', 'Breaks off fights early. Brings home 10% less.'], steady:['Steady', 'Runs from a losing fight three times in four.'], push:['Push it', 'Hardly ever runs. Brings home 12% more.']};
+const FOE = {avoid:['Run', 'Try to slip away whenever someone attacks.'], even:['If it is even', 'Fight when the odds are fair, run when they are not.'], fight:['Always fight', 'Carry on working, and fight whoever comes.'], hunt:['Hunt them', 'Go looking for the other side. About two fights an hour.']};
+const PACE = {careful:['Careful', 'Rests below 90% health and runs early. Brings home 10% less.'], steady:['Steady', 'Rests below 80% health. Runs below 38%, or from three at once.'], push:['Push it', 'Rests little, runs late, and stumbles into bigger groups. Brings home 12% more.']};
 const chips = (a, cur, o, even = 1) => `<div class="chips ${even ? 'even' : ''}">${o.map(([v, l]) => `<button type="button" data-a="${a}" data-v="${e(v)}" aria-pressed="${cur == v}">${l}</button>`).join('')}</div>`;
 const pctOf = x => `${Math.round(x * 100)}%`, times = x => `×${x.toFixed(2)}`;
 const tile = (a, v, d, t, s, off) => `<button type="button" data-a="${a}" data-v="${v}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg><span>${t}<small>${s}</small></span></button>`;
@@ -21,9 +21,8 @@ const doing = c => {
   if (p.k === 'gather') return `Gathering ${e(p.n)}`;
   return 'Following the trail';
 };
-const hunted = c => { const h = c.trip.hunted, f = h.foe, p = X.odds(c, f), home = X.nearestInn(c, c.trip.at), left = h.until - c.t, dash = home && home.legs.length && home.sec < left;
-  return `<div class="hunt"><div class="at"><div><h3>${h.prey ? 'You are hunting' : f.back ? 'They are back:' : 'You are being hunted by'} ${U.nm(f.n)}</h3><small style="color:#ffd9d0">${cls(f)}${f.one ? ', on their one life' : ''}</small></div><b class="clock" id="hclock">${U.clock(left)}</b></div><p>${oddsLine(p)}.${c.trip.home1 && !h.prey ? ' You are heading home.' : ''}</p>
-  <div class="btns fill">${h.prey ? '' : c.trip.phase === 'walk' && c.trip.home1 ? U.btn('stand', '', 'Turn and stand', 'alt') : U.btn('bank', 'walk', `Run for it${home && home.legs.length ? `<small>${U.dur(home.sec)}${dash ? '' : ', too far'}</small>` : ''}`, 'alt')}${U.btn('sheet', 'foe', 'Size them up', 'alt')}</div></div>`; };
+const hunted = c => { const h = c.trip.hunted, f = h.foe;
+  return `<div class="hunt"><div class="at"><div><h3>You are hunting ${U.nm(f.n)}</h3><small style="color:#ffd9d0">${cls(f)}${f.one ? ', on their one life' : ''}</small></div><b class="clock" id="hclock">${U.clock(h.until - c.t)}</b></div><p>${oddsLine(X.odds(c, f))}.</p>${U.btn('sheet', 'foe', 'Size them up', 'alt')}</div>`; };
 const TRAIT = {
   fury:'Deals 60% more damage below half health.',
   guard:'Takes 45% less damage for the first 3 seconds.',
@@ -40,8 +39,8 @@ const track = (q,progress) => `<span class="tracks" aria-hidden="true">${Array.f
 const bounty = (c,h) => {
   const {q,z,progress,meat,skip} = h, s = q.s, ready = progress>=s.need, auto = intent(c,h)==='auto';
   const double=['armed','fighting'].includes(h.challenge);
-  const tactics = h.canPair ? h.paired ? 'Pairs requested' : 'Hunt pairs' : meat && skip ? 'Bait' : '';
-  const warning = double ? h.braced ? 'Strike blocked' : c.F?.m?.struck ? TRAIT[s.trait] : 'Double bounty · Watch for Brace' : h.challenge==='open' && c.gold>=h.fee ? 'Double bounty · '+h.fee+'c · Heavy strike' : '';
+  const tactics = h.canPair ? h.paired ? 'Two at a time' : 'Hunt pairs' : meat && skip ? 'Bait' : '';
+  const warning = double ? c.F?.m?.struck ? TRAIT[s.trait] : 'Double bounty · Heavy blow at 70%' : h.challenge==='open' && c.gold>=h.fee ? 'Double bounty · '+h.fee+'c · Heavy strike' : '';
   const item = G.huntReward(c,z,q), ids = G.huntRewards(c,q);
   return `<button class="bounty${ready?' ready':''}" data-a="sheet" data-v="bounty">
     <span class="bTitle">${e(q.n)}</span>
@@ -57,30 +56,28 @@ const bounty = (c,h) => {
 U.acts.bounty = async v => {
   const [zone,i,pick] = v.split(':'), choice = pick==='0'||pick==='1'?+pick:pick;
   await U.order('order',{orders:{zone,bounty:+i,choice}});
-  if (choice==='pairs' || choice==='single') { U.close(); U.toast(choice==='pairs'?'Pair preference saved':'Back to single targets next'); }
+  if (choice==='pairs' || choice==='single') { U.close(); U.toast(choice==='pairs'?'Two at a time from the next fight':'One at a time from the next fight'); }
   if (choice==='bait') { U.close(); U.toast('The leader is coming next'); }
-  if (choice==='challenge') { U.close(); U.toast('Double bounty accepted. Watch for Brace.'); }
-  if (choice==='brace') { if (U.sheet?.[0]==='bounty') U.close(); }
+  if (choice==='challenge') { U.close(); U.toast('Double bounty accepted. Watch for its heavy blow.'); }
 };
 U.acts.showBait = () => document.querySelector('#sheet .baitOffer')?.scrollIntoView({block:'nearest'});
 U.sheets.bounty = c => {
   const h = X.contract(c);
   if (!h) return U.head('Hunt ended') + U.btn('close','','Back to the road');
-  const {q,z,progress,meat,skip,challenge,fee,windup,braced} = h, s = q.s;
+  const {q,z,progress,meat,skip,challenge,fee,windup} = h, s = q.s;
   const double = challenge==='armed' || challenge==='fighting';
   const auto = intent(c,h)==='auto', selected = G.huntReward(c,z,q);
   const choose = (v,label,off) => U.btn('bounty',z.n+':'+q.i+':'+v,label,off?'alt':'',off);
-  const pairs = h.canPair ? `<div class="contract"><b>Hunt size</b>${h.paired?'Pairs requested':'Single targets'}
-    <p>This choice lasts until the leader arrives. This build still sends one creature at a time.</p>
-    ${h.paired ? choose('single','Switch to singles') : choose('pairs','Hunt pairs')}</div>` : '';
-  const warning = 'At 70% enemy health, Brace within 4s or lose half your max health.';
+  const pairs = h.canPair ? `<div class="contract"><b>Hunt size</b>${h.paired?'Two at a time':'One at a time'}
+    <p>Two creatures attack together. The second pays ${Math.round(G.EXTRA*100)}% more, and it is easier to die. Lasts until the leader arrives, or until you have to run.</p>
+    ${h.paired ? choose('single','One at a time') : choose('pairs','Hunt pairs')}</div>` : '';
+  const warning = 'At 70% health the leader winds up a blow worth half your health. Fight it yourself and you can interrupt it, stun it or step away. Your plan sometimes misses it.';
   const offer = challenge==='open' ? `<div class="contract"><b>Double bounty</b>Win both items. Leader gains 50% health.
       <p>${warning} No refunds.</p>
       ${choose('challenge','Risk '+fee+' copper',c.gold<fee)}
       ${c.gold<fee?'<small>Carrying '+U.money(c.gold)+'</small>':''}</div>` : '';
   const status = challenge==='failed' ? '<p class="bad">Challenge lost. The normal bounty is still yours to earn.</p>'
-    : windup ? choose('brace','Brace · '+Math.ceil(windup)+'s')
-    : braced ? '<b class="good">Strike guarded</b>'
+    : windup ? '<b class="bad">It is winding up a heavy blow!</b>'
     : double ? c.F?.m?.struck && challenge==='fighting' ? '<b>Strike landed. Finish the fight!</b>' : '<p>'+warning+'</p>' : '';
   return U.head(e(q.n),`Hunt ${q.i+1} · ${zone(z.n)}`) +
     `<div class="contract"><span class="bTarget">${e(s.aim[0][1])} <b>${progress} / ${s.need}</b></span>
@@ -95,6 +92,16 @@ U.sheets.bounty = c => {
     ${double?'':`<div class="at"><div><b>${auto?'Automatic choice':'Your choice is saved'}</b><small>${auto?'The better upgrade wins when the leader falls.':'You can change it until the leader falls.'}</small></div>${!auto?choose('auto','Use auto'):''}</div>`}
     ${skip ? `<div class="contract baitOffer"><b>Draw out ${e(s.leader)}</b><p>Skip ${skip} fight${skip===1?'':'s'} and give up the XP and drops.</p>${meat ? choose('bait','Use 1 '+e(meat)) : '<small>Requires one raw meat in your bags.</small>'}</div>` : progress<2 ? '<p class="lead">After two kills, raw meat can lure the leader early.</p>' : ''}
     ${U.btn('close','','Back to the hunt','alt')}`;
+};
+// The word for a place, and nothing more exact than that
+const mood = U.mood = (c, p) => { const m = X.mood(c, p); return m === 'safe' ? '' : `<span class="mood ${m}">${m[0].toUpperCase() + m.slice(1)}</span>`; };
+// What stands in front of you, and what you can do about it
+const ahead = c => {
+  const t = c.trip, F = c.F; if (!t || t.phase === 'camp' || t.phase === 'fight' || c.act?.t !== 'road') return ''; const place = mood(c, at(t.at)), k = t.streak || 0, run = k ? `<span class="streak">${k} in a row <b>+${k * 10}%</b></span>` : '', then = t.then ? `<small>${{bank:'Heading home', go:'Moving on', camp:'Making camp'}[t.then[0]]} when this is over</small>` : '';
+  if (X.busy(c)) return `<div class="ahead fighting"><div>${place}${run}</div><p>${F.adds.length ? `<b class="bad">${F.adds.length + 1} of them.</b> ${F.adds.map(m => e(m.n)).join(', ')} ${F.adds.length > 1 ? 'are' : 'is'} on you too.` : F.m.strikeAt && !F.m.struck ? '<b class="bad">It is winding up a heavy blow!</b>' : F.m.ran && !F.m.told ? `<b class="bad">${e(F.m.n)} is running for help!</b>` : `Fighting ${e(F.m.n)}`}</p>${then}${U.btn('flee', '', 'Run', 'alt')}</div>`;
+  const a = t.phase === 'work' && t.ahead; if (!a) return `<div class="ahead"><div>${place}${run}</div>${then}</div>`;
+  const m = a.m, names = [...new Set(m.map(x => x.n))].map(x => { const n = m.filter(y => y.n === x).length; return `<b class="${U.con(c, Math.max(...m.filter(y => y.n === x).map(y => y.lvl)))}">${n > 1 ? n + ' × ' : ''}${e(x)}</b> ${m.find(y => y.n === x).lvl}`; }).join(', ');
+  return `<div class="ahead"><div>${place}${run}</div><p>${m[0].trait ? 'The leader is here: ' : 'Ahead: '}${names}</p>${then}<div class="btns fill">${U.btn('pull', '', `Attack<small>${m.length > 1 ? `+${(m.length - 1) * 60}% for the extra` : 'fight it yourself'}</small>`, 'cta')}${m[0].trait ? '' : U.btn('more', '', 'One more', 'alt', m.length >= K.maxFoes)}${U.btn('skip', '', 'Walk round', 'alt')}</div></div>`;
 };
 const duel = c => {
   const s = G.cur(c), g = c.act?.t==='inst' && c.E, F = c.F, foe = F && !F.over && c.ph?.k==='fight' && F.m;
@@ -166,10 +173,11 @@ const out = c => {
         ${walk?'<small>To '+pn(at(t.to))+'</small>':''}
       </div>
     </div>
-    <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2></header>
+    <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
     ${U.compass(P)}
-    ${hunt?.windup>0?U.btn('bounty',hunt.z.n+':'+hunt.q.i+':brace','Brace · '+Math.ceil(hunt.windup)+'s<small>Block the heavy strike</small>','brace'):''}
     <div class="missions">
+      ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
+      ${ahead(c)}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}
       ${c.st.kills<3?`<span class="bootTrack">Innkeeper’s boots <b>${c.st.kills} / 3</b></span>`:''}
@@ -177,19 +185,20 @@ const out = c => {
     </div>
     <div class="traveller">
       <button class="roadBag" data-a="sheet" data-v="haul">${U.money(h.worth)}<span>· ${G.used(c)}/${G.slots(c)} slots</span><span class="gold">${t.sup>0?times(m):'No supplies'} ›</span></button>
-      <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'Hearthstone','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Break camp':'Camp','alt')}</div>
+      <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'n_5821','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Break camp':'Camp','alt')}</div>
       <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="sheet" data-v="journal">Journal</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>
     </div>`;
   }
   return `<header class="roadHead"><div><small>${zone(P.z)}${risky ? ' · '+U.deep(X.depth(c,P)) : ''}</small><h2>${inst ? e(c.act.n) : pn(P)}</h2></div><button data-a="sheet" data-v="orders">Orders ›</button></header>
-  ${t.hunted && t.phase !== 'fight' ? hunted(c) : ''}
+  ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
+  ${ahead(c)}
   ${walk ? way('way', `To ${pn(at(t.to))}`) : combat || inst ? duel(c) : `<p>${doing(c)}</p>`}
   ${hunt ? bounty(c,hunt) : q && !q.s.leader ? patrol(c,G.ZONE[P.z],q) : inst ? '<p>'+doing(c)+'</p>' : ''}
   ${c.lvl<=2 && c.st.kills<3 ? `<div class="bootTrack">Innkeeper’s boots <b>${c.st.kills} / 3 kills</b></div>` : ''}
   ${t.find ? `<div class="found"><p>You found <b>${e(t.find.n)}</b>. Stay for ${U.dur(t.find.end - c.t)} to claim it.</p><div class="bar way thin"><i id="fbar"></i></div></div>` : t.prize ? `<div class="found"><p>Carry <b>${e(t.prize.n)}</b> home on foot. People have noticed.</p></div>` : ''}
   <button class="roadBag" data-a="sheet" data-v="haul"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${I.bag}"/></svg>
     <span>Bag ${G.used(c)}/${G.slots(c)}</span>${h.worth?U.money(h.worth):''}<span class="dim">${t.sup>0?U.dur(c.t-t.since)+' out':'<b class="bad">No supplies</b>'}</span><b class="gold">${m>1.005 || m<.995 ? times(m) : 'Haul'} ›</b></button>
-  <div class="roadActions">${inst ? U.btn('leave', '', 'Leave group', 'alt') : t.home1 ? U.btn('stand', '', 'Stay longer', 'alt') : U.btn('bank', 'walk', `Walk home${home && home.sec > 1 ? `<small>${U.dur(home.sec)}</small>` : ''}`, 'alt')}${inst ? '' : U.btn('bank', 'hearth', `Hearthstone<small>${c.hearth > c.t ? U.dur(c.hearth - c.t) : 'Bank now'}</small>`, 'alt', c.hearth > c.t || !!t.prize)}${inst || walk ? '' : U.btn('camp', '', t.stay ? 'Break camp' : 'Camp', 'alt')}</div>
+  <div class="roadActions">${inst ? U.btn('leave', '', 'Leave group', 'alt') : t.home1 ? U.btn('stand', '', 'Stay longer', 'alt') : U.btn('bank', 'walk', `Walk home${home && home.sec > 1 ? `<small>${U.dur(home.sec)}</small>` : ''}`, 'alt')}${inst ? '' : U.btn('bank', 'hearth', `n_5821<small>${c.hearth > c.t ? U.dur(c.hearth - c.t) : 'Bank now'}</small>`, 'alt', c.hearth > c.t || !!t.prize)}${inst || walk ? '' : U.btn('camp', '', t.stay ? 'Break camp' : 'Camp', 'alt')}</div>
   ${U.trail(c)}`;
 };
 const report = c => { const L = c.last; if (!L) return ''; return `<button type="button" class="haul" data-a="sheet" data-v="report"><span>${L.how === 'death' ? `Killed by ${e(L.by)}. Lost` : 'Your last trip brought home'}</span><span style="text-align:right">${U.dur(c.t - L.t)} ago</span><b class="v ${L.how === 'death' ? 'bad' : ''}">${U.money(L.worth)}</b><b class="mul" aria-hidden="true">›</b></button>`; };
@@ -239,7 +248,7 @@ Object.assign(U.acts, {
   pl:(v, c) => { Object.assign(plan(c), cast(v)); if (v.startsWith('goal:')) { plan(c).place = null; plan(c).quarry = null; } }, plagain:(v, c) => { plan(c).again = v ? 1 : 0; }, ord:v => U.order('order', {orders:cast(v)}), ordagain:v => U.order('order', {orders:{again:v ? 1 : 0}}).catch(x => U.toast(x.message)),
   pk:(v, c) => { const i = v.indexOf(':'), id = v.slice(i + 1), P = U.f.pk || (U.f.pk = {}); P[id] = Math.max(0, Math.min(c.bag[id] || 0, (P[id] || 0) + +v.slice(0, i))); }, pickmap:() => { U.close(); U.tab = 'map'; U.sub.map = 'map'; },
   setout:async (v, c) => { const o = plan(c), p = target(c, o), pack = Object.fromEntries(Object.entries(U.f.pk || {}).filter(([id, k]) => k > 0 && c.bag[id] >= k)), {goal, foe, pace, hours, again} = o, keep = goal === 'quests' ? null : p.i; if (c.act && c.act.t === 'road') await U.order('order', {orders:{again:0}}); await U.order('start', {...(goal === 'quests' && o.place == null ? {} : {to:p.i}), pack, orders:{goal, foe, pace, hours, again, place:keep, returnOn:o.returnOn || '', quarry:goal === 'hunt' && X.prey(c,p).some(m=>m[0]===o.quarry) ? o.quarry : null}}); U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; },
-  bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
+  pull:() => U.order('pull'), more:() => U.order('more'), skip:() => U.order('skip'), flee:() => U.order('flee'), face:sd => U.order('face', {side:sd == null || sd === '' ? undefined : +sd}), bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
   choose:id => U.order('choose', {item:id}).then(() => U.close()), gohere:v => U.order('go', {place:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }), flyto:v => U.order('fly', {to:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }),
   stop:(v, c) => { G.setAct(c, null); U.save(); },
 });
