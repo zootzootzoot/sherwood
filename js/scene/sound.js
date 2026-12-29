@@ -2,26 +2,43 @@
 (function () {
   let C, out, wet, master, duck, noise, wind, drone, droneG, next = 0, step = 0, heat = 0, wantHeat = 0, beatNext = 0, muted = false, rage = 0, rainG;
   const now = () => C.currentTime, r = (a, b) => a + Math.random() * (b - a);
+  const levels = {master:100, ambience:100, effects:100, music:100};
+  const buses = {};
+  let channel = 'effects';
+  function mix(values) {
+    Object.assign(levels, values);
+    if (!master) return;
+    master.gain.setTargetAtTime(muted ? 0 : .009 * levels.master, now(), .025);
+    for (const [name, bus] of Object.entries(buses))
+      for (const node of [bus.dry, bus.send]) node.gain.setTargetAtTime(levels[name] / 100, now(), .025);
+  }
   function start() {
-    if (C) { C.resume(); return; }
+    if (C) { if (C.state !== 'running') C.resume(); return; }
+    if (!window.AudioContext && !window.webkitAudioContext) return;
     C = new (window.AudioContext || window.webkitAudioContext)(); C.resume();
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .18;
-    master = C.createGain(); master.gain.value = muted ? 0 : .9; duck = C.createBiquadFilter(); duck.type = 'lowpass'; duck.frequency.value = 18000; out = C.createGain();
+    master = C.createGain(); master.gain.value = muted ? 0 : .009 * levels.master; duck = C.createBiquadFilter(); duck.type = 'lowpass'; duck.frequency.value = 18000; out = C.createGain();
     out.connect(duck); duck.connect(comp); comp.connect(master); master.connect(C.destination);
     noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = C.createBuffer(2, C.sampleRate * 2.4, C.sampleRate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < q.length; i++) { const t = i / q.length; lp += ((Math.random() * 2 - 1) - lp) * (.6 - .5 * t); q[i] = lp * Math.pow(1 - t, 3.2); } }
     const cv = C.createConvolver(); cv.buffer = ir; wet = C.createGain(); wet.gain.value = .5; wet.connect(cv); cv.connect(out);
+    for (const name of ['ambience', 'effects', 'music']) {
+      const dry = C.createGain(), send = C.createGain();
+      dry.gain.value = send.gain.value = levels[name] / 100;
+      dry.connect(out); send.connect(wet);
+      buses[name] = {dry, send};
+    }
     // wind
     const w = C.createBufferSource(); w.buffer = noise; w.loop = true; const f = C.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 330; f.Q.value = .7; wind = C.createGain(); wind.gain.value = .07;
-    const l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .09; lg.gain.value = 170; l.connect(lg); lg.connect(f.frequency); l.start(); w.connect(f); f.connect(wind); wind.connect(out); w.start();
-    { const w2 = C.createBufferSource(); w2.buffer = noise; w2.loop = true; w2.playbackRate.value = .8; const h = C.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 1300; const l2 = C.createBiquadFilter(); l2.type = 'lowpass'; l2.frequency.value = 6500; rainG = C.createGain(); rainG.gain.value = .035; w2.connect(h); h.connect(l2); l2.connect(rainG); rainG.connect(out); w2.start(0, .7); } // rain
+    const l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .09; lg.gain.value = 170; l.connect(lg); lg.connect(f.frequency); l.start(); w.connect(f); f.connect(wind); wind.connect(buses.ambience.dry); w.start();
+    { const w2 = C.createBufferSource(); w2.buffer = noise; w2.loop = true; w2.playbackRate.value = .8; const h = C.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 1300; const l2 = C.createBiquadFilter(); l2.type = 'lowpass'; l2.frequency.value = 6500; rainG = C.createGain(); rainG.gain.value = .035; w2.connect(h); h.connect(l2); l2.connect(rainG); rainG.connect(buses.ambience.dry); w2.start(0, .7); } // rain
     // low strings
-    droneG = C.createGain(); droneG.gain.value = 0; const df = drone = C.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 260; df.connect(droneG); droneG.connect(out); droneG.connect(wet);
+    droneG = C.createGain(); droneG.gain.value = 0; const df = drone = C.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 260; df.connect(droneG); droneG.connect(buses.music.dry); droneG.connect(buses.music.send);
     for (const [hz, g] of [[36.71, .5], [36.9, .4], [55.0, .3], [55.25, .25], [73.42, .2], [87.31, .13]]) { const o = C.createOscillator(), a = C.createGain(); o.type = 'sawtooth'; o.frequency.value = hz; a.gain.value = g * .35; o.connect(a); a.connect(df); o.start(); }
     next = beatNext = now() + .1;
   }
   function env(g, t, a, p, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(p, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
-  function chain(pan, send) { const p = C.createStereoPanner ? C.createStereoPanner() : C.createGain(); if (p.pan) p.pan.value = pan || 0; p.connect(out); if (send) { const s = C.createGain(); s.gain.value = send; p.connect(s); s.connect(wet); } return p; }
+  function chain(pan, send) { const p = C.createStereoPanner ? C.createStereoPanner() : C.createGain(); if (p.pan) p.pan.value = pan || 0; p.connect(buses[channel].dry); if (send) { const s = C.createGain(); s.gain.value = send; p.connect(s); s.connect(buses[channel].send); } return p; }
   function nz(type, f0, f1, q, a, p, d, pan, send, at = 0) { const t = now() + at, s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, a, p, d); s.connect(f); f.connect(g); g.connect(chain(pan, send)); s.start(t, r(0, 1.4)); s.stop(t + a + d + .05); }
   function tone(type, f0, f1, a, p, d, pan, send, at = 0) { const t = now() + at, o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + a + d); env(g, t, a, p, d); o.connect(g); g.connect(chain(pan, send)); o.start(t); o.stop(t + a + d + .05); }
   const metal = (base, p, d, pan, at = 0) => [1, 2.32, 3.17, 4.46, 5.93, 7.6].forEach((m, i) => tone(i < 2 ? 'triangle' : 'sine', base * m * r(.99, 1.01), base * m * .995, .001, p / (1 + i * .55), d / (1 + i * .35), pan, .5, at));
@@ -76,13 +93,23 @@
   const LINE = [[0, 0, 7, 0, 3, 0, 7, 3], [0, 0, 7, 0, 3, 5, 7, 8], [-4, -4, 3, -4, 0, -4, 3, 0], [-2, -2, 5, -2, 2, -2, 5, 7]], ROOT = 146.8, hz = n => ROOT * Math.pow(2, n / 12);
   const PAT = [1, 0, .35, 0, .7, 0, 0, .4, 1, 0, .3, .35, .75, 0, .45, .3];
   window.Sound = {
-    start, on: () => !!C, play(n, ...a) { if (C && C.state === 'running' && !muted) try { S[n](...a); } catch (e) {} },
-    heat(v) { wantHeat = v; }, mute(v) { muted = v; if (C) master.gain.setTargetAtTime(v ? 0 : .9, now(), .05); }, muted: () => muted,
+    start, mix,
+    preview(name) {
+      if (!C || muted) return;
+      channel = name;
+      try {
+        if (name === 'music') S.brass(146.8, .035, .65);
+        else if (name === 'ambience') S.owl();
+        else S.loot(2);
+      } finally { channel = 'effects'; }
+    },
+    on: () => !!C, play(n, ...a) { if (C && C.state === 'running' && !muted) try { S[n](...a); } catch (e) {} },
+    heat(v) { wantHeat = v; }, mute(v) { muted = v; mix({}); }, muted: () => muted,
     muffle(v) { if (C) duck.frequency.setTargetAtTime(v ? 420 : 18000, now(), v ? .03 : .22); },
     sleep(v) { if (C) v ? C.suspend() : C.resume(); },
     rage(v) { rage = v; }, tick(dt, low) { if (!C || C.state !== 'running') return; heat += (wantHeat - heat) * Math.min(1, dt * 1.6); droneG.gain.value = .05 + heat * .2; drone.frequency.value = 170 + heat * 560; wind.gain.value = .075 - heat * .035;
-      const t = now(); if (t > next) { if (heat > .25) { const p = PAT[step % 16]; if (p) S.taiko(p * heat * .5, step % 16 === 0 ? 48 : 60); if (step % 2 && heat > .6) S.tick(.05);
-          if (heat > .55) { const bar = (step >> 4) % 4, n = LINE[bar][(step >> 1) % 8]; if (step % 2 === 0 || step % 16 > 11) S.bow(hz(n), .02 * heat, .13, .35); if (step % 16 === 8) S.snare(.2 * heat); if (rage > .3 && step % 16 === 0) S.brass(hz([0, 0, -4, -2][bar]) / 2, .035 * rage, 1.6); if (rage > .6 && step % 4 === 2) S.snare(.09 * rage); } } step++; next = Math.max(next + .142 - rage * .012, t); }
-      if (low && t > beatNext) { S.heart(); beatNext = t + .82; } if (heat < .1 && Math.random() < dt * .05) S.owl(); },
+      const t = now(); if (t > next) { if (heat > .25) { channel = 'music'; const p = PAT[step % 16]; if (p) S.taiko(p * heat * .5, step % 16 === 0 ? 48 : 60); if (step % 2 && heat > .6) S.tick(.05);
+          if (heat > .55) { const bar = (step >> 4) % 4, n = LINE[bar][(step >> 1) % 8]; if (step % 2 === 0 || step % 16 > 11) S.bow(hz(n), .02 * heat, .13, .35); if (step % 16 === 8) S.snare(.2 * heat); if (rage > .3 && step % 16 === 0) S.brass(hz([0, 0, -4, -2][bar]) / 2, .035 * rage, 1.6); if (rage > .6 && step % 4 === 2) S.snare(.09 * rage); } channel = 'effects'; } step++; next = Math.max(next + .142 - rage * .012, t); }
+      if (low && t > beatNext) { S.heart(); beatNext = t + .82; } if (heat < .1 && Math.random() < dt * .05) { channel = 'ambience'; S.owl(); channel = 'effects'; } },
   };
 })();

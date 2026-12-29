@@ -122,7 +122,7 @@ const intro = () => {
   </div>
   <form id="creation">
     <div class="origin">
-    <header><h2>Create character</h2>${G.acct?.chars.length ? '<button type="button" data-a="back">Cancel</button>' : ''}</header>
+    <header><h2>Create character</h2>${U.settingsButton}${G.acct?.chars.length ? '<button type="button" data-a="back">Cancel</button>' : ''}</header>
     <div class="pair factions">
       <section><h3>Faction</h3><div class="picks">${pk('f','A','n_5470',mk.f==='A')}${pk('f','H','n_5472',mk.f==='H')}</div></section>
       <section><h3>Body</h3><div class="picks">${pk('body','male','Male',mk.body==='male')}${pk('body','female','Female',mk.body==='female')}</div></section>
@@ -189,7 +189,7 @@ Object.assign(U.acts, {
   },
   create:() => { const ok = s => s.replace(/[^\p{L}' -]/gu, '').trim(), a = ok(U.f.mkname || ''), b = ok(U.f.mksur || ''); if (a.length < 2) throw Error('Pick a first name of at least two letters.'); if (G.acct && G.acct.chars.length >= X.slots(G.acct)) throw Error('You have no room for another character yet.'); const c = G.newChar(a, b, mk.race, mk.cls); c.spec = mk.spec; c.body=mk.body; c.appearance=G.look(mk); c.t = now(); if (!G.acct) G.acct = {v:1, leg:{}, chars:[], cur:''}; if (U.c && (U.c.trip || U.c.fly)) throw Error('Get your other character back to an inn first.'); if (U.c) park(U.c); G.acct.chars.push(c); G.acct.cur = c.id; if (mk.lvl > 1) boost(c, mk.lvl, shown?.cls === c.cls && shown.lvl === mk.lvl && shown.spec === c.spec ? shown : null); else G.give(c, 'n_4106', 3, 1), c.set.potion = 'n_4106'; const inn = X.first(c); G.log(c, `Welcome to ${inn.n}.`, 'ding'); mk.lvl = 1; told = 0; U.tab = 'adv'; U.sub.adv = 'now'; U.f = {}; claim = claim || Date.now(); enter(); U.show('welcome'); U.save(1); },
   back:enter, newchar:() => { delete mk.appearance; U.close(); rename(); intro(); }, swap:(id, c) => { if (c.trip || c.fly) throw Error('Get back to an inn first.'); park(c); told = 0; G.acct.cur = id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); told = x.last ? x.last.t : 0; U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.save(1); },
-  slot:() => U.order('slot').then(() => U.toast('There is room for one more')), sound:v => { G.stage.sound = v; if (v) Sound.start(); try { localStorage.setItem('sherwood.sound', v ? '1' : ''); } catch (x) {} },
+  slot:() => U.order('slot').then(() => U.toast('There is room for one more')),
   skip:v => { if (U.fighting) return; skew += +v; U.close(); catchUp(); },
   delchar:(v, c) => { if ((U.f.delname || '').trim().toLowerCase() !== c.name.toLowerCase()) throw Error('The name does not match.'); G.acct.chars = G.acct.chars.filter(x => x !== c); U.close(); U.f = {}; if (G.acct.chars[0]) { G.acct.cur = G.acct.chars[0].id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); U.save(1); } else { try { localStorage.removeItem(KEY); } catch (x) {} cloud(); rename(); intro(); } },
   exp:async () => { await navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(pack()))))); U.toast('Backup copied. Paste it somewhere safe.'); },
@@ -204,7 +204,6 @@ U.sheets.welcome = c => {
 };
 if (!G.online) { const menu = U.sheets.menu; U.sheets.menu = c => menu(c).replace('<h3>Your save</h3>', G.online ? '$&' : `<h3>Only in this preview</h3><p class="lead">Skips real waiting so you can see what a longer trip does.</p><div class="btns">${U.btn('skip', 3600, 'Skip 1 hour', 'alt')}${U.btn('skip', 28800, 'Skip 8 hours', 'alt')}</div>$&`); }
 
-try { if (localStorage.getItem('sherwood.sound') && G.stage) { G.stage.sound = true; addEventListener('pointerdown', () => { if (G.stage.sound) Sound.start(); }, {once:true}); } } catch (x) {}
 const start = async d => {
   if (d && d.tab && U.subs[d.tab]) { U.tab = d.tab; Object.assign(U.sub, d.sub); } const L = local(); if (good(L)) { adopt(L); claim = L.claim || 0; }
   const show = () => { if (G.acct && U.c) { enter(); catchUp(); } else { rename(); intro(); } };

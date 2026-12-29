@@ -3,7 +3,7 @@
 {
 const G = globalThis.WI, S = G.stage, K = globalThis.Combat; if (S && S.on && S.lend && K && globalThis.Slots && globalThis.Wear) {
 const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), YD = 1.12, plain = G.fights.open; // YD: the rules count in yards, the picture in metres
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, rnd = (a, b) => a + Math.random() * (b - a), esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
+const rnd = (a, b) => a + Math.random() * (b - a), esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
 const snd = (...a) => { if (S.sound) Sound.play(...a); }, heat = v => Sound.heat(S.sound ? v : 0);
 
 // ---------- what has been explained on this device, and the screen where you choose your buttons ----------
@@ -84,6 +84,7 @@ const chase = (H, spec) => {
 const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new Promise(done => {
   const root = document.createElement('div'); root.id = 'duel'; root.className = 'cine' + (spec.mobs ? ' pack' : ''); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `Fight against ${spec.foe.name}`); root.innerHTML = HTML; document.body.append(root); document.documentElement.classList.add('fighting');
   const $ = id => root.querySelector('#d-' + id), offs = [], on = (el, k, f, o) => { el.addEventListener(k, f, o); offs.push(() => el.removeEventListener(k, f, o)); };
+  const calm = S.calm;
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
@@ -110,11 +111,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
 
   // ---------- camera: offsets are from you, turned by `view` (the line from the enemy to you) ----------
   const C = {p:V(), l:V(), f:50, tp:V(), tl:V(), tf:50, k:3}, shot = (p, l, f, k = 3, cut) => { C.tp.set(...p); C.tl.set(...l); C.tf = f; C.k = k; if (cut) { C.p.copy(C.tp); C.l.copy(C.tl); C.f = f; } };
-  let level = Math.min(2, LEVELS.length - 1); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); W.size(w * pr, h * pr); cam.aspect = w / h; FX.m.uniforms.h.value = h * pr * .9; };
+  let level = Math.min(2, LEVELS.length - 1); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, S.resolution || LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); W.size(w * pr, h * pr); cam.aspect = w / h; FX.m.uniforms.h.value = h * pr * .9; };
   on(window, 'resize', size); if (M.onclose) M.onclose(() => close());
 
   // ---------- words and numbers ----------
-  const numbers=CombatNumbers(cam,()=>$('nums'),calm);
+  const numbers=CombatNumbers(cam,()=>$('nums'),()=>calm);
   const num=(text,p,col,sz)=>numbers.show(text,p,sz>=44?'heavy':'',col,sz);
   const call0 = (t, sub, hold) => { const c = $('call'); c.className = ''; c.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } void c.offsetWidth; c.className = hold ? 'hold' : 'on'; }, uncall = () => { if ($('call').className === 'hold') $('call').className = ''; };
   const call = call0, mine = $('mine'), bars = () => { for (const [el, v] of [[mine.querySelector('.bar'), show.a], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(show.a * spec.me.maxHp); mine.classList.toggle('low', show.a < .35); };
@@ -326,7 +327,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   for (const n of ['pointerup', 'pointercancel']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && n === 'pointerup' && clock - stick.at < .3 && !stick.far) { const r = recs.filter(r => !r.dead && r.sx > 0).map(r => [Math.hypot(r.sx - e.clientX, r.sy + 50 - e.clientY), r]).sort((a, b) => a[0] - b[0])[0]; if (r && r[0] < 80) pick(r[1]); } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; });
   const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } };
   on(window, 'keydown', e => { if (e.repeat || !live()) return; const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { if (held.delete(e.code)) { stick.up = clock; steer(); } });
-  on(document, 'gesturestart', e => e.preventDefault()); on(document, 'visibilitychange', () => Sound.sleep(document.hidden));
+  on(document, 'gesturestart', e => e.preventDefault());
 
   // ---------- the buttons and bars ----------
   let restWas = null, cpWas = 0, fled = false, nextWas = '', readyWas = false, ccWas = {}, ccOf = 1;

@@ -95,7 +95,7 @@
     return {
       uniforms:{point,beat},
       start(p,heavy,magic=false,incoming=false,tilt=.58){
-        if(calm.matches || age<.115 || (strength && age<.26 && !heavy))return;
+        if(calm.matches || window.WI?.stage?.calm || age<.115 || (strength && age<.26 && !heavy))return;
         pos.copy(p);age=0;strength=heavy?1:0;
         beat.value.set(0,strength,magic?2:incoming?1:0,tilt);
       },
@@ -103,7 +103,7 @@
       update(dt,cam){
         if(age>=1)return;
         clip.copy(pos).project(cam);
-        if(calm.matches || age>.31 || clip.z>1 || clip.z< -1){this.clear();return;}
+        if(calm.matches || window.WI?.stage?.calm || age>.31 || clip.z>1 || clip.z< -1){this.clear();return;}
         point.value.set(clip.x*.5+.5,clip.y*.5+.5);
         beat.value.x=age;
         age+=dt;

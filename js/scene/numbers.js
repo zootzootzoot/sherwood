@@ -45,7 +45,7 @@ window.CombatNumbers = (camera, container, calm) => {
         box.append(n.b);pool.push(n);
       }
     }
-    Object.assign(n,{t:0,x,y:row,width,ht,speed:calm?0:54});
+    Object.assign(n,{t:0,x,y:row,width,ht,speed:calm()?0:54});
     n.b.textContent=text;
     n.b.className=cls;
     n.b.style.color=color;
@@ -56,7 +56,7 @@ window.CombatNumbers = (camera, container, calm) => {
     for(const n of pool){
       if(n.t>=1.15)continue;
       n.t+=dt;
-      const scale=calm?1:1+.32*Math.max(0,1-n.t/.13)**2;
+      const scale=calm()?1:1+.32*Math.max(0,1-n.t/.13)**2;
       n.b.style.transform=`translate(${n.x}px,${n.y-n.speed*n.t}px) translate(-50%,-50%) scale(${scale}) rotate(var(--lean,0deg))`;
       n.b.style.opacity=Math.max(0,Math.min(1,(1.15-n.t)*3.4));
     }

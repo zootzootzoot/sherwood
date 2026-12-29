@@ -22,7 +22,7 @@ Object.defineProperty(U, 'c', {get:() => G.acct && G.acct.chars.find(c => c.id =
 let tt; U.toast = m => { const t = $('toast'); t.textContent = G.t(m); t.className = 'on'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 2800); };
 
 // ---------- painting ----------
-const TABS = [
+const TABS = U.tabs = [
   ['adv','Road','R',{slot:'s'}],['map','Map','M',{slot:'of',n:'Tome'}],
   ['chr','Character','C',{slot:'he'}],['bags','Bags','B',{g:'bag'}],
   ['mkt','Market','A',{g:'coin',v:10000}],['soc','People','P',{slot:'sd'}]
@@ -53,6 +53,8 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (U.sheet || ev.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (ev.key === ",") { ev.preventDefault(); U.acts.settings(); return; }
+  if (!U.shortcuts) return;
   const key = TABS.find(t => t[2] === ev.key.toUpperCase());
   if (key) { ev.preventDefault(); U.acts.tab(key[0]); U.paint(1); }
 });
@@ -87,7 +89,7 @@ U.paint = force => {
   paintNav($('tabs'),TABS.map(([k,label,hotkey,icon])=>{
     const count=k==='mkt'?mail:k==='chr'?tp:k==='adv'&&c.trip?.hunted&&!U.dock()?'!':0;
     const info=k==='bags'?` · ${G.used(c)} / ${G.slots(c)}`:'';
-    return `<button type="button" data-a="tab" data-v="${k}" aria-keyshortcuts="${hotkey}" title="${label} (${hotkey})${info}${active===k&&!U.dock()?' · Return to Road':''}" ${active===k?'aria-current="page"':''}>
+    return `<button type="button" data-a="tab" data-v="${k}" ${U.shortcuts ? `aria-keyshortcuts="${hotkey}"` : ""} title="${label}${U.shortcuts ? " ("+hotkey+")" : ""}${info}${active===k&&!U.dock()?' · Return to Road':''}" ${active===k?'aria-current="page"':''}>
       <span class="ic">${G.emblem?G.emblem(k):G.icon(icon)}<kbd aria-hidden="true">${hotkey}</kbd></span>${label}${count?`<span class="dot">${count}</span>`:''}</button>`;
   }).join(''));
   paintNav($('subs'), SUBS[U.tab].map(([k, l]) => `<button type="button" data-a="sub" data-v="${k}" aria-pressed="${U.sub[U.tab] === k}">${l}</button>`).join(''));
@@ -147,6 +149,7 @@ const dismiss = () => {
   if (source?.dataset.a === 'item' || source?.dataset.v?.startsWith('relics:')) source.focus({preventScroll:true});
 };
 U.close = () => {
+  $('settings')?.close();
   if (!U.sheet) return;
   inspection = null;
   U.sheet = null;

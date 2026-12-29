@@ -2,7 +2,7 @@
 // It only looks at a character and never changes one. G.stage.look(c) is called with whoever is being played, many times a second.
 {
 const G = globalThis.WI, S = G.stage = {on:false, paused:false, look() {}, pause() {}, resize() {}, numbers:null, cover:{x:0, y:0}};
-const canvas = document.getElementById('view'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const canvas = document.getElementById('view');
 const T = globalThis.THREE; let R = null;
 if (T && globalThis.Land && globalThis.Fighter && globalThis.Creature && canvas) try { R = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'}); if (!R.capabilities.isWebGL2) R = null; } catch (x) { R = null; }
 if (!R) document.documentElement.classList.add('flat'); else {
@@ -61,7 +61,7 @@ const shot = (n, cut) => { if (shotName === n && !cut) return; shotName = n; con
 // ---------- quality: as sharp as stays smooth ----------
 const LEVELS = [1, 1.3, 1.6, 2, 2.5]; let level = 2, w = 1, h = 1;
 const pace = Pace(LEVELS, level, l => { level = l; size(); });
-const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
+const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, S.resolution || LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
 const frame = () => { const {x, y} = S.cover; cam.aspect = w / h; cam.setViewOffset(w, h, w * x / 2, h * y / 2, w, h); }; // slides the picture out from under the panel
 S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < .004) return; S.cover = {x, y}; frame(); };
 
@@ -69,7 +69,7 @@ S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < 
 const spark = (p, n, c, sp = 4) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), e = rnd(-.3, 1), v = sp * rnd(.3, 1); FX.add(p.x, p.y, p.z, Math.cos(a) * v, e * v, Math.sin(a) * v * .6 + .6, {l:rnd(.18, .5), c, s:rnd(.016, .036), g:9, dr:1.5, glow:3}); } FX.add(p.x, p.y, p.z, 0, 0, 0, {l:.13, c, s:.7, glow:.7}); };
 const dust = (p, n) => { const L = W.look === 'snow' ? [.5, .55, .6] : [.13, .12, .1]; for (let i = 0; i < n; i++) FX.add(p.x + rnd(-.2, .2), .06, p.z + rnd(-.2, .2), rnd(-.7, .7), rnd(.1, .45), rnd(-.4, .4), {l:rnd(.4, 1), c:L, s:rnd(.16, .36), a:.2, gr:1.4, dr:2.5}); };
 let bolts = []; const bolt = (from, to, c) => bolts.push({from, to, c, t:0, d:.22});
-const numbers=CombatNumbers(cam,()=>document.getElementById('nums'),calm);
+const numbers=CombatNumbers(cam,()=>document.getElementById('nums'),()=>S.calm);
 const num=numbers.show, pv=V();
 
 // ---------- what is going on, from the character ----------
@@ -95,7 +95,7 @@ function contact(b){
   point.y+=.08;
   mob.act('hurt');
   for(const [v,x] of b.damage)num(G.ui.n(v),point.clone().add(V(0,.47,0)),x==='crit'?'crit':'hit');
-  if(!calm){
+  if(!S.calm){
     post.impact.start(point,b.crit,!!b.cast,false,b.angle);
     freeze=b.crit?.063:.023;
     kick=b.crit?1:.19;
@@ -153,7 +153,7 @@ const defeat = (c,d) => {
   if(pending)pending.final=true;
   else mob.act('die');
   if (d.xp) num('+' + G.ui.n(d.xp) + ' XP', me.at('chest',[0,.7,.1]),'xp');
-  if (calm) return;
+  if (S.calm) return;
   origin.copy(mob.root.position); dropAt = clock;
   count = Math.min(coins.length, 2 + Math.floor(Math.log2(1+d.gold)));
   mint.color.setHex(d.gold >= 10000 ? 0xffc655 : d.gold >= 100 ? 0xc6daff : 0xed813e);
@@ -247,7 +247,7 @@ const draw = dt => {
   freeze=Math.max(0,freeze-dt);
   follow+=stepTime;
   const phase=follow<plantAt?follow/plantAt:1+Math.min(1,(follow-plantAt)/.31);
-  const drive=calm?0:Math.sin(Math.PI*.5*phase)**2;
+  const drive=S.calm?0:Math.sin(Math.PI*.5*phase)**2;
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
   me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
@@ -258,7 +258,7 @@ const draw = dt => {
   for (const b of bolts) { b.t += dt; const u = Math.min(1, b.t / b.d), p = b.from.clone().lerp(b.to, u); for (let i = 0; i < 3; i++) FX.add(p.x + rnd(-.04, .04), p.y + rnd(-.04, .04), p.z, rnd(-.3, .3), rnd(-.3, .3), .4, {l:.28, c:b.c, s:.12, glow:2}); if (u >= 1) { spark(b.to, 12, b.c, 3.4); b.done = 1; } } bolts = bolts.filter(b => !b.done);
   tense += (tenseTo - tense) * Math.min(1, dt * 1.5); U.hurt.value = tense * .3 + (c.hp != null && G.cur(c).hp && c.hp / G.cur(c).hp < .25 ? .25 : 0); U.dark.value = Math.max(0, U.dark.value - dt * 1.6); U.day.value = W.day; U.t.value = clock;
   const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5, z + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
-  const k = 1 - Math.exp(-dt * C.k), wob = calm ? 0 : 1; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; shake = Math.max(0, shake - dt * 2.4); const q = calm ? 0 : shake * shake * .08, wide = Math.max(0, w * (1 - S.cover.x) / h - .75);
+  const k = 1 - Math.exp(-dt * C.k), wob = S.calm ? 0 : 1; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; shake = Math.max(0, shake - dt * 2.4); const q = S.calm ? 0 : shake * shake * .08, wide = Math.max(0, w * (1 - S.cover.x) / h - .75);
   cam.position.set(C.p.x + q * Math.sin(clock * 47) + .04 * wob * Math.sin(clock * .5), C.p.y + q * Math.sin(clock * 53) + .03 * wob * Math.sin(clock * .7) + (moving ? .012 * wob * Math.sin(me.walk * 2) : 0), C.p.z * (1 - Math.min(.12, wide * .12) + S.cover.y * .5) + z); pv.set(C.l.x, C.l.y, C.l.z + z); cam.lookAt(pv); cam.fov = C.f * (1 - Math.min(.16, wide * .16)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // A lateral shot needs more horizontal space than a narrow dock permits.
   // Orbit the same focus instead of simply zooming out to tiny figures.
