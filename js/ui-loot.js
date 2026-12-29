@@ -77,7 +77,6 @@ U.paintLoot = c => {
   const inspecting = popup.matches(':hover') && matchMedia('(hover:hover)').matches || popup.contains(document.activeElement);
   popup.hidden = !active || !!U.sheet || !until || (Date.now() > until && !inspecting);
 };
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !popup.hidden) U.acts.hideLoot(); });
 U.autoEquip = c => `<label class="tog"><input type="checkbox" data-c="autoEquip" ${c.set.auto !== 0 ? 'checked' : ''}>Equip upgrades automatically</label>`;
 U.acts.autoEquip = (on,c) => { c.set.auto = on ? 1 : 0; U.save(); };
 U.sheets.drops = c => {

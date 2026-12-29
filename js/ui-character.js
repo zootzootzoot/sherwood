@@ -36,17 +36,29 @@ const lines = it => { if (it.cons) { const o = it.cons; return `<p>${/food|elixi
   if (!it.slot) { const u = G.RECIPES.filter(r => r.re.some(x => x.n === it.n)); return u.length ? `<p class="lead">Used in ${u.slice(0, 6).map(r => e(r.n)).join(', ')}${u.length > 6 ? ` and ${u.length - 6} more` : ''}.</p>` : ''; }
   return `<div class="stats">${it.dps ? `<div><span>Damage</span><b>${it.min} to ${it.max}</b></div><div><span>Speed ${it.spd}</span><b>${it.dps} a second</b></div>` : ''}${Object.entries(it.st).map(([k, v]) => `<div><span>${(STN[k] || k).replace('% ', '')}</span><b>+${n(v) === '0' || v % 1 ? v : n(v)}${(STN[k] || '')[0] === '%' ? '%' : ''}</b></div>`).join('')}${it.bv ? `<div><span>Blocks</span><b>${it.bv}</b></div>` : ''}</div>${(it.fx || []).map(f => `<p>${e(f)}</p>`).join('')}${it.fx ? '<p class="lead">Special effects don\'t work in combat yet.</p>' : ''}${it.est ? '<p class="lead">Forever hasn\'t revealed this item\'s stats yet, so these are estimates.</p>' : ''}${it.old ? '<p class="lead">We found no record of this item in Forever, so it no longer drops.</p>' : ''}`; };
 U.lines = lines;
-const cmp = (c, id) => { const it = G.item(id); if (!it.slot) return ''; if (!G.usable(c.cls, c.lvl, it)) return `<p class="note">${G.CLASSES[c.cls].n}s can't use this.</p>`; const u = G.upgrade(c, id); if (!u) return '';
+const cmp = (c, id, link = U.link) => { const it = G.item(id); if (!it.slot) return ''; if (!G.usable(c.cls, c.lvl, it)) return `<p class="note">${G.CLASSES[c.cls].n}s can't use this.</p>`; const u = G.upgrade(c, id); if (!u) return '';
   // An equipped ring can also fit an empty second slot. Only compare that
   // slot if there really is another copy to equip.
   if (c.eq[u.p] === id || (!c.bag[id] && Object.values(c.eq).includes(id))) {
     const record = (c.trip?.finds || c.last?.finds || []).slice().reverse().flatMap(d=>d.rows).find(r=>r.id===id && r.outcome==='Equipped');
     const prior = U.priorGear(record);
-    return '<div class="note"><b class="good">Equipped</b>' + (prior.length ? ' · Replaced '+prior.map(x=>U.link(x.id)).join(' + ') : '') + (record ? '<small style="display:block">'+U.gearDiff(it,prior)+'</small>' : '') + '</div>';
+    return '<div class="note"><b class="good">Equipped</b>' + (prior.length ? ' · Replaced '+prior.map(x=>link(x.id)).join(' + ') : '') + (record ? '<small style="display:block">'+U.gearDiff(it,prior)+'</small>' : '') + '</div>';
   }
   const prior = G.gearComparison(c,it,u.p), p = Math.round(u.pct);
   const score = p > 0 ? '+'+p+'%' : p < 0 ? p+'%' : 'Unchanged';
-  return `<div class="note"><b class="${p > 0 ? 'good' : p < 0 ? 'bad' : ''}">${prior.length ? score+' gear score' : 'New slot'}</b>${prior.length ? ' vs '+prior.map(x=>U.link(x.id)).join(' + ') : ''}<small style="display:block">${U.gearDiff(it,prior)}</small></div>`;
+  return `<div class="note"><b class="${p > 0 ? 'good' : p < 0 ? 'bad' : ''}">${prior.length ? score+' gear score' : 'New slot'}</b>${prior.length ? ' vs '+prior.map(x=>link(x.id)).join(' + ') : ''}<small style="display:block">${U.gearDiff(it,prior)}</small></div>`;
+};
+// Use the same comparison as inspection, with plain names in the non-interactive preview.
+U.itemPreview = (c, id, slot) => {
+  const it = G.item(id), count = G.count(c, id), enchant = slot && c.ench[slot];
+  const compare = slot ? `<b class="good">Equipped · ${e(G.POSN[slot])}</b>` :
+    cmp(c, id, other => e(G.item(other)?.n));
+  return `<header><span class="ic q${it.q}">${G.icon(it)}</span>
+    <div><strong class="q${it.q}">${e(it.n)}</strong><small>${e(it.kind || 'Item')}${it.slot ? ' · Item level '+it.il : ''}</small></div></header>
+    ${it.req > c.lvl ? '<b class="bad">Requires level '+it.req+'</b>' : ''}
+    ${lines(it)}${enchant ? '<p class="good">'+e(enchant)+' · '+fxText(G.CONS[enchant].fx)+'</p>' : ''}
+    ${compare}
+    <footer><span>${count ? n(count)+' in bags' : ''}</span><span>Vendor ${U.money(it.v)}${count > 1 ? ' each' : ''}</span></footer>`;
 };
 U.priorGear = row => row?.compare || (row?.old ? [{id:row.old}] : []);
 U.gearDiff = (it, prior) => {
@@ -85,15 +97,53 @@ Object.assign(U.acts, {
 });
 
 U.views.bags = c => {
-  const ids = Object.keys(c.bag), g = [['Gear', id => G.item(id).slot], ['Consumables', id => G.item(id).cons], ['Materials', id => G.item(id).mat]], junk = junkOf(c);
-  return `<div class="head"><div><h2>${c.trip ? 'What you carry' : 'Your chest'}</h2><small>${G.used(c)} of ${G.slots(c)} slots used. ${c.trip ? 'The rest of your things are safe at the inn' : 'Materials take no room'}.</small></div></div>
+  const ids = Object.keys(c.bag), g = [['Gear', id => G.item(id).slot], ['Consumables', id => G.item(id).cons], ['Materials', id => G.item(id).mat]], junk = sale(c);
+  const used = G.used(c), capacity = G.slots(c), full = used >= capacity;
+  const upgrades = ids.filter(id => { const u = G.upgrade(c,id); return u?.can && u.pct > 1; });
+  return `<div class="head"><div><h2>${c.trip ? 'What you carry' : 'Your chest'}</h2><small><b class="${full?'bad':''}">${used} of ${capacity} slots used${full?' · Full':''}.</b> ${c.trip ? 'The rest of your things are safe at the inn' : 'Materials take no room'}.</small></div></div>
+  ${full ? '<p class="note">New gear that won’t fit is sold automatically. Equip or sell spare gear to free up space.</p>' : ''}
+  ${upgrades.length ? '<div class="note head"><div><b class="good">'+upgrades.length+' upgrade'+(upgrades.length===1?'':'s')+'</b> ready to equip</div>'+U.btn('upall','','Equip best')+'</div>' : ''}
   ${U.autoEquip(c)}
   <label>When I loot gear that isn't an upgrade<select id="lootrule" data-c="lootrule">${[['keep','Keep it to sell to players'],['vendor','Vendor greens straight away'],...(c.prof.Enchanting ? [['de','Disenchant greens and blues']] : [])].map(([v, l]) => `<option value="${v}" ${c.set.loot === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-  ${junk.length ? U.btn('junk', '', `Vendor ${junk.length} greens I can't use better, ${U.money(junk.reduce((a, id) => a + G.item(id).v * c.bag[id], 0))}`, 'alt') : ''}
-  ${g.map(([t, f]) => { const l = ids.filter(f).sort((a, b) => G.item(b).q - G.item(a).q || (G.item(b).il || G.item(b).v) - (G.item(a).il || G.item(a).v)); return l.length ? `<h3>${t}</h3><div class="bags">${l.map(id => { const u = G.upgrade(c, id); return U.ico(id, c.bag[id], u && u.pct > 1); }).join('')}</div>` : ''; }).join('') || '<p>Empty. Go and hit something.</p>'}`;
+  ${junk.count && !(G.online && (c.trip || c.fly)) ? U.btn('sheet','sale', `Review sale · ${junk.count} piece${junk.count===1?'':'s'} · ${U.money(junk.gold)}`, 'alt') : ''}
+  ${g.map(([t, f]) => { const l = ids.filter(f).sort((a, b) => G.item(b).q - G.item(a).q || (G.item(b).il || G.item(b).v) - (G.item(a).il || G.item(a).v)); return l.length ? `<h3>${t}</h3><div class="bags">${l.map(id => U.ico(id, c.bag[id], upgrades.includes(id))).join('')}</div>` : ''; }).join('') || '<p>Empty. Go and hit something.</p>'}`;
 };
-const junkOf = c => Object.keys(c.bag).filter(id => { const it = G.item(id); if (!it.slot || it.q > 2) return false; const u = G.upgrade(c, id); return !u || u.pct <= 1; });
-U.acts.junk = (v, c) => { let g = 0; for (const id of junkOf(c)) { const q = c.bag[id]; G.take(c, id, q); g += G.item(id).v * q; } c.gold += g; U.toast('Sold'); U.save(); }; U.acts.lootrule = (v, c) => c.set.loot = v;
+// Match the vendor's eligibility rules and show the quantities actually sold.
+const sale = c => {
+  const rows = [];
+  let count = 0, gold = 0;
+  for (const id of Object.keys(c.bag)) {
+    const it = G.item(id), qty = G.loose(c, id);
+    if (!qty || !it.slot || it.q > 2 || G.upgrade(c,id)?.pct > 1) continue;
+    rows.push({id, qty, price:qty * it.v});
+    count += qty;
+    gold += qty * it.v;
+  }
+  return {rows, count, gold};
+};
+U.sheets.sale = c => {
+  const {rows, count, gold} = sale(c);
+  return U.head('Review sale','Gear of uncommon quality or lower with no more than a 1% improvement for your build.') +
+    (count ? `<div class="list">${rows.map(({id,qty,price}) =>
+      `<div class="row">${U.ico(id,qty)}<div class="m">${U.link(id)} × ${qty}</div>${U.money(price)}</div>`).join('')}</div>
+      <p>Sold items can’t be bought back.</p>` +
+      U.btn('confirmSale',JSON.stringify(rows),`Sell ${count} piece${count===1?'':'s'} for ${U.money(gold)}`) : '<p>No spare gear to sell.</p>') +
+    U.btn('close','','Keep everything','alt');
+};
+U.acts.confirmSale = async (snapshot,c) => {
+  if (snapshot !== JSON.stringify(sale(c).rows)) return U.toast('Your gear changed. Review the updated list.');
+  const current = U.sheet;
+  await U.acts.junk('', c);
+  if (current === U.sheet) U.close();
+};
+U.acts.junk = (v, c) => {
+  const {rows,count,gold} = sale(c);
+  for (const {id,qty} of rows) G.take(c,id,qty);
+  c.gold += gold;
+  U.toast(`Sold ${count} piece${count===1?'':'s'}`);
+  U.save();
+};
+U.acts.lootrule = (v, c) => c.set.loot = v;
 
 // ---------- talents ----------
 const fee = c => Math.min(50, c.respec ? c.respec * 5 : 1) * 1e4 * (c.lvl < 20 ? 0 : 1);

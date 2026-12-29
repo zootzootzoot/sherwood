@@ -27,14 +27,36 @@ const TABS = [
   ['chr','Character','C',{slot:'he'}],['bags','Bags','B',{g:'bag'}],
   ['mkt','Market','A',{g:'coin',v:10000}],['soc','People','P',{slot:'sd'}]
 ];
-document.addEventListener('keydown',ev=>{
-  if(U.tailor) return;
-  if(!U.c || U.fighting || U.sheet || $('app').hidden || ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey ||
-    ev.target.closest('input,textarea,select,[contenteditable]')) return;
-  const key=TABS.find(t=>t[2]===ev.key.toUpperCase());
-  if(key){ev.preventDefault(); U.acts.tab(key[0]); U.paint(1);}
+// Bags lives inside Character but has its own destination on the main bar.
+const activeTab = () => U.tab === 'chr' && U.sub.chr === 'bags' ? 'bags' : U.tab;
+document.addEventListener('keydown', ev => {
+  if (ev.defaultPrevented || ev.isComposing || !U.c || $('app').hidden || U.tailor || U.fighting ||
+      U.hold || ev.target.closest('#kit,#tailor') || document.querySelector('#kit.open')) return;
+  if (ev.key === 'Tab' && U.sheet) {
+    const controls = [...$('sheet').querySelectorAll('button,input,textarea,select,summary,a[href],[tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+    const i = controls.indexOf(document.activeElement);
+    if (i < 0 || (ev.shiftKey ? i === 0 : i === controls.length - 1)) {
+      ev.preventDefault();
+      (controls[ev.shiftKey ? controls.length - 1 : 0] || $('sheet')).focus();
+    }
+    return;
+  }
+  if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === 'Escape') {
+    if (U.sheet) U.acts.close();
+    else if (!$('loot').hidden) U.acts.hideLoot();
+    else if (!U.dock()) U.acts.tab('adv');
+    else return;
+    ev.preventDefault();
+    U.paint(1);
+    return;
+  }
+  if (U.sheet || ev.target.closest('input,textarea,select,[contenteditable]')) return;
+  const key = TABS.find(t => t[2] === ev.key.toUpperCase());
+  if (key) { ev.preventDefault(); U.acts.tab(key[0]); U.paint(1); }
 });
-const SUBS = {adv:[['now','Now'],['dung','Dungeons'],['raid','Raids'],['camp','Campfire'],['log','Log']], map:[['map','Map'],['war','War']], chr:[['gear','Gear'],['bags','Bags'],['rot','Fighting'],['tal','Talents'],['jobs','Skills'],['leg','Legacy']], mkt:[['browse','Auction house'],['mine','My auctions'],['shop','Vendors'],['trade','Trade camp']], soc:[['armory','Armory'],['ranks','Rankings'],['pvp','Battlegrounds'],['chat','Chat']]};
+const SUBS = {adv:[['now','Now'],['dung','Dungeons'],['raid','Raids'],['camp','Campfire'],['log','Log']], map:[['map','Map'],['nearby','Nearby'],['war','War']], chr:[['gear','Gear'],['bags','Bags'],['rot','Fighting'],['tal','Talents'],['jobs','Skills'],['leg','Legacy']], mkt:[['browse','Auction house'],['mine','My auctions'],['shop','Vendors'],['trade','Trade camp']], soc:[['armory','Armory'],['ranks','Rankings'],['pvp','Battlegrounds'],['chat','Chat']]};
 U.subs = SUBS;
 // All text goes through G.th, which gives the world's things their own names. Whatever a player typed is wrapped in <bdi>.
 const put = U.put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = G.th(h); return true; } };
@@ -43,6 +65,12 @@ U.pressing = () => down && Date.now() - down < 1200;
 const typing = box => { const a = document.activeElement; return a && box.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.type !== 'checkbox'; };
 const wide = () => innerWidth >= 900;
 U.dock = () => U.tab === 'adv' && U.sub.adv === 'now';
+// Live counters and selection changes can replace the focused navigation button.
+const paintNav = (el, html) => {
+  const focus = el.contains(document.activeElement) && document.activeElement.dataset.v;
+  if (put(el, html) && focus) el.querySelector('[data-v="' + focus + '"]')?.focus({preventScroll:true});
+};
+let lastView;
 const FLAME = 'M12 1q8 7 7 14 2 0 3-3 1 11-10 13Q1 24 3 13q1 4 4 4-1-9 5-16z';
 U.paint = force => {
   if(U.tailor) return;
@@ -51,18 +79,33 @@ U.paint = force => {
   const need = G.XP[c.lvl], p = c.lvl < 60 ? c.xp / need : 1, mail = U.mail ? U.mail() : 0, tp = G.talPoints(c) - G.talSpent(c), L = c.life || {}, pct = G.road.lifePct(c);
   put($('top'), `<button type="button" class="who" data-a="sheet" data-v="menu" aria-label="Characters and settings"><span class="ring" style="--p:${(p * 100).toFixed(0)};--q:${c.lvl < 60 ? Math.min(100, (p + c.rest / need) * 100).toFixed(0) : 0}">${c.lvl}</span><span><b>${U.nm(U.name(c))}</b><small>${G.spec(c).n} ${G.CLASSES[c.cls].n}${c.lvl < 60 ? `, ${Math.floor(p * 100)}%` : ''}</small></span></button>
    <div class="r">${U.money(c.gold)}<small>${c.trip ? 'carried' : 'in your purse'}</small></div><button type="button" id="life" data-a="sheet" data-v="life" aria-label="${L.on ? 'Your one life' : 'Your one life is spent'}"><svg class="flame ${L.on ? '' : 'out'}" viewBox="0 0 24 26" aria-hidden="true"><path d="${FLAME}"/></svg>${L.on ? pct ? `+${pct}%` : '1 life' : 'spent'}</button>`);
-  const active=U.tab==='chr'&&U.sub.chr==='bags'?'bags':U.tab;
-  put($('tabs'),TABS.map(([k,label,hotkey,icon])=>{
-    const count=k==='mkt'?mail:k==='chr'?tp:k==='adv'&&c.trip?.hunted&&U.tab!=='adv'?'!':0;
+  const active = activeTab(), view = c.id + ':' + U.sub[U.tab];
+  if (view !== lastView) {
+    $('panel').scrollTop = $('subs').scrollLeft = 0;
+    lastView = view;
+  }
+  paintNav($('tabs'),TABS.map(([k,label,hotkey,icon])=>{
+    const count=k==='mkt'?mail:k==='chr'?tp:k==='adv'&&c.trip?.hunted&&!U.dock()?'!':0;
     const info=k==='bags'?` · ${G.used(c)} / ${G.slots(c)}`:'';
-    return `<button type="button" data-a="tab" data-v="${k}" aria-keyshortcuts="${hotkey}" title="${label} (${hotkey})${info}" ${active===k?'aria-current="page"':''}>
+    return `<button type="button" data-a="tab" data-v="${k}" aria-keyshortcuts="${hotkey}" title="${label} (${hotkey})${info}${active===k&&!U.dock()?' · Return to Road':''}" ${active===k?'aria-current="page"':''}>
       <span class="ic">${G.emblem?G.emblem(k):G.icon(icon)}<kbd aria-hidden="true">${hotkey}</kbd></span>${label}${count?`<span class="dot">${count}</span>`:''}</button>`;
   }).join(''));
-  put($('subs'), SUBS[U.tab].map(([k, l]) => `<button type="button" data-a="sub" data-v="${k}" aria-pressed="${U.sub[U.tab] === k}">${l}</button>`).join(''));
+  paintNav($('subs'), SUBS[U.tab].map(([k, l]) => `<button type="button" data-a="sub" data-v="${k}" aria-pressed="${U.sub[U.tab] === k}">${l}</button>`).join(''));
   if (force || !typing($('panel'))) { const v = U.sub[U.tab]; put($('panel'), U.views[v](c)); if (U.after[v]) U.after[v](c); }
   if (U.sheet?.[0] === 'report' && (c.trip || c.fly) && c.last?.how!=='death') U.close();
-  if (U.sheet && (force || !typing($('sheet')))) put($('sheet'), U.sheets[U.sheet[0]](c, U.sheet[1]) || '');
-  U.live(); frame(); U.paintLoot(c);
+  if (U.sheet && (force || !typing($('sheet')))) {
+    const sheet = $('sheet');
+    if (put(sheet, U.sheets[U.sheet[0]](c, U.sheet[1]) || '')) {
+      sheet.setAttribute('aria-label', sheet.querySelector('h2')?.textContent || 'Details');
+      const close = sheet.querySelector('.head .x');
+      if (inspection && close) {
+        close.textContent = '‹';
+        close.setAttribute('aria-label', 'Back to list');
+        close.title = 'Back to list';
+      }
+    }
+  }
+  U.live(); frame(); U.paintLoot(c); U.checkPreview?.();
   const portrait=$('unitFace');
   if(portrait && G.stage.face) G.stage.face(c,portrait);
 };
@@ -75,18 +118,60 @@ const frame = () => { if (U.fighting) return; // the picture slides out from und
   if (wide()) { G.stage.framing && G.stage.framing(s.width / innerWidth, 0); G.stage.pause(!!U.fighting); }
   else { if (dock && G.stage.framing) G.stage.framing(0, Math.min(.66, (innerHeight - s.top) / innerHeight)); G.stage.pause(!dock || (!!U.sheet && $('sheet').clientHeight > innerHeight * .6)); } };
 addEventListener('resize', () => U.paint(1));
-U.show = (k, v) => { U.cancelLook?.(); if (!U.sheet) U.back = document.activeElement; U.sheet = [k, v]; $('shade').hidden = false; $('sheet')._h = ''; U.paint(1); $('sheet').scrollTop = 0; $('sheet').focus({preventScroll:true}); };
-U.close = () => { U.sheet = null; $('shade').hidden = true; if (U.back && U.back.isConnected) U.back.focus({preventScroll:true}); };
+// Only return to browsing views. Orders and completed actions must not reopen stale prompts.
+const lists = new Set(['sale','drops','haul','report','inst','rec','slot','worn','insp','away','out','orders']);
+let inspection;
+U.show = (k, v) => {
+  U.cancelLook?.();
+  const sheet = $('sheet');
+  if (!U.sheet) U.back = document.activeElement;
+  inspection = (k === 'item' || k === 'relics') && lists.has(U.sheet?.[0])
+    ? {parent:U.sheet, scroll:sheet.scrollTop, index:[...sheet.querySelectorAll('[data-a]')].indexOf(document.activeElement)}
+    : null;
+  if (k === 'del') delete U.f.delname;
+  U.sheet = [k, v];
+  $('shade').hidden = false;
+  sheet._h = '';
+  U.paint(1);
+  sheet.scrollTop = 0;
+  sheet.focus({preventScroll:true});
+};
+const dismiss = () => {
+  if (U.sheet?.[0] === 'held') return;
+  if (!inspection) return U.close();
+  const {parent, scroll, index} = inspection;
+  U.show(...parent);
+  const sheet = $('sheet');
+  sheet.scrollTop = scroll;
+  const source = sheet.querySelectorAll('[data-a]')[index];
+  if (source?.dataset.a === 'item' || source?.dataset.v?.startsWith('relics:')) source.focus({preventScroll:true});
+};
+U.close = () => {
+  if (!U.sheet) return;
+  inspection = null;
+  U.sheet = null;
+  $('shade').hidden = true;
+  const back = U.back;
+  U.back = null;
+  if (back?.isConnected && back !== document.body) back.focus({preventScroll:true});
+  else $('tabs').querySelector('[aria-current]')?.focus({preventScroll:true});
+};
 Object.assign(U.acts, {
-  tab:v => { U.tab = v==='bags'?'chr':v; if(v==='bags'||v==='chr') U.sub.chr=v==='bags'?'bags':'gear'; if(v==='adv') U.sub.adv='now'; $('panel').scrollTop = 0; }, sub:v => { U.sub[U.tab] = v; $('panel').scrollTop = 0; }, goto:v => { const [t, s] = v.split(':'); U.close(); U.tab = t; if (s) U.sub[t] = s; $('panel').scrollTop = 0; },
-  sheet:v => { const i = v.indexOf(':'); i < 0 ? U.show(v) : U.show(v.slice(0, i), v.slice(i + 1)); }, close:() => U.close(), set:v => { const i = v.indexOf(':'); U.f[v.slice(0, i)] = v.slice(i + 1); }, tog:v => { U.open[v] = !U.open[v]; },
+  tab:v => {
+    if (v === activeTab()) v = 'adv';
+    U.tab = v === 'bags' ? 'chr' : v;
+    if (v === 'bags') U.sub.chr = 'bags';
+    else if (v === 'chr' || v === 'adv' || v === 'map') U.sub[v] = SUBS[v][0][0];
+    $('panel').scrollTop = 0;
+  },
+  sub:v => { U.sub[U.tab] = v; $('panel').scrollTop = 0; }, goto:v => { const [t, s] = v.split(':'); U.close(); U.tab = t; if (s) U.sub[t] = s; $('panel').scrollTop = 0; },
+  sheet:v => { const i = v.indexOf(':'); i < 0 ? U.show(v) : U.show(v.slice(0, i), v.slice(i + 1)); }, close:dismiss, set:v => { const i = v.indexOf(':'); U.f[v.slice(0, i)] = v.slice(i + 1); }, tog:v => { U.open[v] = !U.open[v]; },
 });
 const run = async t => { const f = U.acts[t.dataset.a]; if (!f) return; try { const p = f(t.dataset.v, U.c, t); U.paint(1); if (p && p.then) { t.disabled = true; await p; U.paint(1); } } catch (err) { U.toast(err && err.message && !err.code ? err.message : 'That did not go through. Check your connection and try again.'); console.error(err); U.paint(1); } if (t.isConnected && t.disabled && t.dataset.a) $('panel')._h = $('sheet')._h = '', U.paint(1); };
-document.addEventListener('click', ev => { const t = ev.target.closest('[data-a]'); if (t && !t.disabled) return void run(t); if (ev.target === $('shade')) { U.close(); U.paint(1); } const s = ev.target.closest('summary'); if (s && s.dataset.o) { ev.preventDefault(); U.open[s.dataset.o] = !U.open[s.dataset.o]; U.paint(1); } });
+document.addEventListener('click', ev => { const t = ev.target.closest('[data-a]'); if (t && !t.disabled) return void run(t); if (ev.target === $('shade')) { U.acts.close(); U.paint(1); } const s = ev.target.closest('summary'); if (s && s.dataset.o) { ev.preventDefault(); U.open[s.dataset.o] = !U.open[s.dataset.o]; U.paint(1); } });
 document.addEventListener('input', ev => { if (ev.target.id) U.f[ev.target.id] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value; });
 document.addEventListener('change', ev => { const a = ev.target.dataset.c; if (a) { U.acts[a](ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value, U.c, ev.target); U.paint(!down); } }); // not mid-tap: repainting would swallow the click
 document.addEventListener('submit', ev => { ev.preventDefault(); const b = ev.target.querySelector('.btn'); if (b && !b.disabled) run(b); });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && U.sheet) { U.close(); U.paint(1); } if (ev.key === 'Tab' && U.sheet) { const f = [...$('sheet').querySelectorAll('button:not(:disabled),input,select,summary')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (ev.shiftKey ? i <= 0 : i === f.length - 1) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); } } });
 
 // ---------- pictures used on sheets and where there is no 3D ----------
 const heroOf = c => { const m = c.eq.mh && G.item(c.eq.mh), o = c.eq.oh && G.item(c.eq.oh), r = c.eq.rg && G.item(c.eq.rg), rg = G.spec(c).auto === 'ranged' && r; return G.hero(c.race, c.cls, rg ? r.wt : m ? m.wt : '', {shield:o && o.slot === 'sd', oh:o && o.mel ? o.wt : ''}); };

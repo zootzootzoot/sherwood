@@ -34,7 +34,7 @@ const rewardStats = it => [
   ...Object.entries(it.st).map(([k,v])=>'+'+v+' '+(attributes[k] || k))
 ].filter(Boolean).join(' · ');
 const intent = (c, h) => c.reward?.zone === h.z.n && c.reward.index === h.q.i ? c.reward.pick : 'auto';
-const icon = id => { const it = G.item(id); return `<span class="ic q${it.q}">${G.icon(it)}</span>`; };
+const icon = id => { const it = G.item(id); return `<span data-preview="${e(id)}" class="ic q${it.q}">${G.icon(it)}</span>`; };
 const track = (q,progress) => `<span class="tracks" aria-hidden="true">${Array.from({length:q.s.need},(_,i)=>`<i${i<progress?' class="filled"':''}></i>`).join('')}<b></b></span>`;
 const bounty = (c,h) => {
   const {q,z,progress,meat,skip} = h, s = q.s, ready = progress>=s.need, auto = intent(c,h)==='auto';

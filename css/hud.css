@@ -49,24 +49,65 @@
 #tabs kbd{display:none}
 #tabs .dot{z-index:2}
 @media(min-width:900px){
-  #app{grid-template:auto minmax(0,1fr)/1fr;grid-template-areas:"top" "main";--journal:clamp(420px,38vw,600px)}
-  #app[data-tab=map]{--journal:min(1100px,66vw)}
-  #app #tabs{position:fixed;bottom:15px;left:calc((100vw - var(--journal))/2);transform:translateX(-50%);flex-direction:row;gap:2px;border:2px ridge #bda376;padding:7px 12px;border-radius:5px;box-shadow:inset 0 0 0 3px #1a120a,0 0 0 2px #19120c,0 0 0 3px #8d7750,0 6px 20px #000d}
+  #app{grid-template:auto minmax(0,1fr)/1fr;grid-template-areas:"top" "main"}
+  #app #tabs{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);flex-direction:row;gap:2px;border:2px ridge #bda376;padding:7px 12px;border-radius:5px;box-shadow:inset 0 0 0 3px #1a120a,0 0 0 2px #19120c,0 0 0 3px #8d7750,0 6px 20px #000d}
   #tabs button{width:clamp(57px,5.7vw,82px);min-height:64px;font-size:14px}
   #tabs button .ic{width:46px;height:46px}
   #tabs kbd{display:block;position:absolute;top:-3px;right:-4px;font:bold 13px Georgia;color:#ffefc8;text-shadow:0 0 2px #000,1px 1px #000,-1px -1px #000}
   #tabs button:hover .ic{transform:translateY(-2px)}
-  #app #side{margin:90px 12px 14px 0}
-  #app[data-dock] #side{align-self:flex-start;max-height:calc(100dvh - 99px);min-height:min(480px,69vh)}
+  /* Leave the dock in one place, including when the wider map is open. */
+  #app #side{margin:90px 12px 112px 0}
+  #app #map{margin:-15px -16px 0;height:clamp(200px,calc(100dvh - 350px),680px)}
+  #app #tabs button[data-v=chr]{width:clamp(74px,6.4vw,90px)}
+  #app[data-dock] #side{align-self:flex-start;max-height:calc(100dvh - 192px);min-height:min(480px,55vh)}
   #app #panel{padding:15px 16px 18px}
   #app #top{padding:14px 26px 20px}
   #app #loot{bottom:115px;max-height:calc(100dvh - 202px);right:calc(clamp(420px,38vw,600px) + 30px)}
-  #app[data-tab=map] #tabs{left:8px;bottom:8px;transform:none;flex-direction:column}
-  #app[data-tab=map] #tabs button{min-height:clamp(50px,11vh,72px)}
-  #app[data-tab=map] #tabs button .ic{width:35px;height:35px}
+}
+@media(min-width:1800px){
+  #app:not([data-tab=map]) #side{margin-bottom:14px}
+  #app[data-dock] #side{max-height:calc(100dvh - 99px)}
+}
+@media(min-width:900px) and (max-width:1120px){
+  #app #tabs button{width:54px;font-size:12px}
+  #app #tabs button[data-v=chr]{width:68px}
+  #app #tabs{bottom:12px}
 }
 @media(max-width:899px){
   #app #subs button{font-size:14px;padding:0 5px;min-height:36px}
   #app #panel{padding-inline:10px}
+  #app #map{margin-inline:-10px;height:clamp(200px,calc(100dvh - 315px),560px)}
+  #app #tabs{padding-top:2px}
+  #tabs button[data-v=chr]{flex:1.25}
   #tabs button{font-size:clamp(11px,3.25vw,14px)}
 }
+
+/* Keep every section reachable without a hidden horizontal scroll gesture. */
+#app #subs button{flex:1 1 auto;line-height:1.1;white-space:normal}
+#app[data-tab=mkt] #subs button{flex-basis:25%;padding-inline:3px}
+@media(max-width:399px), (min-width:900px) and (max-width:1150px){
+  #app[data-tab=chr] #subs{display:grid;grid-template-columns:repeat(3,1fr)}
+  #app #subs button{padding-inline:2px}
+}
+@media(min-height:600px){
+  #sheet>.head:first-child:has(.x){
+    position:sticky;top:-18px;z-index:3;background:var(--hide);
+    margin:-18px -16px 0;padding:12px 12px 8px 16px;border-bottom:1px solid var(--edge)
+  }
+}
+
+/* A read-only inspection card, outside panel clipping and pointer hit testing. */
+#itemTip{
+  position:fixed;z-index:19;pointer-events:none;width:min(320px,100vw - 20px);
+  max-height:calc(100dvh - 20px);overflow:hidden;display:grid;gap:8px;
+  padding:14px 16px 11px;background:var(--hide);border:1px solid #d7b671;border-radius:5px;
+  box-shadow:inset 0 0 0 2px #100c07,inset 0 0 0 3px #78603e,0 6px 24px #000b;
+  font-size:15px;line-height:1.28;--soft:#d7cbb5;--line:#c4a96840;overflow-wrap:anywhere
+}
+#itemTip header,#itemTip footer{display:flex;align-items:center;gap:11px}
+#itemTip header strong{display:block;font:18px/1.15 var(--head)}
+#itemTip small,#itemTip footer,#itemTip .lead{font-size:14px;color:var(--soft)}
+#itemTip .stats{grid-template-columns:1fr}
+#itemTip .stats div{padding:3px 0}
+#itemTip .note{padding:7px 9px;font-size:15px}
+#itemTip footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:7px}
