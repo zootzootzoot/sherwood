@@ -71,7 +71,7 @@ U.paintLoot = c => {
         <div class="dropList">${contents(d)}</div>
         <button class="dropFoot" data-a="sheet" data-v="drops">Loot history <span>›</span></button>`);
       popup.scrollTop = 0;
-      if (!U.sheet && G.stage?.sound) Sound.play(find(d) ? 'loot' : 'coins',best(d));
+      if (!U.sheet && G.stage?.sound) Sound.play(best(d) >= 3 ? 'glint' : find(d) ? 'loot' : 'coins');
     }
   }
   const inspecting = popup.matches(':hover') && matchMedia('(hover:hover)').matches || popup.contains(document.activeElement);

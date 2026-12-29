@@ -13,23 +13,23 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #duel.cine #d-foe{opacity:0;pointer-events:none}
 #d-foe{top:0;padding:calc(var(--t) + 2px) 62px 0 18px}
 :where(#duel,#kit) .nm{display:flex;gap:10px;align-items:baseline;margin-bottom:7px}
-:where(#duel,#kit) .nm b{font:400 22px/1 Marcellus,serif}
+:where(#duel,#kit) .nm b{font:400 22px/1 Spectral,serif}
 :where(#duel,#kit) .nm span{color:#d5dfd9;font-size:15px}
 :where(#duel) .bar{border:0;position:relative;height:9px;background:#04090bcc;border-radius:2px;box-shadow:0 0 0 1px #ffffff24,0 2px 10px #0008;overflow:hidden}
 :where(#duel,#kit) .bar i{position:absolute;inset:0;transform-origin:0 50%}
 #duel .ghost{background:#f8e7c0;transition:transform .55s .22s ease-out}
 #duel .fill{background:linear-gradient(#e4402f,#8f1414);transition:transform .08s}
-#d-cast{height:26px;margin-top:9px;opacity:0;transition:opacity .15s;position:relative;font:400 19px/26px Marcellus,serif;color:#ffd9cf}
+#d-cast{height:26px;margin-top:9px;opacity:0;transition:opacity .15s;position:relative;font:400 19px/26px Spectral,serif;color:#ffd9cf}
 #d-cast.on{opacity:1}
 #d-cast b{font-weight:400;position:relative;z-index:1}
 #d-cast i{position:absolute;left:0;bottom:-2px;height:2px;width:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);box-shadow:0 0 10px var(--red)}
-#d-call{top:17%;text-align:center;font:400 40px/1.05 Marcellus,serif;pointer-events:none;opacity:0;padding:0 20px}
+#d-call{top:17%;text-align:center;font:400 40px/1.05 Spectral,serif;pointer-events:none;opacity:0;padding:0 20px}
 #d-call.on{animation:d-call 1.15s both}
 #d-call.hold{animation:none;opacity:1;font-size:30px}
-#d-call small{display:block;font:500 17px/1.3 "Alegreya Sans",sans-serif;color:var(--ink);margin-top:5px}
+#d-call small{display:block;font:500 17px/1.3 "Source Sans 3",sans-serif;color:var(--ink);margin-top:5px}
 @keyframes d-call{0%{opacity:0;transform:scale(1.35)}12%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 #d-nums{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-#d-nums b{position:absolute;left:0;top:0;font:italic 800 26px/1 "Alegreya Sans",sans-serif;text-shadow:0 2px 0 #000b,0 0 12px #000a;will-change:transform,opacity}
+#d-nums b{position:absolute;left:0;top:0;font:italic 800 26px/1 "Source Sans 3",sans-serif;text-shadow:0 2px 0 #000b,0 0 12px #000a;will-change:transform,opacity}
 #d-pad{bottom:0;height:356px;max-width:900px;margin:auto;pointer-events:none}
 #d-pad button{pointer-events:auto}
 #duel.cine #d-pad{opacity:0;transform:translateY(46px)}
@@ -57,7 +57,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #d-row .slot,#kitRow .slot{position:relative}
 #d-pad .slot span,:where(#duel,#kit) .slot span{position:absolute;top:calc(100% - 3px);left:50%;transform:translateX(-50%);font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap;text-align:center;color:var(--ink);z-index:2;text-shadow:0 1px 3px #000,0 0 5px #000}
 #d-row .slot span,#kitRow .slot span{top:calc(100% + 3px);font-size:12.5px;white-space:normal;width:60px}
-:where(#duel,#kit) .slot em{position:absolute;inset:0;display:grid;place-items:center;font:800 19px/1 "Alegreya Sans",sans-serif;color:#fff;z-index:3;text-shadow:0 1px 4px #000,0 0 8px #000}
+:where(#duel,#kit) .slot em{position:absolute;inset:0;display:grid;place-items:center;font:800 19px/1 "Source Sans 3",sans-serif;color:#fff;z-index:3;text-shadow:0 1px 4px #000,0 0 8px #000}
 #d-pad svg{width:52%;filter:drop-shadow(0 2px 2px #000c)}
 #d-pad button span{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;line-height:1.1;white-space:nowrap;z-index:2}
 #d-pad button::after{content:"";position:absolute;inset:4px;border-radius:50%;background:conic-gradient(#0000 calc((1 - var(--cd,0))*360deg),#040a0cd0 0)}
@@ -93,8 +93,8 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 :where(#duel,#kit) .auras i{position:relative;flex:none;width:28px;height:28px;border-radius:4px;display:grid;place-items:center;color:var(--tint);background:#0b1518d9;box-shadow:inset 0 0 0 1.5px #7fb36a}
 :where(#duel,#kit) .auras i.bad{box-shadow:inset 0 0 0 1.5px #d2543f}
 :where(#duel,#kit) .auras i svg{width:19px;opacity:.9}
-:where(#duel,#kit) .auras i b{position:absolute;right:-3px;bottom:-5px;font:800 13px/1 "Alegreya Sans",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 4px #000}
-#d-cc{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:190px;text-align:center;opacity:0;pointer-events:none;font:400 32px/1.1 Marcellus,serif;text-shadow:0 1px 8px #000}
+:where(#duel,#kit) .auras i b{position:absolute;right:-3px;bottom:-5px;font:800 13px/1 "Source Sans 3",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 4px #000}
+#d-cc{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:190px;text-align:center;opacity:0;pointer-events:none;font:400 32px/1.1 Spectral,serif;text-shadow:0 1px 8px #000}
 #d-cc b{font-weight:400}
 #d-cc i{display:block;height:4px;margin-top:7px;border-radius:2px;background:var(--gold);transform-origin:50% 50%}
 #duel:not(.cine) #d-cc.on{opacity:1}
@@ -111,7 +111,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #kit{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:#060e11fa;opacity:0;pointer-events:none;transform:translateY(24px);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
 #kit.open{opacity:1;pointer-events:auto;transform:none}
 #kit header{position:static;display:flex;gap:10px;align-items:end;padding:var(--t) 16px 10px;border-bottom:1px solid #ffffff1f}
-#kitList h3{grid-column:1/-1;margin:10px 0 0;font:400 18px/1.2 Marcellus,serif;color:var(--ink);display:flex;gap:8px;align-items:baseline}
+#kitList h3{grid-column:1/-1;margin:10px 0 0;font:400 18px/1.2 Spectral,serif;color:var(--ink);display:flex;gap:8px;align-items:baseline}
 #kitList h3:first-child{margin-top:0}
 #kitList h3 small{display:inline;margin:0}
 #kitList .pets{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -123,7 +123,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 .plan-knows summary{min-height:44px;line-height:44px;font-weight:700;cursor:pointer}
 .plan-knows small{display:block;margin-top:3px}
 #kit label{flex:1;font-size:14px;color:var(--dim)}
-#kit select{display:block;width:100%;height:44px;margin-top:3px;padding:0 10px;font:700 17px "Alegreya Sans",sans-serif;color:var(--ink);background:#14262a;border:1px solid #ffffff33;border-radius:5px}
+#kit select{display:block;width:100%;height:44px;margin-top:3px;padding:0 10px;font:700 17px "Source Sans 3",sans-serif;color:var(--ink);background:#14262a;border:1px solid #ffffff33;border-radius:5px}
 #kitDone{height:44px;padding:0 18px;border-radius:5px;font-weight:700;font-size:17px;color:#1c1203;background:linear-gradient(#f6d58a,#c58a2e)}
 #kitList{flex:1;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding:12px 16px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start}
 #kitList button{position:relative;display:flex;align-items:center;gap:9px;min-height:48px;padding:4px 8px;border-radius:5px;background:#12211f;text-align:left;touch-action:pan-y;font-weight:700;font-size:15px;line-height:1.1}
@@ -134,7 +134,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #kitList small{display:block;color:var(--dim);margin:2px 0 0;font-size:13px;text-align:left;font-weight:500;line-height:1}
 #kitInfo{display:flex;gap:12px;align-items:center;min-height:74px;padding:8px 16px;border-top:1px solid #ffffff1f;background:#0c181b}
 #kitInfo>div{flex:1}
-#kitName{font:400 19px/1.1 Marcellus,serif}
+#kitName{font:400 19px/1.1 Spectral,serif}
 #kitAbout{font-size:15px;line-height:1.25;color:#c6d2cc}
 #kitOff,#kitReset{flex:none;height:44px;padding:0 12px;border-radius:5px;font-size:15px;font-weight:700;box-shadow:inset 0 0 0 1px #ffffff3d}
 #kitOff[hidden]{display:none}
@@ -166,7 +166,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 @keyframes chip{from{transform:translateX(130px)}}
 .chip b{display:block;font-size:13.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip span{display:block;height:5px;margin-top:4px;border-radius:2px;background:#000a;overflow:hidden}.chip span i{display:block;height:100%;background:linear-gradient(#e0523a,#9c1d16);transform-origin:0 50%}
-.chip em{display:block;font:600 11.5px/1.25 "Alegreya Sans",sans-serif;color:#ffd9a0;white-space:nowrap}
+.chip em{display:block;font:600 11.5px/1.25 "Source Sans 3",sans-serif;color:#ffd9a0;white-space:nowrap}
 .chip u{position:absolute;right:6px;top:4px;width:20px;height:20px;color:var(--gold)}.chip u:not(:empty)~*,.chip u:empty{display:none}
 .chip.barred{opacity:.5;box-shadow:none;pointer-events:none}
 .chip.on{background:#3a1713e0;box-shadow:inset 0 0 0 2px #e8694a}

@@ -27,8 +27,9 @@ const TABS = U.tabs = [
   ['chr','Character','C',{slot:'he'}],['bags','Bags','B',{g:'bag'}],
   ['mkt','Market','A',{g:'coin',v:10000}],['soc','People','P',{slot:'sd'}]
 ];
-// Bags lives inside Character but has its own destination on the main bar.
-const activeTab = () => U.tab === 'chr' && U.sub.chr === 'bags' ? 'bags' : U.tab;
+// The road panels and Bags have their own buttons but share their parent view state.
+const ROAD_PANELS = [['dung','Dungeons'],['raid','Raids'],['camp','Campfire'],['log','Log']];
+const activeTab = () => U.tab === 'adv' && !U.dock() ? U.sub.adv : U.tab === 'chr' && U.sub.chr === 'bags' ? 'bags' : U.tab;
 document.addEventListener('keydown', ev => {
   if (ev.defaultPrevented || ev.isComposing || !U.c || $('app').hidden || U.tailor || U.fighting ||
       U.hold || ev.target.closest('#kit,#tailor') || document.querySelector('#kit.open')) return;
@@ -58,7 +59,7 @@ document.addEventListener('keydown', ev => {
   const key = TABS.find(t => t[2] === ev.key.toUpperCase());
   if (key) { ev.preventDefault(); U.acts.tab(key[0]); U.paint(1); }
 });
-const SUBS = {adv:[['now','Now'],['dung','Dungeons'],['raid','Raids'],['camp','Campfire'],['log','Log']], map:[['map','Map'],['nearby','Nearby'],['war','War']], chr:[['gear','Gear'],['bags','Bags'],['rot','Fighting'],['tal','Talents'],['jobs','Skills'],['leg','Legacy']], mkt:[['browse','Auction house'],['mine','My auctions'],['shop','Vendors'],['trade','Trade camp']], soc:[['armory','Armory'],['ranks','Rankings'],['pvp','Battlegrounds'],['chat','Chat']]};
+const SUBS = {adv:[], map:[['map','Map'],['nearby','Nearby'],['war','War']], chr:[['gear','Gear'],['bags','Bags'],['rot','Fighting'],['tal','Talents'],['jobs','Skills'],['leg','Legacy']], mkt:[['browse','Auction house'],['mine','My auctions'],['shop','Vendors'],['trade','Trade camp']], soc:[['armory','Armory'],['ranks','Rankings'],['pvp','Battlegrounds'],['chat','Chat']]};
 U.subs = SUBS;
 // All text goes through G.th, which gives the world's things their own names. Whatever a player typed is wrapped in <bdi>.
 const put = U.put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = G.th(h); return true; } };
@@ -86,12 +87,17 @@ U.paint = force => {
     $('panel').scrollTop = $('subs').scrollLeft = 0;
     lastView = view;
   }
-  paintNav($('tabs'),TABS.map(([k,label,hotkey,icon])=>{
+  const roadButtons = ROAD_PANELS.map(([k,label]) =>
+    `<button type="button" data-a="tab" data-v="${k}" ${active===k?'aria-current="page" title="Return to Road"':''}><span class="ic">${G.emblem(k)}</span>${label}</button>`
+  ).join('');
+  const icons = TABS.map(([k,label,hotkey,icon])=>{
     const count=k==='mkt'?mail:k==='chr'?tp:k==='adv'&&c.trip?.hunted&&!U.dock()?'!':0;
     const info=k==='bags'?` · ${G.used(c)} / ${G.slots(c)}`:'';
     return `<button type="button" data-a="tab" data-v="${k}" ${U.shortcuts ? `aria-keyshortcuts="${hotkey}"` : ""} title="${label}${U.shortcuts ? " ("+hotkey+")" : ""}${info}${active===k&&!U.dock()?' · Return to Road':''}" ${active===k?'aria-current="page"':''}>
       <span class="ic">${G.emblem?G.emblem(k):G.icon(icon)}<kbd aria-hidden="true">${hotkey}</kbd></span>${label}${count?`<span class="dot">${count}</span>`:''}</button>`;
-  }).join(''));
+  }).join('');
+  paintNav($('tabs'), `<div class="iconTabs">${icons}</div><div class="roadTabs">${roadButtons}</div>`);
+  $('subs').hidden = !SUBS[U.tab].length;
   paintNav($('subs'), SUBS[U.tab].map(([k, l]) => `<button type="button" data-a="sub" data-v="${k}" aria-pressed="${U.sub[U.tab] === k}">${l}</button>`).join(''));
   if (force || !typing($('panel'))) { const v = U.sub[U.tab]; put($('panel'), U.views[v](c)); if (U.after[v]) U.after[v](c); }
   if (U.sheet?.[0] === 'report' && (c.trip || c.fly) && c.last?.how!=='death') U.close();
@@ -107,7 +113,7 @@ U.paint = force => {
       }
     }
   }
-  U.live(); frame(); U.paintLoot(c); U.checkPreview?.();
+  U.live(); frame(); U.paintLoot(c); U.paintRoadChat(c); U.checkPreview?.();
   const portrait=$('unitFace');
   if(portrait && G.stage.face) G.stage.face(c,portrait);
 };
@@ -140,6 +146,7 @@ U.show = (k, v) => {
 };
 const dismiss = () => {
   if (U.sheet?.[0] === 'held') return;
+  if (U.sheet) Sound.ui('close');
   if (!inspection) return U.close();
   const {parent, scroll, index} = inspection;
   U.show(...parent);
@@ -159,18 +166,38 @@ U.close = () => {
   if (back?.isConnected && back !== document.body) back.focus({preventScroll:true});
   else $('tabs').querySelector('[aria-current]')?.focus({preventScroll:true});
 };
+// Only user navigation makes a sound. Timer repaints and automatic reports stay quiet.
+const menuCues = {bags:'bag',map:'map',chr:'gear',gear:'gear',worn:'gear',mkt:'coins',shop:'coins',
+  soc:'page',log:'page',tal:'page',menu:'page',out:'map',raid:'map',dung:'map',adv:'close'};
+function menuSound(key) { Sound.ui(menuCues[key] || 'tap'); }
 Object.assign(U.acts, {
   tab:v => {
     if (v === activeTab()) v = 'adv';
-    U.tab = v === 'bags' ? 'chr' : v;
-    if (v === 'bags') U.sub.chr = 'bags';
-    else if (v === 'chr' || v === 'adv' || v === 'map') U.sub[v] = SUBS[v][0][0];
+    if (v !== activeTab()) menuSound(v);
+    const roadPanel = ROAD_PANELS.some(([key]) => key === v);
+    U.tab = roadPanel ? 'adv' : v === 'bags' ? 'chr' : v;
+    if (U.tab === 'adv') U.sub.adv = roadPanel ? v : 'now';
+    else if (v === 'bags') U.sub.chr = 'bags';
+    else if (v === 'chr' || v === 'map') U.sub[v] = SUBS[v][0][0];
     $('panel').scrollTop = 0;
   },
-  sub:v => { U.sub[U.tab] = v; $('panel').scrollTop = 0; }, goto:v => { const [t, s] = v.split(':'); U.close(); U.tab = t; if (s) U.sub[t] = s; $('panel').scrollTop = 0; },
-  sheet:v => { const i = v.indexOf(':'); i < 0 ? U.show(v) : U.show(v.slice(0, i), v.slice(i + 1)); }, close:dismiss, set:v => { const i = v.indexOf(':'); U.f[v.slice(0, i)] = v.slice(i + 1); }, tog:v => { U.open[v] = !U.open[v]; },
+  sub:v => { if (v !== U.sub[U.tab]) menuSound(v); U.sub[U.tab] = v; $('panel').scrollTop = 0; }, goto:v => { const [t, s] = v.split(':'); menuSound(s || t); U.close(); U.tab = t; if (s) U.sub[t] = s; $('panel').scrollTop = 0; },
+  sheet:v => { const i = v.indexOf(':'); menuSound(v.split(':')[0]); i < 0 ? U.show(v) : U.show(v.slice(0, i), v.slice(i + 1)); }, close:dismiss, set:v => { const i = v.indexOf(':'); U.f[v.slice(0, i)] = v.slice(i + 1); }, tog:v => { U.open[v] = !U.open[v]; },
 });
-const run = async t => { const f = U.acts[t.dataset.a]; if (!f) return; try { const p = f(t.dataset.v, U.c, t); U.paint(1); if (p && p.then) { t.disabled = true; await p; U.paint(1); } } catch (err) { U.toast(err && err.message && !err.code ? err.message : 'That did not go through. Check your connection and try again.'); console.error(err); U.paint(1); } if (t.isConnected && t.disabled && t.dataset.a) $('panel')._h = $('sheet')._h = '', U.paint(1); };
+const run = async t => {
+  const action=t.dataset.a, f=U.acts[action];
+  if (!f) return;
+  try {
+    const equip = ['equip','equipto','upall'].includes(action);
+    const before = equip && JSON.stringify(U.c.eq);
+    const p = f(t.dataset.v, U.c, t);
+    U.paint(1);
+    if (p && p.then) { t.disabled = true; await p; U.paint(1); }
+    if (equip && before !== JSON.stringify(U.c.eq)) Sound.ui('equip');
+    else if (['sell','buy','sellall'].includes(action)) Sound.ui('coins');
+    else if (action === 'use' && G.CONS[t.dataset.v]?.kind === 'potion') Sound.play('potion');
+    else if (['mk','set','tog','firstHunt','create'].includes(action)) Sound.ui('tap');
+  } catch (err) { U.toast(err && err.message && !err.code ? err.message : 'That did not go through. Check your connection and try again.'); console.error(err); U.paint(1); } if (t.isConnected && t.disabled && t.dataset.a) $('panel')._h = $('sheet')._h = '', U.paint(1); };
 document.addEventListener('click', ev => { const t = ev.target.closest('[data-a]'); if (t && !t.disabled) return void run(t); if (ev.target === $('shade')) { U.acts.close(); U.paint(1); } const s = ev.target.closest('summary'); if (s && s.dataset.o) { ev.preventDefault(); U.open[s.dataset.o] = !U.open[s.dataset.o]; U.paint(1); } });
 document.addEventListener('input', ev => { if (ev.target.id) U.f[ev.target.id] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value; });
 document.addEventListener('change', ev => { const a = ev.target.dataset.c; if (a) { U.acts[a](ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value, U.c, ev.target); U.paint(!down); } }); // not mid-tap: repainting would swallow the click
@@ -193,7 +220,17 @@ U.order = async (name, a) => { const m = await U.road(name, a); if (m) throw Err
 const setBar = (id, p) => { const b = $(id); if (b) { const v = `scaleX(${Math.max(0, Math.min(1, p || 0)).toFixed(3)})`; if (b.style.transform !== v) b.style.transform = v; } }, setText = (id, t) => { const b = $(id); if (b && b.textContent !== t) b.textContent = t; };
 U.clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let flat = '';
-U.stage = () => { const c = U.c; if (U.tailor) { if(c?.F) c.F.ev.length=0; return; } if (!c || $('app').hidden) return; if (G.stage && G.stage.on) G.stage.look(c); else if (c.F) { c.F.ev.length = 0; c.got = null; } if (!G.stage || !G.stage.on) { const k = lookOf(c); if (k + c.id + c.eq.mh !== flat) { flat = k + c.id + c.eq.mh; $('flat').innerHTML = G.scene(k) + `<svg class="hero" viewBox="0 0 130 170" aria-hidden="true">${heroOf(c)}</svg>`; } } U.live(); };
+// Keep the soundscape running on the simulation clock, even with the canvas paused.
+function roadAudio(c) {
+  if (!G.stage?.sound || !Sound.on() || U.fighting || document.hidden) return;
+  Sound.road(c);
+  if (!G.stage.on || G.stage.paused) {
+    // Catch-up can batch several hits. Play at most one recent contact.
+    const hit = c.F?.ev?.findLast(e => e[1] && (e[0] === 'p' || e[0] === 'm'));
+    if (hit) Sound.play(hit[0] === 'p' ? 'flesh' : hit[2] === 'crit' ? 'thud' : 'slash');
+  }
+}
+U.stage = () => { const c = U.c; if (U.tailor) { if(c?.F) c.F.ev.length=0; return; } if (!c || $('app').hidden) return; roadAudio(c); if (G.stage && G.stage.on) G.stage.look(c); else if (c.F) { c.F.ev.length = 0; c.got = null; } if (!G.stage || !G.stage.on) { const k = lookOf(c); if (k + c.id + c.eq.mh !== flat) { flat = k + c.id + c.eq.mh; $('flat').innerHTML = G.scene(k) + `<svg class="hero" viewBox="0 0 130 170" aria-hidden="true">${heroOf(c)}</svg>`; } } U.live(); };
 // Something moved. A creature, an enemy player or nothing at all: it looks the same. Turning to it in time takes away their free hit.
 const cueEl = document.createElement('button'); let cueWas = ''; cueEl.id = 'cue'; cueEl.type = 'button'; cueEl.dataset.a = 'face'; cueEl.setAttribute('aria-label', 'Something moved. Turn to face it');
 cueEl.innerHTML = '<i></i><svg viewBox="0 0 60 120" aria-hidden="true"><path d="M30 14c9 0 13 8 13 17 0 6 9 9 12 22 3 14 2 40 1 67H4C3 93 2 67 5 53c3-13 12-16 12-22 0-9 4-17 13-17Z"/><g><circle cx="25" cy="31" r="1.9"/><circle cx="35" cy="31" r="1.9"/></g></svg>'; $('app').append(cueEl);

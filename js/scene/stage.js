@@ -103,7 +103,11 @@ function contact(b){
     if(!b.cast)spark(point,b.crit?10:4,[1.4,.82,.17]);
   }
   if(b.final)mob.act('die');
-  if(S.sound)Sound.play(b.cast?'whoosh':b.crit?'thud':'slash');
+  if(S.sound) {
+    const spell=cur.cls==='hunter'?'bow1':cur.cls==='mage'?['cast','bomb','chill'][cur.spec]:
+      cur.cls==='shaman'?'zap':cur.cls==='warlock'&&cur.spec===2?'bomb':'cast';
+    Sound.play(b.cast?spell:b.crit?'thud':'slash');
+  }
 }
 const castFor=c=>(c.cls==='druid' && !c.preview && G.cur(c).form || c.cls==='shaman' && c.spec===1 || c.cls==='hunter' && G.spec(c).auto!=='ranged') ? null :
   c.cls==='mage' ? [[.85,.44,1.7],[1.9,.45,.1],CAST.mage][c.spec] :
@@ -123,6 +127,7 @@ function swingAtMob(v,x,cast){
       if(v)bolt(attire?.now ? attire.now.at() : me.at('wR',[0,.1,0]),mob.at(),cast);
     }else{
       me.play(move,lead,{direct:true,after:1.28});
+      if(S.sound) Sound.play('whoosh');
       plantAt=lead;
       follow=0;
     }
@@ -209,7 +214,7 @@ S.look = c => {
     else { const s = Math.floor(E.t || 0); if (s !== last.s) { last.s = s; if (E.dps) swingAtMob(E.dps*rnd(.8,1.3),Math.random()<.2?'crit':'hit',cast); if (s % 3 === 0) mob.act('hit'); if (E.hp <= 0 || E.over) mob.act('die'); } }
   } else if (mob) { if(pending && !pending.final)resetBeat(); if (mob.dead < 0 && !pending) mob.disTo = 1; if (mob.dis > .96 || mob.gone) { mob.free(); mob = null; mobKey = ''; } }
   if (mode === 'rival' && t.hunted) { const f = rival(HEAVY.test(t.hunted.foe.cls) ? 'hero' : 'foe'); f.dress(t.hunted.foe).dye(G.CLASSES[t.hunted.foe.cls].col, t.hunted.foe.cls === c.cls); if (f.disTo === 1) { f.disTo = 0; f.root.position.set(.55, 0, z - 2.5); f.root.rotation.y = -.12; if (S.sound) Sound.play('ambush'); } } else if (foe) foe.disTo = 1;
-  if (mode === 'gather' && c.ph && clock - swingAt > 1.6) { swingAt = clock; me.play(meKind === 'hero' ? 'chop' : 'diag', .3); if (S.sound) Sound.play('thud'); setTimeout(() => props && spark(props.position.clone().add(V(0, .5, .3)), 6, [1.4, .9, .4], 2.5), 300); }
+  if (mode === 'gather' && c.ph && clock - swingAt > 1.6) { swingAt = clock; me.play(meKind === 'hero' ? 'chop' : 'diag', .3); if (S.sound) Sound.play(({Mining:'mine',Herbalism:'herbs',Fishing:'splash'})[c.duty?.goal] || 'wood'); setTimeout(() => props && spark(props.position.clone().add(V(0, .5, .3)), 6, [1.4, .9, .4], 2.5), 300); }
   if (c.got) { for (const [id, q] of c.got.slice(0, 2)) num(`+${q} ${G.t(id)}`, me.at('chest', [0, .7, .1]), 'xp'); c.got = null; }
   const pk = mode === 'gather' ? (c.duty && c.duty.goal) || 'Mining' : ''; if (pk !== propKey) { propKey = pk; if (props) { scene.remove(props); props = null; } if (pk) { props = node(pk); props.position.set(.3, 0, z - 1.35); scene.add(props); } }
   if (c.ding && c.ding !== last.ding) { if (last.ding !== undefined && c.t - c.ding < 5) { for (let i = 0; i < 60; i++) FX.add(rnd(-.6, .6), rnd(0, .3), z + rnd(-.5, .5), 0, rnd(1, 4), 0, {l:rnd(.6, 1.6), c:[1.6, 1.1, .3], s:rnd(.02, .05), glow:3, dr:1}); num(`Level ${c.lvl}`, me.at('head', [0, .4, 0]), 'ding'); if (S.sound) Sound.play('win'); } last.ding = c.ding; } if (last.ding === undefined) last.ding = c.ding || 0;

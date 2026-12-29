@@ -3,7 +3,7 @@
 const G = window.WI, U = G.ui, stage = G.stage, root = document.documentElement;
 const storage = 'sherwood.settings', reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const audio = !!(window.AudioContext || window.webkitAudioContext);
-const defaults = {master:100, effects:100, ambience:100, music:100, resolution:0,
+const defaults = {master:100, ui:100, effects:100, ambience:100, music:100, resolution:0,
   motion:false, numbers:true, contrast:false, hints:true, shortcuts:true,
   keys:U.tabs.map(t => t[2]).join('')};
 const prefs = {...defaults};
@@ -11,13 +11,14 @@ let local = true;
 U.acts.sound = enabled => {
   stage.sound = enabled;
   Sound.mute(!enabled);
-  if (enabled) Sound.start();
+  if (enabled) { Sound.start(); Sound.preview('effects'); }
   try { localStorage.setItem('sherwood.sound', enabled ? '1' : ''); } catch { local = false; }
 };
 if (audio) {
   // A missing preference is a first visit. Older saves use an empty string for mute.
   stage.sound = true;
   try { const saved = localStorage.getItem('sherwood.sound'); stage.sound = saved === null || saved === '1'; } catch (x) {}
+  Sound.mute(!stage.sound);
   const unlock = () => { if (stage.sound && !document.hidden) Sound.start(); };
   // A touch may only grant audio permission on click. Retry after interruptions too.
   for (const event of ['pointerdown', 'click', 'keydown']) addEventListener(event, unlock, true);
@@ -37,8 +38,8 @@ try {
 } catch (error) { local = error instanceof SyntaxError; }
 
 function apply() {
-  const {master, effects, ambience, music} = prefs;
-  Sound.mix({master, effects, ambience, music});
+  const {master, ui, effects, ambience, music} = prefs;
+  Sound.mix({master, ui, effects, ambience, music});
   stage.calm = reduced.matches || prefs.motion;
   root.classList.toggle('quietMotion', stage.calm);
   root.classList.toggle('hideNumbers', !prefs.numbers);
@@ -68,11 +69,11 @@ const play = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
 function mixer() {
   if (!audio) return '<p>Audio is unavailable in this browser.</p>';
   return toggle('sound', 'Game sound', 'Turn off all audio and keep your volume levels.', stage.sound) +
-    [['master','Master volume'],['effects','Sound effects'],['ambience','Ambience'],['music','Battle music']].map(([k,label]) =>
+    [['master','Master volume'],['effects','Sound effects'],['ui','Interface'],['ambience','Ambience'],['music','Music']].map(([k,label]) =>
       `<div class="volume"><label><span>${label}</span><output>${prefs[k]}%</output>
       <input type="range" min="0" max="100" name="${k}" aria-label="${label}" value="${prefs[k]}"></label>
       <button type="button" data-listen="${k}" title="Preview ${label}" aria-label="Preview ${label}">${play}</button></div>`).join('') +
-    '<small>Use ▶ to sample a channel. Battle music builds during fights.</small>';
+    '<small id="audioHint" aria-live="polite"></small>';
 }
 function display() {
   return (stage.on ? `<label class="option"><span>3D resolution<small>Auto adjusts to keep motion smooth.</small></span>
@@ -93,11 +94,18 @@ function controls() {
     <small>Shortcuts stay off while you type or fight.</small>`;
 }
 function previewState() {
+  const hint = box.querySelector('#audioHint');
+  if (hint) hint.textContent = !stage.sound ? 'Game sound is off. Turn it on to hear previews.' :
+    !prefs.master ? 'Master volume is at zero.' :
+    !prefs.effects && !prefs.music && !prefs.ambience && !prefs.ui ? 'All channels are at zero.' :
+    Sound.state() !== 'running' ? 'Audio paused. Press ▶ to try again, or check site sound permissions.' :
+    prefs.music && Sound.title() ? 'Now playing · '+Sound.title() : 'Use ▶ to test a channel.';
   for (const button of box.querySelectorAll('[data-listen]')) {
     const key = button.dataset.listen;
     button.disabled = !stage.sound || !prefs.master || !prefs[key] || (key==='master' && !prefs.effects);
   }
 }
+document.addEventListener('soundtrackchange', () => { if (box.open) previewState(); });
 function render() {
   box.innerHTML = `<header>${gear}<h2 id="settingsTitle">Settings</h2><button data-done aria-label="Close settings">×</button></header>
     <div class="categories" role="group" aria-label="Settings category">${pages.map(p=>`<button data-page="${p}" aria-pressed="${p===page}">${p}</button>`).join('')}</div>
@@ -113,6 +121,7 @@ function save() {
 }
 U.acts.settings = () => {
   if (U.fighting || box.open) return;
+  Sound.ui('tap');
   render();
   box.showModal();
   box.querySelector('[aria-pressed=true]').focus();
@@ -146,10 +155,15 @@ box.onclick = e => {
   }
   const action = button.dataset;
   if ('done' in action) return box.close();
-  if (action.listen) return Sound.preview(action.listen==='master'?'effects':action.listen);
-  if (action.page) page = action.page;
+  if (action.listen) {
+    Sound.start();
+    Sound.preview(action.listen==='master'?'effects':action.listen);
+    setTimeout(previewState, 150);
+    return;
+  }
+  if (action.page) { page = action.page; Sound.ui('page'); }
   if ('reset' in action) {
-    const keys = {Audio:['master','effects','ambience','music'],Display:['resolution','motion','contrast','numbers','hints'],Controls:['keys','shortcuts']};
+    const keys = {Audio:['master','effects','ui','ambience','music'],Display:['resolution','motion','contrast','numbers','hints'],Controls:['keys','shortcuts']};
     for (const key of keys[page]) prefs[key] = defaults[key];
     if (page==='Audio' && audio) U.acts.sound(true);
     save();
@@ -157,5 +171,5 @@ box.onclick = e => {
   render();
   box.querySelector('[aria-pressed=true]').focus();
 };
-box.onclose = () => U.paint(1);
+box.onclose = () => { Sound.ui('close'); U.paint(1); };
 }

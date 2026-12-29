@@ -189,8 +189,8 @@ const out = c => {
     </div>
     <div class="traveller">
       <button class="roadBag" data-a="sheet" data-v="haul">${U.money(h.worth)}<span>· ${G.used(c)}/${G.slots(c)} slots</span><span class="gold">${t.sup>0?times(m):'No supplies'} ›</span></button>
-      <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'n_5821','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Break camp':'Camp','alt')}</div>
-      <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="sheet" data-v="journal">Journal</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>
+      <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'n_5821','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Resume':'Rest here','alt')}</div>
+      <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="settings" aria-haspopup="dialog">Settings</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>
     </div>`;
   }
   return `<header class="roadHead"><div><small>${zone(P.z)}${risky ? ' · '+U.deep(X.depth(c,P)) : ''}</small><h2>${inst ? e(c.act.n) : pn(P)}</h2></div><button data-a="sheet" data-v="orders">Orders ›</button></header>
@@ -203,7 +203,7 @@ const out = c => {
   ${t.find ? `<div class="found"><p>You found <b>${e(t.find.n)}</b>. Stay for ${U.dur(t.find.end - c.t)} to claim it.</p><div class="bar way thin"><i id="fbar"></i></div></div>` : t.prize ? `<div class="found"><p>Carry <b>${e(t.prize.n)}</b> home on foot. People have noticed.</p></div>` : ''}
   <button class="roadBag" data-a="sheet" data-v="haul"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${I.bag}"/></svg>
     <span>Bag ${G.used(c)}/${G.slots(c)}</span>${h.worth?U.money(h.worth):''}<span class="dim">${t.sup>0?U.dur(c.t-t.since)+' out':'<b class="bad">No supplies</b>'}</span><b class="gold">${m>1.005 || m<.995 ? times(m) : 'Haul'} ›</b></button>
-  <div class="roadActions">${inst ? U.btn('leave', '', 'Leave group', 'alt') : t.home1 ? U.btn('stand', '', 'Stay longer', 'alt') : U.btn('bank', 'walk', `Walk home${home && home.sec > 1 ? `<small>${U.dur(home.sec)}</small>` : ''}`, 'alt')}${inst ? '' : U.btn('bank', 'hearth', `n_5821<small>${c.hearth > c.t ? U.dur(c.hearth - c.t) : 'Bank now'}</small>`, 'alt', c.hearth > c.t || !!t.prize)}${inst || walk ? '' : U.btn('camp', '', t.stay ? 'Break camp' : 'Camp', 'alt')}</div>
+  <div class="roadActions">${inst ? U.btn('leave', '', 'Leave group', 'alt') : t.home1 ? U.btn('stand', '', 'Stay longer', 'alt') : U.btn('bank', 'walk', `Walk home${home && home.sec > 1 ? `<small>${U.dur(home.sec)}</small>` : ''}`, 'alt')}${inst ? '' : U.btn('bank', 'hearth', `n_5821<small>${c.hearth > c.t ? U.dur(c.hearth - c.t) : 'Bank now'}</small>`, 'alt', c.hearth > c.t || !!t.prize)}${inst || walk ? '' : U.btn('camp', '', t.stay ? 'Resume' : 'Rest here', 'alt')}</div>
   ${U.trail(c)}`;
 };
 const report = c => { const L = c.last; if (!L) return ''; return `<button type="button" class="haul" data-a="sheet" data-v="report"><span>${L.how === 'death' ? `Killed by ${e(L.by)}. Lost` : 'Your last trip brought home'}</span><span style="text-align:right">${U.dur(c.t - L.t)} ago</span><b class="v ${L.how === 'death' ? 'bad' : ''}">${U.money(L.worth)}</b><b class="mul" aria-hidden="true">›</b></button>`; };

@@ -22,3 +22,72 @@ U.views.ranks = c => { const f = U.f.rk || 'il', K = {il:['Item level', a => a.r
 U.views.chat = c => { const l = [...N.chat].sort((a, b) => a.t - b.t).slice(-60); return `<h2>Trade and general chat</h2>${solo()}<div class="chat">${l.map(m => `<p><b class="q1">${U.nm(m.n)}</b> <small>${new Date(m.t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}</small><br>${U.nm(m.x)}</p>`).join('') || '<p>Quiet in here. Say hello.</p>'}</div>${N.state === 'online' ? `<form class="head"><input type="text" id="say" maxlength="200" aria-label="Message" placeholder="Message" value="${e(U.f.say || '')}" autocomplete="off" enterkeyhint="send"><button type="button" class="btn" data-a="say">Send</button></form>` : ''}`; };
 U.acts.say = async (v, c) => { const x = (U.f.say || '').trim(); if (!x) return; if (Date.now() - (U._said || 0) < 1500) throw Error('Slow down a little.'); U._said = Date.now(); await N.say(c, x); U.f.say = ''; };
 }
+
+// Keep the composer outside the frequently replaced road panel. Only player
+// messages are sent to General. Local events never enter the network queue.
+{
+const G = WI, U = G.ui, N = G.net, $ = id => document.getElementById(id);
+const chat = $('roadChat'), log = $('roadMessages'), input = $('roadSay');
+U.roadChatVisible = () => innerWidth >= 900 && U.dock() && U.c && !$('app').hidden && !U.fighting;
+const events = c => {
+  const rows = [];
+  for (const x of c.log || []) {
+    if (x.k === 'loot' && x.id && !(G.item(x.id)?.q >= 3)) continue;
+    if (!['loot','ding','bad','warn','good'].includes(x.k)) continue;
+    if (x.k === 'loot' && x.id && x.m === 'You receive loot:') {
+      rows.push({at:x.t*1000, html:`<b class="loot">Loot</b> ${U.link(x.id)}`});
+      continue;
+    }
+    const kind = x.k === 'loot' ? 'Loot' : x.k === 'warn' || x.k === 'bad' ? 'Alert' : 'Event';
+    rows.push({at:x.t*1000, html:`<b class="${x.k}">${kind}</b> ${U.e(x.m)} ${x.id ? U.link(x.id) : ''}${x.g ? ' '+U.money(x.g) : ''}`});
+  }
+  // Materials appear in the drop ledger, while gear already has a log line.
+  for (const d of c.drops?.log || []) for (const r of d.rows) {
+    const it = G.item(r.id);
+    if (!r.lost && it?.mat && it.q >= 3) rows.push({at:d.t*1000, html:`<b class="loot">Loot</b> ${U.link(r.id)} × ${r.n}`});
+  }
+  return rows;
+};
+let character;
+U.paintRoadChat = c => {
+  chat.hidden = !U.roadChatVisible();
+  if (chat.hidden) return;
+  const changed = character !== c.id;
+  if (changed) { character = c.id; input.value = ''; }
+  const connected = N.state === 'online';
+  $('roadCompose').hidden = !connected;
+  $('roadChannel').textContent = connected ? 'General · Events' : G.online ? 'Connecting…' : 'Solo · Events';
+  const rows = events(c);
+  if (G.online) {
+    for (const m of U.generalMessages()) rows.push({at:m.at, html:
+      `<button class="nm" data-a="sheet" data-v="msg:${U.e(m.id)}">${U.nm(m.name)}</button> ${U.nm(m.text)}`});
+  } else for (const m of N.chat) rows.push({at:m.t, html:`<b class="nm">${U.nm(m.n)}</b> ${U.nm(m.x)}`});
+  const bottom = changed || log.scrollHeight - log.scrollTop - log.clientHeight < 12;
+  const html = rows.sort((a,b) => a.at-b.at).slice(-60).map(m => '<p>'+m.html+'</p>').join('');
+  if (U.put(log,html || '<p>Rare drops and milestones appear here.</p>') && bottom) log.scrollTop = log.scrollHeight;
+};
+$('roadCompose').onsubmit = async ev => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const c = U.c;
+  const text = input.value.trim();
+  if (!c || chat.hidden || !text || input.readOnly || N.state !== 'online') return;
+  const button = ev.currentTarget.querySelector('button');
+  input.readOnly = button.disabled = true;
+  try {
+    if (G.online) await U.sendGeneral(text);
+    else await N.say(c,text);
+    if (character === c.id) input.value = '';
+    log.scrollTop = log.scrollHeight;
+    U.paintRoadChat(U.c);
+  } catch (error) {
+    U.toast(error.message || 'Message could not be sent.');
+  } finally {
+    input.readOnly = button.disabled = false;
+    if (!chat.hidden && !U.sheet && character === c.id) input.focus({preventScroll:true});
+  }
+};
+input.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { ev.stopPropagation(); input.blur(); }
+});
+}

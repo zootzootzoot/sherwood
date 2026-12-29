@@ -48,10 +48,6 @@
 .travelLinks::before{position:absolute;width:100%;bottom:0}
 .travelLinks button{color:#f6d594;font:15px var(--head);padding:8px 0;text-shadow:0 1px 2px #000}
 .travelLinks button:hover,.missions button:hover{color:white;filter:brightness(1.3)}
-@media(min-width:900px) and (max-width:1120px){
- .traveller{bottom:90px}
- #app .missions{max-height:calc(100dvh - 407px)}
-}
 @media(max-width:899px){
  #app[data-field] #tabs{position:fixed;bottom:0;left:0;width:100%;padding-top:2px}
  #app[data-field] .location,#app[data-field] .compass{display:none}
@@ -66,7 +62,7 @@
  .unit .bar{height:16px}
  .unit .bar b,.unit #currentHP{font:700 11px/16px Georgia}
  .missions,.traveller{left:0;right:0;width:auto;padding:4px 14px;background:linear-gradient(#0a080669,#100c09ef 45%)}
- .missions{bottom:calc(var(--b) + 162px);max-height:32dvh;gap:5px}
+ .missions{bottom:calc(var(--b) + 202px);max-height:32dvh;gap:5px}
  .missions .bTitle{font-size:18px}
  #app .missions .bounty{gap:4px 8px}
  .missions .bIcons{grid-row:1/3}
@@ -77,10 +73,10 @@
  .missions .trail .ic{width:29px;height:29px}
  .missions .trail small{display:inline;margin-left:5px}
  .missions .trail button:last-child small{display:none}
- .traveller{bottom:calc(var(--b) + 66px);height:96px;background:#100c09f5;grid-template-columns:1.2fr 1fr;gap:4px 8px;grid-template-rows:35px 43px}
+ .traveller{bottom:calc(var(--b) + 106px);height:96px;background:#100c09f5;grid-template-columns:1.2fr 1fr;gap:4px 8px;grid-template-rows:35px 43px}
  .traveller .roadBag{font-size:13px;gap:4px}
  .traveller .roadActions{grid-row:2;grid-column:1/-1}
- .travelLinks button{font:13px "Alegreya Sans",sans-serif;color:#ffdd8c}
+ .travelLinks button{font:13px "Source Sans 3",sans-serif;color:#ffdd8c}
  .travelLinks::before{display:none}
  #app[data-field] #loot{left:9px;bottom:auto;top:calc(var(--t) + 85px);max-height:28vh;width:min(238px,64vw)}
  #app[data-field] #loot .dropRow{min-height:36px;padding:4px 0}
@@ -90,23 +86,23 @@
  #app[data-field] #loot .ic{width:30px;height:30px}
 }
 @media(max-width:899px) and (max-height:560px){
- .missions{width:45%;left:auto;bottom:calc(68px + var(--b));max-height:49vh}
+ .missions{width:45%;left:auto;bottom:calc(108px + var(--b));max-height:49vh}
  .traveller{width:54%;right:auto}
 }
 #app[data-field] .brace{left:50%;top:55%;transform:translate(-50%,-50%);z-index:5;min-width:170px;min-height:60px;font:22px var(--head);box-shadow:var(--socket),0 0 28px #ff4e1ba8}
 @media(max-width:899px){#app[data-field] .brace{top:40%}}
 @media(max-width:899px){
  .missions{top:auto}
- #app[data-field] .missions{bottom:calc(var(--b) + 162px);max-height:26dvh}
+ #app[data-field] .missions{bottom:calc(var(--b) + 202px);max-height:26dvh}
  #app[data-field] #loot{max-height:23vh}
  #app[data-field] .brace{top:37%}
  .traveller .roadActions .btn{font-size:14px;font-weight:600}
 }
 @media(max-width:899px) and (max-height:560px){
- #app[data-field] .missions{bottom:calc(68px + var(--b));max-height:49vh}
+ #app[data-field] .missions{bottom:calc(108px + var(--b));max-height:49vh}
 }
-.traveller .roadActions .btn{font-weight:600;font-family:'Alegreya Sans','Trebuchet MS',sans-serif}
-#app[data-field] #panel{font-family:"Alegreya Sans","Trebuchet MS",sans-serif}
+.traveller .roadActions .btn{font-weight:600;font-family:'Source Sans 3','Trebuchet MS',sans-serif}
+#app[data-field] #panel{font-family:"Source Sans 3","Trebuchet MS",sans-serif}
 #app[data-field] .unitName em{padding-left:6px}
 @media(min-width:900px){
  .traveller .roadActions .btn{font-size:14px;padding:4px 8px}
@@ -142,7 +138,7 @@
  #creation .heritage .picks button,#creation .spec button{display:flex;gap:14px;align-items:center;min-height:46px;text-align:left;padding:5px 12px;font:17px var(--head);background:linear-gradient(90deg,#17130fbb,transparent);box-shadow:none;text-shadow:0 1px 4px #000}
  #creation .heritage .picks .faceTile{width:42px;height:42px;margin:0 4px}
  #creation .spec button{min-height:34px;justify-content:space-between}
- #creation .spec small{font:14px "Alegreya Sans",sans-serif}
+ #creation .spec small{font:14px "Source Sans 3",sans-serif}
  #intro #creation .heritage button[aria-pressed=true],#intro #creation .spec button[aria-pressed=true]{background:linear-gradient(90deg,#852b16ce,#aa751e33,transparent);box-shadow:inset 2px 0 #ffd783}
  #intro #creation .heritage button:hover,#intro #creation .spec button:hover{background-color:#cda15925}
  #creation .classes .picks{gap:12px 4px}
@@ -213,7 +209,7 @@
 }
 
 #sheet:has(.huntOrders){scrollbar-width:thin;scrollbar-color:#bc985a #191009}
-#sheet .baitJump{float:right;color:#ffd988;font:700 17px/1.3 "Alegreya Sans",sans-serif;padding:0 6px}
+#sheet .baitJump{float:right;color:#ffd988;font:700 17px/1.3 "Source Sans 3",sans-serif;padding:0 6px}
 @media(max-width:899px){
  /* The tracker already holds the full quest prize. Keep incidental drops tappable. */
  #app[data-field]:has(.reserveGear.paid) #loot[data-receipt=paid]{
@@ -229,3 +225,44 @@
 .unit.player .unitName{min-width:0;overflow:hidden;white-space:nowrap}
 .unit.player .unitName bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #classState{flex:none}
+
+/* Desktop Road keeps chat and receipts clear of the action buttons. */
+@media(min-width:900px){
+ #app{--navHeight:clamp(66px,8.5vh,80px);--corner:min(30vw - 28px,50vw - 222px,380px)}
+ #app[data-field] .traveller{
+   left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--navHeight) + 18px);width:min(40vw,480px);
+   padding:3px 6px 6px;grid-template-columns:1.2fr 1fr;align-items:center;gap:4px 12px;
+   background:linear-gradient(#0e0b08a3,#100c09eb);border-radius:5px
+ }
+ .traveller .roadActions{grid-row:2;grid-column:1/-1}
+ .traveller .travelLinks{gap:6px}
+ .traveller .travelLinks button{font-size:14px}
+ .traveller .roadBag{font-size:14px;gap:4px}
+ #app[data-field] #loot{left:auto;right:18px;bottom:calc(var(--navHeight) + 18px);width:min(var(--corner),var(--rail));max-height:min(29dvh,250px)}
+ #app[data-field]:has(#loot:not([hidden])) .missions{
+   max-height:calc(100dvh - clamp(108px,10vw,160px) - 90px - var(--navHeight) - min(29dvh,250px))
+ }
+ #roadChat{
+   position:fixed;left:18px;bottom:calc(var(--navHeight) + 18px);width:var(--corner);z-index:3;pointer-events:auto;
+   font-size:15px;line-height:1.28;color:#f1e9d9;text-shadow:0 1px 2px #000;
+   background:linear-gradient(120deg,#110e0af0,#100d0aca);border:1px solid #9b7950;
+   box-shadow:inset 0 0 0 2px #120f0b,0 3px 14px #0007;border-radius:5px;padding:0 10px 8px
+ }
+ #roadChat header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dbb77755}
+ #roadChat header button{font:17px var(--head);color:#ffe1a1;padding:7px 2px}
+ #roadChat header small{font-size:13px;color:#d2c2a6}
+ #roadMessages{max-height:clamp(42px,100dvh - 425px,min(19vh,175px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere}
+ #roadMessages p{padding-top:5px}
+ #roadMessages b{font-weight:700;color:#f5ce83}
+ #roadMessages .loot,#roadMessages .nm{color:#93d8ef;font-weight:700}
+ #roadMessages :is(.bad,.warn){color:#ff9982}
+ #roadMessages button:hover,#roadChat header button:hover{text-decoration:underline}
+ #roadCompose{display:flex;gap:5px;margin-top:8px}
+ #roadCompose input,#roadCompose .btn{min-height:34px;height:34px;font-size:14px;padding:4px 8px}
+ #roadCompose .btn{flex:none;width:auto}
+}
+@media(min-width:900px) and (max-width:1120px){
+ #app[data-field] .traveller{width:390px}
+ .traveller .travelLinks button{font-size:13px}
+}
+@media(max-width:899px){#roadChat{display:none}}
