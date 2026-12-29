@@ -87,11 +87,22 @@ U.sheets.drops = c => {
 };
 U.finds = t => {
   const rows = (t.finds || []).slice().reverse().flatMap(d=>d.rows.filter(r=>!r.lost && G.item(r.id)?.slot).map(r=>itemRow({...r,source:d.name})));
-  return (t.relics || []).map(k=>relicRow(k,t.how?'Banked':'Carry to an inn')).join('') +
+  const outcomes = (t.relicResults || []).map(r => relicRow(r.k,
+    r.outcome === 'banked' ? 'Banked · Rank ' + r.rank :
+    r.outcome === 'early' ? 'Arrived ' + U.dur(r.left) + ' too early · Still rank ' + r.rank + ' · Try returning when ready' :
+    'Lost with the haul · Hunt again')).join('');
+  const finds = t.how && t.relicResults ? [] : t.relics || [];
+  return outcomes + finds.map(k=>relicRow(k,t.how?'Found':'Carry to an inn')).join('') +
     (rows.length ? '<h3>Recent gear</h3><div class="ledger">'+rows.join('')+'</div>' : '');
 };
 U.acts.attune = k => U.order('order',{orders:{relic:k}});
-const progress = (c,k) => c.trip?.relics?.includes(k) ? 'Unbanked' : c.relics?.[k] >= 3 ? 'Mastered' : (c.tracks?.[k] || 0) + ' / ' + G.relicLimit(c,k);
+const carryNote = (c,k) => {
+  const {rank,need,left,eligible,roadOnly} = X.relicTiming(c,k);
+  if (rank >= 3) return 'Mastered';
+  if (eligible != null) return (left ? U.dur(left) + ' until ready' : 'Ready to bank') + (roadOnly ? ' · Walk home' : '');
+  return need ? 'Carry for ' + U.dur(need) + ' after discovery, including the walk home.' + (roadOnly ? ' Return by road only.' : '') : 'Bank at any inn.';
+};
+const progress = (c,k) => c.trip?.relics?.includes(k) ? 'Unbanked · ' + carryNote(c,k) : c.relics?.[k] >= 3 ? 'Mastered' : (c.tracks?.[k] || 0) + ' / ' + G.relicLimit(c,k);
 // A one-trip hunt should never end at an intervening inn. Prefer safe
 // ground, then nearby targets that still give experience.
 const trailTo = (c,k) => {
@@ -122,7 +133,7 @@ U.sheets.relics = (c,focus) => {
       const held = c.trip?.relics?.includes(k);
       const choice = rank<3 && !c.trip && !c.fly && trailTo(c,k);
       return `<section class="relicCard"><div>${emblem(k)}<div><h3>${r.n}</h3><small>${active?'Attuned · ':''}Rank ${rank} / 3</small></div></div>
-        <p>${r.effect(rank || 1)}</p>
+        <p>${r.effect(rank || 1)}</p>${!held && rank<3 ? `<p>${carryNote(c,k)}</p>` : ''}
         ${rank<3 ? U.bar(held?1:(c.tracks?.[k] || 0)/G.relicLimit(c,k),r.types.join(' or '),progress(c,k),'linear-gradient(#b384df,#693fa0)') : ''}
         ${choice ? U.btn('trackRelic',k,'Plan a hunt<small>'+e(choice.mob[1])+' · '+e(choice.p.n)+'</small>','alt') : ''}
         ${rank && !active && !c.trip && !c.fly ? U.btn('attune',k,'Attune','alt') : ''}
@@ -136,24 +147,37 @@ U.trail = c => {
     <button data-a="sheet" data-v="drops">Loot history<small>${d ? e(d.name) : 'No kills yet'}</small></button></div>
     ${goal && !t.home1 ? '<small>Head home with '+e(goal.label)+(goal.need?' · '+goal.count+' / '+goal.need:'')+'</small>' : ''}`;
 };
-const choices = [['','Normal route'],['relic','A relic'],['upgrade','An upgrade'],['rare','Rare or better'],['cloth10','10 cloth'],['cloth25','25 cloth'],['meat10','10 meat'],['meat25','25 meat']];
+const choices = [['','Normal route'],['relic','Any relic on discovery'],['upgrade','An upgrade'],['rare','Rare or better'],['cloth10','10 cloth'],['cloth25','25 cloth'],['meat10','10 meat'],['meat25','25 meat']];
 U.huntOrders = (c,o,p,live) => {
   const prey = o.goal === 'hunt' ? X.prey(c,p) : [], m = prey.find(x=>x[0]===o.quarry);
+  const options = [...choices];
+  const selected = o.returnOn?.startsWith('ready:') ? o.returnOn.slice(6) : null;
+  const key = m && G.relicFor(m[2]);
+  for (const k of Object.keys(G.RELICS)) {
+    if (k === selected || (k === key || c.trip?.relics?.includes(k)) && (c.relics?.[k] || 0) < 3)
+      options.push(['ready:'+k,G.RELICS[k].n+' when ready']);
+  }
   let target = '';
   if (prey.length) {
     target = `<label>Hunt in ${e(p.n)}<select data-c="${live?'huntLive':'huntPlan'}"><option value="">All local creatures</option>${prey.map(x=>`<option value="${x[0]}" ${x===m?'selected':''}>${e(x[1])} · ${x[3]}${x[3]!==x[4]?'–'+x[4]:''}</option>`).join('')}</select></label>`;
     if (m) {
       const k = G.relicFor(m[2]), loot = G.preyDrops(c,m);
       target += `<div class="ledger">${k?relicRow(k,progress(c,k)+' · '+m[2]):''}
+        ${k && !c.trip?.relics?.includes(k) ? '<p>'+carryNote(c,k)+'</p>' : ''}
         ${loot.ids.length ? `<p>${loot.source?e(loot.source)+' · ':''}${loot.chance}% for ${loot.ids.map(U.link).join(' or ')}</p>` : ''}
         <p>Gear ${(2.2*(1+.25*G.attuned(c,'key'))).toFixed(2)}% before road bonuses · Tracking pauses quests.</p></div>`;
     }
   }
-  return target + `<label>Head home early with<select data-c="${live?'returnLive':'returnPlan'}">${choices.map(([id,label])=>`<option value="${id}" ${id===o.returnOn?'selected':''}>${label}</option>`).join('')}</select></label>` +
-    (o.returnOn==='rare'?'<small>Keep rare drops instead of disenchanting them. Leave a bag slot free.</small>':'');
+  return target + `<label>Head home early with<select data-c="${live?'returnLive':'returnPlan'}">${options.map(([id,label])=>`<option value="${id}" ${id===o.returnOn?'selected':''}>${label}</option>`).join('')}</select></label>` +
+    (selected ? `<small>Camp after the find until the walk home can complete the carry time. The road stays dangerous. Your ${o.hours}h limit and full bags can send you back early.</small>` :
+     o.returnOn==='relic' ? '<small>Walk home as soon as any relic drops. Higher ranks may arrive too early.</small>' :
+     o.returnOn==='rare'?'<small>Keep rare drops instead of disenchanting them. Leave a bag slot free.</small>':'');
 };
 U.acts.huntPlan = (v,c) => (U.f.o ||= {...c.duty}).quarry = v===''?null:+v;
-U.acts.returnPlan = (v,c) => (U.f.o ||= {...c.duty}).returnOn = v;
+U.acts.returnPlan = (v,c) => {
+  (U.f.o ||= {...c.duty}).returnOn = v;
+  U.paint(1); // Refresh the risk explanation even when the select still has focus.
+};
 U.acts.huntLive = (v,c) => U.order('order',{orders:{place:c.trip.at, quarry:v===''?null:+v}}).catch(x=>U.toast(x.message));
-U.acts.returnLive = v => U.order('order',{orders:{returnOn:v}}).catch(x=>U.toast(x.message));
+U.acts.returnLive = v => U.order('order',{orders:{returnOn:v}}).then(()=>U.paint(1)).catch(x=>U.toast(x.message));
 }

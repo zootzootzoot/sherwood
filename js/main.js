@@ -4,7 +4,14 @@ const G = globalThis.WI, N = G.net, U = G.ui, e = U.e, $ = id => document.getEle
 let skew = 0; const now = () => Date.now() / 1000 + skew; // skew: hours skipped with the preview button
 let dev = ''; try { dev = localStorage.getItem('sherwood.dev') || ''; if (!dev) localStorage.setItem('sherwood.dev', dev = Math.random().toString(36).slice(2, 10)); } catch (x) { dev = Math.random().toString(36).slice(2, 10); }
 let claim = 0, last = 0, busy = 0, again = 0, paused = 0, synced = 0, lastPub = 0, pubKey = '';
-const pack = () => ({v:2, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(G.clean)});
+// A local gathering leg can have a pending creature cue. Keep its clock
+// across reloads just as the server does, without saving live fight objects.
+const saveCharacter = c => {
+  const saved = G.clean(c);
+  if (c.trip?.phase === 'work' && (c.ph?.k === 'gather' || c.ph?.k === 'scout')) saved.ph = c.ph;
+  return saved;
+};
+const pack = () => ({v:2, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(saveCharacter)});
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (x) { return null; } };
 const good = o => o && o.v === 2 && Array.isArray(o.chars) && o.chars.every(c => c && G.CLASSES[c.cls] && G.RACES[c.race] && c.eq && c.bag && c.tal);
 const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id; };

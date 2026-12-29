@@ -180,7 +180,7 @@ const pickup = () => {
   }
   if (age>1.7) count=0;
 };
-S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
+S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'scout') return 'walk'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
 let resite = false; const cut = () => { z -= 40; mobKey = ""; if (attire) attire.petAt=null; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
 S.look = c => {
   if (S.busy) return;
@@ -231,7 +231,7 @@ const drop1 = o => { if (o.b.c.dead < 0) o.b.disTo = 1; o.out = 1; }, others = (
 // Something moved. The same sound and shape as in a fight, whoever it turns out to be. Tapping it calls G.ui.acts.face(side).
 S.CUE = '<i></i><svg viewBox="0 0 60 120"><path d="M30 14c9 0 13 8 13 17 0 6 9 9 12 22 3 14 2 40 1 67H4C3 93 2 67 5 53c3-13 12-16 12-22 0-9 4-17 13-17Z"/><g><circle cx="25" cy="31" r="1.900"/><circle cx="35" cy="31" r="1.900"/></g></svg>';
 let cueOf = 0, cueEl = null; const cued = c => { const q = c.preview ? null : c.trip && c.trip.cue || c.F && c.F.cue, on = q && q.end > c.t ? q.end : 0; if (on === cueOf) return; cueOf = on; if (cueEl) { const b = cueEl; cueEl = null; b.classList.remove('on'); setTimeout(() => b.remove(), 300); } if (!on) return;
-  const b = cueEl = document.createElement('button'), side = q.side < 0 ? -1 : 1; b.type = 'button'; b.id = 'roadcue'; b.className = 'cue ' + (side < 0 ? 'left' : 'right'); b.setAttribute('aria-label', 'Something moved. Turn to face it'); b.innerHTML = S.CUE; document.body.append(b); void b.offsetWidth; b.classList.add('on'); if (S.sound) Sound.play('rustle', side); if (navigator.vibrate) navigator.vibrate(18);
+  const b = cueEl = document.createElement('button'), side = q.side < 0 ? -1 : 1; b.type = 'button'; b.id = 'roadcue'; b.className = 'cue ' + (side < 0 ? 'left' : 'right'); b.setAttribute('aria-label', 'Something moved. Turn to face it'); b.innerHTML = S.CUE; document.body.append(b); void b.offsetWidth; b.classList.add('on'); if (S.sound) Sound.play('rustle', side); if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(18);
   b.addEventListener('click', () => { b.classList.remove('on'); if (S.sound) Sound.play('whoosh', .7); const f = G.ui.acts && G.ui.acts.face; if (f) f(side); }); };
 
 const node = k => { const g = new T.Group(), st = new T.MeshStandardMaterial({color:k === 'Mining' ? 0x3d4442 : 0x2c4426, roughness:.85, flatShading:k === 'Mining'}); st.envMapIntensity = .4;

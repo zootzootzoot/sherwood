@@ -49,7 +49,21 @@
         const spd = v.auras.some(a => ((Combat.A[a.id] || {}).buff || {}).spd > 1.2); if (spd && Math.hypot(f.vel.x, f.vel.z) > 2) puff(rnd(-.2, .2), p.y + .1, rnd(-.2, .2), { l: .6, c: [.3, .33, .3], s: .35, a: .3, gr: 1 }, .2); }
       // the companion
       const P = this.petKind && this.pets[this.petKind]; if (P) { const on = petOn && hid < .5, sx = Math.cos(yaw), sz = -Math.sin(yaw), home = V(p.x - sx * 1.25 - Math.sin(yaw) * .3, 0, p.z - sz * 1.25 - Math.cos(yaw) * .3); let to = home; if (foePos && this.bite > 0) { const d = V(foePos.x - p.x, 0, foePos.z - p.z).normalize(); const q = this.near < 1 ? 1.2 : -1.25, w = this.near < 1 ? .4 : 1; to = V(foePos.x - d.x * w + d.z * q, 0, foePos.z - d.z * w - d.x * q); } this.bite = Math.max(0, (this.bite || 0) - dt); if (!this.petAt) this.petAt = home.clone();
-        const d = to.clone().sub(this.petAt), l = d.length(), step = Math.min(l, dt * (l > 8 ? 20 : 8)); if (l > .08) this.petAt.addScaledVector(d, step / l); P.walk = l > .5 ? 1 : 0; P.root.position.set(this.petAt.x, p.y, this.petAt.z); const face = foePos && (this.bite > 0 || l < .5) ? Math.atan2(foePos.x - this.petAt.x, foePos.z - this.petAt.z) : Math.atan2(d.x, d.z); P.root.rotation.y += Math.atan2(Math.sin(face - P.root.rotation.y), Math.cos(face - P.root.rotation.y)) * Math.min(1, dt * 8); P.disTo = on ? 0 : 1; P.update(dt); }
+        // Follow even sub-frame gaps. A distance dead zone makes slow travel
+        // alternate between standing still and catching up in a single frame.
+        const d = to.sub(this.petAt), l = d.length();
+        const step = Math.min(l * (1 - Math.exp(-14 * dt)), dt * Math.min(20, 8 + Math.max(0, l - 6) * 3));
+        if (l > 0) this.petAt.addScaledVector(d, step / l);
+        if (dt > 0) P.walk = step / dt > (P.walk ? .15 : .35) ? 1 : 0;
+        P.root.position.set(this.petAt.x, p.y, this.petAt.z);
+        const face = foePos && (this.bite > 0 || l < .5)
+          ? Math.atan2(foePos.x - this.petAt.x, foePos.z - this.petAt.z)
+          : P.walk ? Math.atan2(d.x, d.z) : yaw;
+        const turn = face - P.root.rotation.y;
+        P.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-8 * dt));
+        P.disTo = on ? 0 : 1;
+        P.update(dt);
+      }
     }
     snap() { this.bite = 3; const P = this.petKind && this.pets[this.petKind]; if (P) P.act('hit'); }
     // everything visible once, so nothing has to be compiled in the middle of a fight

@@ -1032,8 +1032,9 @@ const rollRelic = (c,m) => {
   const progress = c.tracks ||= {}, limit = G.relicLimit(c,k);
   progress[k] = (progress[k] || 0) + 1;
   if (progress[k] < limit && R() >= 1/limit) return;
+  (t.trackBefore ||= {})[k] = progress[k] - 1;
   progress[k] = 0;
-  (t.relics ||= []).push(k); (t.found ||= {})[k] = c.t; (t.found ||= {})[k] = c.t;
+  (t.relics ||= []).push(k); (t.found ||= {})[k] = c.t;
   c._drop.relic = k;
   G.log(c, 'Found ' + G.RELICS[k].n + '. Bring it to an inn.', 'loot');
 };
