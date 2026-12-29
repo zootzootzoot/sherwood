@@ -271,7 +271,7 @@ const strike = c => { const t = c.trip, {foe, faced} = t.stalk; t.stalk = t.cue 
 G.road.spec = (c, foe = c.trip.hunted.foe) => { // everything the fight needs to know
   const t = c.trip, h = t.hunted || {until:c.t, prey:duty(c).foe === 'hunt'}, r = G.myRate(c), s = G.cur(c), side = (o, rate, x) => ({id:o.id || '', name:o.name || o.n, race:o.race, body:o.body, appearance:G.look(o), cls:o.cls, spec:o.spec || 0, lvl:o.lvl, hp:rate.hp, maxHp:rate.hp, rate, gear:o.eq || {}, bag:{}, ...x});
   return {seed:Math.floor(h.until * 7 + c.id.charCodeAt(0) * 131) >>> 0, skill:G.fights && G.fights.skill ? G.fights.skill(c.st.pk || 0, c.lvl) : 'away', kind:h.prey ? 'hunt' : 'ambush', first:h.prey ? 'me' : h.faced ? 'none' : 'foe', place:L[t.at].n, look:G.ZONE[L[t.at].z].look, hour:new Date(c.t * 1000).getHours(),
-    me:side(c, {dps:r.dps, hps:r.hps, ehp:r.ehp, hp:r.hp}, {hp:c.hp == null ? s.hp : c.hp, res:c.mp, maxRes:s.mana, player:true, rotation:c.plan || null, bag:Object.fromEntries(Object.entries(c.bag).filter(([id]) => G.road.packable(c, id)))}), foe:side(foe, foe.rate, {player:!!foe.id, rotation:foe.plan || null})};
+    me:side(c, {dps:r.dps, hps:r.hps, ehp:r.ehp, hp:r.hp}, {hp:c.hp == null ? s.hp : c.hp, res:c.mp, maxRes:s.mana, ...G.training(c), player:true, rotation:c.plan || null, bag:Object.fromEntries(Object.entries(c.bag).filter(([id]) => G.road.packable(c, id)))}), foe:side(foe, foe.rate, {player:!!foe.id, rotation:foe.plan || null})};
 };
 // Decides a fight nobody is playing. Replaced by the combat engine through G.fights.
 G.road.auto = c => {
@@ -406,7 +406,7 @@ G.road.dropPull = c => { const t = c.trip; if (!t || !t.pull) return; t.ahead = 
 // The end of a fight somebody played. r: Combat.result, with mobs (everyone who was there, in order) and played
 G.road.settlePull = (c, r) => {
   const t = c.trip; if (!t || !t.pull) return null; if (r.hp == null) { t.pull = null; t.phase = 'work'; c.ph = null; return {n:0, streak:t.streak || 0}; } const s = G.cur(c), p = L[t.at], all = (r.mobs || t.pull.mobs).map((m, i) => { if (!m) return null; const x = known(t.pull, m, i); return {...x, hp:x.max}; }), dead = (r.kills || []).map(i => all[i]).filter(Boolean); for (const m of dead) m.hp = 0;
-  t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.res === 'mana' && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
+  t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.mana && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
   for (const k in r.used || {}) { const mana = k === 'manapot', id = c.bag[k] > 0 ? k : /pot/.test(k) ? Object.keys(c.bag).find(id => G.CONS[id]?.kind === 'potion' && (G.CONS[id].t === 'mp') === mana) : null; if (id && r.used[k]) G.take(c, id, 1); }
   const left = all.filter(m => m && m.hp > 0), F = c.F = {s, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};
   if (!F.m) return null; const n = dead.length; earn(c, p, () => { G.endFight(c, G.ZONE[p.z], F); return 0; }); return {n, streak:c.trip ? c.trip.streak : 0};

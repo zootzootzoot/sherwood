@@ -21,12 +21,13 @@ const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const P = {school:'physical'}, N = {school:'nature'}, S = {school:'shadow'}, H = {school:'holy'}, I = {school:'frost'}, R = {school:'fire'}, X = {school:'arcane'};
 const A = {
   // ---- warrior
+  triumphantblow:{...P, cd:30, dmg:150, need:'kill'},
   charge:{...P, cd:15, range:[8, 25], leap:1, cc:['stun', 1, 'charge'], gain:15, form:'battle', need:'fresh'}, cutoff:{...P, cost:10, cd:25, range:[8, 25], leap:1, dmg:60, cc:['stun', 3, 'stun'], form:'berserker'},
   hamstring:{...P, cost:10, dmg:50, slow:[.5, 10]}, cripplinghowl:{...P, cost:10, near:10, slow:[.5, 6]}, gash:{...P, cost:10, dmg:30, dot:[260, 15], bleed:1}, breakarmor:{...P, cost:12, dmg:60, breakarmor:1},
   valiantblow:{...P, cost:15, dmg:170}, heavyblow:{...P, cost:15, cast:1, dmg:260, cd:8}, grievousstrike:{...P, cost:30, cd:6, dmg:340, wound:[.5, 10]}, overwhelm:{...P, cost:5, cd:5, dmg:270, need:'dodged', sure:1, form:'battle'}, impalingthrust:{...P, cd:15, dmg:200, gain:15},
-  finishoff:{...P, cost:15, dmg:430, need:'foeBelow', below:.2}, spinningblades:{...P, cost:25, cd:10, dmg:270, form:'berserker'}, bloodluststrike:{...P, cost:30, cd:6, dmg:310}, wildswings:{...P, me:1, cd:15, gain:20, buff:{dur:8, inp:1.05}},
+  finishoff:{...P, cost:15, dmg:430, need:'foeBelow', below:.2}, spinningblades:{...P, cost:25, cd:10, dmg:270, aoe:5, most:4, form:'berserker'}, bloodluststrike:{...P, cost:30, cd:6, dmg:310}, wildswings:{...P, me:1, cd:15, off:1, buff:{dur:8, inp:1.05}},
   payback:{...P, cost:5, cd:5, dmg:220, need:'guarded', form:'defensive'}, shieldcrush:{...P, cost:20, cd:6, dmg:300, strip:1, shield:1}, skullrattle:{...P, cost:15, cd:45, dmg:90, cc:['stun', 4, 'stun']},
-  shieldbutt:{...P, cost:10, cd:12, off:1, dmg:40, kick:6, form:'defensive'}, pommelstrike:{...P, cost:10, cd:10, off:1, dmg:40, kick:4, form:'berserker'}, disarm:{...P, cost:20, cd:60, cc:['disarm', 8, 'disarm'], form:'defensive'}, shout:{...P, cost:25, cd:120, near:10, cc:['fear', 6, 'fear']},
+  shieldbutt:{...P, shield:1, cost:10, cd:12, off:1, dmg:40, kick:6, form:'defensive'}, pommelstrike:{...P, cost:10, cd:10, off:1, dmg:40, kick:4, form:'berserker'}, disarm:{...P, cost:20, cd:60, cc:['disarm', 8, 'disarm'], form:'defensive'}, shout:{...P, cost:25, cd:120, near:10, cc:['fear', 6, 'fear']},
   witheringshout:{...P, cost:10, near:10, foe:{dur:20, outPhys:.88}}, groundslam:{...P, cost:20, cd:6, near:8, dmg:70, foe:{dur:12, haste:.85}}, warcry:{...P, me:1, cost:10, buff:{dur:90, outPhys:1.1}},
   berserkfury:{...P, me:1, cd:30, off:1, use:['fear', 'incap'], frees:['fear', 'incap'], gain:10, buff:{dur:10, imm:['fear', 'incap']}, form:'berserker'}, boilingblood:{...P, me:1, cd:60, off:1, gain:25}, deathoath:{...P, me:1, cost:10, cd:120, frees:['fear'], buff:{dur:20, outPhys:1.2, inp:1.05, imm:['fear']}},
   raiseshield:{...P, me:1, cost:10, cd:6, off:1, buff:{dur:5, block:.75}, shield:1, form:'defensive'}, ironbulwark:{...P, me:1, cd:300, off:1, buff:{dur:8, inp:.35}, shield:1, form:'defensive'}, finalstand:{...P, me:1, cd:300, off:1, healPct:.3}, strikeback:{...P, me:1, cd:300, buff:{dur:12, thorns:150}, form:'battle'}, abandon:{...P, me:1, cd:300, buff:{dur:12, crit:.6, inp:1.2, imm:['fear']}, form:'berserker'},
@@ -36,12 +37,12 @@ const A = {
   hammer:{...H, cost:4, cd:45, range:[0, 10], cc:['stun', 5, 'stun']}, atonement:{...H, cost:4, cd:60, range:[0, 20], cc:['incap', 6, 'incap']}, repelevil:{...H, cost:4, cd:30, cast:1, range:[0, 20], petcc:12, need:'evil', cc:['fear', 6, 'fear']},
   sacredlight:{...H, me:1, cost:12, cast:2.5, heal:760}, gleamlight:{...H, me:1, cost:5, cast:1.5, heal:330}, healinghands:{...H, me:1, cd:900, healPct:1, drainAll:1}, blessedfavor:{...H, me:1, cd:120, off:1, next:{crit:1}, buff:{dur:20}}, vigillight:{...H, me:1, cost:8, cd:20, hot:[335, 6]},
   bubble:{...H, me:1, cd:300, use:['fear'], frees:['fear', 'root', 'slow'], buff:{dur:10, immAll:1, out:.5}, cures:['magic', 'poison', 'disease', 'curse', 'bleed'], tag:'forbear'}, wardingblessing:{...H, me:1, cost:4, cd:180, cures:['bleed'], buff:{dur:8, immPhys:1, noswing:1}, tag:'forbear'}, knightbulwark:{...H, me:1, cost:5, cd:180, abs:[1800, 8], tag:'forbear'},
-  freedom:{...H, me:1, cost:5, cd:25, frees:['root', 'slow'], buff:{dur:10, imm:['root', 'slow']}, magic:1}, purify:{...H, me:1, cost:5, cures:['magic', 'poison', 'disease'], n:1}, sacredshield:{...H, me:1, cost:7, cd:10, buff:{dur:10, block:.3, thorns:60}, shield:1},
+  freedom:{...H, me:1, cost:5, cd:25, frees:['root', 'slow'], buff:{dur:10, imm:['root', 'slow']}, magic:1}, purify:{...H, me:1, cost:5, cures:['magic', 'poison', 'disease'], n:1}, sacredshield:{...H, me:1, cost:7, cd:10, buff:{dur:10, block:.3, onBlock:60}, shield:1},
   // ---- hunter
   steadyshot:{...P, cost:9, cd:6, cast:2.5, range:[8, 38], dmg:470, shot:1}, longshot:{...P, cost:9, cd:20, cast:2, range:[8, 45], dmg:480, shot:1}, multi:{...P, cost:8, cd:10, range:[8, 38], dmg:240, shot:1, aoe:8, most:3}, arcane:{...X, cost:7, cd:6, range:[8, 38], dmg:200}, snakebitearrow:{...N, cost:6, range:[8, 38], dot:[290, 15], kind:'poison'}, drainingarrow:{...N, cost:6, cd:12, range:[8, 38], foe:{dur:8, drain:5}, kind:'poison'},
   dazingshot:{...P, cost:4, cd:12, range:[8, 38], dmg:30, slow:[.5, 4], shot:1}, disorientingshot:{...P, cost:5, cd:30, range:[0, 15], dmg:40, cc:['incap', 4, 'trap'], shot:1}, talonstrike:{...P, cost:5, cd:6, dmg:240}, weaselbite:{...P, cost:4, cd:5, dmg:200, need:'dodgedMe'}, wing:{...P, cost:4, dmg:40, slow:[.5, 8]}, runningkick:{...P, cost:5, cd:6, dmg:220, push:0, slow:[.3, 3]}, answeringblow:{...P, cost:4, cd:5, dmg:160, cc:['root', 5, 'root'], need:'parried'},
   trap:{...I, cost:5, cd:30, near:6, arm:1.2, cc:['incap', 8, 'trap'], group:'trap'}, chillingtrap:{...I, cost:5, cd:30, near:8, arm:1.2, slow:[.6, 10], group:'trap'}, firetrapx:{...R, cost:6, cd:30, near:6, arm:1.2, dot:[380, 12], group:'trap'}, flare:{...R, cost:3, cd:20, sees:1, range:[0, 40]}, mark:{...X, cost:3, range:[0, 40], foe:{dur:60, inShot:1.1, seen:1}},
-  frightenbeast:{...N, cost:5, cast:1.5, cd:20, range:[8, 30], cc:['fear', 7, 'fear'], need:'beast'}, playdead:{...P, me:1, cost:4, cd:30, off:1, dropcast:1}, leapback:{...P, me:1, cost:4, cd:25, push:12}, parryingstance:{...P, me:1, cd:180, buff:{dur:10, dodge:.25, parry:.25}}, quickdraw:{...P, me:1, cost:5, cd:180, buff:{dur:15, haste:1.4}}, cheetahstride:{...N, me:1, cost:3, buff:{dur:12, spd:1.3, dazed:1}, tag:'aspect'},
+  frightenbeast:{...N, cost:5, cast:1.5, cd:20, range:[8, 30], cc:['fear', 7, 'fear'], petcc:7, need:'beast'}, playdead:{...P, me:1, cost:4, cd:30, off:1, dropcast:1}, leapback:{...P, me:1, cost:4, cd:25, push:12}, parryingstance:{...P, me:1, cd:180, buff:{dur:10, dodge:.25, parry:.25}}, quickdraw:{...P, me:1, cost:5, cd:180, buff:{dur:15, haste:1.4}}, cheetahstride:{...N, me:1, cost:3, buff:{dur:12, spd:1.3, dazed:1}, tag:'aspect'},
   hawk:{...P, cost:5, cd:9, range:[0, 38], dot:[210, 9]}, menace:{...P, cost:5, cd:60, range:[0, 38], cc:['stun', 3, 'stun'], petOnly:1}, beastfury:{...P, me:1, cost:6, cd:100, buff:{dur:15, pet:1.6, out:1.1}, petOnly:1},
   // ---- rogue
   sneak:{...P, me:1, cd:10, off:1, sneak:1, need:'calm'}, lowblow:{...P, cost:45, dmg:40, cc:['stun', 4, 'stun'], cp:2, need:'stealth'}, ambush:{...P, cost:55, dmg:520, cp:1, need:'stealthBehind'}, stranglewire:{...P, cost:45, dot:[330, 15], bleed:1, cp:1, need:'stealthBehind'}, knockout:{...P, cost:40, range:[0, 6], cc:['incap', 8, 'incap'], need:'knockout', quiet:1},
@@ -50,14 +51,16 @@ const A = {
   eyejab:{...P, cost:40, cd:10, dmg:30, cc:['incap', 4, 'incap'], cp:1, need:'front'}, blind:{...P, cost:28, cd:180, range:[0, 10], cc:['blind', 8, 'blind'], kind:'poison'}, kick:{...P, cost:25, cd:10, off:1, dmg:40, kick:5}, sprint:{...P, me:1, cd:180, off:1, buff:{dur:12, spd:1.6}}, sidestep:{...P, me:1, cd:180, off:1, buff:{dur:12, dodge:.5}},
   disappearx:{...P, me:1, cd:180, off:1, frees:['root', 'slow'], sneak:1, disappearx:1}, forethought:{...P, me:1, cd:480, reset:['disappearx', 'sidestep', 'sprint', 'blind', 'gutpunch', 'iceveins']}, iceveins:{...P, me:1, cd:120, off:1, next:{crit:1}, buff:{dur:20}}, plannedkill:{...P, cd:60, off:1, range:[0, 30], cp:2, need:'stealth', quiet:1}, racingpulse:{...P, me:1, cd:180, off:1, buff:{dur:12, regen:2}}, stormblades:{...P, me:1, cost:20, cd:90, off:1, buff:{dur:12, haste:1.25}},
   // ---- priest
+  mindcontrol:{...S, cost:10, cd:30, cast:1.5, range:[0, 30], cc:['charm', 6, 'charm'], kind:'magic', need:'mind'},
   pain:{...S, cost:6, range:[0, 32], dot:[330, 18], kind:'magic'}, raveningplague:{...S, cost:9, cd:60, range:[0, 30], dot:[340, 16], leech:1, kind:'disease'}, mindspike:{...S, cost:7, cd:8, cast:1.5, range:[0, 30], dmg:370}, mindlash:{...S, cost:6, cast:3, chan:3, range:[0, 24], dmg:300, slow:[.5, 3]}, death:{...S, cost:6, cd:12, range:[0, 30], dmg:320, recoil:.12}, leechingembrace:{...S, cost:3, range:[0, 30], foe:{dur:60, vamp:.2}, kind:'magic'},
   smite:{...H, cost:7, cast:2, range:[0, 30], dmg:300}, sacredflame:{...H, cost:8, cd:10, cast:2.5, range:[0, 30], dmg:300, dot:[100, 8], kind:'magic'}, contrition:{...H, cost:8, cd:10, cast:2, chan:3, moving:1, range:[0, 30], dmg:400}, contritionheal:{...H, me:1, cost:8, cd:10, cast:2, chan:3, moving:1, heal:480, group:'contrition'}, sacredburst:{...H, cost:7, near:10, dmg:120, heal:90}, searmana:{...S, cost:8, cast:2.5, range:[0, 30], dmg:120, burn:22},
   wordwarding:{...H, me:1, cost:10, cd:10, abs:[480, 30], magic:1}, restorex:{...H, me:1, cost:8, hot:[430, 15], magic:1}, flash:{...H, me:1, cost:8, cast:1.5, heal:400}, greatheal:{...H, me:1, cost:12, cast:2.5, heal:760}, travelingprayer:{...H, me:1, cost:7, cd:10, buff:{dur:30, mend:[150, 5]}, magic:1}, lastprayer:{...H, me:1, cd:300, heal:700},
   scream:{...S, cost:6, cd:27, near:8, cc:['fear', 6, 'fear'], kind:'magic'}, silence:{...S, cost:7, cd:45, off:1, range:[0, 24], cc:['silence', 5, 'silence'], kick:3, kind:'magic'}, unravelenemy:{...H, cost:6, range:[0, 30], strip:2}, unravelmagic:{...H, me:1, cost:6, cures:['magic'], n:2}, purgedisease:{...H, me:1, cost:4, cures:['disease'], n:9}, wardfear:{...H, me:1, cost:4, cd:30, buff:{dur:180, ward:1}, magic:1}, surgepower:{...H, me:1, cost:5, cd:150, buff:{dur:15, outMagic:1.2}, magic:1}, shadeform:{...S, me:1, cost:8, shift:'shadow'}, clearmind:{...H, me:1, cd:120, off:1, next:{free:1, crit:1}, buff:{dur:20}},
   // ---- shaman
+  manatide:{...N, me:1, cd:120, tag:'waterTotem', buff:{dur:12}},
   earth:{...N, cost:7, cd:6, range:[0, 20], dmg:190, kick:2, group:'shock'}, flame:{...R, cost:7, cd:6, range:[0, 20], dmg:90, dot:[240, 12], kind:'magic', group:'shock'}, frost:{...I, cost:7, cd:6, range:[0, 20], dmg:180, slow:[.5, 8], kind:'magic', group:'shock'}, storm:{...P, cost:5, cd:8, dmg:290, foe:{dur:8, inNature:1.2}}, lava:{...R, cost:4, cd:8, dmg:190, weapon:1},
-  bolt:{...N, cost:6, cast:2, range:[0, 32], dmg:330}, chain:{...N, cost:9, cd:6, cast:2, range:[0, 32], dmg:400, aoe:10, most:3}, whirlpoolbolt:{...N, cost:3, cd:14, range:[0, 32], dmg:330}, stormshield:{...N, me:1, cost:5, buff:{dur:60, orbs:3}, magic:1}, stripmagic:{...N, cost:6, range:[0, 30], strip:2}, ground:{...N, me:1, cost:4, cd:15, buff:{dur:8, ground:1}}, quakingtotem:{...N, me:1, cost:4, cd:12, buff:{dur:16, quakingtotem:1}, use:[]}, clingingearthtotem:{...N, cost:4, cd:15, near:10, slow:[.5, 8]}, graspingearth:{...N, cost:4, cd:30, near:10, cc:['root', 5, 'root']},
-  wave:{...N, me:1, cost:8, cast:1.5, heal:410}, mendingtide:{...N, me:1, cost:12, cast:2.5, heal:800}, healingcurrent:{...N, me:1, cost:8, cd:10, hot:[480, 9], magic:1}, naturehaste:{...N, me:1, cd:120, off:1, next:{instant:1}, buff:{dur:20}}, wolf:{...N, me:1, cost:5, cast:.8, buff:{dur:20, spd:1.4}, tag:'wolf', forms:1}, drawoutpoison:{...N, me:1, cost:5, cures:['poison', 'disease'], n:2}, furyseer:{...N, me:1, cd:120, off:1, buff:{dur:20, haste:1.3}}, commandlightning:{...N, me:1, cd:100, off:1, buff:{dur:15, castx:.72}, reset:['chain']}, burningtotem:{...R, cost:4, cd:20, range:[0, 20], dot:[260, 18]},
+  bolt:{...N, cost:6, cast:2, range:[0, 32], dmg:330}, chain:{...N, cost:9, cd:6, cast:2, range:[0, 32], dmg:400, aoe:10, most:3}, whirlpoolbolt:{...N, cost:3, cd:14, range:[0, 32], dmg:330}, stormshield:{...N, me:1, cost:5, buff:{dur:60, orbs:3}, magic:1}, stripmagic:{...N, cost:6, range:[0, 30], strip:2}, ground:{...N, me:1, cost:4, cd:15, buff:{dur:8, ground:1}}, quakingtotem:{...N, me:1, cost:4, cd:12, tag:'earthTotem', buff:{dur:16, quakingtotem:1}, use:[]}, clingingearthtotem:{...N, me:1, cost:4, cd:15, tag:'earthTotem', buff:{dur:8}}, graspingearth:{...N, cost:4, cd:30, near:10, cc:['root', 5, 'root']},
+  wave:{...N, me:1, cost:8, cast:1.5, heal:410}, mendingtide:{...N, me:1, cost:12, cast:2.5, heal:800}, healingcurrent:{...N, me:1, cost:8, cd:10, hot:[480, 9], magic:1}, naturehaste:{...N, me:1, cd:120, off:1, next:{instant:1}, buff:{dur:20}}, wolf:{...N, me:1, cost:5, cast:.8, buff:{dur:20, spd:1.4}, tag:'wolf', forms:1}, drawoutpoison:{...N, me:1, cost:5, cures:['poison', 'disease'], n:2}, furyseer:{...N, me:1, cd:120, off:1, buff:{dur:20, haste:1.3}}, commandlightning:{...N, me:1, cd:100, off:1, buff:{dur:15, castx:.72}, reset:['chain']}, burningtotem:{...R, me:1, cost:4, cd:20, tag:'fireTotem', buff:{dur:18}},
   // ---- mage
   icebolt:{...I, cost:6, cast:2.2, range:[0, 34], dmg:320, slow:[.4, 6], kind:'magic'}, iciclespear:{...I, cost:3, cd:8, range:[0, 32], dmg:110, held:3, group:'blast'}, cone:{...I, cost:7, cd:10, near:10, dmg:200, slow:[.5, 7], kind:'magic'}, ringfrost:{...I, cost:5, cd:24, near:10, dmg:50, cc:['root', 7, 'root'], kind:'magic', ice:1}, fireball:{...R, cost:8, cast:2.8, range:[0, 34], dmg:440, dot:[50, 6]}, fireburst:{...R, cost:6, cd:8, range:[0, 22], dmg:260, group:'blast'}, singe:{...R, cost:4, cast:1.4, range:[0, 32], dmg:215}, greatfireball:{...R, cost:11, cast:5, cd:6, range:[0, 36], dmg:760, dot:[140, 10]}, wavefire:{...R, cost:7, cd:35, near:10, dmg:270, slow:[.5, 6]},
   arcanedarts:{...X, cost:9, cast:3.5, chan:5, range:[0, 32], dmg:520}, arcanesurge:{...X, cost:7, cast:2.2, range:[0, 32], dmg:360}, arcanefury:{...X, cost:7, cd:12, cast:2.5, range:[0, 32], dmg:470}, turnsheep:{...X, cost:7, cast:1.5, range:[0, 30], cc:['turnsheep', 8, 'incap'], kind:'magic', need:'mortalform'}, counter:{...X, cost:4, cd:27, off:1, range:[0, 30], kick:7, cc:['silence', 3, 'silence']}, shortjump:{...X, me:1, cost:5, cd:15, use:['stun'], frees:['stun', 'root'], push:20, mage:1},
@@ -71,7 +74,7 @@ const A = {
   catform:{...N, me:1, cost:10, pool:'mana', shift:'cat', use:['turnsheep'], frees:['turnsheep', 'root', 'slow']}, bearform:{...N, me:1, cost:10, pool:'mana', shift:'bear', use:['turnsheep'], frees:['turnsheep', 'root', 'slow']}, travel:{...N, me:1, cost:8, pool:'mana', shift:'travel', use:['turnsheep'], frees:['turnsheep', 'root', 'slow']}, owlform:{...N, me:1, cost:10, pool:'mana', shift:'owlform', use:['turnsheep'], frees:['turnsheep', 'root', 'slow']},
   prowl:{...P, me:1, cd:10, off:1, sneak:1, need:'calm', form:'cat'}, pounce:{...P, cost:45, dmg:40, cc:['stun', 3, 'stun'], dot:[120, 9], bleed:1, cp:1, need:'stealth', form:'cat'}, ravage:{...P, cost:55, dmg:540, cp:1, need:'stealthBehind', form:'cat'}, claw:{...P, cost:40, dmg:190, cp:1, form:'cat'}, rakingclaws:{...P, cost:36, dmg:60, dot:[210, 9], bleed:1, cp:1, form:'cat'}, tearapart:{...P, cost:54, dmg:340, cp:1, need:'behind', form:'cat'}, ripopen:{...P, cost:30, fin:3, dot:[130, 12], dotPer:85, bleed:1, form:'cat'}, bite:{...P, cost:33, fin:1, dmg:60, dmgPer:104, form:'cat'}, tigerhunger:{...P, me:1, cost:25, off:1, cd:8, buff:{dur:6, outPhys:1.15}, form:'cat'}, dash:{...P, me:1, cd:180, off:1, buff:{dur:12, spd:1.6}, form:'cat'},
   leap:{...P, cost:5, cd:15, off:1, range:[8, 25], leap:1, cc:['root', 4, 'root'], kick:4, form:'bear'}, dbash:{...P, cost:10, cd:50, cc:['stun', 4, 'stun'], form:'bear'}, maul:{...P, cost:15, dmg:240, form:'bear'}, raggedwound:{...P, cost:12, dmg:60, dot:[230, 12], bleed:1, form:'bear'}, feralbite:{...P, cost:20, cd:6, dmg:290, form:'bear'}, enrage:{...P, me:1, cd:50, off:1, gain:25, buff:{dur:8, inPhys:1.1}, form:'bear'}, furioushealing:{...P, me:1, cost:10, cd:120, hot:[700, 10], form:'bear'},
-  natureanger:{...N, cost:6, cast:1.7, range:[0, 32], dmg:270, caster:1}, fallingstar:{...X, cost:9, cast:2.8, range:[0, 34], dmg:450, caster:1}, moonbeam:{...X, cost:7, range:[0, 32], dmg:110, dot:[220, 12], kind:'magic', caster:1}, swarm:{...N, cost:5, range:[0, 32], dot:[270, 12], foe:{dur:12, miss:.05}, kind:'magic', caster:1}, fairylight:{...N, cost:3, range:[0, 32], foe:{dur:40, inPhys:1.06, seen:1}, kind:'magic'}, roots:{...N, cost:6, cast:1.5, range:[0, 32], dot:[90, 8], cc:['root', 8, 'root'], kind:'magic', caster:1}, wintersleep:{...N, cost:5, cast:1.5, range:[0, 32], cc:['sleep', 8, 'sleep'], kind:'magic', need:'beast', caster:1}, thornygrasp:{...N, me:1, cost:5, cd:60, off:1, buff:{dur:30, thornygrasp:1}, magic:1, caster:1},
+  natureanger:{...N, cost:6, cast:1.7, range:[0, 32], dmg:270, caster:1}, fallingstar:{...X, cost:9, cast:2.8, range:[0, 34], dmg:450, caster:1}, moonbeam:{...X, cost:7, range:[0, 32], dmg:110, dot:[220, 12], kind:'magic', caster:1}, swarm:{...N, cost:5, range:[0, 32], dot:[270, 12], foe:{dur:12, miss:.05}, kind:'magic', caster:1}, fairylight:{...N, cost:3, range:[0, 32], foe:{dur:40, inPhys:1.06, seen:1}, kind:'magic'}, roots:{...N, cost:6, cast:1.5, range:[0, 32], dot:[90, 8], cc:['root', 8, 'root'], kind:'magic', caster:1}, wintersleep:{...N, cost:5, cast:1.5, range:[0, 32], cc:['sleep', 8, 'sleep'], kind:'magic', need:'beast', petcc:8, caster:1}, thornygrasp:{...N, me:1, cost:5, cd:60, off:1, buff:{dur:30, thornygrasp:1}, magic:1, caster:1},
   slowbloom:{...N, me:1, cost:8, hot:[440, 12], magic:1, caster:1}, newgrowth:{...N, me:1, cost:10, cast:2, heal:330, hot:[260, 15], magic:1, caster:1}, mendingtouch:{...N, me:1, cost:13, cast:3, heal:900, caster:1}, rapidmending:{...N, me:1, cost:7, cd:15, heal:470, need:'hot', caster:1}, spreadingbloom:{...N, me:1, cost:10, cast:2.4, hot:[620, 8], magic:1, caster:1}, bark:{...N, me:1, cd:60, off:1, use:['stun', 'fear', 'incap', 'sleep'], buff:{dur:12, inp:.75}}, quickenspirit:{...N, me:1, cd:300, buff:{dur:12, mregen:4}, caster:1}, liftcursewild:{...N, me:1, cost:4, cures:['curse'], n:2, caster:1}, purgepoison:{...N, me:1, cost:4, cures:['poison'], n:9, caster:1},
   // ---- area spells, mostly for packs. aoe: radius round the target. near: radius round you. most: how many it can hit
   cleave:{...P, cost:20, cd:6, dmg:170, aoe:6, most:2}, volley:{...X, cost:12, cast:4, chan:4, range:[8, 38], dmg:300, aoe:8}, icestorm:{...I, cost:13, cast:5, chan:5, range:[0, 34], dmg:330, aoe:8, slow:[.4, 3]}, arcaneburst:{...X, cost:9, near:10, dmg:135}, pillarfire:{...R, cost:12, cast:2.5, range:[0, 32], dmg:240, dot:[120, 8], aoe:7}, firefromabove:{...R, cost:13, cast:5, chan:5, range:[0, 34], dmg:330, aoe:8}, swipe:{...P, cost:15, dmg:125, near:7, most:3, form:'bear'}, howlingstorm:{...N, cost:13, cast:5, chan:5, range:[0, 32], dmg:320, aoe:9, caster:1}, explodingtotem:{...R, cost:9, cd:12, near:10, dmg:230},
@@ -91,18 +94,18 @@ for (const k in A) { const a = A[k]; a.cost = a.cost || 0; a.cd = a.cd || 0; a.s
 // ---------------------------------------------------------------- classes, specs and races
 // spec: [name, multipliers {hp, dmg, heal, armor (from weapons), ward (from spells)}, talents, abilities only this spec has]
 const CLASS = {
-  warrior:{hp:2850, gcd:1.5, res:'Rage', start:15, regen:0, swing:[2.6, 150], rage:16, shieldable:1, stances:1, base:['charge', 'cutoff', 'hamstring', 'gash', 'breakarmor', 'valiantblow', 'heavyblow', 'overwhelm', 'finishoff', 'spinningblades', 'payback', 'shieldbutt', 'pommelstrike', 'disarm', 'shout', 'witheringshout', 'groundslam', 'warcry', 'cleave', 'berserkfury', 'boilingblood', 'raiseshield', 'ironbulwark', 'strikeback', 'abandon'],
+  warrior:{hp:2850, gcd:1.5, res:'Rage', start:15, regen:0, swing:[2.6, 150], rage:16, shieldable:1, stances:1, base:['triumphantblow', 'charge', 'cutoff', 'hamstring', 'gash', 'breakarmor', 'valiantblow', 'heavyblow', 'overwhelm', 'finishoff', 'spinningblades', 'payback', 'shieldbutt', 'pommelstrike', 'disarm', 'shout', 'witheringshout', 'groundslam', 'warcry', 'cleave', 'berserkfury', 'boilingblood', 'raiseshield', 'ironbulwark', 'strikeback', 'abandon'],
     specs:[['Arms', {}, {betterhamstring:.15, cleanrage:1}, ['grievousstrike', 'impalingthrust']], ['Fury', {}, {ragefree:1}, ['bloodluststrike', 'deathoath', 'cripplinghowl', 'wildswings']], ['Protection', {}, {board:1}, ['shieldcrush', 'skullrattle', 'finalstand']]]},
   paladin:{hp:2650, gcd:1.5, res:'Mana', start:100, regen:1.1, swing:[2.8, 150], shieldable:1, base:['sigilvirtue', 'sigiljustice', 'judge', 'sacredstrike', 'hallowedground', 'banishevil', 'hammerreckoning', 'hammer', 'repelevil', 'sacredlight', 'gleamlight', 'healinghands', 'bubble', 'wardingblessing', 'freedom', 'purify'],
-    specs:[['Holy', {}, {}, ['sacredjolt', 'vigillight', 'blessedfavor', 'knightbulwark']], ['Protection', {}, {board:1, firm:.8}, ['sacredshield', 'knightbulwark']], ['Retribution', {}, {retributionedge:.03, brave:.7}, ['sigilauthority', 'swiftverdict', 'atonement']]]},
+    specs:[['Holy', {}, {}, ['sacredjolt', 'vigillight', 'blessedfavor', 'knightbulwark']], ['Protection', {}, {board:1, firm:.8}, ['swiftverdict', 'sacredshield', 'knightbulwark']], ['Retribution', {}, {retributionedge:.03, brave:.7}, ['sigilauthority', 'swiftverdict', 'atonement']]]},
   hunter:{hp:2550, gcd:1.5, res:'Mana', start:100, regen:1.1, swing:[2.4, 85], shot:[2.4, 105], pet:[2, 40], ranged:1, base:['snakebitearrow', 'drainingarrow', 'arcane', 'multi', 'steadyshot', 'dazingshot', 'talonstrike', 'weaselbite', 'wing', 'trap', 'chillingtrap', 'firetrapx', 'flare', 'mark', 'frightenbeast', 'playdead', 'leapback', 'quickdraw', 'cheetahstride', 'volley'],
     specs:[['Beast Mastery', {}, {petdmg:1.5}, ['beastfury', 'menace', 'hawk']], ['Marksmanship', {}, {}, ['longshot', 'disorientingshot']], ['Survival', {}, {trapcd:.6}, ['disorientingshot', 'answeringblow', 'runningkick', 'parryingstance']]]},
   rogue:{hp:2600, gcd:1, res:'Energy', start:100, regen:11, swing:[1.7, 72], sneak:1, base:['sneak', 'lowblow', 'ambush', 'stranglewire', 'knockout', 'wickedstrike', 'backthrust', 'shiv', 'disembowel', 'deepbleed', 'slice', 'findgap', 'gutpunch', 'eyejab', 'blind', 'kick', 'sprint', 'sidestep', 'disappearx'],
-    specs:[['Assassination', {}, {sealfate:1, hobblingpoison:1}, ['maim', 'iceveins', 'forethought']], ['Combat', {}, {hobblingpoison:1}, ['racingpulse', 'stormblades', 'riposte']], ['Subtlety', {}, {hobblingpoison:1, sly:1}, ['openvein', 'phantomstrike', 'plannedkill', 'forethought', 'markedgrave']]]},
-  priest:{hp:2500, gcd:1.5, res:'Mana', start:100, regen:1.3, swing:[2.5, 30], ranged:1, base:['pain', 'raveningplague', 'mindspike', 'death', 'smite', 'sacredflame', 'searmana', 'wordwarding', 'restorex', 'flash', 'greatheal', 'scream', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear'],
+    specs:[['Assassination', {}, {sealfate:1}, ['maim', 'iceveins', 'forethought']], ['Combat', {}, {}, ['racingpulse', 'stormblades', 'riposte']], ['Subtlety', {}, {sly:1}, ['openvein', 'phantomstrike', 'plannedkill', 'forethought', 'markedgrave']]]},
+  priest:{hp:2500, gcd:1.5, res:'Mana', start:100, regen:1.3, swing:[2.5, 30], ranged:1, base:['mindcontrol', 'pain', 'raveningplague', 'mindspike', 'death', 'smite', 'sacredflame', 'searmana', 'wordwarding', 'restorex', 'flash', 'greatheal', 'scream', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear'],
     specs:[['Discipline', {}, {resolve:.85}, ['contrition', 'contritionheal', 'silence', 'surgepower', 'clearmind']], ['Holy', {}, {}, ['sacredburst', 'travelingprayer', 'lastprayer', 'clearmind']], ['Shadow', {}, {lightsout:.1}, ['mindlash', 'silence', 'leechingembrace', 'shadeform']]]},
   shaman:{hp:2600, gcd:1.5, res:'Mana', start:100, regen:1.2, swing:[2.6, 135], shieldable:1, base:['earth', 'flame', 'frost', 'bolt', 'chain', 'stormshield', 'stripmagic', 'ground', 'quakingtotem', 'clingingearthtotem', 'burningtotem', 'wave', 'mendingtide', 'wolf', 'drawoutpoison', 'naturehaste', 'explodingtotem'],
-    specs:[['Elemental', {}, {overload:.3, ranged:1}, ['commandlightning']], ['Enhancement', {}, {galerage:.2}, ['storm', 'lava', 'whirlpoolbolt', 'furyseer']], ['Restoration', {}, {ranged:1}, ['healingcurrent', 'graspingearth']]]},
+    specs:[['Elemental', {}, {overload:.3, ranged:1}, ['commandlightning']], ['Enhancement', {}, {galerage:.2}, ['storm', 'lava', 'whirlpoolbolt', 'furyseer']], ['Restoration', {}, {ranged:1}, ['healingcurrent', 'graspingearth', 'manatide']]]},
   mage:{hp:2350, gcd:1.5, res:'Mana', start:100, regen:1.2, swing:[2.5, 30], ranged:1, base:['icebolt', 'fireball', 'fireburst', 'singe', 'arcanedarts', 'ringfrost', 'cone', 'shortjump', 'turnsheep', 'counter', 'manaward', 'wardfrost', 'wardfire', 'liftcurse', 'drawmana', 'icestorm', 'arcaneburst'],
     specs:[['Arcane', {}, {}, ['arcanesurge', 'arcanefury', 'readymind', 'arcanemight']], ['Fire', {}, {impact:.1}, ['greatfireball', 'wavefire', 'ignition', 'pillarfire']], ['Frost', {}, {bittercold:.15, hexbreaker:.5}, ['iciclespear', 'barrier', 'encaseice', 'suddenwinter']]]},
   warlock:{hp:2700, gcd:1.5, res:'Mana', start:100, regen:1, swing:[2.5, 30], pet:[2, 34], ranged:1, demon:1, base:['creepingrot', 'cursetorment', 'cursebabbling', 'cursefrailty', 'setablaze', 'shadow', 'spiritflame', 'drain', 'stealmana', 'fear', 'dreadfulhowl', 'gravecoil', 'bloodmana', 'wardshadow', 'stone', 'sealmagic', 'eatmagic', 'eatenemymagic', 'beguile', 'offeringx', 'firedart', 'firefromabove'],
@@ -159,11 +162,21 @@ const lose = (F, f, id, why) => { const a = f.au[id]; if (!a) return; delete f.a
 const make = (cls, o = {}) => {
   const C = CLASS[cls], L = upgrade(o.rotation && o.rotation.v ? o.rotation : defaults(cls, o.spec, o.race)); const spec = L.spec, race = RACE[L.race], T = {...C.specs[spec][2]}, U = TUNE[cls][spec], p = o.power || 1;
   const max = Math.round(o.max || C.hp * U[0] * (race.hp || 1) * (1 + (p - 1) * .8)), bag = {...(o.bag || L.bag)}, kit = [...new Set([...abilities(cls, spec), ...race.act, 'warmedallion', ...(L.trinket ? [L.trinket] : []), ...Object.keys(bag).filter(k => own(A, k) && A[k].item)])];
-  const f = {cls, spec, race:L.race, R:race, T, U, n:o.n || cls, level:o.level || 41, C, p, max, hp:Math.round(max * (o.hp || 1)), res:o.res === undefined ? C.start : Math.round(100 * o.res), mana:o.res === undefined || !C.shapes ? 100 : Math.round(100 * o.res), energy:100, rage:0, resName:C.res, cp:0, kit, bag, slots:L.slots.slice(), petKind:C.demon ? L.pet : C.pet ? 'beast' : null, petOff:0,
-    opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:!!T.board,
+  const f = {cls, spec, tal:o.tal || {}, shieldEquipped:o.shield, weapon:o.weapon, race:L.race, R:race, T, U, n:o.n || cls, level:o.level || 41, C, p, max, hp:Math.round(max * (o.hp || 1)), res:o.res === undefined ? C.start : Math.round(100 * o.res), mana:o.res === undefined || !C.shapes ? 100 : Math.round(100 * o.res), energy:100, rage:0, resName:C.res, cp:0, kit, bag, slots:L.slots.slice(), petKind:C.demon ? L.pet || PET[spec] : C.pet && !o.tal?.n_5104 ? L.pet || 'wolf' : null, petOff:0,
+    opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
     x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
     stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null};
-  if (cls === 'druid') { if (T.feral || f.stealth) { f.form = 'cat'; f.res = f.energy; } else if (spec === 0) f.form = 'owlform'; } pool(f); return f;
+  if (cls === 'warrior') {
+    f.keepRage = 25 + (f.tal.n_4997 || 0) * 5;
+    f.sweeps = f.tal.n_5004 ? 5 : 0;
+  }
+  if (cls === 'rogue') f.poison = L.poison || 'quick';
+  if (cls === 'hunter' && o.tal?.n_5104) T.lone = 15;
+  if (C.demon) {
+    T.summon = o.tal?.n_5329 ? 1 : 60 - 2 * (o.tal?.n_5327 || 0);
+    f.pet = o.tal?.n_5329 ? .1 : 1 - .3 * (o.tal?.n_5327 || 0);
+  }
+  if (cls === 'druid') { if (T.feral && L.feral === 'bear') { T.bear = true; f.form = 'bear'; f.res = 15; f.stealth = false; } else if (T.feral || f.stealth) { f.form = 'cat'; f.res = f.energy; } else if (spec === 0) f.form = 'owlform'; } pool(f); return f;
 };
 const pool = f => { if (f.C.shapes) f.resName = f.form === 'cat' ? 'Energy' : f.form === 'bear' ? 'Rage' : 'Mana'; f.gcdLen = f.resName === 'Energy' ? 1 : 1.5; };
 const bank = f => { if (f.C.shapes) f[f.resName.toLowerCase()] = f.res; };
@@ -178,19 +191,23 @@ const start = (a, b, seed = 1) => {
 const stopCast = (F, f, why) => { if ((why === 'cancel' || why === 'moved') && f.cast && !f.cast.chan) f.gcd = Math.min(f.gcd, F.t + .3); if (f.cast) { say(F, f, 'castStop', {ab:f.cast.k, why}); f.cast = null; } if (f.wind) { say(F, f, 'windStop', {ab:f.wind.k, why}); f.wind = null; } };
 const reveal = (F, f) => { if (f.stealth) { f.stealth = false; if (F.foes && f.cue) { say(F, f, 'ambush', {cue:f.cue, n:f.n, type:'player'}); f.cue = null; } say(F, f, 'stealthOut', {}); } };
 const fight = (F, f, e) => { f.comb = e.comb = F.t; };
-const mend = (F, f, amt, ab) => { let v = amt * f.U[2]; for (const i in f.au) if (f.au[i].wound) { v *= f.au[i].wound; break; } v = Math.round(Math.min(f.max - f.hp, v)); if (v > 0) { f.hp += v; say(F, f, 'heal', {ab, amt:v, hp:f.hp}); } return v; };
+const mend = (F, f, amt, ab) => { let v = amt * f.U[2]; if (f.hp < f.max * .25 && rankOf(f,'n_5198')) v *= 1.15; for (const i in f.au) if (f.au[i].wound) { v *= f.au[i].wound; break; } v = Math.round(Math.min(f.max - f.hp, v)); if (v > 0) { f.hp += v; say(F, f, 'heal', {ab, amt:v, hp:f.hp}); } return v; };
 const aura = (F, f, id, o) => { const tag = o.tag; if (tag) for (const i in f.au) if (f.au[i].tag === tag && f.au[i].by === o.by && i !== id) lose(F, f, i, 'replaced'); f.au[id] = {id, end:F.t + o.dur, of:o.dur, ...o}; say(F, f, 'aura', {ab:id, sec:o.dur, bad:!!o.bad}); sync(F, f); };
 const cc = (F, f, e, k, kind, sec, cat) => {
   const a = A[k] || {}; if (immune(e, a, kind) || kind === 'fear' && spendWard(F, e)) { say(F, e, 'resist', {ab:k, kind}); return false; }
   const h = e.dr[cat] && F.t - e.dr[cat].at < DR ? e.dr[cat].n : 0; let s = sec * [1, .5, .25, 0][Math.min(3, h)]; // each group diminishes on its own
-  if (kind === 'stun') s *= (e.R.hardy || 1) * (e.T.firm || 1); if (kind === 'fear') s *= e.T.brave || 1; if (['stun', 'fear', 'silence'].includes(kind)) s *= e.T.resolve || 1;
+  if (kind === 'stun') s *= (e.R.hardy || 1) * Math.min(e.T.firm || 1, 1 - .1 * rankOf(e,'n_5064')); if (kind === 'fear') s *= Math.min(e.T.brave || 1, 1 - .15 * rankOf(e,'n_5073')); if (['stun', 'fear', 'silence'].includes(kind)) s *= e.T.resolve || 1;
   if (s <= 0) { say(F, e, 'resist', {ab:k, kind, why:'dr'}); return false; } e.dr[cat] = {n:h + 1, at:F.t + s};
   const H = HARD.includes(kind); if (H) stopCast(F, e, 'stunned'); else if (kind === 'silence' && e.cast && A[e.cast.k].spell) stopCast(F, e, 'silenced');
   if (H) for (const i in e.au) if (e.au[i].m && e.au[i].m.dazed) lose(F, e, i, 'hit');
   aura(F, e, k, {dur:s, bad:1, cc:kind, kind:a.kind || null, brk:SOFT.includes(kind), by:f.side, ice:a.ice, dir:kind === 'fear' ? rnd(F) * 6.283 : 0});
+  if (kind === 'root' && f.T.hexbreaker) delete f.cd.blast;
   if (H) reveal(F, e); say(F, e, 'cc', {kind, ab:k, sec:s}); if (H) say(F, e, 'stun', {sec:s, kind}); return true;
 };
 const spendWard = (F, e) => { const w = flag(e, 'ward'); if (w) lose(F, e, w.id, 'used'); return !!w; };
+const spellStack = (F, f, target, id, cap) => aura(F, target, id, {
+  dur:15, by:f.side, bad:f !== target, kind:'magic', n:Math.min(cap, (target.au[id]?.n || 0) + 1),
+});
 const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it never landed
   if (f.flee && !f.mob) return -1; // whoever drops their bag and runs can't win by it
   const a = A[k] || {}, phys = !(o.school || a.school) || (o.school || a.school) === 'physical', sch = o.school || a.school || 'physical', direct = o.direct !== false;
@@ -202,54 +219,133 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
       if (front && !o.shot && (!e.ranged || e.C.shot) && !has(e, 'disarm') && rnd(F) < .05 + add(e, 'parry')) { e.win.parried = F.t + 5; say(F, f, 'miss', {ab:k, why:'parry'}); return -1; }
     }
   }
-  const cold = f.T.hexbreaker && !phys && e.au && ccs(e).some(x => x.ice || x.cc === 'root' && x.by === f.side), sure = f.next && f.next.crit && direct && !o.swing;
-  const crit = direct && (sure || rnd(F) < .12 + (f.R.crit || 0) + add(f, 'crit') + (cold ? f.T.hexbreaker : 0));
+  const cold = f.T.hexbreaker && !phys && e.au && ccs(e).some(x => x.ice || x.cc === 'root' && x.by === f.side), sure = f.next && f.next.crit && f.next.by !== 'blessedfavor' && direct && !o.swing;
+  const crit = direct && (sure || rnd(F) < .12 + (k === 'pillarfire' ? .05 * rankOf(f,'n_5279') : 0) + (f.R.crit || 0) + add(f, 'crit') + (cold ? f.T.hexbreaker : 0));
   let d = amt * f.p * f.U[1] * mul(f, 'out') * mul(e, 'inp') * (phys ? mul(f, 'outPhys') * mul(e, 'inPhys') * ARMOR[e.cls] : mul(f, 'outMagic') * mul(e, 'inMagic')) * (sch === 'nature' ? mul(e, 'inNature') : 1) * (o.shot ? mul(e, 'inShot') : 1) * (crit ? phys ? 1.8 : 1.6 : 1) * (direct ? .92 + rnd(F) * .16 : 1);
+  if (sch === 'shadow' && e.au.shadowweave && e.au.shadowweave.by === f.side) d *= 1 + .03 * e.au.shadowweave.n;
+  if (sch === 'fire' && e.au.singe && e.au.singe.by === f.side) d *= 1 + .03 * e.au.singe.n;
+  if (k === 'arcanefury' || k === 'arcanedarts') d *= 1 + .12 * (f.au.arcanecharge?.n || 0);
+  if (k === 'whirlpoolbolt') d *= 1 + .1 * (f.au.whirlpool?.n || 0);
+  if (k === 'explodingtotem') d *= 1 + .1 * rankOf(f, 'n_5224');
+  if (k === 'cone') d *= 1 + .35 * rankOf(f,'n_5299') / 3;
   if (phys && e.au.breakarmor) d *= 1 + .04 * e.au.breakarmor.n; if (e.form === 'bear') d *= phys ? .62 : .85; if (e.form === 'owlform' && phys) d *= .72; if (e.form === 'shadow' && phys) d *= .85; if (e.board) d *= phys ? .8 : .92; if (f.form === 'shadow' && sch === 'shadow') d *= 1.1; if (f.form === 'owlform' && !phys) d *= 1.08; if (e.form === 'defensive') d *= .92; if (f.form === 'defensive') d *= .92;
+  if (f.T.lone) d *= 1 + f.T.lone / 100;
+  if (a.pet) d *= demonPower(f, a);
+  if (e.petKind === 'bear' && e.petOff <= F.t && phys) d *= .92;
   if (f.mob && !e.mob) d *= toll(e); else if (e.mob && !f.mob) d *= grit(f);
+  if (k === 'maim' && Object.values(e.au).some(x => x.kind === 'poison' && x.by === f.side && x.coating)) d *= 1.5;
+  if (k === 'deepbleed' && e.au.openvein?.by === f.side) d *= 1.3;
+  if (k === 'judge' || k === 'swiftverdict') {
+    const seal = activeSigil(f);
+    if (seal) d *= 1 + (seal.id === 'sigilauthority' ? .35 : .2) + .1 * (seal.n || 0);
+  }
+  if (k === 'markedgrave' && !direct) d = amt;
+  if (k === 'embers') d = amt; // based on final damage, already scaled
   if (sure) f.next = null, lose(F, f, 'iceveins', 'used'), lose(F, f, 'blessedfavor', 'used'), lose(F, f, 'clearmind', 'used');
   let blocked = false; const bl = add(e, 'block') + (e.board ? .08 : 0); if (direct && phys && !o.shot && bl && !hard(e) && facing(e, f, 1.6) && rnd(F) < bl) { d *= .4; blocked = true; e.win.guarded = F.t + 5; say(F, e, 'block', {ab:k}); }
   for (const i in e.au) { const s = e.au[i]; if (s.abs && d > 0 && (!s.only || s.only === sch)) { const x = Math.min(s.abs, d); s.abs -= x; d -= x; if (s.abs <= .5) { lose(F, e, i, 'broken'); say(F, e, 'shieldBroke', {ab:i}); } } }
   d = Math.round(d); e.hp = Math.max(0, e.hp - d); fight(F, f, e); if (F.foes && e === F.a && d) { e.lastHit = f.side; if (direct && phys && f.mob && behind(f, e) && (e.mx || e.mz || e.flee) && rnd(F) < .4 && !immune(e, null, 'slow')) aura(F, e, 'daze', {dur:3, bad:1, slow:.5}); } if (direct) { reveal(F, e); if (!a.quiet) reveal(F, f); }
   if (e.C.stances || e.form === 'bear') e.res = Math.min(100, e.res + d / 90);
   if (d || direct) for (const i of Object.keys(e.au)) { const x = e.au[i]; if (!x) continue; if (x.brk && !(x.by === f.side && x.id === k)) lose(F, e, i, 'hit'); else if (x.cc === 'fear' && x.id !== 'gravecoil' && rnd(F) < (direct ? .22 : .06)) lose(F, e, i, 'hit'); else if (x.cc === 'root' && x.id !== k && rnd(F) < (direct ? cold ? .5 : .22 : .05)) lose(F, e, i, 'hit'); else if (x.m && x.m.dazed && direct) { lose(F, e, i, 'hit'); aura(F, e, 'daze', {dur:3, bad:1, slow:.5}); } }
-  if (e.cast && direct && d) { const b = A[e.cast.k]; if (b.fragile || e.cast.k === 'rapidhealing') stopCast(F, e, 'hit'); else if (b.spell && !e.cast.pushed) { e.cast.pushed = 1; if (!e.cast.chan) e.cast.end += .3; } }
+  if (e.cast && direct && d) { const b = A[e.cast.k]; if (b.fragile || e.cast.k === 'rapidhealing') stopCast(F, e, 'hit'); else if (b.spell && !e.cast.pushed) { e.cast.pushed = 1; if (!e.cast.chan) e.cast.end += .3 * (1 - .1 * rankOf(e,'n_5172') - .05 * rankOf(e,'n_5247') - .1 * rankOf(e,'n_5384')); } }
+  if (blocked) {
+    if (e.cls === 'warrior') e.res = Math.min(100, e.res + 5 + (e.tal.n_5023 || 0));
+    if (e.cls === 'paladin') {
+      e.res = Math.min(100, e.res + 2 * (e.tal.n_5023 || 0));
+      if (e.au.sacredshield) hurt(F, e, f, A.sacredshield.buff.onBlock, 'sacredshield', {direct:false, school:'holy'});
+    }
+  }
   const md = flag(e, 'mend'); if (md && direct && d) { const m = md.m.mend; mend(F, e, m[0], 'travelingprayer'); if (--md.left <= 0) lose(F, e, md.id, 'used'); }
   if (direct && phys && !o.shot) { const th = add(e, 'thorns'); if (th && !o.thorn) hurt(F, e, f, th, 'thorns', {direct:false, thorn:1}); const orb = flag(e, 'orbs'); if (orb && !o.thorn && !(orb.wait > F.t)) { orb.wait = F.t + 2; hurt(F, e, f, 75, 'stormshield', {direct:false, thorn:1}); if (--orb.left <= 0) lose(F, e, orb.id, 'used'); } const g = flag(e, 'thornygrasp'); if (g && rnd(F) < .35) { lose(F, e, g.id, 'used'); cc(F, e, f, 'roots', 'root', 6, 'root'); } }
+  if (direct && d) {
+    if (k === 'arcanesurge') spellStack(F, f, f, 'arcanecharge', 4);
+    if (k === 'arcanefury') lose(F, f, 'arcanecharge', 'used');
+    if (k === 'singe' && f.T.impact) spellStack(F, f, e, 'singe', 5);
+    if (f.T.lightsout && sch === 'shadow') spellStack(F, f, e, 'shadowweave', 5);
+    if (f.T.galerage && ['swing', 'storm', 'lava', 'galerage'].includes(k)) spellStack(F, f, f, 'whirlpool', 5);
+    if (k === 'whirlpoolbolt') lose(F, f, 'whirlpool', 'used');
+    if (crit && f.T.impact && sch === 'fire') {
+      const previous = e.au.embers?.dot;
+      aura(F, e, 'embers', {dur:4, bad:1, by:f.side, kind:'magic', dot:{tick:F.t + 1, per:(d * .4 + (previous ? previous.per * previous.left : 0)) / 4, left:4}});
+    }
+  }
   const v = flag(e, 'vamp'); if (v && v.by === f.side && sch === 'shadow' && d) mend(F, f, d * v.m.vamp, 'leechingembrace');
   if (f.R.touch && direct && d && F.t > f.touch && !soft(e) && !has(e, 'root')) { f.touch = F.t + 15; hurt(F, f, e, 60, 'touch', {direct:false, school:'shadow'}); mend(F, f, 60, 'touch'); }
+  if (crit && k === 'sacredjolt') aura(F, f, 'lightwithin', {dur:10});
   if (crit && f.T.retributionedge) { const q = f.au.retributionedge, n = Math.min(5, (q ? q.n : 0) + 1); f.au.retributionedge = {id:'retributionedge', end:F.t + 20, of:20, n, m:{out:1 + f.T.retributionedge * n}}; } if (crit && f.T.sealfate && a.cp && f.cp < 5) f.cp++;
+  if (!e.hp && f.cls === 'warrior') f.win.kill = F.t + 15;
+  if (e.au.markedgrave?.by === f.side && k !== 'markedgrave') e.au.markedgrave.stored += d * .35;
+  if (direct && phys && !o.shot && !a.item && !a.race && !a.trinket && !o.thorn && (f.cls === 'rogue' || f.cls === 'warrior' || f.cls === 'paladin')) martialHit(F, f, e, k, amt, crit);
   say(F, f, 'hit', {ab:k, dmg:d, crit, blocked, hp:e.hp, ...(F.foes && f === F.a ? {on:e.side} : {})}); return d;
 };
 
 // ---------------------------------------------------------------- can I press this?
 const needs = {
-  stealth:(F, f) => f.stealth, stealthBehind:(F, f, e) => f.stealth && behind(f, e), behind:(F, f, e) => behind(f, e), front:(F, f, e) => facing(e, f, 1.75), foeBelow:(F, f, e, a) => e.hp / e.max <= a.below, dodged:(F, f) => f.win.dodged > F.t, dodgedMe:(F, f) => f.win.dodgedMe > F.t, parried:(F, f) => f.win.parried > F.t, guarded:(F, f) => f.win.guarded > F.t,
-  calm:(F, f) => !f.stealth && F.t - f.comb > CALM, knockout:(F, f, e) => f.stealth && F.t - e.comb > CALM && (!e.mob || e.kind === 'humanoid'), fresh:(F, f) => F.t - f.comb > CALM || f.comb < 0, undead:(F, f, e) => e.race === 'undead' || e.kind === 'undead' || e.kind === 'demon' || !!e.C.demon, evil:(F, f, e) => e.mob ? e.kind === 'undead' || e.kind === 'demon' : !!e.C.demon && e.petOff <= F.t, beast:(F, f, e) => e.kind === 'beast' || !!(e.C.shapes && ['cat', 'bear', 'travel'].includes(e.form)), mortalform:(F, f, e) => e.mob ? ['humanoid', 'beast'].includes(e.kind) : !(e.C.shapes && e.form), burning:(F, f, e) => !!e.au.setablaze, hot:(F, f) => !!(f.au.slowbloom || f.au.newgrowth),
+  mind:(F, f, e) => e.mob ? e.kind === 'humanoid' && !e.elite : !(e.C.shapes && e.form || e.au.wolf),
+  kill:(F, f) => f.win.kill > F.t, stealth:(F, f) => f.stealth, stealthBehind:(F, f, e) => f.stealth && behind(f, e), behind:(F, f, e) => behind(f, e), front:(F, f, e) => facing(e, f, 1.75), foeBelow:(F, f, e, a) => e.hp / e.max <= a.below, dodged:(F, f) => f.win.dodged > F.t, dodgedMe:(F, f) => f.win.dodgedMe > F.t, parried:(F, f) => f.win.parried > F.t, guarded:(F, f) => f.win.guarded > F.t,
+  calm:(F, f) => !f.stealth && F.t - f.comb > CALM, knockout:(F, f, e) => f.stealth && F.t - e.comb > CALM && (!e.mob || e.kind === 'humanoid'), fresh:(F, f) => F.t - f.comb > CALM || f.comb < 0, undead:(F, f, e) => e.race === 'undead' || e.kind === 'undead' || e.kind === 'demon' || !!e.C.demon, evil:(F, f, e) => e.mob ? e.kind === 'undead' || e.kind === 'demon' : !!e.C.demon && e.petOff <= F.t, beast:(F, f, e) => e.kind === 'beast' || e.cls === 'hunter' && e.petKind && e.petOff <= F.t || !!(e.C.shapes && ['cat', 'bear', 'travel'].includes(e.form)), mortalform:(F, f, e) => e.mob ? ['humanoid', 'beast'].includes(e.kind) : !(e.C.shapes && e.form), burning:(F, f, e) => !!e.au.setablaze, hot:(F, f) => !!(f.au.slowbloom || f.au.newgrowth),
 };
-const cost = (f, a) => a.cost * (f.next && f.next.free && a.spell ? 0 : mul(f, 'costx'));
+// Ranks are copied from the character by the host. A replay made before
+// training was recorded still has its built-in specialization passives.
+const rankOf = (f, id) => f.tal?.[id] || 0;
+const demonPower = (f, a) => a.pet ? 1 + .1 * rankOf(f, {imp:'n_5319', voidguard:'n_5323', succubus:'n_5326', spellhound:'n_5331'}[a.pet]) : 1;
+const shiftCost = f => 1 - .1 * rankOf(f,'n_5383');
+const cost = (f, a) => {
+  if (f.next?.free && a.spell) return 0;
+  let value = a.cost;
+  if (a.tag?.endsWith('Totem') || a === A.ground || a === A.explodingtotem) value *= 1 - .05 * rankOf(f, 'n_5248');
+  if (a.shift && f.C.shapes) value *= shiftCost(f);
+  if (a === A.bite) value -= 8 * rankOf(f,'n_5372');
+  if (a === A.groundslam) value -= 2 * rankOf(f,'n_5027');
+  if (a === A.breakarmor) value -= rankOf(f,'n_5032');
+  if (a === A.cripplinghowl) value -= 5 * rankOf(f,'n_5013');
+  if (a === A.findgap) value -= 5 * rankOf(f,'n_5131');
+  if (a.need === 'stealth' || a.need === 'stealthBehind') value -= 2 * rankOf(f,'n_5155');
+  if (a === A.lowblow || a === A.stranglewire) value -= 10 * rankOf(f,'n_5157');
+  if (a === A.knockout || a === A.blind) value *= 1 - .25 * rankOf(f,'n_5160');
+  return Math.max(0,value) * mul(f,'costx');
+};
+const recovery = (f, k, a) => {
+  if (k === 'disappearx' || k === 'blind') return a.cd - Math.max(f.T.sly ? 90 : 0,45 * rankOf(f,'n_5164'));
+  if (k === 'freedom' || k === 'wardingblessing') return a.cd * (1 - .1 * rankOf(f,'n_5058'));
+  if (k === 'disarm') return a.cd - 20 * rankOf(f,'n_5030') / 3;
+  return a.cd * (a.group === 'trap' && f.T.trapcd || 1);
+};
+const reachOf = (f,a) => {
+  const base = a.range?.[1] ?? REACH;
+  if (a.near || !a.spell) return base;
+  if (a.school === 'holy') return base * (1 + .1 * rankOf(f,'n_5193'));
+  if (a.school === 'arcane') return base + 3 * rankOf(f,'n_5265');
+  return base;
+};
 const why = (F, f, k, soon, on) => { // null if it can be pressed now, or the reason it can't
   const a = own(A, k) && A[k], e = on || other(F, f); if (!a || !f.kit.includes(k)) return 'unknown'; if (a.item && !(f.bag[k] > 0) || a.once && f.used1) return 'none';
   if ((f.cd[a.group || k] || 0) > F.t + (soon ? QUEUE : 0) || a.potion && (f.cd.potion || 0) > F.t || a.bomb && (f.cd.bomb || 0) > F.t || (f.cd[k] || 0) > F.t + (soon ? QUEUE : 0)) return 'cd';
   for (const i in f.au) { const c = f.au[i].cc; if (c && HARD.includes(c) && !(a.use || []).includes(c)) return 'cc'; } if (flag(f, 'frozen')) return 'cc';
   if (a.spell && !a.brk && (has(f, 'silence') || f.lock[a.school] > F.t)) return 'locked'; if (!a.spell && !a.me && !a.item && !a.trinket && !a.race && !a.shot && has(f, 'disarm') && !f.C.shapes && a.dmg) return 'locked';
   if ((a.pet || a.petOnly) && (!f.petKind || f.petOff > F.t || a.pet && f.petKind !== a.pet)) return 'pet';
+  if (a.shield && f.shieldEquipped === false) return 'shield';
+  if ((k === 'ambush' || k === 'backthrust') && f.weapon != null && f.weapon !== 'dagger') return 'weapon';
   if (a.tag === 'forbear' && f.forbear > F.t) return 'cd';
   if (!soon && !a.off && f.gcd > F.t + 1e-6) return 'gcd'; if ((f.cast || f.wind) && !a.off) return 'busy';
-  const c = cost(f, a); if (f.C.shapes && a.form && f.form !== a.form) { if (f.mana < 10 && f.resName !== 'Mana' || f.resName === 'Mana' && f.res < 10) return 'res'; return a.need === 'calm' && !needs.calm(F, f) ? 'form' : null; }
-  const r = a.pool ? f.resName === 'Mana' ? f.res : f.mana : f.C.shapes && f.resName !== 'Mana' && (a.caster || a.spell && !a.me && k !== 'fairylight' || a.spell && a.cost && a.me && !a.off) ? f.mana : f.C.stances && a.form && a.form !== f.form ? Math.min(f.res, 25) : f.res; if (a.need && !needs[a.need](F, f, e, a)) return a.need.startsWith('stealth') || a.need === 'calm' || a.need === 'knockout' ? 'stealth' : 'target'; if (r < c || a.tap && f.hp / f.max < a.tap[0] + .05 || a.fin && f.cp < a.fin) return 'res';
+  const c = cost(f, a); if (f.C.shapes && a.form && f.form !== a.form) { if (f.mana < 10 * shiftCost(f) && f.resName !== 'Mana' || f.resName === 'Mana' && f.res < 10 * shiftCost(f)) return 'res'; return a.need === 'calm' && !needs.calm(F, f) ? 'form' : null; }
+  const r = (a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana' ? f.mana : f.C.stances && a.form && a.form !== f.form ? Math.min(f.res, f.keepRage || 25) : f.res; if (a.need && !needs[a.need](F, f, e, a)) return a.need.startsWith('stealth') || a.need === 'calm' || a.need === 'knockout' ? 'stealth' : 'target'; if (r < c || a.tap && f.hp / f.max < a.tap[0] + .05 || a.fin && f.cp < a.fin) return 'res';
   if (a.brk) { const hit = ccs(f).some(x => a.frees.includes(x.cc)) || a.frees.includes('slow') && slowed(f); if (!hit) return 'target'; }
   if (a.me) { return a.sneak && Object.values(f.au).some(x => x.dot && x.bad) && !a.disappearx ? 'stealth' : null; } if (a.cp && a.need === 'stealth' && !a.dmg) return null;
-  if (e.stealth) return a.thrown || a.sees ? null : 'target'; if (F.foes && a.near && f === F.a) return foesNear(F, f, a.near).length ? null : 'range'; const d = dist(f, e), g = a.range || [0, REACH]; if (d < g[0] || d > g[1]) return 'range'; return a.near || facing(f, e, 1.5) ? null : 'range';
+  if (e.stealth) return a.thrown || a.sees ? null : 'target'; if (F.foes && a.near && f === F.a) return foesNear(F, f, a.near).length ? null : 'range'; const d = dist(f, e), g = a.range || [0, REACH]; if (d < g[0] || d > reachOf(f,a)) return 'range'; return a.near || facing(f, e, 1.5) ? null : 'range';
 };
 const can = (F, f, k, soon, on) => why(F, f, k, soon, on) === null;
 // Would a sensible player press it? Keeps the away fighter, the stand-in players and the lit buttons from wasting things.
 const worth = (F, f, k, on) => {
-  const a = A[k], e = on || other(F, f), wide = F.foes && f === F.a && (a.near || a.aoe), h = hard(e), s = soft(e);
-  if (wide && !a.me) { const L = foesNear(F, a.near ? f : e, a.near || a.aoe); if (L.some(m => { const q = soft(m); return q && q.end - F.t > 1 && (a.dmg || a.dot); })) return false; if (a.near && !a.cc && !a.slow && L.length) return a.foe && !a.dmg ? L.some(m => !m.au[k]) : true; if (a.near && a.cc && L.some(m => !hard(m))) return true; }
+  const a = A[k], e = on || other(F, f), wide = F.foes && f === F.a && (a.near || a.aoe || a.thrown), h = hard(e), s = soft(e);
+  if (wide && !a.me) { const L = foesNear(F, a.near ? f : e, a.near || a.aoe || a.thrown); if (L.some(m => { const q = soft(m); return q && q.end - F.t > 1 && (a.dmg || a.dot); })) return false; if (a.near && !a.cc && !a.slow && L.length) return a.foe && !a.dmg ? L.some(m => !m.au[k]) : true; if (a.near && a.cc && L.some(m => !hard(m))) return true; }
+  if (k === 'clingingearthtotem' && (f.au.quakingtotem || dist(f, e) > 10 || slowed(e) >= .5) || k === 'burningtotem' && (dist(f, e) > 20 || s)) return false;
+  if (k === 'iciclespear' && !has(e, 'root') && e.hp > e.max * .15) return false;
   if (a.kick && !(e.cast && A[e.cast.k].spell) && !a.leap && !(k === 'earth')) return false;
   if (a.cc && !['stealth', 'knockout'].includes(a.need)) { const c = e.dr[a.cc[2]]; if (c && F.t - c.at < DR && c.n >= 2 || immune(e, a, a.cc[0])) return false; if (HARD.includes(a.cc[0]) && h && h.end - F.t > (a.cast || 0) + .4) return false; if (SOFT.includes(a.cc[0]) && bleeding(e)) return false; if (a.cc[0] === 'root' && (has(e, 'root') || h)) return false; if (a.cc[0] === 'disarm' && (e.ranged || has(e, 'disarm'))) return false; }
   if (a.cc && a.need && h && h.end - F.t > .5 && HARD.includes(a.cc[0])) return false;
+  if (k === 'whirlpoolbolt' && dist(f, e) < 6 && (f.au.whirlpool?.n || 0) < 5 && e.hp > e.max * .2) return false;
+  if (a.tag === 'seal' && activeSigil(f)) return false;
   if (a.tag === 'curse' && Object.values(e.au).some(x => x.tag === 'curse' && x.by === f.side && x.id !== k && x.end > F.t + 3)) return false;
   if (a.need === 'stealthBehind' && a.dmg && s) return true; if (s && s.end - F.t > (a.cast || 0) + .3 && (a.dmg || a.dot || a.dmgPer) && !a.cc) return false;
   if (!a.me && (flag(e, 'immAll') || !a.spell && flag(e, 'immPhys')) && !a.strip) return false; if (!a.me && a.spell && flag(e, 'ground') && !a.near && !['frost', 'earth', 'moonbeam', 'creepingrot', 'fairylight', 'stripmagic'].includes(k)) return false; const rf = flag(e, 'refl'); if (rf && rf.m.refl === a.school && !a.me) return false;
@@ -262,65 +358,101 @@ const bleeding = e => { for (const i in e.au) if (e.au[i].dot && e.au[i].bad) re
 
 // ---------------------------------------------------------------- pressing it
 const strip = (F, f, n, kinds, bad, by) => { let c = 0; const L = Object.values(f.au).filter(x => !!x.bad === bad && kinds.includes(x.kind)).sort((p, q) => (q.cc ? 1 : 0) - (p.cc ? 1 : 0)); for (const x of L) if (c < n) { lose(F, f, x.id, 'dispelled'); c++; } if (c) say(F, f, 'unravelenemy', {n:c, by}); return c; };
+const healSpell = (F, f, k, base, crit) => {
+  const amount = mend(F, f, base * (crit ? 1.5 : 1), k);
+  if (!amount || !crit) return;
+  const ward = rankOf(f, 'n_5184'), protection = rankOf(f, f.cls === 'shaman' ? 'n_5250' : 'n_5192');
+  if (ward) aura(F, f, 'aegis', {dur:10, abs:amount * .1 * ward, kind:'magic'});
+  if (protection) aura(F, f, f.cls === 'shaman' ? 'ancestor' : 'inspired', {dur:10, kind:'magic', m:{inPhys:1 - protection * .04}});
+};
 const helpMe = (F, f, k) => {
   const a = A[k]; if (a.frees) for (const x of Object.values(f.au)) if (x.cc && a.frees.includes(x.cc) || x.slow && !x.cc && a.frees.includes('slow')) lose(F, f, x.id, k);
-  if (a.cures) { const c = strip(F, f, a.n || 9, a.cures, true, k); if (a.cures.includes('bleed')) for (const x of Object.values(f.au)) if (x.bad && x.bleed) lose(F, f, x.id, k); if (c && a.healOn) mend(F, f, a.healOn, k); }
+  if (a.cures) { const c = strip(F, f, a.n || 9, a.cures, true, k); if (a.cures.includes('bleed')) for (const x of Object.values(f.au)) if (x.bad && x.bleed) lose(F, f, x.id, k); if (c && a.healOn) mend(F, f, a.healOn * demonPower(f, a), k); }
   if (a.gain && a.me) f.res = Math.min(100, f.res + a.gain); if (a.mana && !a.chan) { if (f.C.shapes && f.resName !== 'Mana') f.mana = Math.min(100, f.mana + a.mana); else if (f.resName === 'Mana') f.res = Math.min(100, f.res + a.mana); }
-  if (a.me && a.heal && !a.chan) { const cr = f.next && f.next.crit && a.spell; if (cr) { f.next = null; for (const i of ['blessedfavor', 'clearmind']) lose(F, f, i, 'used'); } mend(F, f, a.heal * (cr ? 1.5 : 1), k); } if (a.healPct && !a.chan) { const v = Math.min(f.max - f.hp, Math.round(f.max * a.healPct)); f.hp += v; say(F, f, 'heal', {ab:k, amt:v, hp:f.hp}); if (a.drainAll) f.res = 0; }
-  if (a.abs) aura(F, f, k, {dur:a.abs[1], abs:a.abs[0] * f.U[2], only:a.only, kind:a.magic ? 'magic' : null, tag:a.tag}); if (a.hot && a.me) aura(F, f, k, {dur:a.hot[1], dot:{per:-a.hot[0] / a.hot[1], tick:F.t + 1}, kind:a.magic ? 'magic' : null, m:a.buff});
-  else if (a.buff) aura(F, f, k, {dur:a.buff.dur, m:a.buff, kind:a.magic ? 'magic' : null, tag:a.tag, left:a.buff.orbs || (a.buff.mend ? a.buff.mend[1] : 0)}); if (a.tag === 'forbear') f.forbear = F.t + 60; if (a.next) f.next = {...a.next, by:k}; if (a.once) f.used1 = 1;
-  if (a.reset) for (const r of a.reset) delete f.cd[r]; if (a.tap) { f.hp -= Math.round(f.max * a.tap[0]); f.res = Math.min(100, f.res + a.tap[1]); } if (a.selfdmg) f.hp = Math.max(1, f.hp - Math.round(f.max * a.selfdmg));
-  if (a.shift) { bank(f); f.form = a.shift; pool(f); f.res = f.C.shapes ? a.shift === 'cat' ? Math.max(40, Math.min(f.energy, 100)) : a.shift === 'bear' ? 15 : f.mana : f.res; if (f.C.shapes && a.shift === 'travel') f.au.stagform = {id:'stagform', end:F.t + 999, of:999, m:{spd:1.4}}; else delete f.au.stagform; say(F, f, 'form', {form:f.form}); }
+  if (a.me && a.heal && !a.chan) { const cr = f.next && f.next.crit && a.spell || ['priest', 'shaman', 'paladin'].includes(f.cls) && a.spell && rnd(F) < .12;
+    if (cr && f.cls === 'paladin') f.res = Math.min(100, f.res + a.cost * .14 * (f.tal.n_5046 || 0));
+     if (cr) { f.next = null; for (const i of ['blessedfavor', 'clearmind']) lose(F, f, i, 'used'); } healSpell(F, f, k, a.heal, cr); } if (a.healPct && !a.chan) { const v = Math.min(f.max - f.hp, Math.round(f.max * a.healPct)); f.hp += v; say(F, f, 'heal', {ab:k, amt:v, hp:f.hp}); if (a.drainAll) f.res = 0; }
+  if (a.abs) aura(F, f, k, {dur:a.abs[1], abs:a.abs[0] * f.U[2] * demonPower(f, a), only:a.only, kind:a.magic ? 'magic' : null, tag:a.tag}); if (a.hot && a.me) aura(F, f, k, {dur:a.hot[1], dot:{per:-a.hot[0] / a.hot[1], tick:F.t + 1}, kind:a.magic ? 'magic' : null, m:a.buff});
+  else if (a.buff) aura(F, f, k, {dur:k === 'slice' ? 6 + f.cp * 3 : a.buff.dur, m:a.buff, kind:a.magic ? 'magic' : null, tag:a.tag, left:a.buff.orbs || (a.buff.mend ? a.buff.mend[1] : 0)}); if (a.tag === 'forbear') f.forbear = F.t + 60; if (a.next) f.next = {...a.next, by:k}; if (a.once) f.used1 = 1;
+  if (k === 'wildswings') f.au[k].left = 4;
+  if (k === 'slice') f.cp = 0;
+  if (a.reset) for (const r of a.reset) delete f.cd[A[r]?.group || r]; if (a.tap) { f.hp -= Math.round(f.max * a.tap[0]); f.res = Math.min(100, f.res + a.tap[1]); } if (a.selfdmg) f.hp = Math.max(1, f.hp - Math.round(f.max * a.selfdmg));
+  if (a.tag && a.tag.endsWith('Totem')) Object.assign(f.au[k], {x:f.x, z:f.z, tick:F.t + (k === 'burningtotem' || k === 'manatide' ? 3 : 0)});
+  if (a.shift) { if (f.C.shapes && a.shift !== 'cat') reveal(F, f); bank(f); f.form = a.shift; pool(f); f.res = f.C.shapes ? a.shift === 'cat' ? Math.max(40, Math.min(f.energy, 100)) : a.shift === 'bear' ? 15 : f.mana : f.res; if (f.C.shapes && a.shift === 'travel') f.au.stagform = {id:'stagform', end:F.t + 999, of:999, m:{spd:1.4}}; else delete f.au.stagform; say(F, f, 'form', {form:f.form}); }
   if (a.sneak) { if (a.disappearx) { stopCast(F, f, 'disappearx'); for (const x of Object.values(f.au)) if (x.bad) lose(F, f, x.id, 'disappearx'); const e = other(F, f); stopCast(F, e, 'lost'); e.want = null; f.cp = f.cp; } f.stealth = true; f.sneakAt = F.t; say(F, f, 'stealthIn', {}); } if (a.dropcast) { const e = other(F, f); if (e.cast && !A[e.cast.k].me) stopCast(F, e, 'lost'); f.comb = -99; }
-  if (a.kills) f.petOff = F.t + 60; if (a.push && a.me) { const l = hypot(f.mx, f.mz), mx = l > .2 ? f.mx / l : 0, mz = l > .2 ? f.mz / l : -1; f.push = {mx, mz, end:F.t + .25, v:a.push / .25}; }
+  if (a.kills) { f.petOff = F.t + (f.T.summon || 60); say(F, f, 'petOff', {sec:f.petOff - F.t, offered:1}); if (f.au.sharedsoul) lose(F, f, 'sharedsoul', 'lost'); } if (a.push && a.me) { const l = hypot(f.mx, f.mz), mx = l > .2 ? f.mx / l : 0, mz = l > .2 ? f.mz / l : -1; f.push = {mx, mz, end:F.t + .25, v:a.push / .25}; }
 };
 const land = (F, f, e, k, spot) => { // an area spell lands once on each enemy it reaches. Only the first gives points, healing and recoil
+  if (k === 'roots' && F.foes && f === F.a && rankOf(f,'n_5358')) {
+    hitOne(F,f,e,k,spot);
+    for (const m of foesNear(F,e,8).filter(m=>m!==e && m.mob && !soft(m)).slice(0,rankOf(f,'n_5358'))) hitOne(F,f,m,k,spot,true);
+    return;
+  }
   const a = A[k]; if (!(F.foes && f === F.a && (a.near || a.aoe || a.thrown))) return hitOne(F, f, e, k, spot);
   const c = a.thrown ? spot : a.near ? f : e, L = foesNear(F, c, a.near || a.aoe || a.thrown).sort((p, q) => (q === e) - (p === e) || dist(c, p) - dist(c, q)).slice(0, a.most || 99); if (!L.length) return hitOne(F, f, e, k, spot); L.forEach((m, i) => hitOne(F, f, m, k, spot, i > 0));
 };
 const hitOne = (F, f, e, k, spot, extra) => {
   const a = A[k], phys = a.school === 'physical' || a.weapon;
   if (!a.quiet) reveal(F, f); if (a.sees) { reveal(F, e); e.seenTo = F.t + 8; return; } if (a.thrown && !extra) { say(F, f, 'boom', {ab:k, x:spot.x, z:spot.z}); if (hypot(e.x - spot.x, e.z - spot.z) > a.thrown) return say(F, f, 'miss', {ab:k, why:'range'}); }
-  const cp = f.cp; if (a.fin) f.cp = 0; for (const w of ['dodged', 'dodgedMe', 'parried', 'guarded']) if (a.need === w) f.win[w] = 0;
+  const cp = f.cp; if (a.fin) f.cp = 0; for (const w of ['dodged', 'dodgedMe', 'parried', 'guarded', 'kill']) if (a.need === w) f.win[w] = 0;
   if (a.leap) { const d = dist(f, e), g = Math.max(0, d - 2) / d; f.x += (e.x - f.x) * g; f.z += (e.z - f.z) * g; f.push = null; }
   if (a.selfdmg && !extra) f.hp = Math.max(1, f.hp - Math.round(f.max * a.selfdmg)); if (a.gain) f.res = Math.min(100, f.res + a.gain); if (!a.quiet) fight(F, f, e);
   if (a.spell && !a.near && !a.castable) { const g = flag(e, 'ground'); if (g) { lose(F, e, g.id, 'used'); return say(F, f, 'miss', {ab:k, why:'grounded'}); } const r = flag(e, 'refl'); if (r && r.m.refl === a.school) { lose(F, e, r.id, 'used'); say(F, f, 'miss', {ab:k, why:'reflected'}); const t = f; f = e; e = t; } }
   if (flag(e, 'immAll')) return say(F, f, 'miss', {ab:k, why:'immune'}); if (a.strip) strip(F, e, a.strip, ['magic'], false, k);
-  if (a.petcc && !e.mob) { e.petOff = F.t + a.petcc; return say(F, e, 'petOff', {sec:a.petcc}); }
+  if (a.petcc && e.petKind) { if (e.petOff > F.t) return; const sec = a.petcc * (1 - .2 * rankOf(e,'n_5086')); e.petOff = F.t + sec; if (e.au.sharedsoul) lose(F, e, 'sharedsoul', 'lost'); return say(F, e, 'petOff', {sec}); }
   if (a.cp && !a.dmg && !a.cc && !a.dot) { f.cp = Math.min(5, f.cp + a.cp); return; }
   let r = 1; const held = a.held && (has(e, 'root') || soft(e)) ? a.held : 1;
   if (a.pct) r = hurt(F, f, e, e.max * a.pct / (f.p * (e.mob ? 1 : toll(e)) * ARMOR[e.cls]), k, {sure:1}); // a share of your health, whoever you are
   else if (a.dmg || a.dmgPer) r = hurt(F, f, e, ((a.dmg || 0) + (a.dmgPer || 0) * cp) * held, k, {sure:a.sure || a.thrown, shot:a.shot, school:a.weapon ? 'physical' : a.school}); else if (phys && !a.shot && !a.near && !a.quiet && !a.item && !a.leap && rnd(F) < .04 && !hard(e)) { say(F, f, 'miss', {ab:k, why:'miss'}); r = -1; }
-  if (r < 0) return; if (a.recoil) f.hp = Math.max(1, f.hp - Math.round(e.hp > 0 ? f.max * a.recoil * .5 : 0)); if (a.leech && r > 1) mend(F, f, r * .8, k); if (a.heal && !a.me && !extra) mend(F, f, a.heal, k); if (a.cp) f.cp = Math.min(5, f.cp + a.cp); if (a.buff && !a.me) aura(F, f, k, {dur:a.buff.dur, m:a.buff});
-  if (a.kick && e.cast && A[e.cast.k].spell) { const s = A[e.cast.k].school; stopCast(F, e, 'kicked'); e.lock[s] = F.t + a.kick; say(F, e, 'locked', {sec:a.kick, school:s}); }
+  if (r < 0) return; if (a.recoil) f.hp = Math.max(1, f.hp - Math.round(e.hp > 0 ? f.max * a.recoil * .5 : 0)); if (a.leech && r > 1) mend(F, f, r * .8, k); if (a.heal && !a.me && !extra) {
+    const favor = k === 'sacredjolt' && f.au.blessedfavor;
+    if (favor) { lose(F, f, 'blessedfavor', 'used'); f.next = null; f.res = Math.min(100, f.res + a.cost * .14 * (f.tal.n_5046 || 0)); }
+    mend(F, f, a.heal * (favor ? 1.5 : 1), k);
+  } if (a.cp) f.cp = Math.min(5, f.cp + a.cp); if (a.buff && !a.me) aura(F, f, k, {dur:a.buff.dur, m:a.buff});
+  if (k === 'markedgrave') aura(F, e, k, {dur:4, by:f.side, bad:1, stored:0});
+  if (k === 'openvein') aura(F, e, k, {dur:15, by:f.side, bad:1});
+  if (k === 'shiv' && f.tal.n_5168 && rnd(F) < f.tal.n_5168 * .2) f.cp = Math.min(5, f.cp + 1);
+  if (k === 'judge' || k === 'swiftverdict') {
+    const seal = activeSigil(f);
+    if (seal?.id === 'sigiljustice') cc(F, f, e, 'sigiljusticestun', 'stun', 2, 'proc');
+    if (seal && k === 'judge') {
+      f.res = Math.min(100, f.res + A[seal.id].cost * .2 * (f.tal.n_5071 || 0));
+      lose(F, f, seal.id, 'used');
+    }
+  }
+  if (a.kick && e.cast && A[e.cast.k].spell) { const s = A[e.cast.k].school; stopCast(F, e, 'kicked'); const sec = a.kick * demonPower(f, a); e.lock[s] = F.t + sec; say(F, e, 'locked', {sec, school:s}); }
   if (a.burn && e.resName === 'Mana') { const m = Math.min(e.res, a.burn); e.res -= m; if (a.gainburn) f.res = Math.min(100, f.res + m); }
   if (a.dot && !blockedKind(e, a)) aura(F, e, k, {dur:a.dot[1], bad:1, by:f.side, dot:{per:(a.dot[0] + (a.dotPer || 0) * cp) / a.dot[1], tick:F.t + 1, leech:a.leech}, kind:a.kind || null, bleed:a.bleed, tag:a.tag, m:a.foe}); else if (a.foe && !blockedKind(e, a)) aura(F, e, k, {dur:a.foe.dur, bad:1, by:f.side, m:a.foe, kind:a.kind || null, tag:a.tag});
-  if (a.cc) cc(F, f, e, a.dot ? k + 'cc' : k, a.cc[0], a.cc[1] + (a.ccPer || 0) * Math.max(0, cp - 1), a.cc[2]);
+  if (a.cc) cc(F, f, e, a.dot ? k + 'cc' : k, a.cc[0], a.cc[1] * demonPower(f, a) + (a.ccPer || 0) * Math.max(0, cp - 1), a.cc[2]);
   if (a.slow) { if (immune(e, a, 'slow') || blockedKind(e, a)) say(F, e, 'resist', {ab:k, kind:'slow'}); else { aura(F, e, a.dot || a.cc ? k + 'slow' : k, {dur:a.slow[1], bad:1, by:f.side, slow:a.slow[0], kind:a.kind || null, tag:a.tag}); say(F, e, 'slow', {sec:a.slow[1]}); } }
   if (a.wound) aura(F, e, k, {dur:a.wound[1], bad:1, by:f.side, wound:a.wound[0]}); if (a.breakarmor) aura(F, e, 'breakarmor', {dur:20, bad:1, by:f.side, n:Math.min(5, (e.au.breakarmor ? e.au.breakarmor.n : 0) + 1)});
-  const T = f.T, roll = p => p && rnd(F) < p; if (k === 'hamstring' && roll(T.betterhamstring)) cc(F, f, e, 'betterhamstring', 'root', 4, 'root'); if (a.school === 'frost' && a.slow && roll(T.bittercold)) { cc(F, f, e, 'bittercold', 'root', 4, 'root'); if (e.au.bittercold) e.au.bittercold.ice = 1; } if (a.school === 'fire' && a.dmg && roll(T.impact)) cc(F, f, e, 'impact', 'stun', 2, 'proc'); if (a.school === 'shadow' && a.dmg && roll(T.lightsout)) cc(F, f, e, 'lightsout', 'stun', 2, 'proc'); if (k === 'spiritflame' && roll(T.eruption * 2)) cc(F, f, e, 'eruption', 'stun', 3, 'proc'); if ((k === 'bolt' || k === 'chain') && roll(T.overload)) hurt(F, f, e, a.dmg * .5, k, {school:'nature'});
+  const T = f.T, roll = p => p && rnd(F) < p; if (k === 'hamstring' && roll(Math.max(T.betterhamstring || 0,.05 * rankOf(f,'n_5007')))) cc(F, f, e, 'betterhamstring', 'root', rankOf(f,'n_5007') ? 5 : 4, 'root');
+  if (k === 'wing' && roll(rankOf(f,'n_5115') / 15)) cc(F,f,e,'wingroot','root',5,'root'); if (a.school === 'frost' && a.slow && roll(T.bittercold)) { cc(F, f, e, 'bittercold', 'root', 4, 'root'); if (e.au.bittercold) e.au.bittercold.ice = 1; } if (a.school === 'fire' && a.dmg && roll(T.impact)) cc(F, f, e, 'impact', 'stun', 2, 'proc'); if (a.school === 'shadow' && a.dmg && roll(T.lightsout)) cc(F, f, e, 'lightsout', 'stun', 2, 'proc'); if (k === 'spiritflame' && roll(T.eruption * 2)) cc(F, f, e, 'eruption', 'stun', 3, 'proc'); if ((k === 'bolt' || k === 'chain') && roll(T.overload)) hurt(F, f, e, a.dmg * .5, k, {school:'nature'});
 };
 const blockedKind = (e, a) => Object.values(e.au).some(x => x.m && x.m.immK && (x.m.immK.includes(a.kind) || a.bleed && x.m.immK.includes('bleed')));
 const fire = (F, f, k, on) => {
   if (!can(F, f, k, false, on)) return false; const a = A[k], e = on || other(F, f);
-  if (f.C.shapes) { if (a.form && f.form !== a.form) { const s = {cat:'catform', bear:'bearform'}[a.form]; bank(f); f.mana -= 10; if (f.resName === 'Mana') f.res = f.mana; say(F, f, 'use', {ab:s}); f.gcd = F.t + 1.5; helpMe(F, f, s); return 'shift'; } // one press shifts, the next one uses it
+  if (f.C.shapes) { if (a.form && f.form !== a.form) { const s = {cat:'catform', bear:'bearform'}[a.form]; bank(f); f.mana -= 10 * shiftCost(f); if (f.resName === 'Mana') f.res = f.mana; say(F, f, 'use', {ab:s}); f.gcd = F.t + 1.5; helpMe(F, f, s); return 'shift'; } // one press shifts, the next one uses it
     if ((a.caster || a.spell && !a.off && !a.shift && k !== 'fairylight') && f.form && !(f.form === 'owlform' && !(a.heal || a.hot))) { bank(f); f.form = null; pool(f); f.res = f.mana; delete f.au.stagform; reveal(F, f); say(F, f, 'form', {form:null}); } }
-  else if (f.C.stances && a.form && a.form !== f.form) { f.form = a.form; f.res = Math.min(f.res, 25); say(F, f, 'form', {form:f.form}); } else if (f.form === 'shadow' && a.school === 'holy' && !['wordwarding', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear', 'clearmind'].includes(k)) { f.form = null; say(F, f, 'form', {form:null}); }
-  f.board = f.T.board ? true : a.shield || k === 'shieldbutt' ? (f.boardTo = F.t + 5, true) : f.board;
+  else if (f.C.stances && a.form && a.form !== f.form) { f.form = a.form; f.res = Math.min(f.res, f.keepRage || 25); say(F, f, 'form', {form:f.form}); } else if (f.form === 'shadow' && a.school === 'holy' && !['wordwarding', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear', 'clearmind'].includes(k)) { f.form = null; say(F, f, 'form', {form:null}); }
+  if (f.shieldEquipped == null && a.shield && !f.T.board) { f.boardTo = F.t + 5; f.board = true; }
   if (a.item) { f.bag[k]--; const u = F.used[f === F.a ? 'a' : 'b']; u[k] = (u[k] || 0) + 1; say(F, f, 'item', {ab:k}); }
-  const c = cost(f, a); if (a.pool && f.resName !== 'Mana') f.mana -= c; else f.res -= c; if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
-  if (a.potion) f.cd.potion = F.t + 120; if (a.bomb) f.cd.bomb = F.t + 60; if (a.cd) f.cd[a.group || k] = F.t + a.cd * (a.group === 'trap' && f.T.trapcd || 1) * (f.T.sly && (k === 'disappearx' || k === 'blind') ? .5 : 1);
+  const c = cost(f, a); if ((a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana') f.mana -= c; else f.res -= c; if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
+  if (a.potion) f.cd.potion = F.t + 120; if (a.bomb) f.cd.bomb = F.t + 60; if (a.cd) f.cd[a.group || k] = F.t + recovery(f,k,a);
   if (!a.off) { const g = f.gcdLen; f.gcd = F.t + g; say(F, f, 'gcd', {ab:k, sec:g}); } if (f.au.wolf && k !== 'wolf' && !a.off) lose(F, f, 'wolf', 'cancel');
   const inst = f.next && f.next.instant && a.spell && a.cast && !a.chan; if (inst) { const by = f.next.by; f.next = null; lose(F, f, by, 'used'); }
-  if (a.cast && !inst) { if (!a.me || a.dmg) reveal(F, f); const s = a.cast * (a.spell ? mul(f, 'castx') / (f.R.haste || 1) : 1); f.cast = {k, from:F.t, end:F.t + s, chan:a.chan ? {n:a.chan, done:0} : null, ...(F.foes && f === F.a ? {on:e.side} : {})}; say(F, f, 'cast', {ab:k, end:F.t + s, chan:!!a.chan}); }
+  if (a.cast && !inst) { if (!a.me || a.dmg) reveal(F, f); const s = (a.cast - (k === 'searmana' ? .5 * rankOf(f,'n_5181') : 0)) * (a.spell ? mul(f, 'castx') / (f.R.haste || 1) : 1); const faster = k === 'sacredlight' && f.au.lightwithin; if (faster) lose(F, f, 'lightwithin', 'used'); f.cast = {k, from:F.t, end:F.t + s - (faster ? 1 : 0), chan:a.chan ? {n:a.chan, done:0} : null, ...(F.foes && f === F.a ? {on:e.side} : {})}; say(F, f, 'cast', {ab:k, end:f.cast.end, chan:!!a.chan}); }
   else if (a.windup) { reveal(F, f); f.wind = {k, from:F.t, end:F.t + a.windup, spot:{x:e.x, z:e.z}, ...(F.foes && f === F.a ? {on:e.side} : {})}; say(F, f, 'windup', {ab:k, end:F.t + a.windup}); }
   else if (a.arm) { say(F, f, 'use', {ab:k}); f.arm = {k, at:F.t + a.arm, x:f.x, z:f.z, end:F.t + 20}; }
   else { say(F, f, 'use', {ab:k}); if (a.me) helpMe(F, f, k); else land(F, f, e, k); }
   return true;
 };
 const chanTick = (F, f, e, k) => { if (F.foes && f === F.a && A[k].aoe) for (const m of foesNear(F, e, A[k].aoe)) if (m !== e) chanOne(F, f, m, k); if (F.foes && e.hp <= 0) return stopCast(F, f, 'dead'); chanOne(F, f, e, k); };
-const chanOne = (F, f, e, k) => { const a = A[k], n = a.chan; if (a.me) { if (a.heal) mend(F, f, a.heal / n, k); if (a.healPct) mend(F, f, f.max * a.healPct / n / f.U[2], k); if (a.mana) f.res = Math.min(100, f.res + a.mana / n); return; }
-  if (e.stealth || flag(e, 'immAll')) return stopCast(F, f, 'lost'); if (a.dmg) { const r = hurt(F, f, e, a.dmg / n, k, {sure:1, school:a.school}); if (a.leech && r > 0) mend(F, f, r, k); } if (a.burn && e.resName === 'Mana') { const m = Math.min(e.res, a.burn / n); e.res -= m; if (a.gainburn) f.res = Math.min(100, f.res + m); } if (a.slow && !immune(e, a, 'slow')) aura(F, e, k, {dur:a.slow[1] / 2, bad:1, by:f.side, slow:a.slow[0], kind:'magic'}); };
+const chanOne = (F, f, e, k) => { const a = A[k], n = a.chan; if (a.me) { if (a.heal) {
+    if (k === 'contritionheal' && f.next?.by === 'clearmind') { f.cast.blessed = true; f.next = null; lose(F, f, 'clearmind', 'used'); }
+    healSpell(F, f, k, a.heal / n, f.cast.blessed || k === 'contritionheal' && rnd(F) < .12);
+  } if (a.healPct) mend(F, f, f.max * a.healPct / n / f.U[2], k); if (a.mana) f.res = Math.min(100, f.res + a.mana / n); return; }
+  if (e.stealth || flag(e, 'immAll')) return stopCast(F, f, 'lost'); if (a.dmg) { const r = hurt(F, f, e, a.dmg / n, k, {sure:1, school:a.school}); if (a.leech && r > 0) mend(F, f, r, k); } if (a.burn && e.resName === 'Mana') { const m = Math.min(e.res, a.burn / n); e.res -= m; if (a.gainburn) f.res = Math.min(100, f.res + m); } if (a.slow && !immune(e, a, 'slow')) aura(F, e, k, {dur:a.slow[1] / 2 + (k === 'icestorm' ? 2 * rankOf(f,'n_5295') / 3 : 0), bad:1, by:f.side, slow:a.slow[0], kind:'magic'}); };
 
 // ---------------------------------------------------------------- the rotation
 // The step the next press will fire: the opener first, then the loop from the pointer, skipping what can't be used or would be wasted.
@@ -346,8 +478,26 @@ const peek = (F, side) => { const f = at(F, side), n = f && next(F, f, true); re
 const isAway = (F, f) => f.ctl === 'away' || F.t - f.touched > HANDS_OFF;
 
 // ---------------------------------------------------------------- one step of time
+// A charm follows the priest's focus. With no other foe, send the victim away to make room to heal.
+const obeyPriest = (F, f, charm) => {
+  const priest = who(F, charm.by);
+  if (priest.hp <= 0 || priest.flee || dist(priest, f) > 40) return lose(F, f, charm.id, 'lost');
+  const mark = F.foes && priest === F.a && up(F).find(m => m === F.b && m !== f && !m.stealth && !soft(m));
+  const goal = mark || priest, d = dist(f, goal), range = f.far || REACH;
+  f.push = null; f.yaw = wrap(bearing(f, goal) + (mark ? 0 : PI));
+  if (mark && d <= range) {
+    if (F.t >= f.swing) {
+      f.swing = F.t + f.C.swing[0];
+      hurt(F, priest, mark, f.C.swing[1] * f.p / (priest.p * priest.U[1]), 'mindcontrol', {school:f.far ? 'shadow' : 'physical', swing:1});
+    }
+  } else if (!has(f, 'root') && (mark || d < 28)) {
+    const delta = RUN * STEP * (1 - slowed(f));
+    f.x += delta * sin(f.yaw); f.z += delta * cos(f.yaw);
+  }
+};
 const walk = (F, f, e) => {
   const h = hard(f), want = bearing(f, e), root = has(f, 'root'), ice = flag(f, 'frozen');
+  if (h && h.id === 'mindcontrol') return obeyPriest(F, f, h);
   if (h && h.cc === 'fear') { const d = h.dir + Math.floor((F.t - (h.end - h.of)) / 1.6) * 2.1, v = 5 * (1 - slowed(f)); if (!root) { f.x += sin(d) * v * STEP; f.z += cos(d) * v * STEP; f.yaw = wrap(d); } return void (f.push = null); }
   if (!h && !e.stealth && !ice) { const g = wrap((f.look && F.t < f.look.end ? bearing(f, f.look) : want) - f.yaw), t = 7; f.yaw = wrap(f.yaw + Math.max(-t * STEP, Math.min(t * STEP, g))); }
   if ((h || ice) && !f.push) return; let mx = f.mx, mz = f.flee && !f.mx && !f.mz ? -1 : f.mz, v = RUN * (immune(f, null, 'slow') ? 1 : 1 - slowed(f)) * mul(f, 'spd') * (f.R.spd || 1) * (f.stealth ? .8 : 1); if (mz < 0) v *= f.flee ? 1.3 : f.running ? .8 : .75; if (root) v = 0;
@@ -356,28 +506,52 @@ const walk = (F, f, e) => {
   const s = sin(want), c = cos(want); f.x += (mz * s + mx * c) * v * STEP; f.z += (mz * c - mx * s) * v * STEP;
   const d = dist(f, e); if (d < BODY) { const q = d || 1; f.x = e.x - (e.x - f.x) / q * BODY; f.z = e.z - (e.z - f.z) / q * BODY; }
 };
+// A totem remains where it was dropped. Recasting the same element replaces its aura.
+const pulseTotems = (F, f, e) => {
+  for (const k of ['burningtotem', 'clingingearthtotem', 'manatide']) {
+    const b = f.au[k]; if (!b || b.tick > F.t + .00001 || b.tick > b.end + .00001 || k === 'clingingearthtotem' && b.tick >= b.end) continue;
+    b.tick += k === 'clingingearthtotem' ? 1 : 3;
+    if (k === 'manatide') { if (dist(f, b) <= 20) f.res = Math.min(100, f.res + 6); continue; }
+    const L = F.foes && f === F.a ? up(F) : [e];
+    if (k === 'burningtotem') {
+      const within = m => !m.stealth && !soft(m) && m.hp > 0 && dist(m, b) <= 20;
+      const m = within(e) ? e : L.find(within);
+      if (m) hurt(F, f, m, 44, k, {direct:false});
+    } else for (const m of L) if (dist(m, b) <= 10 && !immune(m, A[k], 'slow')) {
+      aura(F, m, 'earthslow', {by:f.side, dur:1.1, bad:1, slow:.5});
+      if (!b.placed && rankOf(f, 'n_5226')) cc(F, f, m, 'earthroot', 'root', 2, 'root');
+    }
+    b.placed = true;
+  }
+};
 const step = F => {
   if (F.over) return F; F.t += STEP; if (F.foes) arrive(F); const Q = F.foes ? rnd(F) < .5 ? [F.a, ...F.foes] : [...F.foes, F.a] : rnd(F) < .5 ? [F.a, F.b] : [F.b, F.a];
   for (const f of Q) {
     if (F.foes && f.hp <= 0) continue;
     const e = other(F, f), rg = f.C.shapes ? {Mana:1.2, Energy:11, Rage:0}[f.resName] : f.C.regen; f.res = Math.min(100, f.res + rg * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') : 1) * STEP); if (f.C.shapes) { bank(f); if (f.resName !== 'Mana') f.mana = Math.min(100, f.mana + 1 * mul(f, 'mregen') * STEP); if (f.resName !== 'Energy') f.energy = Math.min(100, f.energy + 11 * STEP); }
     const dr = add(f, 'drain'); if (dr && f.resName === 'Mana') f.res = Math.max(0, f.res - dr * STEP); if (f.boardTo && f.boardTo < F.t && !f.T.board) { f.board = false; f.boardTo = 0; }
-    for (const i of Object.keys(f.au)) { const x = f.au[i]; if (!x) continue; if (x.dot && F.t >= x.dot.tick) { x.dot.tick += 1; if (x.dot.per < 0) mend(F, f, -x.dot.per, i); else { const src = x.by ? who(F, x.by) : e, r = hurt(F, src, f, x.dot.per, i, {direct:false}); if (x.dot.leech && r > 0) mend(F, src, r * .8, i); if (i === 'creepingrot' && src.T.duskfalls && rnd(F) < src.T.duskfalls && !src.next) { src.next = {instant:1, by:'duskfalls'}; aura(F, src, 'duskfalls', {dur:10}); } } } if (x.cc === 'turnsheep') f.hp = Math.min(f.max, f.hp + f.max * .02 * STEP); if (f.au[i] === x && F.t >= x.end) { lose(F, f, i, 'time'); if (f.next && f.next.by === i) f.next = null; } }
-    const tr = flag(f, 'quakingtotem'); if (tr && F.t >= (tr.tick || 0)) { tr.tick = F.t + 1.5; for (const x of ccs(f)) if (['fear', 'charm', 'sleep'].includes(x.cc) && F.t - (x.end - x.of) > .5) lose(F, f, x.id, 'quakingtotem'); }
+    if (f.au.markedgrave && F.t >= f.au.markedgrave.end) {
+      const mark = f.au.markedgrave;
+      lose(F, f, 'markedgrave', 'time');
+      if (mark.stored) hurt(F, who(F, mark.by), f, mark.stored, 'markedgrave', {direct:false});
+    }
+    if (f.cls === 'shaman') pulseTotems(F, f, e);
+    for (const i of Object.keys(f.au)) { const x = f.au[i]; if (!x) continue; if (x.dot && F.t >= x.dot.tick) { x.dot.tick += 1; if (x.dot.per < 0) mend(F, f, -x.dot.per, i); else { const src = x.by ? who(F, x.by) : e, r = hurt(F, src, f, x.dot.per, i, {direct:false, school:x.dot.school}); if (i === 'embers') x.dot.left--; if (x.dot.leech && r > 0) mend(F, src, r * .8, i); if (i === 'creepingrot' && src.T.duskfalls && rnd(F) < src.T.duskfalls && !src.next) { src.next = {instant:1, by:'duskfalls'}; aura(F, src, 'duskfalls', {dur:10}); } } } if (x.cc === 'turnsheep') f.hp = Math.min(f.max, f.hp + f.max * .02 * STEP); if (f.au[i] === x && F.t >= x.end) { lose(F, f, i, 'time'); if (f.next && f.next.by === i) f.next = null; } }
+    const tr = flag(f, 'quakingtotem'); if (tr && (tr.x == null || dist(f, tr) <= 20) && F.t >= (tr.tick || 0)) { tr.tick = F.t + 1.5; for (const x of ccs(f)) if (['fear', 'charm', 'sleep'].includes(x.cc) && F.t - (x.end - x.of) > .5) lose(F, f, x.id, 'quakingtotem'); }
     if (f.stealth && F.t > (f.sneakAt || 0) + 12 && f.sneakAt) reveal(F, f); if (f.stealth && (e.seenTo > F.t || f.au.fairylight || f.au.mark)) reveal(F, f); sync(F, f);
     if (f.mob) mobThink(F, f); else if (isAway(F, f)) think(F, f === F.a ? 'a' : 'b', f.brain, SKILL[f.skill], () => rnd(F)); else if (f.brain.on) f.brain = {};
     if (f.wind && F.t >= f.wind.end - 1e-6) { const w = f.wind; f.wind = null; land(F, f, w.on ? who(F, w.on) : e, w.k, w.spot); }
-    if (f.cast) { const c = f.cast, a = A[c.k], eAt = c.on ? who(F, c.on) : e; if (a.pet && f.petOff > F.t) stopCast(F, f, 'lost'); else if (c.chan) { const each = (c.end - c.from) / c.chan.n; while (f.cast === c && c.chan.done < c.chan.n && F.t >= c.from + each * (c.chan.done + 1) - 1e-6) { c.chan.done++; chanTick(F, f, eAt, c.k); } if (f.cast === c && !a.me && dist(f, eAt) > a.range[1] + 6) stopCast(F, f, 'range'); if (f.cast === c && c.chan.done >= c.chan.n) { f.cast = null; say(F, f, 'castEnd', {ab:c.k}); } }
+    if (f.cast) { const c = f.cast, a = A[c.k], eAt = c.on ? who(F, c.on) : e; if (a.pet && f.petOff > F.t) stopCast(F, f, 'lost'); else if (c.chan) { const each = (c.end - c.from) / c.chan.n; while (f.cast === c && c.chan.done < c.chan.n && F.t >= c.from + each * (c.chan.done + 1) - 1e-6) { c.chan.done++; chanTick(F, f, eAt, c.k); } if (f.cast === c && !a.me && dist(f, eAt) > a.range[1] + 6) stopCast(F, f, 'range'); if (f.cast === c && c.chan.done >= c.chan.n) { if (c.k === 'arcanedarts') lose(F, f, 'arcanecharge', 'used'); f.cast = null; say(F, f, 'castEnd', {ab:c.k}); } }
       else if (F.t >= c.end - 1e-6) { f.cast = null; if (F.foes && !f.mob && !a.me && eAt.hp <= 0) { say(F, f, 'miss', {ab:c.k, why:'dead'}); }
-        else { say(F, f, 'castEnd', {ab:c.k}); if (a.ally) mobHeal(F, f, c.k); else if (a.me) helpMe(F, f, c.k); else if (!eAt.stealth && dist(f, eAt) <= a.range[1] + 4 && (!a.need || needs[a.need](F, f, eAt, a))) land(F, f, eAt, c.k); else say(F, f, 'miss', {ab:c.k, why:'range'}); } } }
+        else { say(F, f, 'castEnd', {ab:c.k}); if (a.ally) mobHeal(F, f, c.k); else if (a.me) helpMe(F, f, c.k); else if (!eAt.stealth && dist(f, eAt) <= reachOf(f,a) + 4 && (!a.need || needs[a.need](F, f, eAt, a))) land(F, f, eAt, c.k); else say(F, f, 'miss', {ab:c.k, why:'range'}); } } }
     if (f.arm && F.foes) { const t = f.arm, m = F.t >= t.at && F.foes.find(x => x.hp > 0 && hypot(x.x - t.x, x.z - t.z) < 3.5 && !(soft(x))); if (F.t > t.end) f.arm = null; else if (m) { f.arm = null; say(F, f, 'trap', {ab:t.k, on:m.side}); hitOne(F, f, m, t.k); } }
     else if (f.arm) { const t = f.arm; if (F.t > t.end) f.arm = null; else if (F.t >= t.at && !e.stealth && hypot(e.x - t.x, e.z - t.z) < 3.5) { f.arm = null; say(F, f, 'trap', {ab:t.k}); land(F, f, e, t.k); } }
     if (f.want) { if (f.want.end < F.t) f.want = null; else { const t = f.want.on && F.foes ? F.foes.find(m => m.side === f.want.on && m.hp > 0) : undefined; if (f.want.on && !t) f.want = null; else if (doPress(F, f, f.want.k, t)) f.want = null; } }
     const sf = soft(e), ready = !hard(f) && !f.stealth && !f.flee && !e.stealth && !sf && !flag(f, 'frozen'), hst = mul(f, 'haste') * (f.R.haste || 1);
     if (ready && dist(f, e) <= REACH && F.t >= f.swing && !f.cast && !f.wind && !(f.form && ['travel'].includes(f.form)) && !flag(f, 'noswing') && facing(f, e, 1.3)) { const w = f.C.shapes ? f.form === 'cat' ? [1, 58] : f.form === 'bear' ? [2.4, 105] : [2.5, 45] : f.C.swing, dis = has(f, 'disarm') && !f.C.shapes; f.swing = F.t + w[0] / hst; let r = hurt(F, f, e, w[1] * (dis ? .4 : 1), 'swing', {swing:1}); if (r >= 0 && (f.C.rage || f.form === 'bear')) f.res = Math.min(100, f.res + (f.C.rage || 13)); if (r >= 0) onHit(F, f, e, w[1]); }
     if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) { f.shot = F.t + f.C.shot[0] / hst; say(F, f, 'use', {ab:'shot'}); hurt(F, f, e, f.C.shot[1], 'shot', {shot:1, swing:1}); }
-    if (f.petKind && f.petOff <= F.t && !e.stealth && !f.stealth && !f.flee && F.t >= f.pet && !sf) { f.pet = F.t + f.C.pet[0]; hurt(F, f, e, f.C.pet[1] * (f.T.petdmg || 1) * (f.R.petdmg || 1) * mul(f, 'pet') * ({spellhound:.9, succubus:1.2, voidguard:.7, imp:1}[f.petKind] || 1), 'pet', {direct:false, school:f.petKind === 'imp' ? 'fire' : 'physical'}); }
-    if (F.foes && (f.petKind === 'beast' || f.petKind === 'voidguard') && f.petOff <= F.t && !f.stealth && F.t >= (f.growlAt || 0)) growl(F, f);
+    if (f.petKind && f.petOff <= F.t && !e.stealth && !f.stealth && !f.flee && F.t >= f.pet && !sf) { f.pet = F.t + f.C.pet[0]; hurt(F, f, e, f.C.pet[1] * (f.T.petdmg || 1) * (f.R.petdmg || 1) * mul(f, 'pet') * ({wolf:1, cat:1.25, bear:.75, spellhound:.9, succubus:1.2, voidguard:.7, imp:1}[f.petKind] || 1), 'pet', {direct:false, school:f.petKind === 'imp' ? 'fire' : 'physical'}); }
+    if (F.foes && (f.petKind === 'wolf' || f.petKind === 'bear' || f.petKind === 'voidguard') && f.petOff <= F.t && !f.stealth && F.t >= (f.growlAt || 0)) growl(F, f);
     walk(F, f, e);
   }
   if (F.foes) return settle(F);
@@ -433,7 +607,7 @@ const target = (F, side, id) => { // no id: the next one along
   if (side !== 'a' || !F.foes || F.over) return false; const L = up(F).filter(m => !m.stealth); if (!L.length) return false; const m = id ? L.find(x => x.side === id) : L[(L.indexOf(F.b) + 1) % L.length]; if (!m) return false; live(F, side); aim(F, m); return true;
 };
 // A hunter's pet or a voidguard keeps one creature you aren't fighting busy. It goes on while you run.
-const HOLD = 5, GROWL = 18, growl = (F, f) => { const m = up(F).filter(x => x.mob && !x.leader && !x.running && !hard(x) && (x !== F.b || f.flee) && dist(f, x) < 24).sort((p, q) => dist(f, p) - dist(f, q))[0]; if (!m) return; f.growlAt = F.t + GROWL; stopCast(F, m, 'growl'); aura(F, m, 'growl', {dur:HOLD, bad:1, by:f.side, m:{noswing:1}}); };
+const HOLD = 5, GROWL = 18, growl = (F, f) => { const m = up(F).filter(x => x.mob && !x.leader && !x.running && !hard(x) && (x !== F.b || f.flee) && dist(f, x) < 24).sort((p, q) => dist(f, p) - dist(f, q))[0]; if (!m) return; f.growlAt = F.t + (f.petKind === 'bear' ? 12 : GROWL); stopCast(F, m, 'growl'); aura(F, m, 'growl', {dur:HOLD, bad:1, by:f.side, m:{noswing:1}}); };
 const LEASH = 40;
 const settle = F => {
   const a = F.a, out = m => { m.gone = m.lost = 1; m.last = m.hp; m.hp = 0; m.cast = m.want = null; say(F, m, 'gaveUp', {}); };
@@ -446,7 +620,7 @@ const settle = F => {
 // The outcome in numbers. how: win, death, clear (outran creatures, costs nothing), dropped (ran from a player, so the bag is lost) or time. kills are places in the order they joined, the first pack first.
 const result = (F, side = 'a') => { const f = at(F, side), e = F.foes ? F.foes : [other(F, f)], win = F.over === side; return {win, how:F.over === 'both' ? 'time' : win ? 'win' : F.how === 'escaped' ? 'dropped' : F.how, hp:Math.max(0, f.hp) / f.max, res:(f.C.shapes ? f.mana : f.res) / 100, kills:side === 'a' ? F.foes ? e.filter(m => m.hp <= 0 && !m.lost).map(m => m.i) : win ? [0] : [] : win ? ['a'] : [], left:F.foes ? e.filter(m => m.lost).map(m => m.i) : [], by:side === 'a' && F.over === 'b' ? F.a.lastHit || null : null, secs:Math.round(F.t * 10) / 10, used:{...F.used[side]}}; };
 // A fight is plain data. After JSON.parse, the current target has to be the same object as the one in the pack again.
-const save = F => JSON.stringify({...F, b:F.foes ? F.b.side : F.b}), load = t => { const F = JSON.parse(t); if (F.foes) F.b = F.foes.find(m => m.side === F.b) || F.foes[0]; for (const f of [F.a, ...(F.foes || [F.b]), ...(F.coming || []).map(c => c.m).filter(Boolean)]) if (CLASS[f.cls]) f.C = CLASS[f.cls]; return F; };
+const save = F => JSON.stringify({...F, b:F.foes ? F.b.side : F.b}), load = t => { const F = JSON.parse(t); if (F.foes) F.b = F.foes.find(m => m.side === F.b) || F.foes[0]; for (const f of [F.a, ...(F.foes || [F.b]), ...(F.coming || []).map(c => c.m).filter(Boolean)]) if (CLASS[f.cls]) { f.C = CLASS[f.cls]; f.tal ||= {}; } return F; };
 const mobHeal = (F, m, k) => { const L = F.foes.filter(x => x.mob && x.hp > 0 && dist(m, x) < 30).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (L) mend(F, L, A[k].heal * m.p, k); };
 const mobThink = (F, m) => { // twice a second, not every step
   const a = F.a, d = dist(m, a), t = F.t; if (hard(m)) { m.mx = m.mz = 0; return; } if (m.running && (d > 17 || t > m.running)) m.thinkAt = t; if (t < m.thinkAt) return; m.thinkAt = t + .5; m.mx = m.mz = 0;
@@ -456,7 +630,47 @@ const mobThink = (F, m) => { // twice a second, not every step
   if (m.cast || m.gcd > t || t < m.say) return;
   for (const k of m.kit) { const b = A[k]; if (k === 'mheal' && !F.foes.some(x => x.mob && x.hp > 0 && x.hp / x.max < .6 && dist(m, x) < 30) || k === 'mwildfrenzy' && m.hp / m.max > .4 || k === 'mstun' && a.flee || b.foe && a.au[k]) continue; if (fire(F, m, k)) { if (b.cast) m.mz = 0; m.say = t + 1 + rnd(F) * 2; break; } }
 };
-const onHit = (F, f, e, w) => { const s = add(f, 'onhit'), p = add(f, 'proc'), j = add(f, 'stunhit'); if (s) hurt(F, f, e, s, 'sigilvirtue', {direct:false, school:'holy'}); if (p && rnd(F) < .35) hurt(F, f, e, p, 'sigilauthority', {direct:false, school:'holy'}); if (j && rnd(F) < j) cc(F, f, e, 'sigiljusticestun', 'stun', 2, 'proc'); if (f.T.galerage && rnd(F) < f.T.galerage) { hurt(F, f, e, w * 1.1, 'galerage'); hurt(F, f, e, w * 1.1, 'galerage'); } if (f.T.hobblingpoison && rnd(F) < .35 && !immune(e, null, 'slow') && !Object.values(e.au).some(x => x.m && x.m.immK)) aura(F, e, 'hobblingpoison', {dur:8, bad:1, by:f.side, slow:.5, kind:'poison'}); };
+const activeSigil = f => f.au.sigilvirtue || f.au.sigilauthority || f.au.sigiljustice;
+function coat(F, f, e, k) {
+  if (blockedKind(e, {kind:'poison'}) || !e.hp || has(f, 'disarm')) return;
+  if (k === 'shiv' && f.tal.n_5139) f.venom = F.t + 6;
+  if (k !== 'shiv' && rnd(F) >= .2 + .02 * (f.tal.n_5137 || 0)) return;
+  const id = f.poison + 'poison', effect = {dur:8, bad:1, by:f.side, kind:'poison', coating:1};
+  const power = 68 * (1 + .04 * (f.tal.n_5136 || 0) + (f.venom > F.t ? .2 : 0));
+  if (f.poison === 'deadly') {
+    effect.n = Math.min(5, (e.au[id]?.n || 0) + 1);
+    effect.dot = {tick:e.au[id]?.dot.tick ?? F.t + 1, per:power * .18 * effect.n, school:'nature'};
+  } else if (f.poison === 'hobbling') {
+    if (immune(e, null, 'slow')) return;
+    effect.slow = .5;
+  } else {
+    if (f.poison === 'wound') effect.wound = .5;
+    hurt(F, f, e, power * (effect.wound ? .4 : 1), id, {direct:false, school:'nature'});
+  }
+  aura(F, e, id, effect);
+}
+function martialHit(F, f, e, k, amt, crit) {
+  if (f.cls === 'rogue' && k !== 'eyejab') coat(F, f, e, k);
+  if (f.cls === 'warrior') {
+    if (k === 'triumphantblow') mend(F, f, f.max * .1, k);
+    if (f.au.wildswings) {
+      f.res = Math.min(100, f.res + 5);
+      if (--f.au.wildswings.left <= 0) lose(F, f, 'wildswings', 'used');
+    }
+    if (f.au.rainofblows && k === 'swing' && --f.au.rainofblows.left <= 0) lose(F, f, 'rainofblows', 'used');
+    if (crit && f.spec === 1) aura(F, f, 'rainofblows', {dur:12, left:3, m:{haste:1.3}});
+    if (crit && f.spec === 0 && !blockedKind(e, {bleed:1})) aura(F, e, 'bleedingwounds', {dur:12, bad:1, by:f.side, bleed:1, dot:{per:7.5, tick:e.au.bleedingwounds?.dot.tick ?? F.t + 1}});
+    if (k === 'bloodluststrike') { f.drink = 3; aura(F, f, k, {dur:4, m:{spd:1.15}}); }
+    else if (f.drink > 0) { f.drink--; mend(F, f, f.max * .01, 'bloodluststrike'); }
+  }
+  if (F.foes && f === F.a && (f.au.stormblades || f.sweeps > 0) && !A[k]?.aoe) {
+    const other = foesNear(F, f, REACH).find(x => x !== e && !soft(x));
+    if (other) { hurt(F, f, other, amt, f.sweeps ? 'cleave' : 'stormblades', {direct:false}); if (f.sweeps) f.sweeps--; }
+  }
+  const seal = activeSigil(f);
+  if (seal && f.tal.n_5081) seal.n = Math.min(3, (seal.n || 0) + 1);
+}
+const onHit = (F, f, e, w) => { const s = add(f, 'onhit'), p = add(f, 'proc'), j = add(f, 'stunhit'); if (s) hurt(F, f, e, s, 'sigilvirtue', {direct:false, school:'holy'}); if (p && rnd(F) < .35) hurt(F, f, e, p, 'sigilauthority', {direct:false, school:'holy'}); if (j && rnd(F) < j) cc(F, f, e, 'sigiljusticestun', 'stun', 2, 'proc'); if (f.T.galerage && rnd(F) < f.T.galerage) { hurt(F, f, e, w * 1.1, 'galerage'); hurt(F, f, e, w * 1.1, 'galerage'); } };
 
 // ---------------------------------------------------------------- what a rule may ask. f is me, e is the enemy, v is the rule's number
 const KICKS = {warrior:['pommelstrike', 'shieldbutt'], rogue:['kick'], mage:['counter'], shaman:['earth'], priest:['silence'], warlock:['sealmagic'], druid:['leap']};
@@ -467,6 +681,7 @@ const IF = {
   stunned:{t:"I'm stunned", f:(F, f) => !!has(f, 'stun')}, longStun:{t:"I'm stunned for longer than", u:'s', f:(F, f, e, v) => { const h = has(f, 'stun'); return !!h && h.end - F.t > v; }}, feared:{t:"I'm feared, charmed or asleep", f:(F, f) => !!(has(f, 'fear') || has(f, 'charm') || has(f, 'sleep'))}, sheeped:{t:"I'm polymorphed, sapped, trapped or blinded", f:(F, f) => !!(has(f, 'turnsheep') || has(f, 'incap') || has(f, 'blind'))}, longCC:{t:"I can't act for longer than", u:'s', f:(F, f, e, v) => { const h = hard(f); return !!h && h.end - F.t > v; }},
   rooted:{t:"I'm rooted", f:(F, f) => !!has(f, 'root')}, held:{t:"I'm slowed or rooted", f:(F, f) => !!(has(f, 'root') || slowed(f))}, silenced:{t:"I'm silenced", f:(F, f) => !!has(f, 'silence')},
   meMagic:{t:'I have a magic debuff', f:(F, f) => bad(f, 'magic')}, meCurse:{t:'I have a curse', f:(F, f) => bad(f, 'curse')}, mePoison:{t:"I'm poisoned", f:(F, f) => bad(f, 'poison')}, meDots:{t:'damage over time on me, at least', f:(F, f, e, v) => Object.values(f.au).filter(x => x.bad && x.dot).length >= v}, meBleed:{t:"I'm bleeding", f:(F, f) => Object.values(f.au).some(x => x.bleed)},
+  whirlpoolReady:{t:'I have five Whirlpool charges', f:(F, f) => f.au.whirlpool?.n === 5},
   foeCasting:{t:'enemy is casting', f:(F, f, e) => !!cast(e)}, foeControl:{t:'enemy is casting crowd control', f:(F, f, e) => !!(cast(e) && cast(e).cc)}, foeHealing:{t:'enemy is casting a heal', f:(F, f, e) => !!(cast(e) && cast(e).me && (cast(e).heal || cast(e).hot))}, foeHeavy:{t:'a big hit is coming', f:(F, f, e) => !!(e.wind || cast(e) && (cast(e).dmg >= 350 || cast(e).pct))}, foeSchool:{t:'enemy is casting', u:'school', f:(F, f, e, v) => !!cast(e) && cast(e).school === ['fire', 'frost', 'shadow', 'nature', 'arcane', 'holy'][v]},
   foeStunned:{t:"enemy can't act", f:(F, f, e) => !!hard(e)}, foeSoft:{t:'enemy is in crowd control that damage breaks', f:(F, f, e) => !!soft(e)}, foeHeld:{t:'enemy is rooted', f:(F, f, e) => !!has(e, 'root')}, foeFree:{t:'enemy is free to act', f:(F, f, e) => !hard(e)}, foeNotSlow:{t:"enemy isn't slowed", f:(F, f, e) => !slowed(e) && !has(e, 'root')}, foeClean:{t:'nothing on the enemy would break it', f:(F, f, e) => !bleeding(e)},
   foeBuff:{t:'enemy has a magic buff', f:(F, f, e) => Object.values(e.au).some(x => !x.bad && x.kind === 'magic')}, foeShield:{t:'enemy is shielded', f:(F, f, e) => e.shield > 60}, foeBurst:{t:'enemy has a damage cooldown up', f:(F, f, e) => mul(e, 'out') * mul(e, 'outPhys') * mul(e, 'outMagic') * mul(e, 'haste') > 1.17 || add(e, 'crit') > .2}, foeGone:{t:'enemy has vanished', f:(F, f, e) => e.stealth && F.t > 1}, foeKick:{t:'their interrupt is ready', f:(F, f, e) => (KICKS[e.cls] || []).some(k => e.kit.includes(k) && !(e.cd[k] > F.t) && !(e.cd[A[k].group] > F.t))},
@@ -500,7 +715,7 @@ const TREE = {
     ['ironbomb', 'foeCasting,near:25', 'healer', 'Bomb the heal'], ['ironbomb', 'foeFree,foeLow:75,near:20,!hidden', '', 'Bomb them to land a finishing burst'], ['ironbomb', 'meLow:55,near:15,!hidden', '', 'Bomb them to break their momentum'],
   ],
   warrior:[
-    ['berserkfury', 'feared', 'warlock priest warrior', '{berserkfury} ends Fear'], ['berserkfury', 'near:20,!feared,foeHigh:30', 'warlock priest', '{berserkfury} before the Fear lands gives immunity to it'], ['berserkfury', 'sheeped', 'rogue paladin', '{berserkfury} ends {knockout}, {eyejab} and {atonement}'], ['deathoath', 'near:12', 'warlock priest', '{deathoath} is also ten more seconds of Fear immunity'], ['abandon', 'foeStunned,foeLow:55', '', '{abandon} when they cannot answer'],
+    ['triumphantblow', 'close,meLow:90', '', 'Strike after a kill to recover health'], ['berserkfury', 'feared', 'warlock priest warrior', '{berserkfury} ends Fear'], ['berserkfury', 'near:20,!feared,foeHigh:30', 'warlock priest', '{berserkfury} before the Fear lands gives immunity to it'], ['berserkfury', 'sheeped', 'rogue paladin', '{berserkfury} ends {knockout}, {eyejab} and {atonement}'], ['deathoath', 'near:12', 'warlock priest', '{deathoath} is also ten more seconds of Fear immunity'], ['abandon', 'foeStunned,foeLow:55', '', '{abandon} when they cannot answer'],
     ['pommelstrike', 'foeControl', '', 'Kick Fear or {turnsheep} first'], ['pommelstrike', 'foeHealing', '', 'Kick the heal'], ['shieldbutt', 'foeCasting', '', '{shieldbutt} when {pommelstrike} is down'], ['pommelstrike', 'foeHeavy', '', 'Kick the big cast'], ['pommelstrike', 'foeCasting', 'caster', 'Kick to lock the school'],
     ['charge', 'farther:8', '', 'Charge opens the fight'], ['cutoff', 'farther:8', '', '{cutoff} every time they jump away or kite'], ['hamstring', 'foeNotSlow,close', '', 'Never let them walk away from you'], ['cripplinghowl', 'foeNotSlow,near:9', 'mage hunter priest warlock', '{cripplinghowl} slows a kiter you cannot quite reach'],
     ['overwhelm', 'close', 'rogue druid hunter', '{overwhelm} punishes every dodge, above all {sidestep}'], ['disarm', 'foeBurst,close', 'warrior rogue paladin shaman hunter', '{disarm} their damage cooldown'], ['disarm', 'meLow:60,close', 'warrior rogue paladin', '{disarm} to survive'], ['ironbulwark', 'meLow:25,close', 'phys', '{ironbulwark} through the last burst'], ['raiseshield', 'meLow:45,close', 'rogue warrior', 'Block and answer with {payback}'], ['finalstand', 'meLow:25', '', '{finalstand}'], ['strikeback', 'close,foeHigh:40,foeFree', 'rogue warrior', '{strikeback} wins a toe-to-toe trade'],
@@ -526,7 +741,7 @@ const TREE = {
   ],
   priest:[
     ['silence', 'foeHealing', '', 'Silence the heal'], ['silence', 'foeControl', '', 'Silence Fear or {turnsheep}'], ['silence', 'foeHeavy', 'caster', 'Silence the big cast'], ['wardfear', 'early', 'warlock priest warrior', '{wardfear} eats the first Fear'], ['wordwarding', 'noShield,meLow:95', '', 'Shield before the damage, not after'], ['scream', 'near:8,foeFree', '', '{scream} when they reach you'], ['unravelmagic', 'meMagic,rooted', 'mage druid', 'Dispel {ringfrost} or {roots}'], ['unravelmagic', 'meMagic,meDots:3', 'warlock priest druid', 'Dispel damage over time'], ['unravelenemy', 'foeShield', 'mage priest', 'Dispel {barrier} or {wordwarding}'], ['unravelenemy', 'foeBuff', 'paladin druid shaman', 'Dispel {freedom} or heals over time'],
-    ['lastprayer', 'meLow:35', '', '{lastprayer} is instant'], ['clearmind', 'meLow:50', '', 'Free, critical heal'], ['greatheal', 'foeStunned,meLow:55', '', 'Big heal while they run'], ['flash', 'foeStunned,meLow:70', '', 'Heal while they cannot stop you'], ['contritionheal', 'meLow:60', '', '{contrition} heals while moving'], ['restorex', 'meLow:75', '', '{restorex} ticks through stuns'], ['travelingprayer', 'meLow:90', '', '{travelingprayer} answers each hit'], ['flash', 'meLow:45', '', 'Heal or die'], ['shadeform', '!inForm,meHigh:55', '', 'Back into {shadeform} once safe'], ['purgedisease', 'meDots:3', 'priest', 'Cure {raveningplague}'],
+    ['mindcontrol', 'foeFree,foeClean,meLow:55', '', '{mindcontrol} sends them away while you recover'], ['lastprayer', 'meLow:35', '', '{lastprayer} is instant'], ['clearmind', 'meLow:50', '', 'Free, critical heal'], ['greatheal', 'foeStunned,meLow:55', '', 'Big heal while they run'], ['flash', 'foeStunned,meLow:70', '', 'Heal while they cannot stop you'], ['contritionheal', 'meLow:60', '', '{contrition} heals while moving'], ['restorex', 'meLow:75', '', '{restorex} ticks through stuns'], ['travelingprayer', 'meLow:90', '', '{travelingprayer} answers each hit'], ['flash', 'meLow:45', '', 'Heal or die'], ['shadeform', '!inForm,meHigh:55', '', 'Back into {shadeform} once safe'], ['purgedisease', 'meDots:3', 'priest', 'Cure {raveningplague}'],
     ['searmana', 'foeStunned', 'healer mage warlock', '{searmana} while they cannot answer'], ['searmana', 'foeFree,meHigh:80,farther:8', 'paladin priest', 'Win a healer duel on mana'], ['leechingembrace', 'early', '', '{leechingembrace} turns damage into healing'], ['surgepower', 'foeStunned', '', '{surgepower} for the burst'], ['sacredburst', 'near:9,meLow:80', 'rogue druid', '{sacredburst} hits and heals without a cast'], ['death', 'foeLow:18', '', '{death} to finish'], ['mindlash', 'foeNotSlow,farther:5', 'melee', '{mindlash} slows them on the way in'],
   ],
   paladin:[
@@ -536,25 +751,25 @@ const TREE = {
   ],
   hunter:[
     ['disorientingshot', 'foeControl,near:15', '', '{disorientingshot} stops the cast'], ['menace', 'foeControl', '', '{menace} stops the cast'], ['disorientingshot', 'foeHealing,near:15', '', '{disorientingshot} stops the heal'], ['playdead', 'foeHeavy', 'mage warlock priest shaman', '{playdead} drops the cast in the air'], ['trap', 'near:7,foeClean', 'melee', '{trap} at your feet when they reach you'], ['chillingtrap', 'near:7', 'warrior paladin', '{chillingtrap} slows everything around it'], ['disorientingshot', 'close,foeFree', '', '{disorientingshot}, then step out of the dead zone'], ['leapback', 'close', '', '{leapback} out of the dead zone'], ['firetrapx', 'near:6', 'rogue druid', '{firetrapx} burns anyone trying to restealth'], ['wing', 'foeNotSlow,close', '', '{wing}, then walk away'], ['answeringblow', 'close', 'phys', '{answeringblow} roots after a parry'], ['menace', 'close,foeFree', '', 'Pet stun to get clear'], ['parryingstance', 'meLow:50,close', 'phys', '{parryingstance} against weapons'],
-    ['flare', 'foeGone', 'rogue druid', '{flare} pulls them out of stealth'], ['mark', 'early', 'rogue druid', '{mark} stops them vanishing for good'], ['snakebitearrow', 'farther:8', 'rogue', '{snakebitearrow} stops them restealthing'], ['drainingarrow', 'farther:8', 'mage priest paladin shaman warlock', '{drainingarrow} drains the caster dry'], ['dazingshot', 'foeNotSlow,farther:8', 'melee', '{dazingshot} keeps them out there'], ['frightenbeast', 'farther:8', 'druid', '{frightenbeast} works on a shifted druid'], ['cheetahstride', 'foeHeld,!close,near:12', '', '{cheetahstride} to make distance'], ['steadyshot', 'foeSoft,farther:8', '', '{steadyshot} from a trap'], ['bandage', 'foeSoft,meLow:75', '', 'Bandage behind a trap'],
+    ['flare', 'foeGone', 'rogue druid', '{flare} pulls them out of stealth'], ['mark', 'early', 'rogue druid', '{mark} stops them vanishing for good'], ['snakebitearrow', 'farther:8', 'rogue', '{snakebitearrow} stops them restealthing'], ['drainingarrow', 'farther:8', 'mage priest paladin shaman warlock', '{drainingarrow} drains the caster dry'], ['dazingshot', 'foeNotSlow,farther:8', 'melee', '{dazingshot} keeps them out there'], ['frightenbeast', 'farther:8', 'druid hunter', '{frightenbeast} scares a shifted druid or a hunter’s pet'], ['cheetahstride', 'foeHeld,!close,near:12', '', '{cheetahstride} to make distance'], ['steadyshot', 'foeSoft,farther:8', '', '{steadyshot} from a trap'], ['bandage', 'foeSoft,meLow:75', '', 'Bandage behind a trap'],
     ['beastfury', 'foeFree,near:30', '', '{beastfury} makes the pet unstoppable'], ['quickdraw', 'foeStunned,farther:8', '', '{quickdraw} while they cannot close'], ['weaselbite', 'close', 'phys', '{weaselbite} after a dodge'], ['talonstrike', 'close', '', '{talonstrike} in melee'], ['runningkick', 'close', '', '{runningkick}'],
   ],
   shaman:[
     ['earth', 'foeControl', '', '{earth} the {turnsheep} or Fear'], ['earth', 'foeHealing', '', '{earth} the heal'], ['ground', 'foeControl', 'mage warlock priest druid', '{ground} eats the {turnsheep} or Fear'], ['ground', 'foeHeavy', 'mage warlock hunter', '{ground} eats the big spell'], ['earth', 'foeCasting', 'caster', '{earth} to lock the school'], ['quakingtotem', 'near:28,foeFree', 'warlock priest warrior', '{quakingtotem} down before the Fear'], ['stripmagic', 'foeShield', 'mage priest', '{stripmagic} {barrier} or {wordwarding}'], ['stripmagic', 'foeBuff', 'paladin priest druid shaman mage', '{stripmagic} {freedom}, {surgepower} or heals over time'],
-    ['graspingearth', 'near:9,foeFree', 'melee', 'Root them and step away'], ['clingingearthtotem', 'foeNotSlow,near:9', '', '{clingingearthtotem} holds a kiter or an attacker'], ['frost', 'foeNotSlow,near:20', '', '{frost} so they cannot leave, or cannot reach you'], ['wolf', 'farther:16', 'hunter mage', '{wolf} to close, and it cannot be turned into a sheep'], ['drawoutpoison', 'mePoison', 'rogue hunter', 'Cure crippling poison and stings'], ['naturehaste', 'meLow:40', '', '{naturehaste} makes the next heal instant'], ['mendingtide', 'burstNext,meLow:60', '', 'Instant {mendingtide}'], ['healingcurrent', 'meLow:85', '', '{healingcurrent} heals through stuns'], ['wave', 'foeStunned,meLow:65', '', 'Heal while they cannot stop it'], ['wave', 'meLow:40,!foeKick', '', 'Heal once their interrupt is spent'], ['wave', 'meLow:30', '', 'Heal or die'],
-    ['furyseer', 'close,foeFree', '', '{furyseer} on contact'], ['commandlightning', 'foeFree,near:30', '', '{commandlightning} for quick casts'], ['stormshield', 'early', '', '{stormshield} punishes fast weapons'], ['whirlpoolbolt', 'farther:6', '', '{whirlpoolbolt} is instant at range'], ['burningtotem', 'near:18,foeFree', '', '{burningtotem} for steady damage'],
+    ['manatide', 'manaLow:45', '', '{manatide} restores mana while you heal'], ['graspingearth', 'near:9,foeFree', 'melee', 'Root them and step away'], ['clingingearthtotem', 'foeNotSlow,near:9', '', '{clingingearthtotem} holds a kiter or an attacker'], ['frost', 'foeNotSlow,near:20', '', '{frost} so they cannot leave, or cannot reach you'], ['wolf', 'farther:16', 'hunter mage', '{wolf} to close, and it cannot be turned into a sheep'], ['drawoutpoison', 'mePoison', 'rogue hunter', 'Cure crippling poison and stings'], ['naturehaste', 'meLow:40', '', '{naturehaste} makes the next heal instant'], ['mendingtide', 'burstNext,meLow:60', '', 'Instant {mendingtide}'], ['healingcurrent', 'meLow:85', '', '{healingcurrent} heals through stuns'], ['wave', 'foeStunned,meLow:65', '', 'Heal while they cannot stop it'], ['wave', 'meLow:40,!foeKick', '', 'Heal once their interrupt is spent'], ['wave', 'meLow:30', '', 'Heal or die'],
+    ['furyseer', 'close,foeFree', '', '{furyseer} on contact'], ['commandlightning', 'foeFree,near:30', '', '{commandlightning} for quick casts'], ['stormshield', 'early', '', '{stormshield} punishes fast weapons'], ['whirlpoolbolt', 'whirlpoolReady', '', 'Spend five charges on {whirlpoolbolt}'], ['whirlpoolbolt', 'farther:6', '', '{whirlpoolbolt} is instant at range'], ['burningtotem', 'near:18,foeFree', '', '{burningtotem} for steady damage'],
   ],
   druid:[
-    ['bearform', 'sheeped', 'mage', 'Shift out of {turnsheep}'], ['bark', 'stunned,meLow:70', '', '{bark} works while stunned'], ['catform', 'rooted,inForm', '', 'Shift again to drop a root'], ['bearform', 'held,!inForm,close', 'phys', 'Shift to break the slow and take the hits as a bear'], ['leap', 'foeCasting,farther:8', '', '{leap} interrupts and roots'], ['dbash', 'foeHealing', '', 'Bash the heal'], ['dbash', 'close,meLow:45,foeFree', '', 'Bash, then heal'],
+    ['bearform', 'sheeped', 'mage', 'Shift out of {turnsheep}'], ['bark', 'stunned,meLow:70', '', '{bark} works while stunned'], ['bearform', 'rooted,inBear', '', 'Shift again to drop a root'], ['catform', 'rooted,inForm,!inBear', '', 'Shift again to drop a root'], ['bearform', 'held,!inForm,close', 'phys', 'Shift to break the slow and take the hits as a bear'], ['leap', 'foeCasting,farther:8', '', '{leap} interrupts and roots'], ['dbash', 'foeHealing', '', 'Bash the heal'], ['dbash', 'close,meLow:45,foeFree', '', 'Bash, then heal'],
     ['feralbite', 'inBear,close', '', 'Bear hits hard for its rage'], ['raggedwound', 'inBear,close', '', '{raggedwound} bleeds through armor'], ['maul', 'inBear,close', '', '{maul} with spare rage'], ['enrage', 'inBear,!resHigh:20', '', 'Enrage for rage'],
     ['ravage', 'hidden,foeSoft', '', '{ravage} from behind'], ['ravage', 'hidden', 'mage priest warlock hunter', '{ravage} opens hardest on light armor'], ['pounce', 'hidden', '', 'Pounce starts the fight with a stun'], ['naturehaste', 'meLow:40', '', '{naturehaste} makes the next heal instant'], ['mendingtouch', 'burstNext,meLow:60', '', 'Instant {mendingtouch}'], ['rapidmending', 'meLow:60', '', '{rapidmending} is instant'], ['newgrowth', 'foeHeld,meLow:65,!close', '', 'Heal behind {roots}'], ['newgrowth', 'foeStunned,meLow:65', '', 'Heal while they cannot stop it'], ['slowbloom', 'meLow:70,foeStunned', '', '{slowbloom} while they are held'], ['furioushealing', 'meLow:45', '', '{furioushealing} as a bear'], ['bearform', 'meLow:35,close,!foeStunned,!inBear', 'phys', 'Bear form when a weapon class has you low'], ['bark', 'meLow:55', '', '{bark} for the burst'],
-    ['roots', 'foeFree,close,foeKick', 'none', ''], ['roots', 'foeNotSlow,farther:7,foeFree', 'warrior paladin rogue', '{roots} on anything that must reach you'], ['wintersleep', 'foeFree', 'druid', '{wintersleep} a shifted druid'], ['thornygrasp', 'near:12', 'melee', '{thornygrasp} roots the first to hit you'], ['fairylight', 'near:28,!hidden', 'rogue druid', '{fairylight} keeps them out of stealth'], ['travel', 'farther:20', 'hunter mage', '{travel} to close, and it cannot be turned into a sheep'], ['liftcursewild', 'meCurse,meDots:3', 'warlock', 'Remove the curse'], ['purgepoison', 'mePoison,meLow:75', 'rogue hunter', '{purgepoison}'], ['dash', 'farther:12', 'mage hunter', 'Dash after a kiter'], ['spreadingbloom', 'foeStunned,meLow:80', '', '{spreadingbloom} while they are held'], ['tigerhunger', 'close,resHigh:80', '', '{tigerhunger}'], ['prowl', 'farther:9,inForm', '', 'Back into stealth whenever the fight pauses'], ['quickenspirit', 'manaLow:20', '', '{quickenspirit}'], ['owlform', '!inForm,meHigh:60', '', 'Back into {owlform}'],
+    ['roots', 'foeFree,close,foeKick', 'none', ''], ['roots', 'foeNotSlow,farther:7,foeFree', 'warrior paladin rogue', '{roots} on anything that must reach you'], ['wintersleep', 'foeFree', 'druid hunter', '{wintersleep} stops a shifted druid or a hunter’s pet'], ['thornygrasp', 'near:12', 'melee', '{thornygrasp} roots the first to hit you'], ['fairylight', 'near:28,!hidden', 'rogue druid', '{fairylight} keeps them out of stealth'], ['travel', 'farther:20', 'hunter mage', '{travel} to close, and it cannot be turned into a sheep'], ['liftcursewild', 'meCurse,meDots:3', 'warlock', 'Remove the curse'], ['purgepoison', 'mePoison,meLow:75', 'rogue hunter', '{purgepoison}'], ['dash', 'farther:12', 'mage hunter', 'Dash after a kiter'], ['spreadingbloom', 'foeStunned,meLow:80', '', '{spreadingbloom} while they are held'], ['tigerhunger', 'close,resHigh:80,inForm,!inBear', '', '{tigerhunger}'], ['prowl', 'farther:9,inForm', '', 'Back into stealth whenever the fight pauses'], ['quickenspirit', 'manaLow:20', '', '{quickenspirit}'], ['owlform', '!inForm,meHigh:60', '', 'Back into {owlform}'],
   ],
 };
 IF.burstNext = {t:'my next spell is instant', f:(F, f) => !!(f.next && f.next.instant)};
 const row = ([d, w, vs, t], i) => ({do:d, all:w.split(',').map(c => { const [k, n] = c.split(':'); return [k, +n || 0]; }), vs:vs ? vs.split(' ') : null, why:t, i, notice:/foeC|foeHeal|foeHeavy|foeSchool/.test(w)});
 let q0 = 0; for (const c in TREE) TREE[c] = TREE[c].map(x => row(x, q0++)).filter(x => !(x.vs && x.vs[0] === 'none'));
-const rules = f => f.rules || (f.rules = [...f.react.map((r, i) => ({do:r.do, all:[[r.if || 'always', r.n || 0], ...(r.and ? [[r.and, r.m || 0]] : [])], vs:r.vs || null, i:'r' + i, notice:/^foe(C|Hea)/.test(r.if || '')})), ...TREE[f.cls], ...TREE.any].filter(r => f.kit.includes(r.do) || r.do === 'run'));
+const rules = f => f.rules || (f.rules = [...f.react.map((r, i) => ({do:r.do, all:[[r.if || 'always', r.n || 0], ...(r.and ? [[r.and, r.m || 0]] : [])], vs:r.vs || null, i:'r' + i, notice:/^foe(C|Hea)/.test(r.if || '')})), ...TREE[f.cls].filter(r => !f.C.shapes || f.T.feral && !f.T.bear || !['dash', 'tigerhunger', 'prowl', 'travel'].includes(r.do) && !(f.T.bear && r.do === 'catform')), ...TREE.any].filter(r => f.kit.includes(r.do) || r.do === 'run'));
 const fits = (F, f, e, r) => against(r.vs, e) && r.all.every(([k, n]) => ask(F, f, e, k, n));
 
 // ---------------------------------------------------------------- playing it. The away fighter and the test players share this: only their eyes, wits and hands differ.
@@ -563,7 +778,7 @@ const SKILL = { // see: seconds to react. eye: chance to notice a cast. wit: cha
   average:{see:[.33, .55], eye:.65, wit:.75, press:[.05, .22], fake:0}, good:{see:[.26, .4], eye:.85, wit:.9, press:[.03, .14], fake:.25}, expert:{see:[.2, .3], eye:.96, wit:.98, press:[.02, .08], fake:.5},
 }, AWAY = SKILL.away;
 const STOPS = ['pommelstrike', 'shieldbutt', 'kick', 'counter', 'sealmagic', 'silence', 'earth', 'eyejab', 'gutpunch', 'hammer', 'skullrattle', 'dbash', 'leap', 'menace', 'disorientingshot', 'gravecoil', 'wartremor', 'blind', 'scream', 'dreadfulhowl', 'shout', 'ironbomb', 'tidewatercharm'];
-const CONTROL = ['knockout', 'turnsheep', 'wintersleep', 'beguile', 'atonement', 'frightenbeast', 'repelevil', 'fear', 'disorientingshot', 'blind', 'roots', 'menace', 'skullrattle', 'hammer', 'dbash'], BURST = ['ringfrost', 'dreadfulhowl', 'scream', 'shout', 'wartremor', 'chillingtrap', 'trap', 'graspingearth', 'clingingearthtotem', 'cripplinghowl'];
+const CONTROL = ['mindcontrol', 'knockout', 'turnsheep', 'wintersleep', 'beguile', 'atonement', 'frightenbeast', 'repelevil', 'fear', 'disorientingshot', 'blind', 'roots', 'menace', 'skullrattle', 'hammer', 'dbash'], BURST = ['ringfrost', 'dreadfulhowl', 'scream', 'shout', 'wartremor', 'chillingtrap', 'trap', 'graspingearth', 'clingingearthtotem', 'cripplinghowl'];
 const AREA = ['cleave', 'spinningblades', 'groundslam', 'witheringshout', 'hallowedground', 'volley', 'multi', 'stormblades', 'sacredburst', 'explodingtotem', 'chain', 'wavefire', 'cone', 'pillarfire', 'icestorm', 'arcaneburst', 'firefromabove', 'swipe', 'howlingstorm', 'demolitioncharge', 'ironbomb'];
 // Who to hit: whoever runs for help, then an enemy player, then a healer, then the weakest. What to do about the rest: control one, scatter or freeze them when hurt, or hit them all.
 const packPlay = (F, f, b, L, rng, t) => {
@@ -571,7 +786,7 @@ const packPlay = (F, f, b, L, rng, t) => {
   if (t >= (b.lookAt || 0)) { b.lookAt = t + .5 + L.see[0]; const V = up(F).filter(m => !m.stealth), smart = rng() < L.wit, rank = m => soft(m) ? 9 : m.running ? dist(f, m) < 25 ? 0 : 5 : !m.mob ? 1 : m.mob === 'healer' ? 2 : 3; if (V.length > 1 && smart) { const m = V.sort((p, q) => rank(p) - rank(q) || p.hp - q.hp || p.i - q.i)[0]; if (m && m !== F.b && (rank(m) < rank(F.b) || soft(F.b) || m.hp < F.b.hp * .6)) aim(F, m); } b.clever = rng() < L.wit; }
   const V = up(F).filter(m => !m.stealth); { const c = up(F).find(m => m.cast && m.cast.k === 'mcrush' && t - m.cast.from > L.see[0] && dist(f, m) < 25); if (c && b.crush !== c.cast.from) { b.crush = c.cast.from; b.dodge = rng() < L.eye ? c.side : null; } if (c && b.dodge === c.side && !f.wind) for (const k of STOPS) if (f.kit.includes(k) && can(F, f, k, true, c) && !(f.cast && !A[k].off)) return {k, on:c.side}; }
   if (V.length < 2 || !b.clever || f.cast || f.wind || f.gcd > t + QUEUE) return null; const near = foesNear(F, f, 10).length, free = V.filter(m => m !== F.b && !hard(m) && !m.running);
-  if (free.length && (V.length > 2 || f.hp / f.max < .75)) for (const k of CONTROL) if (f.kit.includes(k) && !(f.cd[k] > t)) for (const m of free) if (can(F, f, k, true, m) && worth(F, f, k, m)) return {k, on:m.side};
+  if (free.length && (V.length > 2 || f.hp / f.max < .75 || f.kit.includes('mindcontrol'))) for (const k of CONTROL) if (f.kit.includes(k) && !(f.cd[k] > t)) for (const m of free) if (can(F, f, k, true, m) && worth(F, f, k, m)) return {k, on:m.side};
   if (near > 1 && (f.ranged || f.hp / f.max < .55)) for (const k of BURST) if (f.kit.includes(k) && can(F, f, k, true) && worth(F, f, k)) return {k};
   if (V.length > 1) for (const k of AREA) { const a = A[k]; if (!f.kit.includes(k) || a.form && f.C.shapes && a.form !== f.form || !can(F, f, k, true) || !worth(F, f, k)) continue; const n = foesNear(F, a.near ? f : F.b, a.near || a.aoe || a.thrown || 8).length; if (n >= (a.chan || a.cast ? 3 : 2)) return {k}; }
   return null;
@@ -591,7 +806,7 @@ const think = (F, side, b, L, rng) => {
   if (f.flee) mz = -1; else if (e.stealth || h) mz = 0; else if (melee) { mz = d > 2.4 ? 1 : 0; if (f.C.sneak && f.form !== 'bear' && (off || f.stealth) && !behind(f, e) && L.wit > .3) { mx = 1; mz = d > 3 ? .6 : 0; } if (f.stealth && d > 2.4) mz = 1; }
   else { const far = hunts ? 34 : 28, tight = hunts ? 9 : 7; if (d > far) mz = 1; else if (!e.ranged && L.wit > .2 && !f.cast) { if (flag(e, 'immAll') || (held || off) && d < (hunts ? 12 : 11)) { mz = -1; room = d < tight; } else if (hunts && d < 8.5) mz = -1; } else if (hunts && d < 8.5 && !f.cast) mz = -1; }
   if (F.foes && f === F.a && b.dodge) { const c = up(F).find(m => m.side === b.dodge); if (c && c.cast && c.cast.k === 'mcrush') { if (c.cast.end - t < 1.7 && !h) { mz = -1; mx = 0; if (f.cast && !A[f.cast.k].moving) stopCast(F, f, 'cancel'); f.mx = 0; f.mz = -1; return; } } else b.dodge = null; }
-  if (!f.cast && longCast(nx)) { if (room && !off) f.want = null; else mx = mz = 0; } if (f.form === 'bear' && f.hp / f.max < .5 && d < 7) wait = true;
+  if (!f.cast && longCast(nx)) { if (room && !off) f.want = null; else mx = mz = 0; } if (!f.T.bear && f.form === 'bear' && f.hp / f.max < .5 && d < 7) wait = true;
   if (f.cast && !A[f.cast.k].moving) { mx = mz = 0; if (L.fake && !b.bluff && A[f.cast.k].spell && !f.cast.chan && t - f.cast.from > .45 && d < 9 && IF.foeKick.f(F, f, e) && !hard(e) && rng() < L.fake) { b.bluff = t + 7; mx = 1; } } if (b.bluff < t) b.bluff = 0;
   const l = hypot(mx, mz) || 1; f.mx = mx / l; f.mz = mz / l;
   if (!wait && !f.want && f.gcd <= t && !f.cast && !f.wind && !h && peek(F, side) && !(room && !off && longCast(peek(F, side)))) { if (!b.p) b.p = t + L.press[0] + rng() * (L.press[1] - L.press[0]); if (t >= b.p) { f.want = {k:'attack', end:t + .3}; b.p = 0; } }
@@ -602,17 +817,18 @@ const S1 = x => x.endsWith('*') ? {do:x.slice(0, -1), wait:true} : x.includes('@
 const D = (o, l, s) => ({o:o.split(' ').filter(Boolean), l:l.split(' ').map(S1), s:s.split(' ')});
 const KITS = { // opener | what Attack cycles through | eight buttons, most used first
   warrior:[D('warcry charge', 'finishoff grievousstrike* overwhelm impalingthrust gash heavyblow valiantblow', 'pommelstrike cutoff hamstring berserkfury charge overwhelm disarm shout'), D('warcry charge', 'finishoff bloodluststrike* overwhelm spinningblades gash valiantblow', 'pommelstrike cutoff cripplinghowl berserkfury deathoath charge hamstring shout'), D('warcry charge', 'payback shieldcrush* finishoff gash breakarmor valiantblow', 'shieldbutt cutoff skullrattle berserkfury raiseshield hamstring disarm ironbulwark')],
-  paladin:[D('sigilvirtue', 'judge sacredjolt sacredstrike hammerreckoning hallowedground', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark sacredjolt'), D('sigilvirtue', 'sacredshield judge sacredstrike hallowedground hammerreckoning', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark wardingblessing'), D('sigilauthority', 'hammerreckoning judge sacredstrike swiftverdict hallowedground', 'hammer atonement freedom purify gleamlight sacredlight bubble wardingblessing')],
+  paladin:[D('sigilvirtue', 'judge sacredjolt sacredstrike hammerreckoning hallowedground sigilvirtue', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark sacredjolt'), D('sigilvirtue', 'sacredshield swiftverdict judge sacredstrike hallowedground hammerreckoning sigilvirtue', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark wardingblessing'), D('sigilauthority', 'hammerreckoning swiftverdict judge sacredstrike hallowedground sigilauthority', 'hammer atonement freedom purify gleamlight sacredlight bubble wardingblessing')],
   hunter:[D('mark snakebitearrow', 'hawk steadyshot arcane multi talonstrike wing', 'dazingshot menace trap wing leapback playdead flare beastfury'), D('mark snakebitearrow', 'steadyshot longshot arcane multi talonstrike wing', 'disorientingshot dazingshot trap wing leapback playdead flare quickdraw'), D('mark snakebitearrow', 'arcane steadyshot multi runningkick talonstrike weaselbite wing', 'disorientingshot dazingshot trap wing answeringblow parryingstance playdead flare')],
-  rogue:[D('lowblow', 'disembowel@4 slice@2 maim* backthrust wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint iceveins'), D('lowblow', 'disembowel@4 slice@2 shiv wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint racingpulse'), D('plannedkill lowblow', 'markedgrave disembowel@4 shiv backthrust openvein', 'kick gutpunch eyejab blind disappearx sidestep sprint forethought')],
-  priest:[D('wordwarding', 'pain contrition mindspike sacredflame smite', 'silence scream wordwarding flash contritionheal unravelenemy unravelmagic wardfear'), D('wordwarding', 'pain mindspike sacredflame death smite', 'scream wordwarding flash restorex travelingprayer unravelenemy unravelmagic lastprayer'), D('wordwarding leechingembrace', 'pain raveningplague mindspike death mindlash', 'silence scream wordwarding flash unravelenemy unravelmagic wardfear shadeform')],
-  shaman:[D('stormshield', 'flame chain bolt burningtotem', 'earth ground frost clingingearthtotem stripmagic wave naturehaste quakingtotem'), D('stormshield', 'storm flame whirlpoolbolt lava frost', 'earth ground frost stripmagic wave naturehaste quakingtotem wolf'), D('stormshield', 'flame chain bolt burningtotem', 'earth ground frost healingcurrent wave naturehaste stripmagic graspingearth')],
-  mage:[D('', 'arcanefury fireburst arcanesurge arcanedarts', 'counter ringfrost shortjump turnsheep readymind cone arcanemight manaward'), D('', 'greatfireball fireburst singe fireball', 'counter ringfrost shortjump turnsheep wavefire cone ignition manaward'), D('barrier', 'iciclespear fireburst icebolt', 'counter ringfrost shortjump turnsheep barrier encaseice suddenwinter cone')],
+  rogue:[D('sneak lowblow', 'disembowel@4 slice@2 shiv maim* backthrust wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint iceveins'), D('sneak lowblow', 'disembowel@4 slice@2 shiv wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint racingpulse'), D('sneak plannedkill lowblow', 'markedgrave disembowel@4 shiv backthrust openvein', 'kick gutpunch eyejab blind disappearx sidestep sprint forethought')],
+  priest:[D('wordwarding', 'pain contrition mindspike sacredflame smite', 'silence scream wordwarding flash contritionheal unravelenemy unravelmagic mindcontrol'), D('wordwarding', 'pain mindspike sacredflame death smite', 'scream wordwarding flash restorex travelingprayer mindcontrol unravelmagic lastprayer'), D('wordwarding leechingembrace', 'pain raveningplague mindspike death mindlash', 'silence scream wordwarding flash unravelenemy unravelmagic mindcontrol shadeform')],
+  shaman:[D('stormshield', 'flame chain bolt burningtotem', 'earth ground frost clingingearthtotem stripmagic wave naturehaste quakingtotem'), D('stormshield', 'storm flame whirlpoolbolt lava frost', 'earth ground frost stripmagic wave naturehaste quakingtotem wolf'), D('stormshield', 'flame chain bolt burningtotem', 'earth ground frost healingcurrent wave naturehaste manatide graspingearth')],
+  mage:[D('', 'arcanesurge arcanefury fireburst arcanesurge arcanedarts', 'counter ringfrost shortjump turnsheep readymind cone arcanemight manaward'), D('', 'greatfireball fireburst singe fireball', 'counter ringfrost shortjump turnsheep wavefire cone ignition manaward'), D('barrier', 'iciclespear fireburst icebolt', 'counter ringfrost shortjump turnsheep barrier encaseice suddenwinter cone')],
   warlock:[D('creepingrot', 'creepingrot cursetorment saplife torture setablaze shadow', 'fear gravecoil dreadfulhowl sealmagic eatmagic curseweariness drain stone'), D('sharedsoul creepingrot', 'creepingrot cursetorment saplife setablaze shadow', 'fear gravecoil dreadfulhowl sealmagic eatmagic eatenemymagic drain stone'), D('setablaze', 'setablaze burstflame burn creepingrot burnash', 'fear gravecoil dreadfulhowl beguile spiritflame cursebabbling drain stone')],
   druid:[D('moonbeam', 'moonbeam swarm fallingstar natureanger', 'roots leap newgrowth bark naturehaste thornygrasp slowbloom bearform'), D('pounce', 'ripopen@5 bite@3 rakingclaws tearapart* claw', 'leap dbash catform bearform bark newgrowth naturehaste fairylight'), D('moonbeam', 'moonbeam fallingstar natureanger', 'roots leap newgrowth slowbloom rapidmending bark naturehaste bearform')],
 };
-const PET = ['spellhound', 'spellhound', 'succubus'], LIMIT = {opener:3, loop:[3, 8], react:20, slots:12, pack:FULL, bag:{potions:1, bombs:1, total:4}, pets:['spellhound', 'succubus', 'voidguard', 'imp']};
-const defaults = (cls, spec, race) => { const h = HOME[cls]; if (spec === undefined) spec = h[1]; if (!race) race = h[0]; const k = KITS[cls][spec], o = {v:2, cls, spec, race, opener:k.o.slice(), loop:k.l.map(x => typeof x === 'string' ? x : {...x}), react:[], slots:[...k.s, 'ironbomb', 'warmedallion', RACE[race].act[0], 'heal'], bag:{heal:1, ironbomb:1}, trinket:null}; if (CLASS[cls].demon) o.pet = PET[spec]; return o; };
+const BEAR = D('enrage leap', 'feralbite raggedwound maul', 'leap dbash enrage swipe bark furioushealing naturehaste mendingtouch');
+const PET = ['spellhound', 'spellhound', 'succubus'], LIMIT = {poisons:['quick', 'deadly', 'wound', 'hobbling'], opener:3, loop:[3, 8], react:20, slots:12, pack:FULL, bag:{potions:1, bombs:1, total:4}, pets:['spellhound', 'succubus', 'voidguard', 'imp'], beasts:['wolf', 'cat', 'bear']};
+const defaults = (cls, spec, race, feral) => { const h = HOME[cls]; if (spec === undefined) spec = h[1]; if (!race) race = h[0]; const wild = cls === 'druid' && spec === 1, k = wild && feral === 'bear' ? BEAR : KITS[cls][spec], o = {v:2, cls, spec, race, opener:k.o.slice(), loop:k.l.map(x => typeof x === 'string' ? x : {...x}), react:[], slots:[...k.s, 'ironbomb', 'warmedallion', RACE[race].act[0], 'heal'], bag:{heal:1, ironbomb:1}, trinket:null}; if (CLASS[cls].demon) o.pet = PET[spec]; if (cls === 'hunter') o.pet = 'wolf'; if (wild) o.feral = k === BEAR ? 'bear' : 'cat'; return o; };
 const upgrade = r => { // v1 rotations keep what still exists
   if (r.v === 2) return r; const o = defaults(r.cls), all = options(o.cls, o.spec, o.race), keep = l => (l || []).filter(s => all.includes(norm(s).do) && !A[norm(s).do].item); const l = keep(r.loop); if (l.length >= 3) o.loop = l; o.opener = keep(r.opener).slice(0, 3);
   o.react = (r.react || []).filter(x => all.includes(x.do) && own(IF, x.if) && (!x.and || own(IF, x.and))).slice(0, 20); o.bag = Object.fromEntries(Object.entries(r.bag || {}).filter(([k, v]) => v && own(A, k) && A[k].item)); o.slots = o.slots.map(k => k && A[k].item && !o.bag[k] ? null : k); return o;
@@ -621,7 +837,9 @@ const upgrade = r => { // v1 rotations keep what still exists
 const check = R => {
   if (!R || typeof R !== 'object' || !own(CLASS, R.cls)) return 'unknown class or version'; const arr = (x, lo, hi) => Array.isArray(x) && x.length >= lo && x.length <= hi, num = n => n === undefined || typeof n === 'number' && n >= 0 && n <= 100, id = k => k === undefined || typeof k === 'string' && own(IF, k[0] === '!' ? k.slice(1) : k);
   const C = CLASS[R.cls]; if (R.v !== 1 && R.v !== 2) return 'unknown class or version'; let all = C.kit;
-  if (R.v === 2) { if (![0, 1, 2].includes(R.spec)) return 'unknown spec'; if (!own(RACE, R.race) || !RACE[R.race].c.split(' ').includes(R.cls)) return 'that race cannot be that class'; all = options(R.cls, R.spec, R.race); if (R.trinket !== null && R.trinket !== undefined && (!TRINKETS.includes(R.trinket) || R.trinket === 'warmedallion')) return 'bad trinket'; if (R.pet !== undefined && (!C.demon || !LIMIT.pets.includes(R.pet))) return 'bad pet'; } else all = [...all, ...ITEMS, 'warmedallion'];
+  if (R.v === 2) { if (![0, 1, 2].includes(R.spec)) return 'unknown spec'; if (!own(RACE, R.race) || !RACE[R.race].c.split(' ').includes(R.cls)) return 'that race cannot be that class'; all = options(R.cls, R.spec, R.race); if (R.trinket !== null && R.trinket !== undefined && (!TRINKETS.includes(R.trinket) || R.trinket === 'warmedallion')) return 'bad trinket'; if (R.pet !== undefined && !(C.demon ? LIMIT.pets : R.cls === 'hunter' ? LIMIT.beasts : []).includes(R.pet)) return 'bad pet';
+    if (R.feral !== undefined && !(R.cls === 'druid' && R.spec === 1 && ['cat', 'bear'].includes(R.feral))) return 'bad form'; } else all = [...all, ...ITEMS, 'warmedallion'];
+  if (R.poison !== undefined && (R.cls !== 'rogue' || !LIMIT.poisons.includes(R.poison))) return 'bad poison';
   const good = (s, own2) => s && typeof s === 'object' && typeof s.do === 'string' && own2.includes(s.do) && id(s.if) && id(s.and) && num(s.n) && num(s.m) && (s.vs === undefined || arr(s.vs, 1, 9) && s.vs.every(v => own(CLASS, v) || own(GROUP, v)));
   if (!arr(R.opener || [], 0, LIMIT.opener) || !arr(R.loop, ...LIMIT.loop) || !arr(R.react || [], 0, LIMIT.react)) return 'too many or too few steps'; const mine = R.v === 2 ? abilities(R.cls, R.spec) : C.kit;
   for (const x of (R.opener || []).concat(R.loop)) { const s = norm(x); if (!good(s, mine)) return `bad step ${s && s.do}`; } for (const x of R.react || []) if (!good(x, [...all, 'run']) || x.if === undefined) return `bad reaction ${x && x.do}`;
@@ -632,15 +850,19 @@ const check = R => {
 const KIT = Object.fromEntries(Object.keys(CLASS).map(c => [c, defaults(c)]));
 
 // ---------------------------------------------------------------- everything a screen needs each frame, with times as seconds left
+// The wire calls the family "demon" for both pet classes. Only attach this
+// to visible actors, never to a hidden opponent or that player's target.
+const companionView = (F, f) => f.petKind ? {demon:f.petKind, pet:f.hp > 0 && f.petOff <= F.t} : {};
 const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the whole kit, which slots already cover
   const f = at(F, side), e = other(F, f), l = x => Math.max(0, (x || 0) - F.t), h = ccs(f).sort((p, q) => (HARD.includes(q.cc) - HARD.includes(p.cc)) || q.end - p.end)[0], cdOf = k => { const a = A[k]; return l(Math.max(f.cd[k] || 0, f.cd[a.group] || 0, a.potion ? f.cd.potion || 0 : 0, a.bomb ? f.cd.bomb || 0 : 0, a.tag === 'forbear' ? f.forbear || 0 : 0)); };
   const lit = new Set(); for (const r of rules(f)) if (r.do !== 'run' && f.slots.includes(r.do) && !lit.has(r.do) && !((f.cd[r.do] || 0) > F.t + QUEUE) && fits(F, f, e, r) && can(F, f, r.do, true) && worth(F, f, r.do)) lit.add(r.do);
-  const slot = k => { if (!k) return null; const w = why(F, f, k); return {id:k, cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
-  return {hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:peek(F, side), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
+  const slot = k => { if (!k) return null; const alternate = k === 'mindcontrol' && F.foes && f === F.a && F.foes.find(m => m !== e && m.hp > 0 && !hard(m) && can(F, f, k, false, m));
+    const w = alternate ? null : why(F, f, k); return {id:k, cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
+  return {...companionView(F, f), hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:peek(F, side), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
     cc:h ? {kind:h.cc, id:h.id, left:l(h.end), of:h.of} : null, auras:Object.values(f.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), slots:f.slots.map(slot), trap:!!f.arm,
-    cast:f.cast && {ab:f.cast.k, left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? F.b.side : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, n:m.n, type:m.mob || 'player', cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, left:l(m.cast.end), of:m.cast.end - m.cast.from}, target:m === F.b, dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
+    cast:f.cast && {ab:f.cast.k, left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? F.b.side : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, left:l(m.cast.end), of:m.cast.end - m.cast.from}, target:m === F.b, dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
 };
 const run = (F, act) => { while (!F.over) { if (act) act(F); step(F); } return F; };
-root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, REACH, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, cue, join, face, target, result, save, load, at, isAway, peek, view, can, why, worth, dist, behind, facing, test, think};
+root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, REACH, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, cue, join, face, target, result, save, load, at, isAway, peek, view, companionView, can, why, worth, dist, behind, facing, test, think};
 if (typeof module !== 'undefined') module.exports = root.Combat;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

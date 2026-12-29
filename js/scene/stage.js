@@ -24,6 +24,35 @@ let me = null, meKind = '', foe = null, foeOn = '', mob = null, mobKey = '', pro
 const hero = c => { const k = HEAVY.test(c.cls) ? 'hero' : 'foe', col = G.CLASSES[c.cls].col; if (k === meKind) return void me.dress(c).dye(col); if (me) { me.dispose(); } me = new Fighter(k, scene).dress(c); me.root.rotation.y = c.preview ? -.28 : Math.PI; me.dye(col); meKind = k; if (k === 'foe') me.u.uR.value.set(.34, .56, .66); };
 const rival = k => { if (foe && foeOn === k) return foe; if (foe) foe.dispose(); foe = new Fighter(k, scene); foeOn = k; foe.dis = foe.disTo = 1; return foe; };
 
+// Share the live fight models. The road only reads the active character sheet.
+let attire = null;
+const silhouette = {form:null, auras:[]};
+function dressForRoad(c, mode) {
+  const show = !c.preview && !c.fly && (mode==='fight' || mode==='dungeon' || mode==='walk' || mode==='camp');
+  const sheet = show && ['warlock','hunter','druid'].includes(c.cls) ? G.cur(c) : null;
+  const pet = sheet?.petKind || null;
+  silhouette.form = sheet?.shape || null;
+  if (!attire && (pet || silhouette.form)) attire = new Wear(scene);
+  if (!attire) return;
+  if (attire.petKind !== pet) { attire.bite = 0; attire.pet(pet); }
+  if (!show) attire.clear();
+}
+function drawClass(dt) {
+  if (!attire || !(attire.petKind || silhouette.form || attire.now)) return;
+  const target = now==='fight' || now==='dungeon' ? mob?.root.position : null;
+  if (!target) attire.bite=0;
+  attire.update(dt,me,silhouette,cur.cls,FX,target,true);
+  if (attire.now) {
+    attire.now.walk = moving ? 1 : 0;
+    me.trR.mesh.visible = me.trL.mesh.visible = false;
+  }
+}
+function petHit(v) {
+  attire?.snap();
+  mob.act('hurt');
+  num(G.ui.n(v),mob.at().add(V(-.2,.2,0)),'hit');
+}
+
 // ---------- camera ----------
 const C = {p:V(.5, 1.9, 4.6), l:V(.1, 1, -3), f:50, tp:V(), tl:V(), tf:50, k:1.6}; let shotName = '';
 const SHOT = { fitting:[[.7,1.39,3.5],[0,.99,0],40], walk:[[-.12, 2.08, 4.9], [0, 1.61, -4], 53], fight:[[3.3, 1.48, 1.82], [.32, 1.04, -1.12], 48], work:[[1.5, 1.75, 3.0], [.4, .7, -1.8], 48], camp:[[-1.35, 1.6, 3.0], [-.5, .72, -1.9], 48], inn:[[2.3, 2.0, 5.6], [-.7, 1.75, -4.5], 48], hunted:[[-.4, 1.55, 3.4], [.1, 1.25, -5], 56], dungeon:[[3.6, 1.85, 2.4], [.3, 1.02, -1.35], 51], sit:[[.95, 1.45, 2.4], [0, 1.0, -.6], 40] };
@@ -76,11 +105,14 @@ function contact(b){
   if(b.final)mob.act('die');
   if(S.sound)Sound.play(b.cast?'whoosh':b.crit?'thud':'slash');
 }
-const castFor=c=>c.cls==='hunter' && G.spec(c).auto!=='ranged' ? null :
+const castFor=c=>(c.cls==='druid' && !c.preview && G.cur(c).form || c.cls==='shaman' && c.spec===1 || c.cls==='hunter' && G.spec(c).auto!=='ranged') ? null :
+  c.cls==='mage' ? [[.85,.44,1.7],[1.9,.45,.1],CAST.mage][c.spec] :
+  c.cls==='warlock' && c.spec===2 ? [1.65,.48,.14] :
   c.cls==='priest' && c.spec===2 ? [1.15,.24,2.8] : CAST[c.cls];
 function swingAtMob(v,x,cast){
   if(!pending && clock-swingAt>.32){
     swingAt=clock;
+    attire?.act('hit');
     // Start overhead so the sword reads against the sky. The paired
     // weapon clips reverse the horizontal and overhead labels.
     const index=cast?1:swing++%3;
@@ -88,7 +120,7 @@ function swingAtMob(v,x,cast){
     const lead=cast ? .22 : me.strikeLead(move,.22);
     if(cast){
       me.play('throw',.16);
-      if(v)bolt(me.at('wR',[0,.1,0]),mob.at(),cast);
+      if(v)bolt(attire?.now ? attire.now.at() : me.at('wR',[0,.1,0]),mob.at(),cast);
     }else{
       me.play(move,lead,{direct:true,after:1.28});
       plantAt=lead;
@@ -113,6 +145,7 @@ const defeat = (c,d) => {
   // A winning tick can switch directly to travel before the stage sees it.
   // Keep the last blow on screen while the reward is already available.
   if(S.modeOf(c)==='walk' && now==='fight' && c.F?.over==='win' && mob.dead<0){
+    for(const [who,v] of c.F.ev || []) if(who==='pet') petHit(v);
     const blows=c.F.ev?.filter(([side,value])=>side==='m' && value)||[];
     if(blows.length && !pending)swingAt=-1;
     for(const [,value,result] of blows)swingAtMob(value,result,castFor(c));
@@ -148,10 +181,10 @@ const pickup = () => {
   if (age>1.7) count=0;
 };
 S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
-let resite = false; const cut = () => { z -= 40; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
+let resite = false; const cut = () => { z -= 40; mobKey = ""; if (attire) attire.petAt=null; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
 S.look = c => {
   if (S.busy) return;
-  if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();}
+  if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();mobKey="";attire?.clear();}
   if (cur?.preview && !c.preview && me) { me.root.rotation.y=Math.PI; me.cape.first=true; last.id=''; }
   cur = c; hero(c); const mode = S.modeOf(c), t = c.trip, lk = S.lookOf(c), hr = new Date().getHours() + new Date().getMinutes() / 60;
   const zone=c.act?.t==='inst'||c.fly ? null : placeOf(c)?.z;
@@ -163,13 +196,15 @@ S.look = c => {
     lastDrop = drop?.t;
     if (!c.preview && drop && mob && last.id === c.id && c.t-drop.t < 3 && (now === 'fight' || now === 'dungeon')) defeat(c,drop);
   }
+  dressForRoad(c,mode);
   const cast = castFor(c);
   if (mode === 'fight' || mode === 'dungeon') {
     const E = mode === 'dungeon' ? c.E : c.F, n = mode === 'dungeon' ? E.n : c.F.m.n, key = n + (mode === 'dungeon' ? (c.run ? c.run.b + ':' + c.run.p : '') : c.F.now0);
     if (key !== mobKey) { resetBeat(); if (mob) mob.free(); const L = G.monsterLook(E.m?.model||n, mode === 'dungeon' ? '' : c.F.m.type); mob = new Creature(L.kind, L.colour, scene, {cloth:L.cloth, size:mode === 'dungeon' && E.boss ? 1.45 : E.m?.trait ? 1.32 : 1}); mobKey = key; mob.root.position.set(mode === 'dungeon' ? .7 : .62, 0, z - (cast && mode === 'fight' ? 3.04 : 2.04) - (mob.h > 2 ? .4 : 0)); mob.root.rotation.y = -.16; last.over = 0; }
     if (mode === 'fight') { const F = c.F, ev = F.ev ? F.ev.splice(0) : []; if (ev.length > 8) ev.splice(0, ev.length - 8);
       for (const [who, v, x] of ev) { if (who === 'm') swingAtMob(v,x,cast);
-        else if (who === 'p') { mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else if (who === 'j') { if (S.sound) Sound.play('dread'); } else if (who === 'w') { mob.act('hit'); if (S.sound) Sound.play('warnBlock'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
+        else if (who === 'pet') petHit(v);
+        else if (who === 'p') { if(v) attire?.act('hurt'); mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else if (who === 'j') { if (S.sound) Sound.play('dread'); } else if (who === 'w') { mob.act('hit'); if (S.sound) Sound.play('warnBlock'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
       if (F.over === 'win' && !last.over) { last.over = 1; if(pending){contact(pending);pending=null;} mob.act('die'); if (F.xp) num(`+${G.ui.n(F.xp)} XP`, me.at('chest', [0, .7, .1]), 'xp'); } }
     else { const s = Math.floor(E.t || 0); if (s !== last.s) { last.s = s; if (E.dps) swingAtMob(E.dps*rnd(.8,1.3),Math.random()<.2?'crit':'hit',cast); if (s % 3 === 0) mob.act('hit'); if (E.hp <= 0 || E.over) mob.act('die'); } }
   } else if (mob) { if(pending && !pending.final)resetBeat(); if (mob.dead < 0 && !pending) mob.disTo = 1; if (mob.dis > .96 || mob.gone) { mob.free(); mob = null; mobKey = ''; } }
@@ -215,7 +250,7 @@ const draw = dt => {
   const drive=calm?0:Math.sin(Math.PI*.5*phase)**2;
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
-  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
+  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
   kick*=Math.exp(-dt*12);
   if(pending && (pending.wait-=stepTime)<=0){
     contact(pending);pending=null;
@@ -229,7 +264,9 @@ const draw = dt => {
   // Orbit the same focus instead of simply zooming out to tiny figures.
   const narrow=Math.min(1,Math.max(0,(1.04-w*(1-S.cover.x)/h)/.54));
   if(narrow && (now==='fight'||now==='dungeon')){
-    cam.position.x-=narrow*(castFor(c)?2.38:mob?.size>1.2?1.05:1.53);
+    cam.position.x-=narrow*(attire?.now ? 1.22 : castFor(c)?2.38:mob?.size>1.2?1.05:1.53);
+    if(attire?.now) cam.position.z+=narrow*.78;
+    if(attire?.petKind){ cam.position.z+=narrow*1.05; pv.x+=narrow*.2; }
     cam.position.z+=narrow*2.13;
     cam.position.y+=narrow*.58;
     pv.z-=narrow*.46;
@@ -367,9 +404,9 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = v => { S.busy = v; const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+S.lend = v => { S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
-S.on = true; S.pause = v => { S.paused = !!v; }; S.draw = draw; S.debug = {scene, cam, W, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
+S.on = true; S.pause = v => { S.paused = !!v; }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
 }
 }

@@ -6134,7 +6134,8 @@ G.NAMES = {
 "n_6549":"Axe Lord",
 "n_6550":"War Leader",
 "n_6551":"War Chieftain",
-"n_6552":"Fist of the Hoard"
+"n_6552":"Fist of the Hoard",
+"n_6553":"Mind Control"
 };
 G.LORE = {
 places:{

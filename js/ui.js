@@ -182,7 +182,7 @@ const lookOf = U.lookOf = c => c.act && c.act.t === 'inst' ? G.INST[c.act.n].loo
 // Every move goes through U.road(name, args), which answers with '' or a sentence saying why not. A game server replaces it.
 U.road = async (name, a = {}) => { const c = U.c, A = G.acct, X = G.road, other = id => A.chars.find(x => x.id === id);
   if (A.chars.length > 1 && /slot|mail|collect|job/.test(name)) for (const x of A.chars) if (x !== c && !x.act) x.t = Math.max(x.t, c.t);
-  const m = {start:() => X.start(c, a), go:() => X.go(c, a.place), bank:() => X.bank(c, a.how), order:() => { const m = X.order(c, a.orders); if (!m && a.orders.again === 1 && !c.trip) G.setAct(c, {t:'road'}); if (!m && a.orders.again === 0 && !c.trip && !c.fly) G.setAct(c, null); return m; }, camp:() => X.camp(c), pull:() => X.attack(c), more:() => X.more(c), skip:() => X.skip(c), flee:() => X.flee(c), face:() => X.face(c, a.side), fly:() => X.fly(c, a.to), enter:() => X.enter(c, a.n, a.loop, a.friends), deliver:() => X.deliver(c, a.list), choose:() => X.choose(c, a.item), job:() => X.job(c, other(a.crafter), a.r, a.n), collect:() => (X.collect(A, c), ''), mail:() => X.mail(c, other(a.to), a), slot:() => X.buySlot(A, c), plan:() => { if (a.rotation && Combat.check(a.rotation)) return 'That plan would not work.'; if (a.rotation) c.plan = a.rotation; else delete c.plan; return ''; }}[name];
+  const m = {start:() => X.start(c, a), go:() => X.go(c, a.place), bank:() => X.bank(c, a.how), order:() => { const m = X.order(c, a.orders); if (!m && a.orders.again === 1 && !c.trip) G.setAct(c, {t:'road'}); if (!m && a.orders.again === 0 && !c.trip && !c.fly) G.setAct(c, null); return m; }, camp:() => X.camp(c), pull:() => X.attack(c), more:() => X.more(c), skip:() => X.skip(c), flee:() => X.flee(c), face:() => X.face(c, a.side), fly:() => X.fly(c, a.to), enter:() => X.enter(c, a.n, a.loop, a.friends), deliver:() => X.deliver(c, a.list), choose:() => X.choose(c, a.item), job:() => X.job(c, other(a.crafter), a.r, a.n), collect:() => (X.collect(A, c), ''), mail:() => X.mail(c, other(a.to), a), slot:() => X.buySlot(A, c), plan:() => { if (a.rotation && Combat.check(a.rotation)) return 'That plan would not work.'; return G.savePlan(c, a.rotation); }}[name];
   return m() || ''; };
 U.order = async (name, a) => { const m = await U.road(name, a); if (m) throw Error(m); if (U.save) U.save(); };
 
@@ -200,6 +200,9 @@ U.live = () => {
     const hp = Math.max(0,Math.ceil(on ? F.hp : c.hp ?? s.hp)), wait = c.ph?.end - c.t;
     setText('currentHP', n(hp)+' / '+n(s.hp));
     $('meres')?.parentElement.classList.toggle('cast',!!(on && F.cast));
+    const state=on && (F.status ?? G.combatStatus(F));
+    const tag=state && (globalThis.CombatNames?.pet?.[state] || ({owlform:'Moonfeather',n_4874:'Virtue',n_4875:'Authority'})[state] || state);
+    setText('classState',tag ? tag[0].toUpperCase()+tag.slice(1) : (c.lvl<60?Math.floor(100*c.xp/G.XP[c.lvl]):100)+'%');
     setText('ability',on ? G.t(F.cast?.a?.n || F.lastAb || 'Auto attack') : '');
     setText('enemyHP',on ? n(Math.max(0, Math.ceil(F.m.hp)))+' / '+n(F.m.max)+(F.adds?.length ? ' · '+F.adds.length+' more' : '') : wait>0 ? U.dur(wait) : '');
     setBar('nextMob',wait>0 && c.ph.tot ? 1-wait/c.ph.tot : 0);

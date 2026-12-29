@@ -217,7 +217,20 @@
       H.ball([0,y+.023,.083],[.041,.054,.036],red,.65);
     }
   }
+  // The travel form has a high shoulder, short tail and forked antlers.
+  function stag(coat) {
+    const q=quad(coat,{L:1.18,h:.84,r:.215,lr:.061,neck:.48,hr:.146,snout:.21,ear:.16,tail:.18,belly:shade(coat,1.6)});
+    const head=q.parts.head[0];
+    for(const sign of [-1,1]){
+      head.tube([[sign*.071,.105,0,.034],[sign*.15,.27,-.07,.026],[sign*.26,.38,-.21,.021],[sign*.31,.6,-.22,.004]],BONE,null,9);
+      head.spike([sign*.15,.26,-.07],[sign*.18,.46,.04],.022,BONE)
+          .spike([sign*.25,.38,-.2],[sign*.37,.52,-.1],.018,BONE);
+    }
+    q.h+=.36;
+    return q;
+  }
   const PLAN = {
+    stag,
     kobold,trogg,scorpid,bat,zombie,
     rat: c=>quad(c,{L:.65,r:.145,h:.24,lr:.048,neck:.06,hr:.113,snout:.13,ear:.095,round:1,tail:.8}),
     sheep, felhound: c => quad(c, { L: 1.15, r: .27, h: .55, lr: .085, neck: .06, hr: .19, snout: .2, ear: 0, tail: .5, horn: 1, mane: 'back', spike: .2, maneCol: BONE, hump: .07 }), imp: c => biped(c, { h: .95, w: 1.05, bare: 1, head: .2, horn: 1, ear: 1.3, glow: [1, .75, .2], claw: 1, tailed: 1, legs: .8 }),

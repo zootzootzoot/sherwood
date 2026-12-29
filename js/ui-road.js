@@ -163,7 +163,7 @@ const out = c => {
     return `<div class="unitPair">
       <button class="unit player" data-a="sheet" data-v="menu" aria-label="Character menu">
         <span class="cameo" style="--progress:${xp}%"><canvas id="unitFace" width="144" height="144"></canvas><b>${c.lvl}</b></span>
-        <span class="unitName">${U.nm(c.name)}<em>${xp}%</em></span>
+        <span class="unitName">${U.nm(c.name)}<em id="classState">${xp}%</em></span>
         <span class="bar"><i id="mehp"></i><b id="currentHP"></b></span>
         <span class="bar thin ${s.res}"><i id="meres"></i></span><small id="ability"></small>
       </button>

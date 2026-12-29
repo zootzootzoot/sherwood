@@ -43,6 +43,12 @@ G.newChar = (name, sur, race, cls) => {
 };
 G.spec = c => G.SPECS[c.cls][c.spec] || G.SPECS[c.cls][0];
 G.weights = c => G.parseFx(G.spec(c).w);
+// Fight inputs are derived from the character, never from the editable rotation.
+// Copy ranks so a replay keeps the original training after a respec.
+G.training = c => {
+  const {mh, oh} = G.cur(c).eq;
+  return {tal:{...c.tal[c.ts]}, shield:oh?.slot === 'sd', weapon:mh?.wt || ''};
+};
 G.talRank = (c, n) => c.tal[c.ts][n] || 0;
 G.knows = (c, a) => { const l1 = +a.r.split(':')[0]; return c.lvl >= l1 && (!a.tal || G.talRank(c, a.n) > 0); };
 G.talPoints = c => { const start = 10 - (c.perks.n_5404 || 0); return Math.min(51, Math.max(0, c.lvl - start + 1)); };
@@ -67,6 +73,77 @@ G.rotation = c => { const def = G.spec(c).rot, k = c.cls + c.spec, own = c.rot[k
 const rank = (a, lvl) => { if (!a._r) a._r = a.r.split(',').map(x => x.split(':').map(Number)); if (a.m && !a._m) a._m = a.m.split(',').map(x => x.split(':').map(Number)); let v = 0, m = 0; for (const [l, d] of a._r) if (lvl >= l) v = d; if (a._m) for (const [l, d] of a._m) if (lvl >= l) m = d; return [v, m]; };
 G.abilityRank = rank;
 
+// Beast tracks come from settled outdoor kills, in either fight engine. A matching
+// family gives its trail immediately. Other beasts also help in regions without one.
+G.trailNeed = {wolf:0, cat:5, bear:10};
+G.canTame = (c, kind) => c.cls === 'hunter' && Object.hasOwn(G.trailNeed, kind) &&
+  (kind === 'wolf' || c.lvl >= 10 && (!!c.tamed?.[kind] || !!c.beastTrails?.[kind] || (c.beastTrails?.count || 0) >= G.trailNeed[kind]));
+const tracks = (c, m) => {
+  if (c.cls !== 'hunter' || m.type !== 'Beast') return;
+  const t = c.beastTrails ||= {count:0}, kind = G.LOOKS[m.model || m.n]?.[0];
+  t.count = Math.min(10, t.count + 1);
+  if (kind === 'cat' || kind === 'bear') t[kind] = 1;
+};
+G.savePlan = (c, plan) => {
+  const pet = plan?.pet;
+  if (c.cls === 'hunter' && pet && !G.canTame(c, pet)) return 'Reach level 10 and follow that beast’s trail first.';
+  if (c.cls === 'hunter' && pet && pet !== 'wolf') (c.tamed ||= {})[pet] = 1;
+  if (plan) c.plan = plan; else delete c.plan;
+  c._d = 1;
+  return '';
+};
+const demonTraining = {n_5319:'imp', n_5323:'voidguard', n_5326:'succubus', n_5331:'spellhound'};
+const petProfile = { // damage, chance to distract the main target and another attacker
+  wolf:[1, .62, .25], cat:[1.25, .42, 0], bear:[.75, .72, .45],
+  spellhound:[.9, .55, .15], succubus:[1.2, .42, .1], voidguard:[.7, .72, .45], imp:[1, .25, 0]
+};
+const selectedPet = c => {
+  const k = c.plan?.pet;
+  if (c.cls === 'hunter') {
+    if (c.lvl < 10 || G.talRank(c, 'n_5104')) return null;
+    return k && G.canTame(c, k) ? k : 'wolf';
+  }
+  if (c.cls === 'warlock' && c.lvl >= 4) return ['spellhound', 'succubus', 'voidguard', 'imp'].includes(k) ? k : c.spec === 2 ? 'succubus' : 'spellhound';
+  return null;
+};
+G.companion = c => G.cur(c).petKind;
+
+// Utility talents whose real-time effects (distance, threat and control) need a
+// separate interpretation in the fast simulation. Values here are full ranks.
+// These stay outside generated data and do not reorder automatic point spending.
+G.utilityTalents = {
+  n_5007:['approach=.6','Delay the first incoming swing by 0.6s.','Hamstring can root for 5s.'],
+  n_5013:['hold=2','Keep the first extra enemy back for 2s longer.','Howl costs 5 less Rage.'],
+  n_5027:['pullrage=6','Start with 6 more Rage.','Ground Slam costs 6 less Rage.'],
+  n_5030:['parry=2','Gain 2% parry.','Disarm recovers 20s sooner.'],
+  n_5032:['rcost.n_4855=3','Valiant Blow costs 3 less Rage.','Break Armor costs 3 less Rage.'],
+  n_5058:['dr=2','Take 2% less damage.','Freedom and Warding Blessing recover 20% sooner.'],
+  n_5064:['hold=1','Hold off the first extra enemy for 1s longer.','Stuns last 20% less.'],
+  n_5073:['dr=2','Take 2% less damage.','Fear lasts 30% less.'],
+  n_5086:['pet=5','Your pet deals 5% more damage.','Your pet recovers from control 40% sooner.'],
+  n_5115:['approach=.8','Delay the first incoming swing by 0.8s.','Clip Wings has a 20% chance to root.'],
+  n_5131:['rcost.n_4908=10','Disembowel costs 10 less Energy.','Find the Gap costs 10 less Energy.'],
+  n_5155:['approach=.9','Delay the first incoming swing by 0.9s.','Stealth attacks cost 6 less Energy.'],
+  n_5157:['pullcp=2','Begin with one extra combo point per rank.','Low Blow and Strangle Wire cost 20 less Energy.'],
+  n_5160:['hold=2','Hold off the first extra enemy for 2s longer.','Knock Out and Blinding Dust cost half.'],
+  n_5164:['dodge=2','Gain 2% dodge.','Disappear and Blinding Dust recover 90s sooner.'],
+  n_5172:['approach=1','Delay the first incoming swing by 1s.','Reduce pushback when taking a hit by 30%.'],
+  n_5181:['mp5p=.5','Recover 0.5% Mana every 5s in combat.','Sear Mana casts 1s faster.'],
+  n_5193:['approach=.8','Delay the first incoming swing by 0.8s.','Gain 20% range on targeted Holy spells.'],
+  n_5198:['heal=5','Increase healing by 5%.','Heal for 15% more below a quarter health.'],
+  n_5247:['approach=.6','Delay the first incoming swing by 0.6s.','Reduce pushback when taking a hit by 15%.'],
+  n_5265:['approach=.8','Delay the first incoming swing by 0.8s.','Gain 6 yards on targeted Arcane spells.'],
+  n_5279:['aoe=5','Deal 5% more damage while outnumbered.','Pillar of Fire gains 15% critical chance.'],
+  n_5295:['hold=2','Hold off the first extra enemy for 2s longer.','Ice Storm slows for 2s longer.'],
+  n_5299:['d.Frost=4','Deal 4% more Frost damage.','Freezing Breath deals 35% more damage.'],
+  n_5327:['','Your demon attacks 0.8s sooner.','Your demon attacks 0.6s sooner and returns 4s faster after an offering.'],
+  n_5329:['','Your demon attacks after 0.1s.','Your demon attacks after 0.1s and returns 1s after an offering.'],
+  n_5358:['rootAdds=2','Hold back two more arrivals.','Roots catches two additional nearby creatures.'],
+  n_5372:['rcost.n_4985=8','Savage Jaws costs 8 less Energy.','Savage Jaws costs 8 less Energy.'],
+  n_5383:['rcost.n_4982=3,rcost.n_4988=3','Claw and Maul cost 3 less.','Shifting costs 30% less Mana.'],
+  n_5384:['approach=.9','Delay the first incoming swing by 0.9s.','Reduce pushback when taking a hit by 30%.']
+};
+
 // ---------- character sheet ----------
 G.sheet = (c, now = c.t) => {
   const C = G.CLASSES[c.cls], S = G.spec(c), L = c.lvl, b = {};
@@ -75,21 +152,28 @@ G.sheet = (c, now = c.t) => {
   addFx(b, G.parseFx(G.RACES[c.race].fx));
   let il = 0; const eq = {};
   for (const p of G.POS) { const it = c.eq[p] && G.item(c.eq[p]); if (!it) continue; eq[p] = it; il += it.il * (it.two ? 2 : 1); for (const k in it.st) { if (k === 'crit' || k === 'hit') b['s' + k] = (b['s' + k] || 0) + it.st[k]; b[k] = (b[k] || 0) + it.st[k]; } if (c.ench[p]) { const e = G.CONS[c.ench[p]]; if (e) addFx(b, e.fx); } }
-  for (const t of G.TREES[c.cls]) for (const x of t.t) { const r = c.tal[c.ts][x.n]; if (r) addFx(b, G.parseFx(x.fx), r / x.max); }
+  const chosen = selectedPet(c);
+  for (const t of G.TREES[c.cls]) for (const x of t.t) { const r = c.tal[c.ts][x.n]; if (r && (!demonTraining[x.n] || chosen === demonTraining[x.n])) addFx(b, G.parseFx(x.fx || G.utilityTalents[x.n]?.[0]), r / x.max); }
   const perk = {}; for (const p of G.PERKS) { const r = c.perks[p.n]; if (r) addFx(perk, G.parseFx(p.fx), r / p.max); }
   for (const k of ['speed','ghost']) if (perk[k]) b[k] = (b[k] || 0) + perk[k];
   for (const k of ['food','elixir','flask']) { const u = c.buff[k]; if (u && u.until > now && G.CONS[u.n]) { addFx(b, G.CONS[u.n].fx); if (G.CONS[u.n].fx.crit) b.scrit = (b.scrit || 0) + G.CONS[u.n].fx.crit; } }
   if (c.camp && c.camp.until > now) for (const o of c.camp.obj) addFx(b, G.CAMPFX[o](L));
   // self-buffs that last the whole session are treated as always up
-  const known = [], excl = {}; let form = '';
+  const known = [], excl = {}; let form = '', owl = false, offered = false;
   for (const {n, on} of G.rotation(c)) { const a = G.ABIL[c.cls][n]; if (!a || !on || !G.knows(c, a)) continue; if (a.shield && !(eq.oh && eq.oh.slot === 'sd')) continue; if (a.dagger && !(eq.mh && eq.mh.slot === 'd')) continue;
+    if (a.n === 'n_4981') owl = true;
+    if (a.n === 'n_4971') { offered = true; continue; }
     if (a.k === 'b' && a.dur >= 600) { if (a.excl) { if (excl[a.excl]) continue; excl[a.excl] = 1; } addFx(b, G.parseFx(a.fx)); if (a.fxr) addFx(b, {[a.fxr]:rank(a, L)[0] * (a.excl === 'imb' && a.fxr === 'ap' ? 1 + (b.imb || 0) / 100 : 1)}); }
     else { if (a.excl) { if (excl[a.excl]) continue; excl[a.excl] = 1; } known.push(a); } }
   if (S.form && L >= S.form) form = S.auto;
+  const petKind = offered && !G.talRank(c, 'n_5335') ? null : chosen;
+  if (offered && chosen) addFx(b, {imp:{'d.Fire':15}, succubus:{'d.Shadow':15}, voidguard:{hregen:1}, spellhound:{mp5p:2}}[chosen]);
+  if (petKind === 'bear') addFx(b, {dr:8});
+  if (offered && !petKind && G.talRank(c, 'n_5332')) addFx(b, {dr:-20, dmg:-3});
   const g = k => b[k] || 0;
   for (const k of keys) b[k] *= 1 + (g('p' + k) + (form === 'bear' && k === 'sta' ? g('fsta') + 25 : 0) + (form === 'cat' && k === 'str' ? g('fstr') : 0)) / 100;
   const pow = L => .12 + .88 * L / 60, i60 = (x, y) => x + (y - x) * f;
-  const s = {c, cls:c.cls, lvl:L, b, eq, S, form, known, perk};
+  const s = {c, cls:c.cls, lvl:L, b, eq, S, form, known, perk, petKind, offered, shape:form || (owl ? 'owlform' : null)};
   s.int = b.int; s.spi = b.spi;
   s.hp = Math.round((i60(...C.hp) + Math.min(20, b.sta) + Math.max(0, b.sta - 20) * 10 + g('flathp') + g('hpflat')) * (1 + g('hp') / 100));
   s.res = form === 'cat' ? 'energy' : form === 'bear' ? 'rage' : C.res;
@@ -110,7 +194,7 @@ G.sheet = (c, now = c.t) => {
   let gearArmor = Object.values(eq).reduce((a, it) => a + (it.st.armor || 0), 0);
   const armMul = form === 'bear' ? (L < 40 ? 1.8 : 3.6) : 1; // the owl form's bonus arrives through `armor`
   s.armor = Math.round(gearArmor * armMul * (1 + g('armorp') / 100) + (g('armor') - gearArmor) + b.agi * 2 + g('armorint') / 100 * b.int + (form ? g('armorlvl') * L : 0));
-  if (c.tal[c.ts]['n_4981']) s.armor += Math.round(gearArmor * 3.6) - 360;
+  if (owl) s.armor += Math.round(gearArmor * 3.6) - 360;
   s.dr = g('dr');
   // weapons
   const W = (it, sp) => it && it.dps ? {min:it.min + g('wdmg'), max:it.max + g('wdmg'), spd:it.spd, it} : sp;
@@ -122,7 +206,7 @@ G.sheet = (c, now = c.t) => {
   if (eq.mh && eq.mh.two) addFx(b, {phys:g('two')});
   if (sh) addFx(b, {phys:g('shdmg')});
   if (g('lone')) addFx(b, {dmg:g('lone')});
-  s.pet = g('lone') ? 0 : (S.pet || 0) * (L >= (c.cls === 'hunter' ? 10 : 4) ? 1 : 0);
+  s.pet = petKind ? S.pet * petProfile[petKind][0] : 0;
   s.petdps = s.pet * (2 + L * .75 + L * L * .009 + s.ap * .03 + s.sp * .09) * (1 + g('pet') / 100);
   s.regenOOC = (C.reg[0] + b.spi * C.reg[1] * 1.1) / 2; s.regenC = s.regenOOC * Math.min(100, g('regen')) / 100 + g('mp5') / 5 + g('mp5p') / 100 * s.mana / 5;
   s.ilvl = Math.round(il / 17 * 10) / 10;
@@ -325,10 +409,34 @@ const newMob = (n, type, lvl, x = {}) => { const hp = Math.round(lerpT(MHP, lvl)
 G.newMob = newMob;
 const rageC = L => .0091107836 * L * L + 3.225598133 * L + 4.2652911;
 // adds: more creatures in the same fight. The first target is m; the others swing too, and are fought one after the other.
+// Public combat feedback. Keep the same small readout for solo and server
+// snapshots without exposing the internal fight, its rolls or future actions.
+G.combatStatus = F => {
+  if (!F?.s || !F.m) return "";
+  const s = F.s, m = F.m;
+  switch(s.cls) {
+    case 'warrior': return F.stance;
+    case 'paladin': return F.bufs.find(b=>b.n==='n_4874'||b.n==='n_4875')?.n || '';
+    case 'hunter': case 'warlock': return s.petKind || (s.offered ? 'offering' : '');
+    case 'rogue': return F.cp + '/5';
+    case 'druid': return s.form==='cat' ? 'Cat '+F.cp+'/5' : s.shape || '';
+    case 'shaman': {
+      if (F.mael) return F.mael+'/5';
+      const totems=F.bufs.filter(b=>G.ABIL.shaman[b.n]?.totem && b.end>F.t).length;
+      return totems ? totems+' totem'+(totems>1?'s':'') : '';
+    }
+    case 'mage': return F.ab ? F.ab+'/4' : m.singeUntil>F.t ? m.singe+'/5' : F.absorb>0 ? 'Ward' : '';
+    case 'priest': return F.adds.some(a=>a.controlledUntil>F.t) ? 'Control' : m.weaveUntil>F.t ? m.weave+'/5' : F.absorb>0 ? 'Ward' : '';
+    default: return '';
+  }
+};
 G.startFight = (s, m, c, adds = []) => {
-  const F = {s, m, adds:[], dead:[], t:0, cd:c.cds || (c.cds = {}), bx:{}, bufs:[], dots:[], gcd:0, cast:null, cp:Math.min(5, s.b.pullcp || 0), pr:{}, ms:s.ranged || s.caster ? 4 : .8, mh:s.ranged ? .3 : .3, oh:s.oh ? .9 : 1e9, pet:1.5, dealt:0, healed:0, taken:0, ev:[], last5:-9, opened:0, flur:0, mael:0, ab:0, dm:0};
+  const F = {s, m, adds:[], dead:[], t:0, cd:c.cds || (c.cds = {}), bx:{}, bufs:[], dots:[], gcd:0, cast:null, cp:Math.min(5, s.b.pullcp || 0), pr:{}, ms:(s.ranged || s.caster ? 4 : .8) + (s.b.approach || 0), mh:s.ranged ? .3 : .3, oh:s.oh ? .9 : 1e9, pet:1.5, dealt:0, healed:0, taken:0, ev:[], last5:-9, opened:0, flur:0, mael:0, ab:0, dm:0};
   F.hp = c.hp == null ? s.hp : Math.min(c.hp, s.hp);
-  F.r = s.res === 'mana' ? (c.mp == null ? s.mana : Math.min(c.mp, s.mana)) : s.res === 'energy' ? 100 + (s.b.energy ? 5 : 0) : Math.min(60, (s.b.pullrage || 0) + (s.cls === 'warrior' ? 12 : 10));
+  F.r = s.res === 'mana' ? (c.mp == null ? s.mana : Math.min(c.mp, s.mana)) : s.res === 'energy' ? 100 + (s.b.maxenergy || 0) : Math.min(60, (s.b.pullrage || 0) + (s.cls === 'warrior' ? 12 : 10));
+  if (s.cls === 'warlock') F.pet = G.talRank(s.c, 'n_5329') ? .1 : 1.5 - .4 * G.talRank(s.c, 'n_5327');
+  if (s.cls === 'warrior') { F.stance = s.S.role === 'tank' ? 'defensive' : 'battle'; F.sweeps = s.b.sweeps || 0; }
+  if (s.cls === 'rogue' && s.b.coating) F.poison = s.c.plan?.poison || 'quick';
   F.mana2 = s.form ? (c.mp == null ? s.mana : c.mp) : 0;
   F.absorb = 0; F.tk = 1; F.tab = TAB(m.lvl - s.lvl);
   for (const x of adds) G.joinFight(F, x);
@@ -339,24 +447,33 @@ const STOPS = {rogue:.75, warrior:.7, mage:.7, shaman:.7, paladin:.6, druid:.55,
 const HOLD = G.HOLD = {mage:9, priest:7, warlock:9, druid:6, hunter:9, rogue:5, shaman:3, paladin:4, warrior:2};
 // And how well it stands several at once, beyond what this quick maths can show: dodges and freezes on one side, no trick at all on the other.
 const MANY = {paladin:2.05, hunter:1.8, shaman:1.9, warlock:1.6, druid:1.08, warrior:1.25, priest:1.07, mage:.93, rogue:.76};
-G.joinFight = (F, m, delay = 0) => { m.ms = F.t + .8 + delay + (F.adds.length ? 0 : HOLD[F.s.cls] * Math.min(1, .4 + F.s.lvl / 50)); F.adds.push(m); note(F, 'j', F.adds.length); };
+G.joinFight = (F, m, delay = 0) => { m.ms = F.t + .8 + delay + (F.adds.length > (F.s.b.rootAdds || 0) ? 0 : HOLD[F.s.cls] * Math.min(1, .4 + F.s.lvl / 50) + (F.s.b.hold || 0)); F.adds.push(m); note(F, 'j', F.adds.length); };
 const nextFoe = F => { // the one in front is dead
+  if (F.s.cls === 'warrior') F.pr.kill = F.t + 15;
   F.dead.push(F.m); if (!F.adds.length) { F.over = 'win'; return; }
   F.m = F.adds.shift(); F.ms = Math.max(F.t + .3, Math.min(F.m.ms, F.t + MOBSPD)); F.tab = TAB(F.m.lvl - F.s.lvl); F.dots = F.dots.filter(d => d.area); F.cp = F.ab = 0; F.frozen = 0; F.m0 = F.t;
 };
-const splash = (F, v) => { if (v > 0) for (const m of [...F.adds]) { m.hp -= v; F.dealt += v; if (m.hp <= 0) { F.adds.splice(F.adds.indexOf(m), 1); F.dead.push(m); } } };
+const splash = (F, v, count) => { if (v > 0) for (const m of F.adds.slice(0, count)) { m.hp -= v; F.dealt += v; if (m.hp <= 0) { F.adds.splice(F.adds.indexOf(m), 1); F.dead.push(m); if (F.s.cls === 'warrior') F.pr.kill = F.t + 15; } } };
 const V = (F, k) => (F.s.b[k] || 0) + (F.bx[k] || 0);
 const note = (F, who, v, x) => { if (F.live) F.ev.push([who, Math.round(v), x || '']); };
 function dealt(F, dmg, a, sch, crit) {
   const m = F.m; let v = dmg * (1 + V(F, 'dmg') / 100) * (1 + V(F, 'vs.' + m.type) / 100);
   if (sch === 'Physical' || sch === 'Bleed') v *= 1 + V(F, 'phys') / 100; else v *= 1 + V(F, 'd.' + sch) / 100;
   if (V(F, 'exec') && m.hp < m.max * .35) v *= 1 + V(F, 'exec') / 100;
-  if (sch === 'Fire' && V(F, 'scorch')) v *= 1 + V(F, 'scorch') / 100;
+  if (sch === 'Fire' && m.singeUntil > F.t) v *= 1 + V(F, 'scorch') * m.singe / 500;
+  if (sch === 'Shadow' && m.weaveUntil > F.t) v *= 1 + V(F, 'weave') * m.weave / 500;
+  if (a && a.n === 'n_5275') v = dmg; // already based on the final critical hit
   if (V(F, 'aoe') && F.adds.length) v *= 1 + V(F, 'aoe') / 100;
   if (m.trait==='guard' && F.t - (F.m0 || 0) < 3) v *= .55;
+  if (F.stance === 'defensive') v *= .92;
+  if (crit && F.s.b.retEdge) {
+    const stack = F.bufs.find(x => x.n === 'n_5079');
+    buff(F, 'n_5079', 20, {dmg:Math.min(5 * F.s.b.retEdge, (stack?.fx.dmg || 0) + F.s.b.retEdge)});
+  }
+  if (m.markUntil > F.t && a?.n !== 'n_4915') m.stored += v * .35;
   if (m.dummy !== 1) m.hp -= v; F.dealt += v;
-  const ls = V(F, 'ls') + (a && a.leech || 0); if (ls) heal(F, v * ls / 100, 1);
-  note(F, 'm', v, crit ? 'crit' : '');
+  const ls = V(F, 'ls') + (sch === 'Shadow' ? V(F, 'shadowLeech') : 0) + (a && a.leech || 0); if (ls) heal(F, v * ls / 100, 1);
+  note(F, a?.petAttack ? 'pet' : 'm', v, crit ? 'crit' : '');
   if (m.challenge && m.hp > 0 && m.hp <= m.max * .7 && m.strikeAt == null) { m.strikeAt = F.t + 3; note(F, 'w', 3, 'cast'); }
   return v;
 }
@@ -373,23 +490,51 @@ function swing(F, w, off, special, mult = 1, flat = 0, a) { // returns damage or
   }
   const ap = apNow(F), sp = special ? (w.spd > 3 ? 3.3 : w.spd < 1.9 ? 1.7 : w.spd > 2.65 && s.ranged ? 2.8 : 2.4) : w.spd;
   let d = (rnd(w.min, w.max) + ap / 14 * sp + (F.bx.flat || 0)) * mult + flat, crit = 0;
+  if (a?.n === 'n_4905' && F.m.poisonUntil > F.t) d *= 1.5;
   if (off) d *= .5 * (1 + V(F, 'oh') / 100);
   const cr = V(F, 'crit') - (s.b.crit || 0) + s.crit + (a ? V(F, 'abc.' + a.n) : 0) - Math.max(0, F.m.lvl - s.lvl) * .6;
   if (!special && !s.ranged && R() * 100 < T[4]) d *= T[5];
-  else if (R() * 100 < cr) { crit = 1; d *= 2 + (V(F, 'cdm') / 100); }
+  else if (special && takeColdBlood(F) || R() * 100 < cr) { crit = 1; d *= 2 + (V(F, 'cdm') / 100); }
   d = a && a.sch && a.sch !== 'Physical' ? d : phys(F, d);
   if (a) d *= 1 + V(F, 'ab.' + a.n) / 100;
-  d = dealt(F, d, a, a && a.sch || 'Physical', crit); onHit(F, w, crit, special, d, off); return d;
+  d = dealt(F, d, a, a && a.sch || 'Physical', crit); onHit(F, w, crit, special, d, off, a); return d;
 }
-function onHit(F, w, crit, special, d, off) {
+function takeColdBlood(F) {
+  if (!F.bx.coldblood) return false;
+  F.bufs = F.bufs.filter(b => b.n !== 'n_4913'); recalc(F); return true;
+}
+function idlePoison(F, shiv) {
+  const b = F.s.b, m = F.m;
+  if (shiv && b.venom) buff(F, 'n_5139', 6, {poison:b.venom});
+  if (!shiv && R() * 100 >= 20 + (b.poisonChance || 0)) return;
+  const hit = b.coating * (1 + V(F, 'poison') / 100);
+  m.poisonUntil = F.t + 8;
+  if (F.poison === 'deadly') {
+    let dot = F.dots.find(x => x.n === 'deadlypoison');
+    if (!dot) F.dots.push(dot = {n:'deadlypoison', tick:1, next:F.t + 1, sch:'Nature', stacks:0});
+    dot.stacks = Math.min(5, dot.stacks + 1); dot.end = F.t + 8; dot.d = hit * .18 * dot.stacks;
+  } else if (F.poison === 'hobbling') m.slowUntil = m.poisonUntil;
+  else {
+    if (F.poison === 'wound') m.woundUntil = m.poisonUntil;
+    dealt(F, hit * (F.poison === 'wound' ? .4 : 1), null, 'Nature');
+  }
+}
+function onHit(F, w, crit, special, d, off, a) {
   const s = F.s, b = s.b;
   if (s.res === 'rage') { if (!special) F.r = Math.min(100, F.r + d / rageC(s.lvl) * 7.5 * (crit ? 1.5 : 1) * (off ? .75 : 1) * 1.15 + (b.ragehit || 0)); }
   if (V(F, 'onhit.Holy')) dealt(F, (V(F, 'onhit.Holy') * w.spd * .55 + spNow(F) * .05 * w.spd) * (1 + (b.seal || 0) / 100), null, 'Holy');
   if (V(F, 'onhit.Fire')) dealt(F, V(F, 'onhit.Fire'), null, 'Fire');
   if (V(F, 'proc7') && R() < 7 * w.spd / 60) dealt(F, (rnd(w.min, w.max) + apNow(F) / 14 * w.spd) * .7 * (1 + (b.seal || 0) / 100), null, 'Holy');
-  if (b.poison && s.cls === 'rogue') { const a = G.ABIL.rogue['n_4910'], v = rank(a, s.lvl)[0]; if (v && R() < (.2 + (F.s.c.tal[F.s.c.ts]['n_5137'] || 0) * .02)) dealt(F, v * (1 + ((b.poison || 0) - v) / 100), null, 'Nature'); }
+  if (F.poison) idlePoison(F, a?.n === 'n_4902');
+  if (a?.n === 'n_6402') F.ms += 3;
+  if (a?.n === 'n_4903') F.m.openVein = F.t + 15;
+  if (a?.n === 'n_4869') F.m.woundUntil = F.t + 10;
+  if (F.adds.length && (F.bx.cleave || F.sweeps > 0)) { splash(F, d, 1); if (F.sweeps) F.sweeps--; }
+  if (F.wild > 0 && F.wildUntil > F.t) { F.wild--; F.r = Math.min(100, F.r + 5); }
+  if (F.drink > 0) { F.drink--; heal(F, s.hp * b.drink / 100); }
+  if (b.unbound && (F.bx.proc7 || F.bx['onhit.Holy'])) F.seals = Math.min(b.unbound, (F.seals || 0) + 1);
   if (b.windfury && !F.wf && F.t > (F.wfcd || 0) && R() < .2) { F.wf = 1; F.wfcd = F.t + 3; for (let i = 0; i < 2; i++) swing(F, w, 0, 0, 1 + (b.wf || 0) / 100 * .4, b.windfury / 14 * w.spd); F.wf = 0; }
-  if (b.maelstrom && R() < w.spd * .13) F.mael = Math.min(5, F.mael + 1);
+  if (b.maelstrom && R() < w.spd * .13 * b.maelstrom / 100) F.mael = Math.min(5, F.mael + 1);
   if (crit) {
     if (b.flurry && !s.ranged) F.flur = 3;
     if (b.deep) F.dots.push({n:'n_5000', tick:3, next:F.t + 3, end:F.t + 12, d:(w.min + w.max) / 2 * b.deep / 100 / 4, sch:'Bleed'}), F.dots = F.dots.filter((x, i, a) => x.n !== 'n_5000' || i === a.findLastIndex(y => y.n === 'n_5000'));
@@ -402,28 +547,49 @@ function spell(F, a, dmg) {
   if (R() * 100 < Math.max(ph ? 0 : 1, (ph ? T[0] + T[2] : T[1]) - (ph ? s.hit : s.shit))) { note(F, 'm', 0, ph ? 'miss' : 'resist'); return 0; }
   if (ph) dmg = phys(F, dmg);
   let v = dmg * (1 + V(F, 'ab.' + a.n) / 100), cr = (ph ? s.crit + (F.bx.crit || 0) : s.scrit + (F.bx.scrit || 0)) + V(F, 'abc.' + a.n), crit = 0, frozen = 0;
-  if (a.sch === 'Frost' && s.b.freeze && R() * 100 < s.b.freeze) { frozen = 1; }
-  if (F.frozen) { frozen = 1; F.frozen = 0; } if (frozen && a.n !== 'n_4952') { F.frozen = 1; F.cd['n_4952'] = 0; }
+  if (a.chill && s.b.freeze && R() * 100 < s.b.freeze) { frozen = 1; }
+  if (frozen) { F.frozen = F.t + 5; F.cd.n_4952 = 0; }
+  if (a.sch === 'Frost' && F.frozen > F.t) { frozen = 1; if (a.n === 'n_4952') F.frozen = 0; }
+  if (a.n === 'n_4951' || a.n === 'n_4949') v *= 1 + .12 * F.ab;
+  if (a.n === 'n_4951') v += s.mana * .035;
   if (frozen) { cr += V(F, 'shatter'); if (a.n === 'n_4952') v *= 4; }
-  if (R() * 100 < cr) { crit = 1; v *= ph ? 2 + V(F, 'cdm') / 100 : 1.5 + V(F, 'scdm') / 200 + (a.sch === 'Shadow' ? V(F, 'cdm') / 200 : 0); }
+  if (ph && takeColdBlood(F) || R() * 100 < cr) { crit = 1; v *= ph ? 2 + V(F, 'cdm') / 100 : 1.5 + V(F, 'scdm') / 200 + (a.sch === 'Shadow' ? V(F, 'cdm') / 200 : 0); }
   v = dealt(F, v, a, a.sch, crit);
+  if (a.n === 'n_4954' && s.b.scorch) stackDebuff(F, 'singe');
+  if (a.sch === 'Shadow' && s.b.weave) stackDebuff(F, 'weave');
   if (crit && a.sch === 'Fire' && s.b.ignite) F.dots.push({n:'n_5275', tick:2, next:F.t + 2, end:F.t + 4, d:v * s.b.ignite / 200, sch:'Fire', raw:1});
   if (crit && s.b.sealfate && a.cp) F.cp = Math.min(5, F.cp + 1);
   return v;
 }
+function stackDebuff(F, key) {
+  const m = F.m, until = key + 'Until';
+  m[key] = m[until] > F.t ? Math.min(5, m[key] + 1) : 1;
+  m[until] = F.t + 15;
+}
+const charmableAdd = F => F.adds.find(m => m.type === 'Humanoid' && !m.elite && !m.leader && m.hp > 0);
 const costOf = (F, a) => {
-  const s = F.s, m = 1 - Math.min(90, V(F, 'cost') + V(F, 'cost.' + a.n) + (a.k === 'h' ? V(F, 'healcost') : 0)) / 100;
+  const s = F.s, m = 1 - Math.min(90, V(F, 'cost') + V(F, 'cost.' + a.n) + (a.totem ? V(F, 'totemCost') : 0) + (a.k === 'h' ? V(F, 'healcost') : 0)) / 100;
   if (a.m) return rank(a, s.lvl)[1] * m;
   const e = a.e || 0; return e <= 0 ? e : Math.max(a.k === 'b' ? 0 : 5, e * m - V(F, 'rcost.' + a.n) - (V(F, 'rcostall') || 0));
 };
 function ready(F, a) {
   const s = F.s, c = s.c;
+  if ((a.n === 'n_6387' || a.n === 'n_5060') && F.cd.forbear > F.now0 + F.t) return false;
+  if (a.n === 'n_4873' && F.bufs.some(x => x.n === 'n_5028')) return false;
   if ((F.cd[a.n] || 0) > F.now0 + F.t) return false;
-  if (a.form && a.form !== s.form) return false; if (!a.form && s.form && !(a.k === 'b')) return false;
+  if (a.form && a.form !== s.form) return false; if (!a.form && s.form && a.k !== 'b' && a.k !== 'h') return false;
+  if (a.n === 'n_4894' && !s.petKind) return false;
+  if ((a.n === 'n_4980' || a.n === 'n_4942') && F.bufs.some(b => b.n === a.n)) return false;
   if (a.melee && s.ranged && F.t > 1) return false; if (a.rng && !s.rg) return false;
+  if (a.charm && !charmableAdd(F)) return false;
+  if (a.totem === 'earth' && !F.adds.length) return false;
+  if (a.totem === 'fire' && !F.adds.length && !F.m.elite && !F.m.dummy && F.m.hp <= F.m.max * .7) return false;
+  if (a.n === 'n_5190' && !F.adds.length && F.hp > s.hp * .75) return false;
+  if (a.n === 'n_4952' && !(F.frozen > F.t) && F.m.hp > F.m.max * .15) return false;
+  if (a.n === 'n_4950' && F.ab >= 4 && s.known.some(b => b.n === 'n_4949' && costOf(F, b) <= F.r)) return false;
   if (a.need && F.mael < 5) return false;
   if (a.ex && F.m.hp > F.m.max * (a.n === 'n_4921' ? .35 : .2)) return false;
-  if (a.open && F.t > .5 && a.n !== 'n_4953') return false; if (a.n === 'n_4953' && F.t > .5 && !(V(F, 'ct.n_4953') && F.cd.n_4953 < F.now0)) return false;
+  if (a.open && F.t > .5 && a.n !== 'n_4953') return false; if (a.n === 'n_4953' && F.t > .5 && !(V(F, 'ct.n_4953') && (F.cd.n_4953 || 0) <= F.now0 + F.t)) return false;
   if (a.vs && !a.vs.includes(F.m.type)) return false;
   if (a.pr && !(F.pr[a.pr] > F.t)) return false;
   if (a.low && F.hp > s.hp * a.low / 100) return false;
@@ -432,44 +598,135 @@ function ready(F, a) {
   if (a.fin) { const short = F.m.hp < F.m.max * .25 && !F.m.dummy; if (a.mincp ? F.cp < Math.min(a.mincp, 5) : F.cp < (short ? 2 : 5)) return false; }
   if (a.k === 'h' && (F.hp > s.hp * (a.cd ? .7 : .5) || F.m.dummy)) return false;
   if (a.k === 'b' && a.dur > 1.5 && F.bufs.some(b => b.n === a.n && b.end > F.t + 1)) return false;
-  if (a.k === 'b' && a.cd >= 120 && !F.m.dummy && F.m.hp < F.m.max * .5) return false; if (a.k === 'b' && a.cd >= 600 && !a.low && !F.m.elite && !a.lowm && !F.m.dummy) return false;
+  if (a.k === 'b' && a.cd >= 120 && !a.low && !F.m.dummy && F.m.hp < F.m.max * .5) return false; if (a.k === 'b' && a.cd >= 600 && !a.low && !F.m.elite && !a.lowm && !F.m.dummy) return false;
   if (a.k === 'd' && !a.aoe && (F.dots.some(d => d.n === a.n && d.end > F.t + 1) || (F.m.hp < F.m.max * .2 && !F.m.dummy))) return false;
-  const cost = costOf(F, a); return cost <= 0 || F.r >= cost;
+  const cost = costOf(F, a);
+  if (s.form && a.m) return F.mana2 >= cost + (a.k === 'h' ? s.mana * .1 : 0);
+  return cost <= 0 || F.r >= cost;
 }
 function fire(F, a) { // the ability lands
   const s = F.s, L = s.lvl, [v] = rank(a, L), cost = costOf(F, a);
-  if (cost > 0) { F.r -= cost; if (s.res === 'mana') F.last5 = F.t; } else if (cost < 0) F.r = Math.min(100, F.r - cost);
+  if (F.stance) {
+    const stance = {n_6472:'battle', n_4857:'battle', n_4866:'berserker', n_4868:'berserker', n_4859:'defensive', n_4860:'defensive', n_4873:'defensive'}[a.n];
+    if (stance && stance !== F.stance) { F.stance = stance; F.r = Math.min(F.r, 25 + (s.b.keepRage || 0)); }
+    if (a.n === 'n_6472') F.ms += 1;
+    if (a.n === 'n_4865') { F.wild = 4; F.wildUntil = F.t + 8; }
+    if (a.n === 'n_5028') F.stand = s.hp * .3;
+  }
+  if (a.n === 'n_6387' || a.n === 'n_5060') F.cd.forbear = F.now0 + F.t + 60;
+  if (a.n === 'n_5060') F.absorb = s.hp;
+  if (s.form && a.m) {
+    // A feral heal includes the Mana and recovery time to take animal form again.
+    F.mana2 -= cost + (a.k === 'h' ? s.mana * .1 : 0);
+    F.last5 = F.t;
+    if (a.k === 'h') F.gcd = F.t + 1.5;
+  } else if (cost > 0) { F.r -= cost; if (s.res === 'mana') F.last5 = F.t; } else if (cost < 0) F.r = Math.min(100, F.r - cost);
   let cd = Math.max(0, ((a.cd || 0) - V(F, 'cd.' + a.n)) * (1 - V(F, 'cdp.' + a.n) / 100)); if (a.n === 'n_4953') cd = V(F, 'ct.n_4953') ? 18 : 0; if (cd) F.cd[a.n] = F.now0 + F.t + cd;
   if (a.pr) F.pr[a.pr] = 0; if (a.need) F.mael = 0;
-  let cpm = 1; if (a.fin) { cpm = F.cp / 5; const k = F.cp; F.cp = 0; if (R() * 100 < V(F, 'cpfin')) F.cp = 1; if (V(F, 'relent') && R() * 100 < V(F, 'relent') * k) F.r = Math.min(110, F.r + 25); }
+  let cpm = 1; if (a.fin) { cpm = F.cp / 5; const k = F.cp; F.cp = 0; if (R() * 100 < V(F, 'cpfin')) F.cp = 1; if (V(F, 'relent') && R() * 100 < V(F, 'relent') * k) F.r = Math.min(100 + (s.b.maxenergy || 0), F.r + 25); }
   const spw = spNow(F), apw = apNow(F), co = (a.co || 0) * Math.min(1, .4 + L / 50);
   const direct = v * rnd(.94, 1.06) * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw * (a.k === 's' ? 1 : 1);
-  if (a.k === 'w') { const w = a.rng ? s.rg : s.mh, d = swing(F, w, 0, 1, a.wm, v, a); if (d >= 0) { if (a.cp) F.cp = Math.min(5, F.cp + a.cp + (a.n === 'n_4902' ? V(F, 'shankcp') : 0)); if (a.aoe) splash(F, d * .7); } }
+  if (a.charm) {
+    const m = charmableAdd(F);
+    if (m) { m.controlledUntil = F.t + a.dur; m.ms = F.t + .5; }
+  } else if (a.n === 'n_4923' && F.hp < s.hp * .55 && !F.m.dummy) {
+    idleCasterHeal(F, (v + co * s.healp) * s.healm * 1.2);
+  } else if (a.k === 'w') { const w = a.rng ? s.rg : s.mh, d = swing(F, w, 0, 1, a.wm, v, a); if (d >= 0) { if (a.cp) F.cp = Math.min(5, F.cp + a.cp + (a.open && V(F, 'opencp') > R() || a.n === 'n_4902' && V(F, 'shankcp') > R() ? 1 : 0)); if (a.aoe) splash(F, d * .7); } }
+  else if (a.n === 'n_4881' && F.hp < s.hp * .75 && !F.m.dummy) idleHolyHeal(F, (v + co * s.healp) * s.healm, cost, true);
   else if (a.k === 's') { const d = spell(F, a, a.ex && s.res === 'rage' ? direct + (F.r * v / 45) : direct); if (a.aoe) splash(F, d * .7); if (a.ex && s.res === 'rage') F.r = 0; if (d && a.healp) heal(F, s.hp * a.healp / 100);
-    if (a.n === 'n_4950') { F.ab = Math.min(4, F.ab + 1); buff(F, 'ArcaneBlast', 18, {sp:s.int * .12 * F.ab}); } }
-  else if (a.k === 'd') { const dur = (a.dur || 12), tick = a.n === 'n_4878' ? 1 : a.sch === 'Bleed' ? 2 : 3, n = Math.round(dur / tick), tot = (v * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw) * (1 + V(F, 'ab.' + a.n) / 100) * (1 + V(F, 'dot') / 100) * (1 + (V(F, 'dotcdm') && a.sch === 'Shadow' ? s.scrit / 100 : 0)) ; F.dots = F.dots.filter(d => d.n !== a.n); F.dots.push({n:a.n, tick, next:F.t + tick, end:F.t + dur + .01, d:tot / n, sch:a.sch, leech:a.leech, area:a.aoe}); if (a.cp) F.cp = Math.min(5, F.cp + 1); }
-  else if (a.k === 'h') { let h = (v + (a.co || 0) * s.healp * Math.min(1, .4 + L / 50)) * s.healm * (1 + V(F, 'ab.' + a.n) / 100); heal(F, h * (R() * 100 < s.scrit ? 1.5 : 1)); }
+    if (d && a.n === 'n_4870' && s.b.drink) F.drink = 3;
+    if (d && a.n === 'n_4915') { F.m.markUntil = F.t + 4; F.m.stored = 0; }
+    if (d && (a.n === 'n_4876' || a.n === 'n_4882')) {
+      const seal = F.bufs.find(x => x.excl === 'seal');
+      if (seal) {
+        dealt(F, d * ((seal.n === 'n_4875' ? .35 : .2) + .1 * (F.seals || 0)), null, 'Holy');
+        if (a.n === 'n_4876') {
+          F.seals = 0; F.bufs.splice(F.bufs.indexOf(seal), 1); recalc(F);
+          F.r = Math.min(s.mana, F.r + rank(G.ABIL.paladin[seal.n], L)[1] * (s.b.sealRefund || 0) / 100);
+        }
+      }
+    }
+    if (d && a.n === 'n_4950') { F.ab = Math.min(4, F.ab + 1); F.arcaneUntil = F.t + 18; }
+    if (d && (a.n === 'n_4951' || a.n === 'n_4949')) F.ab = 0;
+    if (d && (a.n === 'n_4933' || a.n === 'n_4936') && s.b.overload && R() * 100 < s.b.overload) {
+      const echo = spell(F, a, direct * .5); if (a.aoe) splash(F, echo * .7);
+    } }
+  else if (a.k === 'd') { const dur = (a.dur || 12), tick = a.n === 'n_4878' ? 1 : a.sch === 'Bleed' ? 2 : 3, n = Math.round(dur / tick), tot = (v * cpm + co * spw + (a.apc || 0) * apw * cpm + (a.rapc || 0) * apw) * (1 + V(F, 'ab.' + a.n) / 100) * (1 + V(F, 'dot') / 100) * (1 + (V(F, 'dotcdm') && a.sch === 'Shadow' ? s.scrit / 100 : 0)) ; F.dots = F.dots.filter(d => d.n !== a.n); F.dots.push({n:a.n, tick, next:F.t + tick, end:F.t + dur + .01 + (a.n === 'n_4909' ? s.b.extraBleed || 0 : 0), d:tot / n * (a.n === 'n_4909' && F.m.openVein > F.t ? 1.3 : 1), sch:a.sch, leech:a.leech, area:a.aoe}); if (a.cp) F.cp = Math.min(5, F.cp + a.cp + (a.open && V(F, 'opencp') > R() ? 1 : 0)); }
+  else if (a.k === 'h') { let h = (v + (a.co || 0) * s.healp * Math.min(1, .4 + L / 50)) * s.healm * (1 + V(F, 'ab.' + a.n) / 100);
+    if (s.cls === 'paladin') idleHolyHeal(F, h, cost);
+    else if ((s.cls === 'priest' || s.cls === 'shaman') && a.ct) idleCasterHeal(F, h);
+    else {
+      h *= R() * 100 < s.scrit ? 1.5 : 1;
+      const ticks = a.n === 'n_4978' || a.n === 'n_4980' ? 4 : a.n === 'n_4927' || a.n === 'n_4942' ? 5 : 0;
+      if (ticks) {
+        const immediate = a.n === 'n_4980' ? .6 : a.n === 'n_4942' ? .4 : 0;
+        if (immediate) heal(F, h * immediate);
+        buff(F, a.n, ticks * 3, {});
+        Object.assign(F.bufs.at(-1), {next:F.t + 3, bloom:h * (1 - immediate) / ticks});
+      } else heal(F, h);
+    }
+  }
   else if (a.k === 'b') { const fx = {...G.parseFx(a.fx)}; if (a.fxr === 'absorb') F.absorb = (v + spw * .3) * (1 + V(F, 'absorb') / 100); else if (a.fxr) fx[a.fxr] = (fx[a.fxr] || 0) + v; if (a.manap) F.r = Math.min(s.mana, F.r + s.mana * a.manap / 100); if (a.tap) { F.hp -= v; F.r = Math.min(s.mana, F.r + v * (1 + V(F, 'ab.n_4972') / 100)); }
     if (a.excl) F.bufs = F.bufs.filter(b => b.excl !== a.excl); if (a.dur > 1) buff(F, a.n, a.dur * (a.n === 'n_4907' ? .4 + .6 * cpm : 1) * (1 + V(F, 'dur.' + a.n) / 100), fx, a.excl); }
+  if (a.mend || a.totem) {
+    const b = F.bufs.find(b => b.n === a.n);
+    if (a.totem === 'earth' && s.b.earthRoot) {
+      F.ms += s.b.earthRoot;
+      for (const m of F.adds) m.ms += s.b.earthRoot;
+    }
+    if (a.mend) { b.left = a.mend; b.restore = (v + .15 * s.healp) * s.healm; }
+    if (a.totem === 'fire' || a.totem === 'water') { b.next = F.t + 3; b.pulse = v + co * spw; }
+  }
   if (a.self) buff(F, a.n, a.sdur, G.parseFx(a.self));
   F.lastAb = a.n;
+}
+function idleCasterHeal(F, h) {
+  const s = F.s, crit = R() * 100 < s.scrit;
+  const before = F.hp;
+  heal(F, crit ? h * 1.5 : h);
+  if (!crit || F.hp <= before) return;
+  if (s.b.aegis) {
+    buff(F, 'n_5184', 10, {});
+    F.bufs.at(-1).ward = (F.hp - before) * s.b.aegis / 100;
+  }
+  if (s.b.healArmor) buff(F, s.cls === 'priest' ? 'n_5192' : 'n_5250', 10, {armor:s.armor * s.b.healArmor / 100});
+}
+function idleHolyHeal(F, h, cost, jolt) {
+  const s = F.s, crit = F.bufs.some(x => x.n === 'n_5045') || R() * 100 < s.scrit + (jolt ? 15 * G.talRank(s.c, 'n_5052') : 0);
+  if (crit) {
+    F.bufs = F.bufs.filter(x => x.n !== 'n_5045'); recalc(F);
+    F.r = Math.min(s.mana, F.r + cost * (s.b.radiance || 0) / 100);
+    if (jolt && s.b.infusion) buff(F, 'n_5049', 10, {'ct.n_4884':s.b.infusion});
+  }
+  heal(F, h * (crit ? 1.5 : 1));
 }
 function buff(F, n, dur, fx, excl) { F.bufs = F.bufs.filter(b => b.n !== n); F.bufs.push({n, end:F.t + dur, fx, excl}); recalc(F); }
 function recalc(F) { F.bx = {}; for (const b of F.bufs) addFx(F.bx, b.fx); }
 function hitMe(F, m) { // monster swing
+  if (F.bx.immune) return note(F, 'p', 0, 'immune');
   const s = F.s, d = m.lvl - s.lvl; let r = R() * 100;
-  if (s.pet >= .5 && !m.group && R() < (m === F.m ? .62 : .25)) return; // the pet has its attention
+  if (s.petKind && !m.group && R() < petProfile[s.petKind][m === F.m ? 1 : 2]) return; // the pet has its attention
   if ((r -= 5 - d * .4) < 0) return note(F, 'p', 0, 'miss');
-  if ((r -= s.dodge + (F.bx.dodge || 0) - d * .4) < 0) { note(F, 'p', 0, 'dodge'); F.pr.dodge = F.t + 5; if (s.res === 'rage' && s.b.rageblock) F.r = Math.min(100, F.r + 3); return; }
-  if ((r -= s.parry) < 0) { F.pr.parry = F.t + 5; return note(F, 'p', 0, 'parry'); }
+  if ((r -= s.dodge + (F.bx.dodge || 0) - d * .4) < 0) { note(F, 'p', 0, 'dodge'); F.pr.dodge = F.t + 5; if (s.block && s.b.rageavoid) F.r = Math.min(100, F.r + s.b.rageavoid); return; }
+  if ((r -= s.parry) < 0) { F.pr.parry = F.t + 5; if (s.block && s.b.rageavoid) F.r = Math.min(100, F.r + s.b.rageavoid); return note(F, 'p', 0, 'parry'); }
   let v = m.dps * MOBSPD * rnd(.8, 1.2) * (1 - armorDR(s.armor + (F.bx.armor || 0), m.lvl)) * (1 - Math.min(90, s.dr + (F.bx.dr || 0)) / 100) * (F.adds.length || F.dead.length ? MANY[s.cls] : s.cls === 'rogue' ? .85 : 1);
   if (R() * 100 < clamp(5 + d * .6 - (s.b.def || 0) * .04, 0, 20)) v *= 2;
-  if (s.block && R() * 100 < s.block + (F.bx.block || 0)) { v = Math.max(0, v - s.bv); F.pr.block = F.t + 5; if (V(F, 'thorn')) dealt(F, V(F, 'thorn') * .8, null, 'Holy'); if (s.res === 'rage') F.r = Math.min(100, F.r + (s.b.rageblock || 0)); if (s.b.manablock) F.r = Math.min(s.mana, F.r + s.mana * .02); }
+  if (s.block && R() * 100 < s.block + (F.bx.block || 0)) { v = Math.max(0, v - s.bv); F.pr.block = F.t + 5; if (V(F, 'thorn')) dealt(F, V(F, 'thorn') * .8, null, 'Holy'); if (s.res === 'rage') F.r = Math.min(100, F.r + (s.b.rageblock || 0)); if (s.b.manablock) F.r = Math.min(s.mana, F.r + s.mana * s.b.manablock / 100); }
   else if (s.cls === 'shaman' && V(F, 'thorn') && F.t > (F.lsc || 0)) { F.lsc = F.t + 3; dealt(F, V(F, 'thorn') * (1 + V(F, 'ab.n_4932') / 100), null, 'Nature'); }
+  if (F.stance === 'defensive') v *= .92;
+  if (F.stand > 0) { const used = Math.min(v, F.stand); F.stand -= used; v -= used; }
+  if (s.b.aegis) {
+    const b = F.bufs.find(b => b.ward);
+    if (b) { const blocked = Math.min(v, b.ward); b.ward -= blocked; v -= blocked; if (!b.ward) b.end = F.t; }
+  }
   if (F.absorb > 0) { const a = Math.min(F.absorb, v); F.absorb -= a; v -= a; }
   if (m.trait==='fury' && m.hp < m.max*.5) v *= 1.6;
-  if (m.trait==='drain' && m.hp>0) m.hp = Math.min(m.max,m.hp+v*.4);
+  if (m.trait==='drain' && m.hp>0) m.hp = Math.min(m.max,m.hp+v*(m.woundUntil > F.t ? .2 : .4));
   F.hp -= v; F.taken += v; note(F, 'p', v); if (F.hp <= 0 && !F.killer) F.killer = m;
+  if (s.cls === 'priest' && v > 0 && F.hp > 0) {
+    const prayer = F.bufs.find(b => b.n === 'n_5201' && b.left);
+    if (prayer) { heal(F, prayer.restore); if (!--prayer.left) prayer.end = F.t; }
+  }
   if (F.cast && !s.b.castkeep) F.cast.end += .3; else if (F.cast && R() * 100 > s.b.castkeep) F.cast.end += .3;
   if (s.res === 'rage') F.r = Math.min(100, F.r + v / rageC(s.lvl) * 2.5);
 }
@@ -480,26 +737,51 @@ G.stepFight = (F, max) => {
   let nt = Math.min(F.ms, F.tk, casting ? casting.end : F.gcd > F.t ? F.gcd : F.t + .1);
   const wand = s.caster && s.rg && s.eq.rg.wt === 'wand', meleeOn = !s.ranged && !(s.caster && (casting || F.ms > F.t + 1.9 && F.t < 4));
   if (s.ranged ? !casting || true : meleeOn && !wand) nt = Math.min(nt, Math.max(F.mh, F.t)); if (s.oh) nt = Math.min(nt, F.oh);
+  for (const b of F.bufs) if (b.next) nt = Math.min(nt, b.next);
   for (const m of F.adds) nt = Math.min(nt, m.ms); if (s.petdps) nt = Math.min(nt, F.pet); for (const d of F.dots) nt = Math.min(nt, d.next);
   if (F.m.strikeAt != null && !F.m.struck) nt = Math.min(nt, F.m.strikeAt);
   nt = Math.max(nt, F.t); const dt = nt - F.t; if (dt > max) return -1; F.t = nt;
   if (F.m.strikeAt != null && F.m.strikeAt <= F.t && !F.m.struck) { // the plan stops the cast if it can, or braces for it. Fighting it yourself is surer
-    F.m.struck = true; const stop = R() < (STOPS[s.cls] || .4) * Math.min(1, .5 + s.lvl / 40), hit = stop ? 0 : Math.ceil(s.hp / 2 * (R() < .3 ? .5 : 1));
+    F.m.struck = true; const stop = F.bufs.some(b => b.n === 'n_6387' && b.end > F.t) || s.petKind === 'spellhound' || R() < (STOPS[s.cls] || .4) * Math.min(1, .5 + s.lvl / 40), hit = stop ? 0 : Math.ceil(s.hp / 2 * (R() < .3 ? .5 : 1));
     F.hp -= hit; F.taken += hit; note(F, 'p', hit, hit ? 'crush' : 'stopped'); if (F.hp <= 0) { F.over = 'lose'; return dt; }
   }
-  if (s.res === 'energy') F.r = Math.min(100 + (s.b.energy ? 10 : 0), F.r + dt * 10 * (1 + V(F, 'energy') / 100)); else if (s.res === 'rage') F.r = Math.min(100, F.r + dt * (s.b.rps || 0));
+  if (s.res === 'energy') F.r = Math.min(100 + (s.b.maxenergy || 0), F.r + dt * 10 * (1 + V(F, 'energy') / 100)); else if (s.res === 'rage') F.r = Math.min(100, F.r + dt * (s.b.rps || 0));
+  if (F.m.markUntil && F.t >= F.m.markUntil) {
+    F.m.markUntil = 0;
+    if (!F.m.dummy) F.m.hp -= F.m.stored;
+    F.dealt += F.m.stored; note(F, 'm', F.m.stored);
+  }
+  if (F.absorb && s.cls === 'paladin' && !F.bufs.some(x => x.n === 'n_5060' && x.end > F.t)) F.absorb = 0;
+  if (F.stand && !F.bufs.some(x => x.n === 'n_5028' && x.end > F.t)) F.stand = 0;
+  if (F.absorb && (s.cls === 'mage' || s.cls === 'priest') && !F.bufs.some(b => b.end > F.t && (b.n === 'n_4955' || b.n === 'n_4926'))) F.absorb = 0;
+  if (F.ab && F.arcaneUntil <= F.t) F.ab = 0;
+  for (const b of F.bufs) if (b.next <= F.t + 1e-6 && b.next <= b.end + 1e-6) {
+    b.next += 3;
+    if (b.bloom) heal(F, b.bloom, 1);
+    if (b.n === 'n_6432') dealt(F, b.pulse, null, 'Fire');
+    if (b.n === 'n_5255') F.r = Math.min(s.mana, F.r + s.mana * .06);
+  }
   if (F.bufs.length && F.bufs.some(b => b.end <= F.t)) { F.bufs = F.bufs.filter(b => b.end > F.t); recalc(F); }
-  if (F.t >= F.tk) { F.tk += 2; if (s.res === 'mana') F.r = Math.min(s.mana, F.r + 2 * ((F.t - F.last5 > 5 ? s.regenOOC : 0) + s.regenC)); if (s.b.hregen) heal(F, s.hp * s.b.hregen / 100 * 2, 1); if (G.RACES[s.c.race].regen) heal(F, s.spi * .15, 1); }
-  for (const d of F.dots) if (F.t >= d.next - 1e-6) { d.next += d.tick; const v = dealt(F, d.d, null, d.sch); if (d.area) splash(F, v); if (d.leech) heal(F, v * d.leech / 100, 1); } F.dots = F.dots.filter(d => d.next <= d.end + .01);
-  if (s.petdps && F.t >= F.pet) { F.pet += 2; dealt(F, s.petdps * 2 * rnd(.8, 1.2) * (1 + (F.bx.pet || 0) / 100) * (R() < .1 ? 2 : 1) * (1 - armorDR(F.m.armor, s.lvl) * .8), null, 'Physical'); }
+  if (F.t >= F.tk) { F.tk += 2; if (s.form) F.mana2 = Math.min(s.mana, F.mana2 + 2 * ((F.t - F.last5 > 5 ? s.regenOOC : 0) + s.regenC)); if (s.res === 'mana') F.r = Math.min(s.mana, F.r + 2 * ((F.t - F.last5 > 5 ? s.regenOOC : 0) + s.regenC)); if (s.b.hregen) heal(F, s.hp * s.b.hregen / 100 * 2, 1); if (G.RACES[s.c.race].regen) heal(F, s.spi * .15, 1); }
+  for (const d of F.dots) if (F.t >= d.next - 1e-6) { d.next += d.tick; const v = dealt(F, d.d, d.raw ? d : null, d.sch); if (d.area) splash(F, v); if (d.leech) heal(F, v * d.leech / 100, 1); } F.dots = F.dots.filter(d => d.next <= d.end + .01);
+  if (s.petdps && F.t >= F.pet) {
+    F.pet += 2;
+    const fire = s.petKind === 'imp', scale = fire ? 1 : 1 - armorDR(F.m.armor, s.lvl) * .8;
+    dealt(F, s.petdps * 2 * rnd(.8, 1.2) * (1 + (F.bx.pet || 0) / 100) * (R() < .1 ? 2 : 1) * scale, {petAttack:1}, fire ? 'Fire' : 'Physical');
+    if (s.petKind === 'succubus' && !(F.cd.beguile > F.now0 + F.t)) {
+      const m = charmableAdd(F);
+      if (m) { m.ms = Math.max(m.ms, F.t + 7); F.cd.beguile = F.now0 + F.t + 18; }
+    }
+  }
   if (s.ranged) { if (F.t >= F.mh && s.rg) { F.mh = F.t + s.rg.spd / hasteM; swing(F, s.rg); } else if (F.t >= F.mh) { F.mh = F.t + s.mh.spd; swing(F, s.mh); } }
   else if (meleeOn && !wand && F.t >= F.mh) { F.mh = F.t + s.mh.spd / hasteM; if (F.flur > 0) F.flur--; swing(F, s.mh); }
   if (s.oh && F.t >= F.oh) { F.oh = F.t + s.oh.spd / hasteM; if (F.flur > 0) F.flur--; swing(F, s.oh, 1); }
-  if (F.t >= F.ms) { F.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1); if (!F.m.dummy) hitMe(F, F.m); }
-  for (const m of F.adds) if (F.t >= m.ms) { m.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1); hitMe(F, m); }
+  if (F.t >= F.ms) { F.ms = F.t + MOBSPD * (F.m.slowUntil > F.t ? 1.25 : 1) * (s.b.freeze && s.lvl > 10 ? 1.15 : 1) * (1 + V(F, 'snare') / 100); if (!F.m.dummy) hitMe(F, F.m); }
+  for (const m of F.adds) if (F.t >= m.ms) { m.ms = F.t + MOBSPD * (s.b.freeze && s.lvl > 10 ? 1.15 : 1) * (1 + V(F, 'snare') / 100); if (m.controlledUntil > F.t) dealt(F, phys(F, m.dps * MOBSPD), null, 'Physical');
+    else hitMe(F, m); }
   if (casting && F.t >= casting.end) { F.cast = null; if (casting.wand) { F.lastAb = casting.a.n; const w = s.rg; let d = rnd(w.min, w.max) * (1 + V(F, 'wand') / 100); if (R() < .05) d *= 1.5; dealt(F, d, null, 'Arcane'); } else fire(F, casting.a); }
   if (!F.cast && F.gcd <= F.t && F.m.hp > 0) {
-    if (F.hp < s.hp * .35 && !F.m.dummy) { const p = s.c.set.potion; if (p && s.c.bag[p] && G.CONS[p] && (F.cd.pot || 0) <= F.now0 + F.t) { F.cd.pot = F.now0 + F.t + 120; G.take(s.c, p, 1); const o = G.CONS[p]; if (o.t === 'mp') F.r = Math.min(s.mana, F.r + o.amt); else heal(F, o.amt); } }
+    if (F.hp < s.hp * .35 && !F.m.dummy) { const p = s.c.set.potion; if (p && s.c.bag[p] && G.CONS[p] && (F.cd.pot || 0) <= F.now0 + F.t) { F.cd.pot = F.now0 + F.t + 120; G.take(s.c, p, 1); const o = G.CONS[p]; if (o.t === 'mp' && s.form) F.mana2 = Math.min(s.mana, F.mana2 + o.amt); else if (o.t === 'mp') F.r = Math.min(s.mana, F.r + o.amt); else heal(F, o.amt); } }
     const act = G.RACES[s.c.race].act; if (act && (F.cd.race || 0) <= F.now0 + F.t && F.t > 1) { F.cd.race = F.now0 + F.t + act.cd; buff(F, act.n, act.dur, G.parseFx(act.fx)); }
     let did = 0;
     for (const a of s.known) { if (!ready(F, a)) continue; const ct = (a.ct || 0) - V(F, 'ct.' + a.n), g = a.gcd === 0 ? 0 : s.res === 'energy' ? 1 : 1.5;
@@ -526,7 +808,7 @@ G.rate = c => {
 // What a well-played, level-appropriate character does (measured from this engine; see tests/balance.js)
 const REF = {dps:[[10,16],[20,40],[30,75],[40,130],[50,195],[60,280]], hps:[[10,17],[20,48],[30,92],[40,170],[50,285],[60,400]], ehp:[[10,700],[20,1700],[30,3200],[40,6000],[50,9300],[60,12800]]};
 G.REF = REF; G.ref = (k, l) => lerpT(REF[k], l);
-G.myRate = c => { const k = [c.lvl, c.spec, c.ts, JSON.stringify(c.eq), JSON.stringify(c.ench), JSON.stringify(c.tal[c.ts]), JSON.stringify(c.rot[c.cls + c.spec] || 0), c.camp && c.camp.until > c.t, c.buff.flask && c.buff.flask.until > c.t, c.buff.elixir && c.buff.elixir.until > c.t].join(); if (c._rk !== k) { c._rk = k; c._rt = G.rate(c); } return c._rt; };
+G.myRate = c => { const k = [c.lvl, c.spec, c.ts, c.plan?.poison, c.plan?.pet, JSON.stringify(c.eq), JSON.stringify(c.ench), JSON.stringify(c.tal[c.ts]), JSON.stringify(c.rot[c.cls + c.spec] || 0), c.camp && c.camp.until > c.t, c.buff.flask && c.buff.flask.until > c.t, c.buff.elixir && c.buff.elixir.until > c.t].join(); if (c._rk !== k) { c._rk = k; c._rt = G.rate(c); } return c._rt; };
 
 // ---------- groups ----------
 const NPCN = {tank:['Brannok','Thessa','Hargrim','Odelle'], heal:['Maren','Ysolde','Tuvak','Pelle'], dps:['Korrin','Vexa','Dunstan','Ilyra','Rasko','Nim','Fenwick','Sable','Jorun','Tamsin','Grik','Lorelei','Osric','Zuri','Bram','Hask']};
@@ -807,7 +1089,7 @@ const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or be
     const k = (i ? 1 + G.EXTRA : 1) * streak; c.st.kills++; c.ses.kills++; xp += G.addXP(c, G.mobXP(c.lvl, m.lvl) * k, 1);
     const p = c.perks['n_5402'] || 0; if (!bare) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * p / 100); if (s.mana) c.mp = Math.min(s.mana, (c.mp || 0) + s.mana * (p + (s.b.mkill || 0)) / 100);
     if (!bare) {
-      killLoot(c, m, z, k);
+      tracks(c, m); killLoot(c, m, z, k);
       // A one-time starter bounty, separate from the creature's gear roll.
       if (c.trip && c.st.kills === 3 && c.lvl <= 2) G.loot(c, 'g/fe/' + [...'mlc'].find(a => G.usable(c.cls, c.lvl, {arm:a})) + '/5/' + huntSuffix(c) + '/2', 'Innkeeper’s bounty');
       rollRelic(c, m); const fang = G.attuned(c, 'fang'); if (fang) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * .01 * fang);
@@ -850,7 +1132,7 @@ const RUN = {
     }
     const F = c.F; F.live = G.live; let used = 0;
     while (!F.over) { const d = G.stepFight(F, max - used); if (d < 0) { c.F.wait = max - used; return max; } used += d; if (c.trip) G.road.during(c, F, d); if (G.live && used > .001) break; }
-    c.hp = F.hp; if (F.s.res === 'mana') c.mp = F.r;
+    c.hp = F.hp; if (F.s.res === 'mana') c.mp = F.r; else if (F.s.form) c.mp = F.mana2;
     if (F.over) { c.t += used; endFight(c, z, F); c.t -= used; }
     return used;
   },

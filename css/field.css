@@ -224,3 +224,8 @@
   & .dropRow{font-size:15px;min-height:40px}
  }
 }
+
+/* Let long names give way to class feedback and the level ring on phones. */
+.unit.player .unitName{min-width:0;overflow:hidden;white-space:nowrap}
+.unit.player .unitName bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#classState{flex:none}
