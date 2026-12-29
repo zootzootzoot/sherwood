@@ -37,9 +37,18 @@ const local = spec => {
 const remote = (o, send) => {
   const inbox = []; let now = o, end = null, log = [], sent = '0,0', at = 0, leave = null, shut = false;
   const kit = o.you.slots.map(s => s && s.id);
+  // In a pack the server calls both the ambusher and every monster 'b'.
+  // Only the ambusher becomes 'a' on their screen. Keep monster IDs so
+  // a creature's death can't finish the player's encounter.
+  const localEvent = e => {
+    if (o.side === 'a') return e;
+    if (e.who === 'b' && e.id && e.id !== 'b') return {...e, victim:'b'};
+    if (e.who === 'a') return {...e, who:'b', ...(e.on && e.on !== 'b' && {victim:e.on})};
+    return {...e, who:'a'};
+  };
   const M = {dt:.1, live:true, face:id => send({face:id}), loop:(o.loop || ['attack']).map(k => ({do:k.do || k})), slots:kit, get t() { return now.at; }, over:null, how:null, view:s => s === 'a' ? now.you : now.foe,
     next() { if (!inbox.length) { if (end && !M.over) { M.over = end.result; M.how = end.how === 'escaped' ? 'escaped' : end.how; } return false; }
-      do { now = inbox.shift(); for (const e of now.log || []) log.push({...e, who:e.who === o.side ? 'a' : e.who === 'a' ? 'b' : e.who}); } while (inbox.length > 3); // after a hiccup, catch up at once
+      do { now = inbox.shift(); for (const e of now.log || []) log.push(localEvent(e)); } while (inbox.length > 3); // after a hiccup, catch up at once
       return true; },
     log() { const l = log; log = []; return l; }, press:(k, on) => send(on ? {press:k, on} : {press:k}), target:id => send({target:id}), flee:() => send({flee:true}),
     move(x, z) { const l = Math.max(1, Math.hypot(x, z)), m = [Math.round(x / l * 20) / 20, Math.round(z / l * 20) / 20], k = m.join(), t = performance.now(); if (k === sent || (t - at < 90 && k !== '0,0')) return; sent = k; at = t; send({move:m}); },
@@ -161,7 +170,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const note = k => { const a = info(k), b = a.buff || {}; return b.immAll ? 'Nothing works on them until it fades' : b.immPhys ? 'Weapons can’t hurt them' : b.dodge >= .25 ? 'They’re dodging. Hold your big hits' : b.inp < .5 ? 'They’re shrugging off damage' : b.thorns > 100 ? 'Every hit hurts you back' : b.refl ? `The next ${b.refl} spell comes back at you` : b.ground ? 'It swallows your next spell' : b.out > 1 || b.outPhys > 1.15 || b.outMagic > 1.1 || b.crit > .3 || b.haste > 1.25 ? 'Their burst is coming' : (a.next || {}).instant ? 'Their next spell is instant' : ''; };
   const breaks = kind => { const s = A0.slots.filter(x => x && x.can && (info(x.id).frees || []).includes(kind) && !(info(x.id).use && !info(x.id).use.includes(kind) && !info(x.id).brk)); return (s.find(x => x.id !== 'warmedallion') || s[0] || {}).id; };
   const event = e => {
-    const mineE = e.who === 'a', R1 = pack ? byId(mineE ? e.on == null ? A0.target : e.on : e.id) : aimed, foe = R1.f, A = mineE ? me : foe, D = mineE ? foe : me, name = Slots.name(e.ab), a = info(e.ab), own = mineE ? A0 : R1.V, main = R1 === aimed, warn = main ? warn0 : () => {}, unwarn = main ? unwarn0 : () => {}, call = mineE || main || /^(join|run|help)$/.test(e.k) ? call0 : () => {};
+    const mineE = e.who === 'a', R1 = pack ? byId(mineE ? e.on == null ? A0.target : e.on : e.id) : aimed, foe = R1.f, A = mineE ? me : foe, D = e.victim ? byId(e.victim).f : mineE ? foe : me, name = Slots.name(e.ab), a = info(e.ab), own = mineE ? A0 : R1.V, main = R1 === aimed, warn = main ? warn0 : () => {}, unwarn = main ? unwarn0 : () => {}, call = mineE || main || /^(join|run|help)$/.test(e.k) ? call0 : () => {};
     switch (e.k) {
       case 'use': {
         if (shoot(e.ab)) { if (!A.act || e.ab !== 'shot') motion(A, 'throw', .1, {after:1.6}); snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:e.ab === 'shot' ? [1, .95, .8] : glow(e.ab), arrow:1}); lead[e.who] = .14; break; }
@@ -235,10 +244,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     for (let i = recs.length; i--;) { const r = recs[i]; if (r.wear.petKind && !visible.some(v => v.id === r.id)) syncPet(r.wear, null); if (r.dead && r.dead > 2.4 && r !== aimed) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); else r.f.root.visible = false; if (r.chip) { r.chip.remove(); r.tag.remove(); } recs.splice(i, 1); } }
     const t = recs.find(r => r.id === A0.target); if (t && t !== aimed) { aim(t); title(t); unwarn(); const c = t.V.cast || t.V.windup; if (c) warn(Slots.name(c.ab), c.left, c.chan); bars(); } };
   const land = (e, mineE, A, D) => {
-    const p = mid(D), d = dirTo(A.root.position, D.root.position), hurtSide = mineE ? 'b' : 'a';
+    const p = mid(D), d = dirTo(A.root.position, D.root.position), hurtSide = D === me ? 'a' : 'b';
     if (e.k === 'miss') { num({range:'Out of reach', dodge:'Dodged', parry:'Parried', miss:'Missed', immune:'Immune', grounded:'Grounded', reflected:'Reflected'}[e.why] || 'Missed', p.add(V(0, .35, 0)), mineE ? '#cfd8d2' : '#bfe9ff', mineE ? 24 : 32); if (e.why === 'parry') { sparks(D.at('wR', [0, .5, 0]), 20, [1, .78, .4], 6); snd('parry'); play(D, 'guard', 0, {speed:1.6}); } else if (e.why === 'dodge') play(D, 'dodgeB', 0, {speed:1.2}); else if (e.why === 'reflected' || e.why === 'grounded') { snd('unravelenemy'); sparks(p, 24, [.6, .9, 1.2], 6); } return; }
     if (e.k === 'block') { const h = A.at('wL', [0, .05, .12]); sparks(h, 14, [1, .7, .35], 4); snd('guard'); play(A, 'guard', 0, {speed:1.4}); return; } // here A is the one holding the shield
-    const big = e.crit && e.dmg > 90 || e.dmg > 260, a = info(e.ab), dot = !!a.dot && e.dmg < 60 || !!a.chan || /^(thorns|touch|stormshield|galerage)$/.test(e.ab); if (e.hp != null) { if (mineE) { const r = recOf(D); r.show = Math.min(r.show, e.hp / r.V.max); } else show.a = Math.min(show.a, e.hp / A0.max); } bars(); wear(D).act('hurt'); wear(D).hitK = 1; if (!e.dmg) { if (clock - soaked > .9) { soaked = clock; num('Absorbed', p, '#bfe9ff', 20); } return; } const n = amt(e.dmg, hurtSide);
+    const big = e.crit && e.dmg > 90 || e.dmg > 260, a = info(e.ab), dot = !!a.dot && e.dmg < 60 || !!a.chan || /^(thorns|touch|stormshield|galerage)$/.test(e.ab); if (e.hp != null) { if (D !== me) { const r = recOf(D); r.show = Math.min(r.show, e.hp / r.V.max); } else show.a = Math.min(show.a, e.hp / A0.max); } bars(); wear(D).act('hurt'); wear(D).hitK = 1; if (!e.dmg) { if (clock - soaked > .9) { soaked = clock; num('Absorbed', p, '#bfe9ff', 20); } return; } const n = amt(e.dmg, hurtSide);
     if (e.blocked) return num('-' + n, p, '#c9d3cd', 22);
     num((mineE ? '' : '-') + n, p, mineE ? big ? '#ffd873' : '#f2f1e6' : '#ff8a76', big ? 44 : dot || /^(swing|shot|pet)$/.test(e.ab) ? 20 : 28);
     if (dot || e.ab === 'pet') { if (!spell(e.ab)) gore(p, 2, d); return; }
