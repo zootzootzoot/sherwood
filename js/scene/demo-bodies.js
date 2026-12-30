@@ -9,8 +9,8 @@
     'gnome':[1254,1254,40,1186,211,0xc4794e],
     'elf-female':[1254,1254,18,1224,95,0x98687c],
     'elf':[1254,1254,22,1215,84,0x916c7f],
-    'dwarf-female':[1254,1254,60,1177,152,0xca8258],
-    'human-female':[1254,1254,17,1225,114,0xa76436],
+    'dwarf-female':[1254,1254,60,1177,152,0xd6814a],
+    'human-female':[1254,1254,17,1225,114,0xbd7139],
     'orc-female':[1254,1254,81,1144,145,0xa28b39],
     orc:[1402,1122,64,1062,115,0xa28b39],
     dwarf:[1254,1254,52,1172,130,0xc27951],
@@ -44,7 +44,7 @@
   const sources=new Map(),requests=new Map();
   const {smoothstep,lerp}=T.MathUtils;
   async function load(key){
-    const file='art/'+key+'-h25-demo.glb?v=uv1';
+    const file='art/'+key+'-h25-demo.glb?v=uv2';
     const response=await fetch(file);
     if(!response.ok) throw Error('Demo model HTTP '+response.status);
     const bytes=await response.arrayBuffer(), header=new DataView(bytes);
@@ -194,6 +194,20 @@
         const surface=.104-.000018*(u-39)**2;
         Z=lerp(Z,Math.min(Z,surface),lid);
       }
+      // Relax the hard ridges the scan added along the painted lips,
+      // eyelids and smile lines. Keep the outline, ears and jaw intact.
+      if(skull && c.body==='female' && key!=='gnome-female'){
+        const mm=260/(height-jaw), u=x*mm, v=(y-jaw)*mm;
+        const stout=key==='dwarf-female', orc=key==='orc-female';
+        const bell=(a,b)=>Math.exp(-a*a-b*b);
+        const blend=smoothstep(z-faceZ,.020,.05)*(1-smoothstep(u,56,89))*
+          smoothstep(v,12,47)*(1-smoothstep(v,143,194));
+        const surface=(stout?90:110)-.004*u*u-.0014*(v-103)**2+
+          (stout?32:19)*bell(u/(stout?26:17),(v-88)/17)+8*bell(u/13,(v-113)/28)
+          +9*bell((u-48)/27,(v-86)/23)-6*bell((u-42)/26,(v-120)/15)
+          +4*bell(u/34,(v-54)/11);
+        Z=lerp(Z,f.demoLean+L.head*.001*surface,blend*(orc?.44:stout?.66:.57));
+      }
       if(key==='gnome-female' && skull){
         // Round the hollow cheeks and relax the scan's heavy orbital ridges.
         // The high-resolution portrait spans crown to chin on this head.
@@ -249,7 +263,7 @@
     g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
     g.computeVertexNormals();
     const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,
-      vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(key==='gnome-female'?.04:.36)});
+      vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(c.body==='female'?.04:.36)});
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,f.u,{
         base:{value:ref},iris:{value:iris},
