@@ -8,6 +8,29 @@ const cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.
 const V = {w:'', x:0, y:0, k:.07, pick:null}; let base = {}, W = 0, H = 0, drag = 0;
 const sx = p => (-p.y - V.x) * V.k + W / 2, sy = p => (-p.x - V.y) * V.k + H / 2;
 
+// Atlas axes are in yards. Reconstruct the world position across wild-site
+// rebases, including the five metres between a stop and its field origin.
+const traveler = c => {
+  const t=c.trip, pos=t?.roam || t?.fieldPos;
+  if (!pos) return at(t ? t.at : c.at);
+  const o=X.origin(t.at);
+  return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
+};
+let pin;
+U.fieldPin = c => c.trip?.roam && pin?.owner===c.id && pin.since===c.trip.since ? pin.id : null;
+U.acts.fieldAtlas = (v,c) => { home(c); U.acts.tab('map'); };
+U.acts.trackSite = (v,c) => {
+  if (!c.trip?.roam || !X.land(c.trip.at).sites.some(s=>s.id===+v)) return;
+  pin=U.fieldPin(c)===+v ? null : {owner:c.id,since:c.trip.since,id:+v};
+  U.close(); U.acts.tab('adv');
+};
+const trackOption = (c,p) => {
+  const s=X.land(c.trip.at).sites.find(s=>s.id===p.i);
+  if (!s) return '<p class="note">No overland waypoint here.</p>';
+  const o=X.origin(c.trip.at), r=c.trip.roam, d=Math.hypot(s.x-o.x-r.x,s.z-o.z-r.z);
+  return U.btn('trackSite',p.i,U.fieldPin(c)===p.i?'Clear waypoint':'Track on foot · '+n(Math.ceil(d))+' m','cta');
+};
+
 // The land, painted once for each world: soft ground in each zone's own colour, a shore, and some relief
 const paintBase = w => {
   if (base[w]) return base[w]; const P = inWorld(w), pad = 1500, x0 = Math.min(...P.map(p => -p.y)) - pad, x1 = Math.max(...P.map(p => -p.y)) + pad, y0 = Math.min(...P.map(p => -p.x)) - pad, y1 = Math.max(...P.map(p => -p.x)) + pad, k = Math.min(.16, 1700 / Math.max(x1 - x0, y1 - y0));
@@ -29,7 +52,7 @@ const draw = () => {
   const F = X.warTick(c.t), zones = {}; for (const p of P) (zones[p.z] = zones[p.z] || []).push(p);
   if (zones[F.region]) { const z = zones[F.region], x = z.reduce((a, p) => a + sx(p), 0) / z.length, y = z.reduce((a, p) => a + sy(p), 0) / z.length, R = 2100 * k, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, F.front > 0 ? 'rgba(60,120,230,.42)' : 'rgba(220,60,40,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
   g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); g.lineTo(f, h); g.stroke(); } g.setLineDash([]);
-  const goal = V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); g.lineTo(sx(q), sy(q)); g.stroke(); } p = q; } g.setLineDash([]); } }
+  const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); g.lineTo(sx(q), sy(q)); g.stroke(); } p = q; } g.setLineDash([]); } }
   const used = [], room = (x, y, w, h) => { const b = [x - w / 2, y - h, x + w / 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); return true; };
   const quest = !c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
   // zone names first when far out, places first when close in
@@ -40,10 +63,15 @@ const draw = () => {
     else dot(x, y, 4.6 * big, p.k === 'pass' ? '#5b6665' : CON[U.con(c, p.lv)], '#081418'); }
   if (quest && cont(quest.z) === V.w) { const x = sx(quest), y = sy(quest); g.strokeStyle = '#ffd23d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 11, 0, 6.29); g.stroke(); label('!', x, y - 14, 20, '#ffd23d', 'Spectral,Georgia,serif'); }
   if (c.grave && cont(at(c.grave.at).z) === V.w) { const p = at(c.grave.at); label('✝', sx(p) + 13, sy(p) + 5, 18, '#ff8a75'); }
-  { const p = at(here); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = c.fly ? [at(c.fly.from), at(c.fly.to), (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)] : t && t.phase === 'walk' ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
+  const target=U.fieldPin(c);
+  if (target!=null && cont(at(target).z)===V.w) {
+    const p=at(target);
+    g.strokeStyle='#7ffae7'; g.lineWidth=2; g.beginPath(); g.arc(sx(p),sy(p),12,0,Math.PI*2); g.stroke();
+  }
+  { const p = c.fly ? at(here) : traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = c.fly ? [at(c.fly.from), at(c.fly.to), (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)] : t && t.phase === 'walk' ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
   if (k >= .045) for (const p of seen.sort((a, b) => rank(a) - rank(b))) { if (k < .062 && rank(p) > 2) continue; const s = G.t(p.n), x = sx(p), y = sy(p) + 22; g.font = '700 14px "Source Sans 3",sans-serif'; if (room(x, y, g.measureText(s).width + 4, 15)) label(s, x, y, 14, G.isInn(p) ? G.welcome(c, p) ? '#ffe0a0' : '#e08a7a' : '#e3ebe4'); }
 };
-const home = c => { const p = at(c.trip ? c.trip.at : c.at); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };
+const home = c => { const p = traveler(c); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };
 const clampView = () => { const B = paintBase(V.w), lo = Math.min(W / (B.c.width / B.k), H / (B.c.height / B.k)); V.k = Math.max(lo * .9, Math.min(.3, V.k)); V.x = Math.max(B.x0, Math.min(B.x0 + B.c.width / B.k, V.x)); V.y = Math.max(B.y0, Math.min(B.y0 + B.c.height / B.k, V.y)); };
 const zoom = (f, x = W / 2, y = H / 2) => { const a = V.x + (x - W / 2) / V.k, b = V.y + (y - H / 2) / V.k; V.k *= f; clampView(); V.x = a - (x - W / 2) / V.k; V.y = b - (y - H / 2) / V.k; clampView(); draw(); };
 { // one finger moves, two fingers zoom, a tap opens a place
@@ -55,7 +83,7 @@ const zoom = (f, x = W / 2, y = H / 2) => { const a = V.x + (x - W / 2) / V.k, b
 }
 const near = c => { const from = c.trip ? c.trip.at : c.at; return G.PLACE.map(p => ({p, r:X.route(c, from, p.i, !!c.trip)})).filter(x => x.r && x.p.k === 'wild' && Math.abs(x.p.lv - c.lvl) < 6).sort((a, b) => a.r.sec - b.r.sec).slice(0, 8); };
 U.views.map = c => { if (!V.w) home(c); return `<div id="map"><div id="mapkey">${WORLDS.map(([k, l]) => `<button type="button" data-a="world" data-v="${k}" aria-pressed="${V.w === k}">${l}</button>`).join('')}<button type="button" data-a="mapme" data-v="">Find me</button><button type="button" data-a="mapz" data-v="1.5" aria-label="Zoom in">+</button><button type="button" data-a="mapz" data-v=".67" aria-label="Zoom out">−</button></div></div>
-  <p class="lead">Tap a place to plan a route. Drag to move the map and pinch or scroll to zoom.</p>`; };
+  <p class="lead">${c.trip?.roam?'Tap a place to track it on foot. Use a signpost for automatic travel.':'Tap a place to plan a route.'} Drag to move the map and pinch or scroll to zoom.</p>`; };
 U.views.nearby = c => `<h2>Good places near you</h2><p class="lead">Hunting grounds for your level, nearest first. The gold multiplier shows how much more you earn farther from an inn.</p><div class="list">${near(c).map(({p, r}) => `<button type="button" class="row" data-a="sheet" data-v="place:${p.i}"><span class="m"><b>${e(G.t(p.n))}</b><small><span class="${U.con(c, p.lv)}">${p.lo} to ${p.hi}</span>, ${e(G.t(p.z))}, ${p.i === (c.trip ? c.trip.at : c.at) ? 'you are here' : U.dur(r.sec)}</small></span><b class="gold">×${X.pay(c, p).toFixed(2)}</b></button>`).join('') || '<p style="padding:12px 0">Nothing for your level within reach on foot. Travel from an inn.</p>'}</div>`;
 U.after.map = () => { const m = $('map'); if (m && cv.parentNode !== m) m.prepend(cv); if (U.sheet == null) V.pick = null; draw(); };
 Object.assign(U.acts, {world:v => { const c = U.c, P = inWorld(v); V.w = v; const h = at(c.trip ? c.trip.at : c.at); if (cont(h.z) === v) home(c); else { const l = P.filter(p => G.isInn(p) && G.welcome(c, p)), q = l[0] || P[0]; V.x = -q.y; V.y = -q.x; V.k = .035; clampView(); } }, mapme:(v, c) => home(c), mapz:v => zoom(+v)});
@@ -66,10 +94,10 @@ const KIND = {city:'City', inn:'Inn', ah:'Town with an auction house', wild:'Wil
 U.sheets.place = (c, v) => {
   const p = at(+v), ok = G.welcome(c, p), inn = G.isInn(p), risky = G.risky(c, p.z), from = c.trip ? c.trip.at : c.at, r = X.route(c, from, p.i, !!c.trip), here = from === p.i && !(c.trip && c.trip.phase === 'walk'), th = X.threat(c, p), nodes = Object.keys(G.PROFS).filter(k => G.PROFS[k] === 'gather' || k === 'Fishing').map(k => c.prof[k] && X.nodeAt(c, p, k)).filter(Boolean), q = X.aim(c) === p, near = X.nearestInn(c, p.i);
   return U.head(e(G.t(p.n)), `${KIND[p.k]}, ${e(G.t(p.z))}${inn ? ok ? '' : '. They would not let you in' : ''}`) + (q ? '<p class="note"><b class="gold">Your next quest is here.</b></p>' : '') + (G.lore('places', p.n) || G.lore('places', p.z) ? `<p class="quip">${G.lore('places', p.n) || G.lore('places', p.z)}</p>` : '') +
-  `${inn ? '' : `<p>${U.mood(c, p)}</p>`}<div class="stats"><div><span>From where you are</span><b>${here ? 'You are here' : r ? U.dur(r.sec) : 'No way on foot'}</b></div>${inn ? '' : `<div><span>Nearest inn</span><b>${near ? `${U.dur(near.sec)} on foot` : 'none on foot'}</b></div><div><span>Pays</span><b class="gold">×${X.pay(c, p).toFixed(2)}</b></div><div><span>Enemy players</span><b class="${th > .3 ? 'bad' : ''}">${!risky ? 'none here' : G.online?.account ? 'Nearby rivals only' : th ? th > .5 ? `about ${th.toFixed(1)} an hour` : `1 in ${Math.round(1 / th)} hours` : 'none for now'}</b></div>`}</div>
+  `${inn ? '' : `<p>${U.mood(c, p)}</p>`}<div class="stats"><div><span>${c.trip?.roam ? 'By road from '+e(G.t(at(from).n)) : 'From where you are'}</span><b>${here && c.trip?.roam ? 'Local stop' : here ? 'You are here' : r ? U.dur(r.sec) : 'No way on foot'}</b></div>${inn ? '' : `<div><span>Nearest inn</span><b>${near ? `${U.dur(near.sec)} on foot` : 'none on foot'}</b></div><div><span>Pays</span><b class="gold">×${X.pay(c, p).toFixed(2)}</b></div><div><span>Enemy players</span><b class="${th > .3 ? 'bad' : ''}">${!risky ? 'none here' : G.online?.account ? 'Nearby rivals only' : th ? th > .5 ? `about ${th.toFixed(1)} an hour` : `1 in ${Math.round(1 / th)} hours` : 'none for now'}</b></div>`}</div>
   ${p.m.length ? `<h3>Creatures</h3><div class="list">${[...p.m].sort((a, b) => a[3] - b[3]).slice(0, 8).map(m => `<div class="row" style="min-height:44px"><div class="m"><b class="${U.con(c, m[4])}">${e(m[1])}</b><small>${m[3] === m[4] ? m[3] : `${m[3]} to ${m[4]}`} ${e(String(m[2]).toLowerCase())}${m[5] ? ', elite' : ''}${G.lore('creatures', m[1]) ? `. <i>${G.lore('creatures', m[1])}</i>` : ''}</small></div></div>`).join('')}</div>` : ''}
   ${nodes.length ? `<p>You could gather ${nodes.map(x => e(x.n)).join(' and ')} here.</p>` : ''}${p.d.length ? `<h3>${p.d.length > 1 ? 'Ways in' : 'The way in'}</h3><div class="btns">${p.d.map(d => U.btn('sheet', 'inst:' + d, e(d), 'alt')).join('')}</div>` : ''}
-  ${here ? '' : c.fly ? '<p class="note">You are travelling. Land first.</p>' : c.trip ? U.btn('gohere', p.i, inn ? 'Bring it all home here' : 'Go here now', 'cta', !r || (inn && !ok)) : inn ? U.btn('flyto', p.i, `Travel here, ${U.dur(X.flySec(c, p.i))}`, 'cta', !ok) : U.btn('sheet', 'out:' + p.i, 'Set out here', 'cta', !r)}`;
+  ${c.trip?.roam ? trackOption(c,p) : here ? '' : c.fly ? '<p class="note">You are travelling. Land first.</p>' : c.trip ? U.btn('gohere', p.i, inn ? 'Bring it all home here' : 'Go here now', 'cta', !r || (inn && !ok)) : inn ? U.btn('flyto', p.i, `Travel here, ${U.dur(X.flySec(c, p.i))}`, 'cta', !ok) : U.btn('sheet', 'out:' + p.i, 'Set out here', 'cta', !r)}`;
 };
 
 // ---------- the war ----------

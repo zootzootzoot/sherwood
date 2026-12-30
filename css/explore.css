@@ -1,0 +1,7 @@
+#fieldStick,#fieldGoal{
+ position:fixed;left:0;top:0;pointer-events:none;border-radius:50%;z-index:5;
+ border:1px solid #ffe8a7ab;box-shadow:0 0 0 2px #09181577,inset 0 0 0 1px #081c1c80
+}
+#fieldStick{width:96px;height:96px;margin:-48px;background:#091b1c66}
+#fieldStick i{display:block;width:32px;height:32px;margin:31px;border-radius:50%;background:#f4d79fce;border:2px solid #fff0c7}
+#fieldGoal{width:32px;height:14px;margin:-7px -16px;background:#ffdf8526;border-color:#ffdc88}

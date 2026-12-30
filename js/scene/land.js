@@ -353,12 +353,12 @@
       if (now || !cur.top) for (const k in want) cur[k] = Array.isArray(want[k]) ? want[k].slice() : want[k];
     };
     const ease = dt => { const k = 1 - Math.exp(-dt * .9); for (const n of num) cur[n] += (want[n] - cur[n]) * k; for (const n of cols) for (let i = 0; i < 3; i++) cur[n][i] += (want[n][i] - cur[n][i]) * k;
-      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze); scene.fog.color.copy(FOG); scene.fog.density = cur.fog;
+      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze); scene.fog.color.copy(FOG); scene.fog.density = exploring ? cur.fog * .58 : cur.fog;
       moon.color.setRGB(...cur.ray); moon.intensity = cur.light; hemi.color.setRGB(...cur.over); hemi.groundColor.setRGB(...cur.under); hemi.intensity = cur.hemi + bolt.value * 3.2;
       gm.color.setRGB(...cur.ground); paint('grass', cur.grass); paint('leaves', cur.leaf); paint('needles', cur.leaf); paint('rock', cur.rock); paint('spire', cur.rock, 1.25); for (const m of mist) m.material.uniforms.c.value.setRGB(...cur.mist); };
     const clear = b => chunks.forEach((c, i) => { const cz = -(b + i - 1) * CH; for (const m of c.children) { const u = m.userData; if (!u.base || !u.list) continue; const a = m.instanceMatrix.array; a.set(u.base); u.list.forEach((l, k) => { if (inRing(l.x, cz + l.z)) for (let q = 0; q < 12; q++) a[k * 16 + q] = 0; }); m.instanceMatrix.needsUpdate = true; } });
-    const flake = (FX, z, dt) => { // weather, a few motes at a time
-      const w = WEATHER[weather]; if (!w) return; let n = w.n * dt; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); while (n--) { const [vx, vy, vz] = w.v; FX.add(rr(-4.5, 4.5), w.up ? rr(0, .6) : rr(2.2, 4.4), z + rr(-9, 2.6), vx + rr(-.3, .3), vy * rr(.7, 1.3), vz + rr(-.3, .3), { l: w.l, c: w.c, s: rr(w.s * .6, w.s), a: w.a, glow: w.glow, w: w.w }); } };
+    const flake = (FX, z, dt, x=0) => { // weather, a few motes at a time
+      const w = WEATHER[weather]; if (!w) return; let n = w.n * dt; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); while (n--) { const [vx, vy, vz] = w.v; FX.add(x + rr(-4.5, 4.5), w.up ? rr(0, .6) : rr(2.2, 4.4), z + rr(-9, 2.6), vx + rr(-.3, .3), vy * rr(.7, 1.3), vz + rr(-.3, .3), { l: w.l, c: w.c, s: rr(w.s * .6, w.s), a: w.a, glow: w.glow, w: w.w }); } };
     setLook('night', 1, true);
     const fw = new T.Vector3(), M = new T.Matrix4();
     const cull = (cam, b) => { cam.getWorldDirection(fw); const cx = cam.position.x, cz = cam.position.z, h = Math.hypot(fw.x, fw.z) || 1, fx = fw.x / h, fz = fw.z / h, side = Math.tan(cam.fov * Math.PI / 360) * Math.max(cam.aspect, .6) * 1.25;
@@ -374,7 +374,20 @@
       for (const c of chunks) for (const m of c.children) if (m.userData.strip !== undefined) { const f = seen(0, c.position.z + m.userData.strip, 8); m.visible = has.grass && f !== -99 && f < 19; } };
     // the wet road mirrors sky, trees and fighters, drawn once more from below at low resolution
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
+    let field=null, exploring=false;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
+      explore(points,context) {
+        if (points) {
+          field ||= clearing(scene,gm,woods,parts,site.sites.inn);
+          field.update(points,context,has,wind.value);
+        }
+        if (exploring === !!points) return;
+        exploring=!!points;
+        field.group.visible=exploring;
+        for(const chunk of chunks)chunk.visible=!exploring;
+        if(exploring)for(const w of woods)for(const mesh of [w.plain,w.full,w.echo,w.leaves])mesh.visible=false;
+        seenB=null;
+      },
       settle(z, kind) { const q = moon.shadow.camera, big = kind === 'inn' ? 13 : 8; Object.assign(q, { left: -big, right: big, top: big + 1, bottom: 1 - big }); q.updateProjectionMatrix(); ring = { z: kind ? z - 3 : 1e9, r: 9, w: .7 }; seenB = null; site.show(kind, z); },
       // a clearing for a fight, with or without the burning wagon; null puts the road back
       arena(z, wagon = true, r = 9.5) { ring = z == null ? { z: 1e9, r: 9, w: .7 } : { z, r, w: .8 }; seenB = null; amb.group.visible = z != null && wagon; amb.group.position.z = z || 0; },
@@ -387,12 +400,15 @@
       calm(R) { mirror = false; R.shadowMap.autoUpdate = true; bolt.value = 0; for (const f of feet.value) f.y = 9; },
 
       update(dt, cz, cam, behind) { // cz: where the traveller is
-        horizon.update(cz,behind||mirror||site.kind==='inn');
+        horizon.update(cz,exploring||behind||mirror||site.kind==='inn');
         wind.value += dt; ease(dt); site.update(dt, cam); if (amb.group.visible) amb.update(dt, cam); wet.k.value += (pour - wet.k.value) * Math.min(1, dt * 3); if (pour) rain.update(dt, cam, cz); sky.position.copy(cam.position);
+        if (!exploring) {
         const b = Math.floor(-cz / CH); if (b !== seenB) { seenB = b; clear(b); } chunks.forEach((c, i) => { c.position.z = -(b + i - 1) * CH; });
         const along = -cz - b * CH; chunks[0].visible = behind || along < 7; chunks[3].visible = along > 7; for (let i = 0; i < 4; i++) for (const m of chunks[i].children) if (m.count) m.visible = !m.userData.off && !(i === 3 && m.count > 60); cull(cam, b); // skip what is off screen or lost in fog
-        moon.target.position.set(0, 0, cz - 2); moon.position.set(2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
-        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
+        }
+        const cx=exploring ? cam.position.x : 0;
+        moon.target.position.set(cx, 0, cz - 2); moon.position.set(cx+2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
+        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
       } };
   }
 
@@ -429,6 +445,217 @@
       for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (jit) { const h = Math.sin(v.x * 91 + v.y * 57 + v.z * 73 + p[0] * 7 + p[1] * 13); v.multiplyScalar(1 + jit * h); } v.applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).transformDirection(m); N.push(v.x, v.y, v.z); C.push(tone[0] * k, tone[1] * k, tone[2] * k); } return this; },
     geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g; },
     done(mat) { const m = new T.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; } }; }
+
+  // The playable floor is level so the pointer plane matches dry ground.
+  function clearing(scene,gm,woods,parts,inn) {
+    const saved=seed;
+    seed=34931;
+    const group=new T.Group(), paths=new T.Group(), shrine=new T.Group();
+    const box=(...a)=>new T.BoxGeometry(...a), cylinder=(...a)=>new T.CylinderGeometry(...a);
+    const stone=[.16,.21,.25], slate=[.06,.09,.11], moss=[.18,.26,.06], brass=[.74,.37,.08], timber=[.22,.1,.04];
+    const solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});
+    const lamp=new T.MeshBasicMaterial({color:0xffb548});
+    const gemMat=new T.MeshBasicMaterial({vertexColors:true});
+    // Positions, surface grain, road distances and plant seeds use atlas
+    // metres. Rebasing changes just the group's offset, never its contents.
+    const G=globalThis.WI, road=G.road, tiles=new Map(), objects=new Map();
+    const size=32, atlas=gm.clone();
+    atlas.color=gm.color;
+    atlas.customProgramCacheKey=()=>'atlas';
+    atlas.onBeforeCompile=s=>{
+      gm.onBeforeCompile(s);
+      s.vertexShader='attribute float trail; varying float roadDist;\n'+s.vertexShader.replace('vWp=position;','vWp=position; roadDist=trail;');
+      s.fragmentShader='varying float roadDist;\n'+s.fragmentShader.replaceAll('vWp.x*vWp.x','roadDist*roadDist')
+        .replace('abs(vWp.x)','roadDist').replace('abs(vWp.x-drift)','abs(roadDist-drift*.28)');
+    };
+    const sea=new T.Mesh(new T.PlaneGeometry(260,260).rotateX(-Math.PI/2),
+      new T.MeshStandardMaterial({color:0x28627a,roughness:.32}));
+    group.add(sea);
+    function distance(x,z,roads){
+      let best=100;
+      for(const r of roads){
+        const dx=r.bx-r.x,dz=r.bz-r.z,u=x-r.x,v=z-r.z;
+        const f=Math.min(1,Math.max(0,(dx*u+dz*v)/(dx*dx+dz*dz||1)));
+        best=Math.min(best,(u-dx*f)**2+(v-dz*f)**2);
+      }
+      return Math.sqrt(best);
+    }
+    function tile(i,j,id,land){
+      const x=i*size,z=j*size;
+      // distance() saturates at ten metres for texture sampling. Segment
+      // selection for whole tiles instead uses expanded bounds.
+      const segments=land.roads.filter(r=>Math.min(r.x,r.bx)<x+43 && Math.max(r.x,r.bx)>x-11 &&
+        Math.min(r.z,r.bz)<z+43 && Math.max(r.z,r.bz)>z-11);
+      const near=land.sites.filter(s=>Math.abs(s.x-x-16)<46&&Math.abs(s.z-z-16)<46);
+      const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2).translate(x+16,0,z+16);
+      const a=floor.attributes.position, colors=[], trails=[];
+      for(let k=0;k<a.count;k++){
+        const u=a.getX(k),v=a.getZ(k),d=distance(u,v,segments);
+        if(!road.onLand(id,u,v))a.setY(k,-.6);
+        const n=.79+.42*Math.abs(Math.sin(u*12.9+Math.sin(v*1.93)*4)),p=Math.exp(-d*d/3.2);
+        colors.push((.05+.1*p)*n,(.066+.066*p)*n,(.05+.042*p)*n);
+        trails.push(d);
+      }
+      floor.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      floor.setAttribute('trail',new T.Float32BufferAttribute(trails,1));
+      const turf=new T.Mesh(floor,atlas);
+      turf.receiveShadow=true;
+      turf.name='atlas:'+i+':'+j;
+      group.add(turf);
+      const old=seed,trees=[],plants=[];
+      seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
+      for(let k=0;k<420;k++){
+        const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
+        if(distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
+        if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
+        (tree?trees:plants).push({x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0});
+      }
+      seed=old;
+      return {turf,plants,trees,i,j};
+    }
+    const pool=(source,n)=>{
+      const m=new T.InstancedMesh(source.geometry,source.material,n);
+      m.frustumCulled=false;
+      m.castShadow=source.castShadow; m.receiveShadow=source.receiveShadow;
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      group.add(m);
+      return m;
+    };
+    const low=['grass','meadow','rock'].map(kind=>pool(parts.find(m=>m.userData.kind===kind),9*420));
+    const trees=woods.map(w=>[pool(w.plain,250),pool(w.leaves,250)]);
+    const obj=new T.Object3D();
+    function scatter(p,isTree){
+      obj.position.set(p.x,isTree?-.18:-.03,p.z);
+      obj.rotation.set(0,p.angle,0);
+      obj.scale.setScalar(p.scale*(isTree?1:.79));
+      if(!isTree&&p.kind===2)obj.scale.y*=.44;
+      obj.updateMatrix();
+      if(isTree)for(const m of trees[p.kind])m.setMatrixAt(m.count++,obj.matrix);
+      else {const m=low[p.kind]; m.setMatrixAt(m.count++,obj.matrix);}
+    }
+    // Each blade extends along local +X. Turn it onto its map bearing,
+    // with gilt inlay on both faces and the top so it reads from above.
+    const post=block(), blade=block();
+    post.add(cylinder(.095,.17,3.2,8),[0,1.58,0],undefined,timber);
+    post.add(cylinder(.32,.44,.38,8),[0,.18,0],undefined,stone);
+    post.add(cylinder(.29,.15,.15,6),[0,3.12,0],undefined,slate);
+    post.add(cylinder(.05,.4,.29,6),[0,3.84,0],undefined,brass);
+    const glow=new T.Mesh(cylinder(.22,.23,.54,6),lamp);
+    glow.position.set(0,3.43,0);
+    paths.add(post.done(solid),glow);
+    blade.add(box(1.69,.43,.29),[.84,0,0],undefined,timber);
+    blade.add(box(.32,.32,.29),[1.69,0,0],[0,0,Math.PI/4],timber);
+    blade.add(box(1.04,.45,.3),[.9,0,0],undefined,brass);
+    blade.add(box(1.06,.38,.31),[.9,0,0],undefined,timber);
+    for(const k of [-1,1]){
+      blade.add(box(.32,.066,.32),[1.48,k*.09,0],[0,0,-k*.68],brass);
+      blade.add(box(.32,.013,.07),[1.43,.22,k*.08],[0,k*.54,0],brass);
+    }
+    const arrow=blade.done(solid);
+    // A weathered arch with a gap in the crown above a suspended jewel.
+    const ruin=block();
+    for(const side of [-1,1]){
+      for(let i=0;i<4;i++){
+        ruin.add(box(.68,.55,.74),[side*1.42,.28+i*.56,0],[0,i*.09,.025],stone,.07);
+      }
+      for(let i=0;i<(side===1?3:4);i++){
+        const angle=.175+i*.355;
+        ruin.add(box(.65,.51,.75),[side*1.42*Math.cos(angle),2.23+1.42*Math.sin(angle),0],[0,0,side*angle],stone,.08);
+      }
+      for(const y of [.22,2.16]){
+        ruin.add(box(.96,.22,1),[side*1.42,y,0],undefined,slate,.04);
+        ruin.add(box(.88,.09,.92),[side*1.42,y+.14,0],undefined,brass);
+      }
+      for(let i=0;i<21;i++){
+        const y=rr(.1,3.45),x=side*(1.65-Math.max(0,y-2.55)*.69+rr(-.26,.24));
+        ruin.add(new T.IcosahedronGeometry(rr(.09,.22)),[x,y,.34],[0,i,.5],moss,.16);
+      }
+    }
+    for(let i=0;i<3;i++)ruin.add(cylinder(.91-i*.18,.95-i*.18,.21,8),[0,.1+i*.22,0],undefined,slate);
+    const crystal=block().add(new T.OctahedronGeometry(.49),undefined,undefined,[.14,1.7,1.82]).done(gemMat);
+    crystal.scale.y=1.65;
+    crystal.castShadow=false;
+    shrine.add(ruin.done(solid),crystal);
+    const ring=new T.Mesh(new T.RingGeometry(1.03,1.09,36).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffba70}));
+    group.add(ring);
+    scene.add(group);
+    seed=saved;
+    // Keep real architecture anchored to its own atlas position even across
+    // a change of nearest quest stop. Clones share geometry and materials.
+    function landmark(s){
+      const g=new T.Group();
+      g.position.set(s.x,0,s.z);
+      if(G.isInn(G.PLACE[s.id])){
+        for(const m of inn.children)if(m.isMesh)g.add(m.clone());
+        g.position.z-=3.5;
+      } else if(G.PLACE[s.id].k==='wild'){
+        const who={trip:{at:s.id}}, exits=G.explore.exits(who,true);
+        const pts=road.roamPoints(who),post=paths.clone(),ruin=shrine.clone();
+        exits.forEach(({angle},i)=>{
+          const arm=arrow.clone();
+          arm.position.y=2.77-i*Math.min(.58,2/Math.max(1,exits.length-1));
+          arm.rotation.y=Math.PI/2-angle;
+          post.add(arm);
+        });
+        const sign=pts.find(p=>p.kind==='sign'),scout=pts.find(p=>p.kind==='scout');
+        post.position.set(sign.x+1.04,0,sign.z-5.5);
+        ruin.position.set(scout.x,0,scout.z-6.55);
+        g.add(post,ruin);
+        g.jewel=ruin.children[1];
+      }
+      group.add(g);
+      return g;
+    }
+    let previous='';
+    return {group,update(points,{id,pose},has,t){
+      const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
+      group.position.set(-o.x,0,-o.z);
+      sea.position.set(x,-.18,z);
+      const i=Math.floor(x/size),j=Math.floor(z/size),key=[o.world,i,j].join('/');
+      if(key!==previous){
+        previous=key;
+        const live=new Set();
+        for(let a=i-2;a<=i+2;a++)for(let b=j-3;b<=j+1;b++){
+          const k=[o.world,a,b].join('/');
+          live.add(k);
+          if(!tiles.has(k))tiles.set(k,tile(a,b,id,land));
+        }
+        for(const [k,tile] of tiles)if(!live.has(k)){
+          group.remove(tile.turf); tile.turf.geometry.dispose(); tiles.delete(k);
+        }
+        for(const m of low)m.count=0;
+        for(const tile of tiles.values())if(Math.abs(tile.i-i)<=1&&Math.abs(tile.j-j)<=1)
+          for(const p of tile.plants)scatter(p,false);
+        for(const m of low)m.instanceMatrix.needsUpdate=true;
+        for(const g of objects.values())group.remove(g);
+        objects.clear();
+        for(const s of land.sites)if(Math.abs(s.x-x)<150&&Math.abs(s.z-z)<150)
+          objects.set(s.id,landmark(s));
+      }
+      for(const g of objects.values()){
+        const dx=g.position.x-x,dz=g.position.z-z;
+        g.visible=!!g.jewel||Math.abs(dx)>4||dz<-.5||dz>14;
+        if(!g.jewel)continue;
+        g.jewel.rotation.y=t*.64;
+        g.jewel.position.y=1.84+.11*Math.sin(t*2);
+      }
+      low[0].visible=low[1].visible=has.grass;
+      for(const pair of trees)for(const m of pair)m.count=0;
+      for(const tile of tiles.values())for(const p of tile.trees){
+        const dx=p.x-x,dz=p.z-z;
+        if(dz>11||dx*dx+dz*dz>54**2)continue;
+        // Cut away the canopy between camera and player.
+        if(dz>-1.5&&Math.abs(dx)<4.5)continue;
+        scatter(p,true);
+      }
+      for(const pair of trees){
+        pair[1].visible=has.leaves;
+        for(const m of pair)m.instanceMatrix.needsUpdate=true;
+      }
+      const q=points.find(p=>p.kind==='quarry');
+      ring.position.set(o.x+q.x,.035,o.z+q.z);
+    }};
+  }
 
   // A distant diorama beyond the repeating foreground. Each district is one
   // merged mesh, plus the mill rotor. Move the horizon much more slowly than

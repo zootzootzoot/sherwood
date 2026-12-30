@@ -349,3 +349,106 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 }
 @keyframes tapEcho{from{transform:scale(.45)}to{transform:scale(1.55);opacity:0}}
 @media(prefers-reduced-motion:reduce){#d-nums .tapEcho{display:none}}
+
+/* One invitation to leave the road, alongside the existing travel tools. */
+.roadTools button[data-a=roam]{
+ color:#ffdc94;background:linear-gradient(transparent,#a475312b);box-shadow:inset 0 -2px #c8a264;
+ padding:0 7px;min-height:44px;font:650 15px var(--body)
+}
+.roadTools button[data-a=roam]::after{content:none}
+@media(min-width:900px){
+ #app .roadDeck .ahead>div:first-child:has(.roadTools [data-a=roam]),
+ #app .roadDeck .ahead>div:first-child>.roadTools:has([data-a=roam]){display:flex;align-items:center;flex-wrap:wrap}
+ .roadTools [data-a=roadDrawer]{display:none}
+ .roadTools{margin-left:auto}
+}
+@media(max-width:899px){
+ .roadDeck .firstTrack>div:first-child:has([data-a=roam]){display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .firstTrack .trackGoal{overflow-wrap:anywhere}
+ .roadTools:has([data-a=roam]){gap:3px}
+ .roadTools:has([data-a=roam]) button{padding:0 6px;gap:5px}
+}
+@media(max-width:374px),(max-width:755px) and (max-height:560px){
+ .roadTools:has([data-a=roam]) button{padding:0 4px;font-size:14px;min-width:46px}
+ .roadTools:has([data-a=roam]) button::after{content:none}
+ .roadTools:has([data-a=roam]) [aria-expanded=true]{box-shadow:inset 0 -2px var(--good)}
+ #app .firstTrack:has([data-a=roam]) .trackGoal{font-size:14px}
+}
+/* The map and labels pass gestures through to the movement plane. Only
+   actual controls capture touches. The road cue remains above this layer. */
+#app[data-field]:has(#fieldPad) :is(#tabs,#roadChat,#loot){display:none}
+#app[data-field] #fieldPad{inset:0;touch-action:none;cursor:crosshair;z-index:1}
+#app[data-field] #fieldHUD{
+ --margin-x:clamp(12px,3vw,32px);--chart:clamp(88px,24vw,144px);
+ inset:calc(12px + var(--t)) max(env(safe-area-inset-right),var(--margin-x)) calc(12px + var(--b)) max(env(safe-area-inset-left),var(--margin-x));
+ pointer-events:none;z-index:2;font:500 15px/1.2 var(--body);color:var(--ink)
+}
+#fieldHUD button{pointer-events:auto}
+#fieldHUD header{max-width:calc(100% - var(--chart) - 10px);display:grid;justify-items:start;gap:4px}
+#fieldHUD header small{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--gold);font-weight:650}
+#panel #fieldHUD h2{font:500 clamp(20px,4.8vw,32px)/1.08 var(--head);text-shadow:inherit;overflow-wrap:anywhere}
+.fieldLife{position:relative;width:clamp(122px,37vw,200px);height:17px;border:1px solid #b79d65;background:#09120eef}
+.fieldLife i{position:absolute;inset:0;transform-origin:left center;background:linear-gradient(90deg,#20624c,#4a8f68)}
+.fieldLife b{position:absolute;inset:0;text-align:center;font:700 12px/15px var(--body)}
+.roamMini{
+ position:absolute;right:0;top:0;width:var(--chart);padding:0;overflow:hidden;
+ border-radius:8px;border:1px solid #c7a871;background:#071415ed;
+ box-shadow:0 4px 10px #030b0b85;color:#ffdf9d;font:600 14px/20px var(--body)
+}
+.roamMini canvas,.roamMini svg{width:100%;aspect-ratio:1;display:block}
+.roamMini svg{position:absolute;top:0;left:0}
+.fieldNav{display:grid;gap:2px;padding-top:4px;font:600 14px/1.3 var(--body);text-shadow:0 1px 3px #020b09,0 1px 6px #020b09}
+.fieldNav>div{display:flex;align-items:center;gap:5px;color:#ffda88}
+.fieldNav [data-nav=goal]{color:#7ffae7}
+.fieldNav span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.fieldNav b:first-child{font:18px/1 system-ui,sans-serif}
+.fieldNav b:last-child{font-variant-numeric:tabular-nums}
+@media(max-width:374px),(max-height:500px){
+ .fieldNav{font-size:13px}
+}
+.field-sign{color:#f2c474}
+.field-scout{color:#76e6d6}
+.field-quarry{color:#ff9379}
+.fieldDock{
+ position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);
+ border-block:1px solid var(--rule);background:linear-gradient(112deg,#112420ed,#071115f2);
+ box-shadow:0 5px 18px #01070b77
+}
+.fieldKey{display:flex;gap:12px;align-items:center;padding:8px 12px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.fieldKey>span{display:flex;gap:4px;align-items:center}
+.fieldKey>span:has([data-range=quarry]){flex-shrink:2}
+.fieldKey span span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fieldKey svg{width:15px;height:15px;flex:none}
+.fieldKey b{font-weight:550;font-variant-numeric:tabular-nums;color:var(--parchment)}
+.fieldBar{display:flex;align-items:center;gap:8px;padding:6px}
+.fieldBack{font:550 18px var(--head);min-height:48px;padding:0 12px;color:var(--parchment);border-right:1px solid var(--rule)}
+.fieldBack:active,.fieldBack:hover{background:#d2b77e21}
+.fieldActions{flex:1;text-align:center}
+#fieldGuide{font-size:15px;text-wrap:balance;color:#d8e2da}
+#fieldGuide span:first-child{display:none}
+#fieldHUD .fieldActions .btn{display:flex;gap:6px;align-items:center;justify-content:center;min-height:48px;line-height:1.1;padding:4px 8px}
+.fieldActions kbd{font:600 13px var(--body);border:1px solid currentColor;padding:0 4px;border-radius:3px}
+@media(pointer:coarse),(max-width:899px){
+ #fieldGuide span:first-child{display:inline}
+ #fieldGuide span:last-child,.fieldActions kbd{display:none}
+}
+@media(max-width:499px){
+ .fieldKey{padding:7px 8px;font-size:13px;gap:8px}
+ .fieldKey>span{gap:3px}
+ .fieldKey svg{width:13px;height:13px}
+ .fieldBack{padding:0 8px;font-size:17px}
+ #fieldHUD .fieldActions .btn{font-size:17px}
+ #fieldGuide{font-size:14px}
+}
+@media(max-width:374px){
+ .fieldKey>span{display:grid;grid-template-columns:15px auto}
+ .fieldKey b{grid-column:2;line-height:1;font-size:12px}
+}
+@media(max-height:500px){
+ #app[data-field] #fieldHUD{--chart:78px;top:calc(6px + var(--t));bottom:calc(6px + var(--b))}
+ .fieldDock{width:min(100%,446px)}
+ .fieldKey{font-size:13px;padding:4px 8px}
+ .fieldBar{padding:2px 4px}
+}
+.wayBearing{display:grid;justify-items:center;width:36px;color:var(--gold);font:650 13px var(--body)}
+.wayBearing span{font:22px/1.05 system-ui,sans-serif}

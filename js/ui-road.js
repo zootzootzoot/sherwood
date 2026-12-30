@@ -107,7 +107,9 @@ let drawer='';
 U.acts.roadDrawer = name => {
   drawer=drawer===name?'':name;
 };
-const roadTools = () => '<span class="roadTools">'+['Quests','Travel'].map(name=>
+const roadTools = c => '<span class="roadTools">'+
+  (G.stage?.on && X.canRoam(c) ? '<button type="button" data-a="roam" data-v="enter">Explore</button>' : '')+
+  ['Quests','Travel'].map(name=>
   `<button type="button" data-a="roadDrawer" data-v="${name}" aria-controls="road${name}" aria-expanded="${drawer===name}">${name}</button>`
 ).join('')+'</span>';
 const ahead = (c,tools='') => {
@@ -280,8 +282,185 @@ const partyReport = (c, L, p) => {
     U.btn('partyPlan','','Try another role','alt') + U.btn('close','','Back to the inn');
 };
 
+// Local exploration. Keep the pad mounted while moving so pointer capture
+// survives normal Road repaints. Only the arrow, ranges and action change.
+const fieldSymbols = {
+  sign:'<path d="M-1 7V-8M-6-6H5L8-3 5 0H-6Z" stroke-width="2" stroke="currentColor" fill="currentColor"/>',
+  scout:'<path d="M0-8 6 0 0 8-6 0Z" fill="currentColor"/><path d="M0-4 2 0 0 4-2 0Z" fill="#10383b"/>',
+  quarry:'<path d="M-8-6-2-3 0-4 2-3 8-6 6 2 0 7-6 2Z" fill="currentColor"/><path d="M-4 0-1 1M4 0 1 1" stroke="#310e10" stroke-width="2"/>'
+};
+// North-up, player-centred. Roads and destinations use world metres while
+// encounter points and visible peers are relative to the current wild stop.
+const roamMini = points => `<button type="button" data-a="fieldAtlas" class="roamMini" aria-label="Open world map to track a place on foot">
+  <canvas width="336" height="336"></canvas>
+  <svg viewBox="0 0 112 112" aria-hidden="true">
+    ${points.map(({kind})=>`<g data-point="${kind}" class="field-${kind}"><circle r="10" fill="#061416" stroke="currentColor"/>${fieldSymbols[kind]}</g>`).join('')}
+    <path id="fieldHero" d="M0 7-5-5 0-3 5-5Z" fill="white" stroke="#142023" stroke-width="1.4"/>
+    <text x="9" y="12" text-anchor="middle" fill="#ffdf9d" font-size="11">N</text>
+  </svg>
+  <span>Map ›</span>
+</button>`;
+const fieldText = (el,text) => { if (el.textContent!==text) el.textContent=text; };
+const rangeText = d => d<.01 ? '0m' : d>=1000 ? (d/1000).toFixed(1)+'km' : Math.ceil(d)+'m';
+const bearing = (x,z) => '↑↗→↘↓↙←↖'[(Math.round(Math.atan2(x,-z)*4/Math.PI)+8)%8];
+function fieldChart(c,pos,hud) {
+  const id=c.trip.at, o=X.origin(id), land=X.land(id), x=o.x+pos.x, z=o.z+pos.z;
+  const canvas=hud.querySelector('canvas'), ctx=canvas.getContext('2d');
+  const pin=U.fieldPin(c), last=canvas.chart, now=performance.now();
+  // Stationary players still see peer movement without repainting every frame.
+  if (last && last.x===x && last.z===z && last.pin===pin && now-last.time<100) return last;
+  let inn, goal, home=Infinity, away=Infinity;
+  for (const s of land.sites) {
+    const d=Math.hypot(s.x-x,s.z-z), p=at(s.id);
+    if (d<home && G.isInn(p) && G.welcome(c,p)) { inn=s; home=d; }
+    if (pin!=null ? s.id===pin : s.id!==id && p.k==='wild' && d<away) { goal=s; away=d; }
+  }
+  // Zoom out between settlements, back in as landmarks come into reach.
+  const radius=Math.max(25,Math.min(380,home+8,Math.hypot(pos.x,pos.z-5)+8)), k=56/radius;
+  ctx.setTransform(3,0,0,3,168,168);
+  ctx.fillStyle='#20392f';ctx.fillRect(-56,-56,112,112);
+  ctx.beginPath();
+  for (const r of land.roads) {
+    if (Math.min(r.x,r.bx)>x+radius || Math.max(r.x,r.bx)<x-radius ||
+        Math.min(r.z,r.bz)>z+radius || Math.max(r.z,r.bz)<z-radius) continue;
+    ctx.moveTo((r.x-x)*k,(r.z-z)*k);ctx.lineTo((r.bx-x)*k,(r.bz-z)*k);
+  }
+  ctx.lineWidth=4;ctx.strokeStyle='#725836';ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle='#d6b577';ctx.stroke();
+  for (const s of land.sites) {
+    const u=(s.x-x)*k, v=(s.z-z)*k;
+    if (Math.max(Math.abs(u),Math.abs(v))>56) continue;
+    const p=at(s.id);
+    if (G.isInn(p)) {
+      ctx.fillStyle=G.welcome(c,p)?'#ffda88':'#e47b6a';
+      ctx.beginPath();ctx.moveTo(u-5,v+4);ctx.lineTo(u-5,v-2);ctx.lineTo(u,v-6);
+      ctx.lineTo(u+5,v-2);ctx.lineTo(u+5,v+4);ctx.fill();
+    } else { ctx.fillStyle='#ebe2c4';ctx.fillRect(u-2,v-2,4,4); }
+  }
+  for (const peer of G.explore.peers(c)) {
+    ctx.beginPath();ctx.arc((peer.x-pos.x)*k,(peer.z-pos.z)*k,3,0,Math.PI*2);
+    ctx.fillStyle='#a3c9ff';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#152638';ctx.stroke();
+  }
+  for (const [type,s,d] of [['inn',inn,home],['goal',goal,away]]) {
+    const row=hud.querySelector('[data-nav="'+type+'"]');
+    row.hidden=!s || type==='goal' && s===inn;
+    if (row.hidden) continue;
+    const dx=s.x-x, dz=s.z-z;
+    fieldText(row.children[0],bearing(dx,dz));
+    fieldText(row.children[1],(type==='inn'?'Inn · ':pin!=null?'Pin · ':'')+G.t(at(s.id).n));
+    fieldText(row.children[2],rangeText(d));
+    const angle=Math.atan2(dx,-dz), r=Math.min(48,d*k);
+    ctx.save();ctx.rotate(angle);ctx.translate(0,-r);
+    ctx.fillStyle=type==='inn'?'#ffda88':'#7ffae7';
+    if (d*k>48) {
+      ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(5,4);ctx.lineTo(-5,4);ctx.fill();
+    } else if (type==='goal') {
+      ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  canvas.chart={x,z,pin,time:now,k,inn:home<=5?inn:null};
+  return canvas.chart;
+}
+const fieldPack = c => c.trip?.ahead?.m || [];
+const quarryName = c => {
+  const pack=fieldPack(c), foe=pack[0];
+  return foe ? e(G.t(foe.n))+' · '+foe.lvl+(pack.length>1?' +'+(pack.length-1):'') : 'Taken';
+};
+U.exploreHUD = c => {
+  const t=c.trip, p=at(t.at), points=X.roamPoints(c);
+  const names={sign:'Signpost',scout:t.roam.scouted?'Scouted':'Shrine',quarry:quarryName(c)};
+  const use=(kind,a,v,label)=>`<button type="button" class="btn cta" data-site="${kind}" data-a="${a}" data-v="${v}" hidden>
+    <span>${label}</span>${U.shortcuts?'<kbd>E</kbd>':''}</button>`;
+  return `<div id="fieldPad" aria-hidden="true"></div>
+    <div id="fieldHUD">
+      <header><small>${e(zone(p.z))}${G.risky(c,p.z)?' · Contested':''}</small><h2>${pn(p)}</h2>
+        <div class="fieldLife"><i id="mehp"></i><b id="currentHP"></b></div>
+        <div class="fieldNav"><div data-nav="inn"><b></b><span></span><b></b></div><div data-nav="goal"><b></b><span></span><b></b></div></div>
+      </header>
+      ${roamMini(points)}
+      <div class="fieldDock">
+        <div class="fieldKey">${points.map(({kind})=>`<span class="field-${kind}"><svg viewBox="-9 -9 18 18" aria-hidden="true">${fieldSymbols[kind]}</svg>
+          <span>${names[kind]}</span><b data-range="${kind}"></b></span>`).join('')}</div>
+        <div class="fieldBar">
+          <button class="fieldBack" type="button" data-a="roam" data-v="leave" aria-label="Back to Road">‹ Road</button>
+          <div class="fieldActions" aria-live="polite">
+            <small id="fieldGuide"><span>Drag to move · Red rings start combat</span><span>WASD or click to move · Red rings start combat</span></small>
+            ${use('inn','roam','','')}
+            ${use('sign','sheet','waypost','Choose a road')}
+            ${use('scout','roam','scout',t.roam.scouted?'Read scouting report':'Scout the area')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+};
+U.updateExplore = (c,pos) => {
+  const hero=document.getElementById('fieldHero');
+  if (!hero || !pos || !c.trip?.roam) return;
+  hero.setAttribute('transform',`translate(56 56) rotate(${-pos.yaw*180/Math.PI})`);
+  const hud=document.getElementById('fieldHUD'), {k,inn}=fieldChart(c,pos,hud);
+  let near='';
+  for (const {kind,x,z} of X.roamPoints(c)) {
+    const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz), taken=kind==='quarry'&&!fieldPack(c).length;
+    const tag=hud.querySelector('[data-range="'+kind+'"]'), marker=hud.querySelector('[data-point="'+kind+'"]');
+    if (!tag || !marker) continue;
+
+    fieldText(tag,taken?'':(d*k>49 ? bearing(dx,dz) : '')+rangeText(d));
+    marker.style.display=taken || d*k>55 ? 'none' : '';
+    marker.setAttribute('transform',`translate(${56+dx*k} ${56+dz*k}) scale(.8)`);
+    if (kind!=='quarry' && d<=3) near=kind;
+  }
+  if (inn) {
+    near='inn';
+    const b=hud.querySelector('[data-site=inn]');
+    b.dataset.v='inn:'+inn.id;
+    fieldText(b.firstElementChild,'Enter '+G.t(at(inn.id).n));
+  }
+  if (c.trip.cue || c.trip.hunted) near='';
+  if (hud.dataset.near===near) return;
+  hud.dataset.near=near;
+  document.getElementById('fieldGuide').hidden=!!near;
+  for (const b of hud.querySelectorAll('[data-site]')) {
+    b.hidden=b.dataset.site!==near;
+    b.toggleAttribute('data-field-use',!b.hidden);
+  }
+};
+const fieldGone = () => U.head('The trail has changed')+U.btn('close','','Continue');
+U.sheets.waypost = c => {
+  if (!c.trip?.roam) return fieldGone();
+  const p=at(c.trip.at);
+  const rows=G.explore.exits(c).map(({place:q,dir,arrow,distance})=>{
+    const r=X.route(c,p.i,q.i,true);
+    if (!r) return '';
+    const risk=r.legs.some(l=>G.risky(c,at(l.to).z)) || G.risky(c,p.z);
+    return `<button type="button" class="row" data-a="roam" data-v="travel:${q.i}">
+      <span class="wayBearing"><span aria-hidden="true">${e(arrow)}</span>${e(dir)}</span>
+      <span class="m"><b>${pn(q)}</b>
+        <small>${e(zone(q.z))} · ${G.isInn(q)?'Inn · Bank haul':'Levels '+q.lo+'–'+q.hi}</small>
+        ${risk?'<small class="bad">Contested ground</small>':''}
+      </span><b class="gold">${U.dur(r.sec)} ›<small>${n(Math.round(distance))} yd</small></b></button>`;
+  }).join('');
+  return U.head('Choose a road',pn(p))+
+    (rows ? '<p class="lead">Walk automatically to a clearing or an inn. Creatures can attack along the way.</p><div class="list">'+rows+'</div>' : '<p>No nearby routes are open.</p>')+
+    U.btn('close','','Keep exploring','alt');
+};
+U.sheets.scout = c => {
+  if (!c.trip?.roam?.scouted) return fieldGone();
+  const p=at(c.trip.at), home=X.nearestInn(c,p.i);
+  const resources=['Mining','Herbalism','Fishing'].map(k=>X.nodeAt(c,p,k)).filter(Boolean);
+  const hunt=X.contract(c), pack=fieldPack(c);
+  return U.head('Scouting report',pn(p)+' · '+(G.risky(c,p.z)?'Contested':'Home territory'))+
+    '<h3>On the trail</h3>'+(pack.length?'<div class="list">'+pack.map(m=>`<div class="row"><span class="m"><b class="${U.con(c,m.lvl)}">${e(G.t(m.n))}</b>
+      <small>${e(m.type)} · Level ${m.lvl}${m.trait?' · Leader':m.elite?' · Elite':''}</small></span></div>`).join('')+'</div>':'<p>Someone else has engaged this quarry.</p>')+
+    (hunt?`<p>${e(hunt.q.n)} · ${hunt.progress} / ${hunt.q.s.need} tracks to ${e(hunt.q.s.leader)}</p>`:'')+
+    (resources.length?'<h3>Within your skill</h3><p>'+resources.map(r=>e(G.t(r.n))).join(' · ')+'</p>':'')+
+    (home?`<h3>Nearest inn</h3><p>${pn(at(home.i))} · ${U.dur(home.sec)} on foot</p>`:'')+
+    U.btn('close','','Keep exploring','alt');
+};
+
 const out = c => {
   const t = c.trip, P = at(t.at), h = X.haul(c), m = X.mult(c), risky = G.risky(c, P.z), home = X.nearestInn(c, t.at), inst = c.act?.t === 'inst', walk = t.phase === 'walk', hunt = X.contract(c);
+  if (t.roam && t.phase==='work' && !X.busy(c) && U.field(c)) return U.exploreHUD(c);
   const party = t.party;
   const partyControls = party && ('<button class="roadBag" data-a="sheet" data-v="haul">'+partyBag(party)+' ›</button>' +
     '<div class="roadActions">' + (walk && !t.home1 ? U.btn('bank', 'walk', 'Turn back', 'alt') : '') + '</div>' +
@@ -310,7 +489,7 @@ const out = c => {
     <div class="missions${party?'':' roadDeck'}" data-drawer="${drawer}">
       ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
-      ${ahead(c,roadTools())}
+      ${ahead(c,roadTools(c))}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
       <div id="roadQuests">
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}
@@ -346,6 +525,7 @@ const inn = c => {
   ${c.grave ? `<div class="hunt"><p><b>What you lost is still out there.</b> ${e(c.grave.by)} has it at ${pn(at(c.grave.at))}, for another ${U.dur(c.grave.until - c.t)}.</p>${going || hurt ? '' : `<div class="btns">${U.btn('sheet', 'out:' + c.grave.at, 'Go and get it')}</div>`}</div>` : ''}
   ${ready > 0 ? `<div class="found"><p>${ready} finished piece${ready > 1 ? 's' : ''} from the workshop.</p>${U.btn('jobget', '', 'Collect')}</div>` : ''}
   ${bg ? U.btn('stop', '', 'Leave the battleground', 'alt') : going ? `<div class="btns fill">${U.btn('stay', '', `Stay here<small>${wait > 0 ? `leaving in ${Math.ceil(wait)}s` : 'about to leave'}</small>`, 'alt')}${U.btn('sheet', 'out', 'Change the plan', 'alt')}</div>` : U.btn('sheet', 'out', 'Set out', 'cta', hurt)}
+  ${G.stage?.on && !c.act && !hurt && !c.spoils ? U.btn('roam','depart','Explore on foot','alt') : ''}
   ${!going && !bg && !hurt && !c.spoils ? U.btn('partyPlan','','Travel with Eda<small>Warrior & priest · Practice trip</small>', 'alt') : ''}
   ${report(c)}${U.trail(c)}
   <div class="tiles">${tile('sheet', 'fly', I.fly, 'Travel', 'Flights and ships')}${tile('goto', 'chr:jobs', I.forge, 'Workshop', jobs.length ? `${jobs.length} job${jobs.length > 1 ? 's' : ''} running` : 'Make things here')}${tile('sheet', 'garr', I.flag, 'Garrison', 'Give gear for Honor')}${G.acct.chars.length > 1 ? tile('sheet', 'post2', I.post, 'Post', 'To your own characters') : tile('goto', 'chr:bags', I.bag, 'Your chest', `${G.used(c)} of ${G.slots(c)} slots`)}</div>`;

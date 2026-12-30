@@ -287,8 +287,154 @@ const placeMark = () => {
   mark.hidden = markPoint.z>1 || x<46 || x>w-46 || y<112 || y>h-90;
   if (!mark.hidden) mark.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
 };
+// A field uses local coordinates. The scrolling Road's z anchor stays frozen
+// until the hero rejoins it. The visible plane and the tap plane coincide.
+let inField=false, fieldSite=null;
+const ray=new T.Raycaster(), plane=new T.Plane(V(0,1,0),0), hit=V();
+S.groundPoint = (x,y) => {
+  if(!inField || S.busy) return null;
+  ray.setFromCamera({x:2*x/w-1,y:1-2*y/h},cam);
+  if(!ray.ray.intersectPlane(plane,hit)) return null;
+  return {x:hit.x,z:hit.z};
+};
+S.fieldScreen = (x,z) => {
+  if(!inField || S.busy) return null;
+  hit.set(x,0,z).project(cam);
+  return hit.z>1 || hit.z < -1 ? null : {x:(1+hit.x)*w/2,y:(1-hit.y)*h/2};
+};
+// Remote appearances use the same skinned bodies and equipment as the hero.
+// All transforms here are presentation only, never copied into a save.
+const travellers=new Map();
+function releaseTraveller(id){
+  const {actor,tag}=travellers.get(id);
+  actor.dispose();
+  scene.remove(tag);
+  tag.material.map.dispose();
+  tag.material.dispose();
+  travellers.delete(id);
+}
+function nameplate(person,ally){
+  const label=document.createElement('canvas');
+  label.width=320; label.height=64;
+  const ctx=label.getContext('2d');
+  ctx.font='bold 38px sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const name=person.name.slice(0,24);
+  const wide=Math.min(320,ctx.measureText(name).width+30);
+  ctx.fillStyle='rgba(5,16,22,.82)';
+  ctx.fillRect((320-wide)/2,4,wide,56);
+  ctx.fillStyle=ally?'#a0edd7':'#ffb093';
+  ctx.fillText(name,160,34,290);
+  const map=new T.CanvasTexture(label);
+  map.colorSpace=T.SRGBColorSpace;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,fog:false,depthWrite:false}));
+  scene.add(sprite);
+  return sprite;
+}
+function drawTravellers(c,dt){
+  const seen=new Set();
+  for(const p of G.explore.peers?.(c)||[]){
+    if(p.id===c.id||!Number.isFinite(p.x)||!Number.isFinite(p.z)||
+        !Object.hasOwn(G.CLASSES,p.cls)||!Object.hasOwn(G.RACES,p.race))continue;
+    const kind=HEAVY.test(p.cls)?'hero':'foe';
+    let t=travellers.get(p.id);
+    if(t&&t.actor.kind!==kind){releaseTraveller(p.id);t=null;}
+    if(!t){
+      const actor=new Fighter(kind,scene);
+      actor.root.position.set(p.x,0,p.z);
+      actor.root.name='traveller:'+p.id;
+      t={actor,tag:nameplate(p,p.f===c.f),yaw:Math.PI};
+      travellers.set(p.id,t);
+    }
+    seen.add(p.id);
+    const {actor,tag}=t,pos=actor.root.position;
+    actor.dress(p).dye(G.CLASSES[p.cls].col);
+    const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz);
+    if(d>.06) t.yaw=Math.atan2(dx,dz);
+    const turn=t.yaw-actor.root.rotation.y;
+    actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14);
+    const jump=d>9, u=jump||d<.025?1:Math.min(1,dt*7/d);
+    if(jump)actor.cape.first=true;
+    pos.set(pos.x+dx*u,0,pos.z+dz*u);
+    actor.vel.set(0,0,d>.06&&!jump?5:0);
+    actor.u.uNight.value=1-W.day;
+    actor.update(dt);
+    tag.position.copy(actor.at('head',[0,.55,0]));
+    tag.visible=!!actor.demo;
+    const width=tag.position.distanceTo(cam.position)*Math.tan(cam.fov*Math.PI/360)*190/h;
+    tag.scale.set(width,width*.2,1);
+  }
+  for(const id of travellers.keys())if(!seen.has(id))releaseTraveller(id);
+}
+const dangerRings=[];
+function showReach(senses){
+  for(const ring of dangerRings)ring.visible=false;
+  senses.forEach(({x,z,radius},i)=>{
+    let ring=dangerRings[i];
+    if(!ring){
+      ring=new T.Mesh(new T.RingGeometry(.981,1,96).rotateX(-Math.PI/2),
+        new T.MeshBasicMaterial({color:0xff482f,transparent:true,opacity:.7,depthWrite:false}));
+      scene.add(ring);dangerRings.push(ring);
+    }
+    ring.visible=true;ring.scale.setScalar(radius);ring.position.set(x,.034,z);
+  });
+}
+const fieldCamera = (pose,c,dt) => {
+  // The taller framing keeps both flanks within reach on portrait screens.
+  const portrait=Math.min(1,Math.max(0,(1.22-w/h)/.68));
+  cam.clearViewOffset();
+  cam.aspect=w/h;
+  cam.fov=54+17*portrait;
+  cam.position.set(pose.x,7.1+1.45*portrait,pose.z+9.1+2.8*portrait);
+  cam.lookAt(pose.x,.58,pose.z-.62);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  const points=G.road.roamPoints(c), senses=G.road.senses(c);
+  showReach(c.trip.roam.withdrew?[]:senses);
+  W.explore(points,{id:c.trip.at,pose});
+  drawTravellers(c,dt);
+  for(const o of crowd) if(!o.out && o.kind==='ahead'){
+    if(!senses[o.i])continue;
+    const {x,z:zz}=senses[o.i];
+    o.b.root.position.set(x,0,zz);
+    o.b.root.rotation.y=Math.atan2(pose.x-x,pose.z-zz);
+  }
+};
+const leaveField = () => {
+  if (!inField) return;
+  inField=false;
+  showReach([]);
+  for(const id of travellers.keys())releaseTraveller(id);
+  fieldSite=null;
+  W.explore(null);
+  frame();
+  me.root.position.x=0;
+  me.root.position.z=z;
+  me.root.rotation.y=Math.PI;
+  me.vel.set(0,0,0);
+  me.v.set(0,0,0);
+  me.cape.first=true;
+  if(attire) attire.petAt=null;
+  others(cur,now);
+};
 const draw = dt => {
-  clock += dt; const c = cur; if (!me || !c) return; if (moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
+  clock += dt; const c = cur; if (!me || !c) return;
+  const pose=G.explore?.view(c);
+  if(pose) {
+    if(!inField||fieldSite!==c.trip.at){
+      fieldSite=c.trip.at;
+      me.cape.first=true;
+      if(attire) attire.petAt=null;
+      inField=true;
+    }
+    moving=pose.moving;
+    me.vel.set(0,0,moving?5:0);
+    if(moving) {
+      const foot=Math.floor(me.walk/Math.PI);
+      if(step!==foot){step=foot; dust(V(pose.x,0,pose.z),2); if(S.sound)Sound.play('step');}
+    }
+  } else leaveField();
+  if (!pose && moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
   // Keep creation on the loading screen until its first complete frame.
   if(c.preview && !me.demo){
     S.modelStatus(me);
@@ -304,14 +450,21 @@ const draw = dt => {
   const drive=S.calm?0:Math.sin(Math.PI*.5*phase)**2;
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
-  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? (c.closeup?0:.1)+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
+  if(pose) {
+    me.root.position.set(pose.x,0,pose.z);
+    const turn=pose.yaw-me.root.rotation.y;
+    me.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*16);
+  } else {
+    me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? (c.closeup?0:.1)+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3));
+  }
+  me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
   kick*=Math.exp(-dt*12);
   if(pending && (pending.wait-=stepTime)<=0){
     contact(pending);pending=null;
   }
   for (const b of bolts) { b.t += dt; const u = Math.min(1, b.t / b.d), p = b.from.clone().lerp(b.to, u); for (let i = 0; i < 3; i++) FX.add(p.x + rnd(-.04, .04), p.y + rnd(-.04, .04), p.z, rnd(-.3, .3), rnd(-.3, .3), .4, {l:.28, c:b.c, s:.12, glow:2}); if (u >= 1) { spark(b.to, 12, b.c, 3.4); b.done = 1; } } bolts = bolts.filter(b => !b.done);
   tense += (tenseTo - tense) * Math.min(1, dt * 1.5); U.hurt.value = tense * .3 + (c.hp != null && G.cur(c).hp && c.hp / G.cur(c).hp < .25 ? .25 : 0); U.dark.value = Math.max(0, U.dark.value - dt * 1.6); U.day.value = W.day; U.t.value = clock;
-  const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5, z + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
+  const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5, (pose?.z ?? z) + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
   const k = 1 - Math.exp(-dt * C.k), wob = S.calm ? 0 : 1; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; shake = Math.max(0, shake - dt * 2.4); const q = S.calm ? 0 : shake * shake * .08, wide = Math.max(0, w * (1 - S.cover.x) / h - .75);
   cam.position.set(C.p.x + q * Math.sin(clock * 47) + .04 * wob * Math.sin(clock * .5), C.p.y + q * Math.sin(clock * 53) + .03 * wob * Math.sin(clock * .7) + (moving ? .012 * wob * Math.sin(me.walk * 2) : 0), C.p.z * (1 - Math.min(.12, wide * .12) + S.cover.y * .5) + z); pv.set(C.l.x, C.l.y, C.l.z + z); cam.lookAt(pv); cam.fov = C.f * (1 - Math.min(.16, wide * .16)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // A lateral shot needs more horizontal space than a narrow dock permits.
@@ -352,9 +505,10 @@ const draw = dt => {
     cam.rotateZ(-.024*kick);
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
   }
+  if(pose) fieldCamera(pose,c,dt);
   post.impact.update(dt,cam);
   pickup();
-  W.update(dt, z, cam, now === 'inn'); W.flake(FX, z, dt); W.site.puff(FX, dt); FX.update(dt); if(c.preview&&c.closeup) {
+  W.update(dt, pose?.z ?? z, cam, now === 'inn'); W.flake(FX, pose?.z ?? z, dt, pose?.x); W.site.puff(FX, dt); FX.update(dt); if(c.preview&&c.closeup) {
     const output=R.outputColorSpace;
     // Share the exact animated actor with the fitting room. The world clock
     // keeps advancing behind it and the live equipment never changes.
@@ -501,7 +655,7 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = v => { canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+S.lend = v => { if(v) leaveField(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
 S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
