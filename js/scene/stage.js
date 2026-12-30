@@ -245,9 +245,44 @@ const node = k => { const g = new T.Group(), st = new T.MeshStandardMaterial({co
   else { const m = new T.Mesh(new T.CircleGeometry(1.5, 40).rotateX(-1.571), new T.MeshStandardMaterial({color:0x0a2a33, roughness:.08, metalness:.4})); m.position.set(0, .06, -.5); m.scale.set(1.3, 1, .8); g.add(m); const b = new T.Mesh(new T.SphereGeometry(.05, 10, 8), new T.MeshStandardMaterial({color:0xd8402c, emissive:0x701008})); b.position.set(.1, .1, -.4); g.add(b); }
   return g; };
 
+// Models load independently of the simulation. One unobtrusive status
+// follows the exposed canvas and never consumes combat or drag input.
+const notice=document.createElement('div');
+notice.id='model-status';
+notice.hidden=true;
+notice.innerHTML='<span role="status"></span><button type="button">Retry</button>';
+document.body.append(notice);
+const retry=notice.lastElementChild;
+let waiting=null;
+retry.onclick=()=>waiting?.retryModel?.();
+S.modelStatus=f=>{
+  if(!f){
+    if(waiting){notice.hidden=true;waiting=null;}
+    return;
+  }
+  const x=S.busy?0:S.cover.x, y=S.busy?0:S.cover.y;
+  const failed=!!f.loadFailed;
+  const key=[x,y,failed,S.busy].join('|');
+  waiting=f;
+  if(!notice.hidden && notice.dataset.state===key)return;
+  notice.dataset.state=key;
+  notice.style.left=(1-x)*50+'%';
+  notice.style.top=(S.busy?22:50*(1-y))+'%';
+  notice.firstChild.textContent=failed?'Character unavailable':'Loading character…';
+  retry.hidden=!failed;
+  notice.hidden=false;
+};
 // ---------- the frame ----------
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return; if (moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
+  // Keep creation on the loading screen until its first complete frame.
+  if(c.preview && !me.demo){
+    S.modelStatus(me);
+    canvas.style.visibility='hidden';
+    return;
+  }
+  if(canvas.style.visibility)canvas.style.visibility='';
+  S.modelStatus(!me.demo?me:now==='rival' && foe && !foe.demo?foe:null);
   const stepTime=Math.min(Math.max(0,dt-freeze),pending?pending.wait:dt);
   freeze=Math.max(0,freeze-dt);
   follow+=stepTime;
@@ -375,9 +410,36 @@ const backdrop=new T.Mesh(new T.PlaneGeometry(36,18),new T.ShaderMaterial({
     }`
 }));
 fitting.add(backdrop);
+// Both portrait canvases are snapshots. Repaint once on arrival even
+// when the equipment tab has paused the road or the UI timer is idle.
+const pendingPortrait=new WeakMap();
+function deferPortrait(c,to,paint){
+  if(DemoBodies.ready(c)){
+    pendingPortrait.delete(to);
+    return false;
+  }
+  const id=DemoBodies.id(c);
+  if(pendingPortrait.get(to)?.id===id){
+    pendingPortrait.get(to).paint=paint;
+    return true;
+  }
+  to.getContext('2d').clearRect(0,0,to.width,to.height);
+  // A HUD refresh must not hammer a failed URL. The actor owns Retry.
+  if(DemoBodies.failed(id)){delete to.dataset.on;return true;}
+  const job={id,paint};
+  pendingPortrait.set(to,job);
+  DemoBodies.request(id).then(asset=>{
+    if(pendingPortrait.get(to)!==job)return;
+    pendingPortrait.delete(to);
+    if(asset && to.isConnected && !S.busy)job.paint();
+    else delete to.dataset.on;
+  });
+  return true;
+}
 let doll, angle=.26;
 S.portrait = (to,delta=0) => {
   if (!cur || !to.clientWidth || S.busy) return;
+  if(deferPortrait(cur,to,()=>S.portrait(to)))return;
   const kind=HEAVY.test(cur.cls)?'hero':'foe';
   if(doll?.kind!==kind) { doll?.dispose(); doll=new Fighter(kind,studio); }
   doll.dress(cur); angle+=delta; doll.root.rotation.y=angle;
@@ -400,7 +462,8 @@ const thumb=document.createElement('canvas');
 thumb.width=thumb.height=144;
 S.face=(c,to)=>{
   if(S.busy || !canvas.height || !canvas.width) return;
-  const key=[window.DemoBodies?.ready(c),c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
+  if(deferPortrait(c,to,()=>S.face(c,to)))return;
+  const key=[c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
   if(faceKey!==key){
     const kind=HEAVY.test(c.cls)?'hero':'foe';
     if(doll?.kind!==kind){doll?.dispose();doll=new Fighter(kind,studio);}
@@ -423,9 +486,9 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = v => { S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+S.lend = v => { canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
-S.on = true; S.pause = v => { S.paused = !!v; }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
+S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
 }
 }

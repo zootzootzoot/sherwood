@@ -70,152 +70,14 @@
       h.c[i]*=.58+u*.54+shine*.38; h.c[i+1]*=.58+u*.39+shine*.51; h.c[i+2]*=.68+u*.22+shine*.79;
     }
   }
-  // Project paint, lids and jewelry onto the customized face. Rasterize the
-  // frontmost surface once at millimetre intervals in the local face plane.
-  function faceDepth(g){
-    const size=168, depth=new Float32Array(size*size), p=g.attributes.position, idx=g.index.array;
-    const point=i=>[Math.abs(p.getX(i))*1000,p.getY(i)*1000,p.getZ(i)];
-    for(let j=0;j<idx.length;j+=3){
-      const [x,y,z]=point(idx[j]),[a,b,c]=point(idx[j+1]),[d,e,f]=point(idx[j+2]);
-      const det=(b-e)*(x-d)+(d-a)*(y-e);
-      if(!det||Math.max(z,c,f)<.04)continue;
-      for(let u=Math.ceil(Math.min(x,a,d));u<=Math.max(x,a,d)&&u<size;u++)
-        for(let v=Math.max(0,Math.ceil(Math.min(y,b,e)));v<=Math.max(y,b,e)&&v<size;v++){
-          const l=((b-e)*(u-d)+(d-a)*(v-e))/det,m=((e-y)*(u-d)+(x-d)*(v-e))/det;
-          if(l<0||m<0||l+m>1)continue;
-          const i=u+v*size;depth[i]=Math.max(depth[i],l*z+m*c+(1-l-m)*f);
-        }
-    }
-    return (x,y,fallback)=>depth[Math.round(Math.abs(x)*1000)+Math.round(y*1000)*size]||fallback;
-  }
-  function eyeSocket(h,s,x,rad,depth,skin,eye,elf,f,face){
-    // The lid, liner and white meet at the same almond-shaped edge.
-    const outer=f?.029:.027, tilt=[.004,.001,.006,.003][face], w=rad*1.04;
-    const rows=12, cols=22, pos=[],idx=[],upper=[],lower=[],shadow=[];
-    const z0=depth(x,.122,.105)+.014;
-    for(let i=0;i<=cols;i++){
-      const u=i/cols*2-1,y=.122+tilt*u,arc=(1-u*u)**.76,px=x+outer*u;
-      for(let j=0;j<=rows;j++){
-        const t=j/rows,py=y+rad*arc*(t*1.86-.86);
-        const z=depth(px,py,.107)+.001;
-        const pz=z+(z0-z)*arc*(.65+.35*Math.sin(t*Math.PI));
-        pos.push(s*px,py,pz);
-        if(!j)lower.push([s*px,py,pz,.0004+.0018*arc]);
-        if(j===rows) {
-          upper.push([s*px,py,pz,.0004+(f?.0032:.0025)*arc]);
-          shadow.push([s*px,py+.004*arc,pz-.002,.0003+.0045*arc]);
-        }
-        const k=i*(rows+1)+j;
-        if(i&&j)idx.push(k-rows-2,k-1,k,k-rows-2,k,k-rows-1);
-      }
-    }
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-    // Bind the iris to the corneal surface. Its reflected light and eyelid
-    // shadow follow the same curved patch even in an extreme profile.
-    const start=h.m.length;
-    h.add(g,eye,0);
-    for(let i=start;i<h.m.length;i++){
-      const vertex=idx[i-start];
-      h.k[i]=elf?7:6;
-      h.t[i*2]=(h.p[i*3]-s*(x-.002))/w;
-      h.t[i*2+1]=vertex%(rows+1)/rows;
-    }
-    sweep(h,tone(skin,.56),shadow);
-    sweep(h,tone(skin,.61),lower);
-    sweep(h,ink,upper);
-  }
-  function face(K,{fitted,r,f,helm,skin,hair,trim,eye,face,style,detail}) {
+  function face(K,{r,f,helm,skin,hair,trim,face,style,detail}) {
     const h=new K(), dead=r==='undead', small=r==='gnome', elf=r==='elf', stout=r==='dwarf';
-    const hood=helm?.arm==='c', shade=tone(skin,.48), lips=skin.map((v,i)=>v*[.69,.31,.38][i]);
-    const g=new THREE.BufferGeometry(), coords=window.faceCage[r][f?1:0].map(v=>v*.0001);
-    for(let i=0;i<coords.length;i+=3) {
-      const x=coords[i],y=coords[i+1],z=coords[i+2];
-      const jaw=Math.max(0,1-y/.115);
-      coords[i]*=1+jaw*([0,.24,-.14,.12][face]-(f?.17:0));
-      if(z>.09) coords[i+2]+=Math.exp(-((x/.021)**2)-(((y-.092)/.021)**2))*[0,.006,-.006,.01][face];
-    }
-    g.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
-    g.setIndex(window.faceCage.indices);g.computeVertexNormals();h.add(g,skin,0);
-    const depth=faceDepth(g);
-    // Paint ambient occlusion in sockets and warm cheek planes on the subdivided surface.
-    for(let i=0;i<h.p.length;i+=3){
-      const x=Math.abs(h.p[i]),y=h.p[i+1],z=h.p[i+2];
-      const socket=z>.07?Math.exp(-(((x-.05)/.04)**2)-(((y-.122)/.022)**2)):0;
-      const blush=z>.07?Math.exp(-(((x-.067)/.03)**2)-(((y-.09)/.023)**2)):0;
-      const light=(.72+.28*Math.min(1,y/.11))*(1-socket*(dead?.96:.65));
-      for(let j=0;j<3;j++) h.c[i+j]*=light*(1+blush*(j===0?.15:-.17));
-    }
-    if(small)h.ell(skin.map((v,i)=>v*(i?.78:1)),0,[0,.087,.137],[.021,.014,.016]);
-    for(const s of [-1,1]){
-      const line=(col,pts,flat,metal)=>sweep(h,col,pts.map(([x,y,z,w])=>[s*x,y,z,w]),flat,metal);
-      const fit=(col,pts)=>line(col,pts.map(([x,y,z,r])=>[x,y,depth(x,y,z)+.0006,r]),.69);
-      const smile=small?.009:face===1?.009:face===3?-.005:r==='human'?(s>0?.008:.002):f?.004:.002;
-      if(!dead){
-        if(r==='human')fit(skin.map((v,i)=>v*[.94,.57,.57][i]),[[0,.048,.124,.004],[.014,.049,.124,.0035],[.029,.052+smile*.45,.119,.0003]]);
-        fit(lips,[[0,.055,.125,.005],[.01,.056,.125,.006],[.027,.053+smile*.5,.119,.003],[.036,.052+smile,.111,.0002]]);
-        fit(ink,[[0,.052,.128,.0016],[.014,.051,.127,.0015],[.036,.052+smile,.114,.0002]]);
-      }
-      const rad=small?.019:dead?.013:f?.014:.012, x=small?.048:.044;
-      if(!dead){
-        eyeSocket(h,s,x,rad,depth,skin,eye,elf,f,face);
-        if(r==='human'){
-          // A warmer lower eyelid, with the tiny crease tucked under it.
-          fit(tone(skin,.85),[[.022,.109,.117,.0001],[.04,.105,.114,.002],[.062,.111,.104,.0002]]);
-          for(let j=0;j<12;j++) {
-            const fx=.035+.043*(.5+.5*Math.sin(38.47*j+s*3.14));
-            const fy=.084+.015*Math.cos(j*12.91+s*2)+.009*(fx-.04)/.04;
-            const size=.0007+.0012*(.5+.5*Math.sin(j*13.8));
-            h.ell(skin.map((v,i)=>v*[.68,.44,.38][i]),0,[s*fx,fy,depth(fx,fy,.104)],[size,size*.79,.00065]);
-          }
-        }
-        // Small nostrils under the actual bridge, inset into the wing.
-        if(!small) {
-          const nx=stout?.014:.011;
-          h.ell(tone(skin,.27),0,[s*nx,.081,depth(nx,.081,.134)],[.004,.0017,.002],[0,0,s*.29]);
-        }
-      } else {
-        h.ell(ink,0,[s*x,.122,.104],[.032,.021,.013],[0,0,s*.18]);
-        h.ell(tone(eye,2.5),0,[s*x,.121,.11],[.026,rad,.011],[0,0,s*.12]);
-      }
-      const brow=(small?.165:face===2?.156:f?.15:.146)+(r==='human'&&s===1?.006:0);
-      line(dead?ink:hair,[[.01,brow-.004,.131,.002],[.033,brow,.133,stout?.015:f?.006:.01],[.059,brow+.006,.124,.009],[elf?.154:.09,brow+(elf?.035:.002),elf?.036:.088,.0004]]);
-      if(elf||small||dead)line(skin,[[.081,.108,0,.02],[.119,.131,-.015,.038],[elf?.298:small?.178:.134,elf?.227:.17,-.074,.001]]);
-      else {
-        h.ell(skin,0,[s*.099,.111,.003],[.019,.037,.019]);
-        h.ell(lips,0,[s*.109,.114,.01],[.009,.022,.009]);
-        line(skin,[[.111,.096,.013,.002],[.114,.117,.016,.004],[.108,.128,.015,.002]]);
-      }
-      if(dead){
-        line(ink,[[.009,.085,.134,.006],[.015,.077,.13,.007],[.018,.072,.127,.001]]);
-        line(ink,[[0,.047,.125,.017],[.028,.046,.121,.016],[.053,.051,.107,.012],[.074,.063,.092,.001]]);
-        for(let j=0;j<5;j++) {
-          const u=j*.011;
-          if(j!==detail||s<0) h.cone(ivory,0,.0055,.014+j*.001,[s*(u+.006),.054,.128-u*u*9],[Math.PI,0,0]);
-          h.cone(ivory,0,.005,.012,[s*(u+.006),.039,.126-u*u*9]);
-        }
-        if(detail!==2)line(ivory,[[.018,.015,.127,.006],[.052,.025,.109,.009],[.075,.04,.083,.005],[.084,.073,.056,.001]]);
-        if(s===1||detail===3)for(let j=0;j<=detail+1;j++)
-          line(shade,[[.025+j*.01,.1,.12,.001],[.035+j*.01,.089,.114,.005],[.044+j*.01,.067,.11,.0004]]);
-      }else if(f||elf){
-        if(detail!==3) {
-          const y=elf||small?.096:.078;
-          h.ell(gold,.85,[s*.107,y,.012],[.006,.008,.007]);
-          h.ring(gold,.85,.017,.003,[s*.107,y-.016,.013],[0,0,0]);
-        }
-        if(detail===1||detail===2||elf&&f&&detail===0) for(let j=0;j<(detail===2?3:2);j++)
-          fit(elf?hair:bronze,[[.046+j*.01,.103,.119-j*.003,.002],[.041+j*.01,.088,.117-j*.004,.003],[.032+j*.01,.073,.115-j*.004,.0002]]);
-      }
-    }
-    if(fitted){
-      // Retain the fitted grooming and armour, replace the procedural face.
-      for(const values of [h.p,h.n,h.k,h.c,h.t,h.m])values.length=0;
-
-    }
-    if(fitted && stout)hair=tone(hair,.55);
+    const hood=helm?.arm==='c';
+    if(stout)hair=tone(hair,.55);
     const warden=r==='human'&&window.wardenGroom;
     const beard=!!warden&&!f&&detail===0,scalp=!!warden&&style===0&&!helm;
-    if(beard||scalp)warden(h,{f,skin,hair,ink,gold,bronze,sweep,lock,tone,depth,beard,scalp});
-    if(fitted && stout && !f && detail===0){
+    if(beard||scalp)warden(h,{f,skin,hair,ink,gold,bronze,sweep,lock,tone,face,beard,scalp});
+    if(stout && !f && detail===0){
       const jawWidth=[1,1.07,.925,1.018][face];
       // Sink the first row into the chin, then wrap the cheeks to the ear.
       for(let j=-12;j<=12;j++){
@@ -233,7 +95,7 @@
         lock(h,hair,[[w*.051,.052,.073,.013],[w*.059,.014,.089,.016],[w*.054,-.044,.091,.012],[w*.044,-.087,.089,.001]]);
         h.ring(gold,.88,.014,.004,[w*.056,-.033,.091]);
       }
-    }else if(!(fitted&&small&&detail===0)&&!beard&&!dead&&!elf&&!f&&detail!==3){
+    }else if(!(small&&detail===0)&&!beard&&!dead&&!elf&&!f&&detail!==3){
       const length=detail===1?.127:detail===2?.013:stout?.235:small?.028:.052;
       if(stout&&length>.1)h.ell(tone(hair,.71),0,[0,-.014,.061],[.087,.08,.067]);
       for(let j=-4;j<=4;j++){
@@ -276,7 +138,7 @@
       h.add(hoodGeo,cloth,0);sweep(h,trim,rim,1,.8);sweep(h,trim,binding,1,.8);
       h.add(new THREE.OctahedronGeometry(.032),trim,.75,[0,.26,.21],undefined,[.57,1,.38]);
       for(const s of [-1,1]) sweep(h,cloth,[[s*.084,.152,.018,.068],[s*.124,.05,.063,.054],[s*.133,-.087,.133,.062],[s*.175,-.14,.192,.003]]);
-    } else if(fitted && stout && !helm){
+    } else if(stout && !helm){
       // The Dwarf crown sits behind the jaw pivot. Sweep back from the
       // forehead into the nape instead of wrapping locks across the ears.
       const short=style===3;
@@ -301,7 +163,7 @@
         h.ell(hair,0,[0,.236,-.182],[.065,.071,.062]);
         h.ring(gold,.77,.054,.007,[0,.203,-.162]);
       }
-    } else if(!scalp && !(fitted&&dead&&style===0)) {
+    } else if(!scalp && !(dead&&style===0)) {
       // A continuous scalp panel follows the hairline down behind the ear.
       const verts=[],inds=[],cols=[],buzz=style===3;
       for(let j=0;j<=10;j++) for(let i=0;i<=48;i++){
@@ -342,7 +204,7 @@
               lock(h,tone(hair,1+.18*Math.sin(j*3)),[[s*x,.24,-.04,.026],[s*(x+.014),.138,-.076-j*.02,.043],[s*(x+.022),.004,-.106-j*.026,.041],[s*(x+.064),-.162-j*.03,-.14-j*.032,.001]]);
             }
           }
-          if(style===2||small&&style===0&&(!fitted||f)) {
+          if(style===2||small&&style===0&&f) {
             const x=s*(small?.112:.047);
             h.ell(hair,0,[x,top-.036,-.091],[.062,.065,.067]);
             h.ring(gold,.85,.049,.008,[x,top-.078,-.091]);
@@ -351,7 +213,7 @@
             lock(h,tone(hair,1+.17*i),[[s*.05,.23,.09,.026],[s*.096,.29-i*.043,.021,.04],[s*.14,.302-i*.05,-.104,.026],[s*.16,.31-i*.061,-.186,.001]]);
         }
       }
-      if(fitted&&small&&f&&style===0){
+      if(small&&f&&style===0){
         // Swept copper fringe and two locks curling back to the ears.
         for(let j=0;j<7;j++){
           const t=j/6;
@@ -391,13 +253,12 @@
     const metal=it=>({p:.92,m:.65,l:.09,c:0})[it?.arm]||0;
     const trim=it=>it?.q>=3?gold:it?.q>=2?bronze:iron;
     const L={...base,head,ua:base.ua*arms,fa:base.fa*arms,th:base.th*legs,sh:base.sh*legs,sx:.235*width,sy:.422,hy:.545};
-    const fitted=window.DemoBodies?.ready(c);
-    const B=window.vestments(K,mat,c,slots,{fitted,skin,width,girth,hips,hip,lean,pigment,trim,metal,lock});
+    const B=window.vestments(K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal,lock});
     for(const side of ['L','R']) for(const joint of ['t','s','u','f'])
       B[joint+side].geometry.scale(1,'ts'.includes(joint)?legs:arms,1);
     B.pelvis.geometry.scale(1,Math.min(1,legs),1);
     const headRace=race==='skyhigh'||race==='skywild'?'elf':race;
-    const ctx={fitted,r:headRace,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
+    const ctx={r:headRace,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
     const skull=['horned','troll','orc'].includes(race) ? window.WildHead(K,ctx) : face(K,ctx);
     for(let i=0;i<skull.k.length;i++) if(skull.k[i]===3)skull.k[i]=4;
     B.head=skull.mesh(mat);

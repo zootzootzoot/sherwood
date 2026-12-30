@@ -56,3 +56,11 @@ body.tailoring #toast{z-index:40}
   #tailor .trait,#tailor footer{gap:6px}
   #tailor button{padding-inline:6px}
 }
+
+#model-status{
+  position:fixed;z-index:30;transform:translate(-50%,-50%);
+  padding:9px 14px;border:1px solid #b38d5366;border-radius:4px;
+  background:#10171ded;color:#f6e1b5;font:15px var(--head);
+  pointer-events:none;white-space:nowrap
+}
+#model-status button{pointer-events:auto;margin-left:10px;padding:6px 12px}

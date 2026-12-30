@@ -82,7 +82,7 @@ U.acts.customize = (v,c) => {
     else if(edit==='reset') Object.assign(draft,{appearance:G.look(base),body:base.body||'male',turn:0});
     else if(edit==='random'){
       const before=draft.appearance;
-      draft.appearance=Object.fromEntries(Object.keys(before).map(k=>[k,Math.floor(Math.random()*4)]));
+      draft.appearance=G.randomAppearance();
       if(Object.keys(before).every(k=>draft.appearance[k]===before[k])) draft.appearance.style=(before.style+1)%4;
     }
     else if(edit==='zoom') draft.closeup=!draft.closeup;

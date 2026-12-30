@@ -84,7 +84,7 @@ N.cb = k => { if (k !== 'state' && G.acct && U.c) U.paint(); };
 
 // ---------- creation ----------
 const NM = {A:['Aldric','Brenna','Corwin','Elspeth','Garrick','Lyra','Osmund','Thalia'], H:['Drakka','Garnok','Mogra','Ruk','Shazra','Tavok','Urzul','Zenja']}, SN = ['Ashford','Brightwood','Dawnstrider','Emberfell','Ironvale','Stormcrest','Thornhill','Winterbourne'];
-const mk = U.mk = {body:'male', f:'A', race:'human', cls:'warrior', spec:0, name:'', sur:'', lvl:1};
+const mk = U.mk = {name:'', sur:''};
 let shown = null;
 const framePreview = () => {
   if (U.tailor) return;
@@ -189,7 +189,17 @@ const boost = (c, l, outfit) => {
   c.gold = l * 1e4;
   for (const z of G.ZONES) if (z.hi < l - 4) c.zones[z.n] = z.q;
 };
-const rename = () => { U.f.mkname = G.util.pick(NM[mk.f]); U.f.mksur = G.util.pick(SN); };
+// Only opening creation rolls a new draft. Redraws preserve every edit.
+const openCreation = () => {
+  const pick = choices => choices[Math.floor(Math.random()*choices.length)];
+  const race=pick(Object.keys(G.RACES)), origin=G.RACES[race];
+  const cls=pick(origin.c.split(' '));
+  Object.assign(mk,{race,cls,f:origin.f,body:pick(['male','female']),
+    appearance:G.randomAppearance(),spec:0,lvl:1});
+  if(G.stage?.on) DemoBodies.request(DemoBodies.id(mk));
+  U.f.mkname = G.util.pick(NM[mk.f]); U.f.mksur = G.util.pick(SN);
+  intro();
+};
 const enter = () => { U.close(); $('intro').hidden = true; $('app').hidden = false; U.paint(1); U.stage(); };
 Object.assign(U.acts, {
   mk:v => {
@@ -206,10 +216,10 @@ Object.assign(U.acts, {
     $('creation').querySelector('[data-v="' + v + '"]')?.focus({preventScroll:true});
   },
   create:() => { const ok = s => s.replace(/[^\p{L}' -]/gu, '').trim(), a = ok(U.f.mkname || ''), b = ok(U.f.mksur || ''); if (a.length < 2) throw Error('Pick a first name of at least two letters.'); if (G.acct && G.acct.chars.length >= X.slots(G.acct)) throw Error('You have no room for another character yet.'); const c = G.newChar(a, b, mk.race, mk.cls); c.spec = mk.spec; c.body=mk.body; c.appearance=G.look(mk); c.t = now(); if (!G.acct) G.acct = {v:1, leg:{}, chars:[], cur:''}; if (U.c && (U.c.trip || U.c.fly)) throw Error('Get your other character back to an inn first.'); if (U.c) park(U.c); G.acct.chars.push(c); G.acct.cur = c.id; if (mk.lvl > 1) boost(c, mk.lvl, shown?.cls === c.cls && shown.lvl === mk.lvl && shown.spec === c.spec ? shown : null); else G.give(c, 'n_4106', 3, 1), c.set.potion = 'n_4106'; const inn = X.first(c); G.log(c, `Welcome to ${inn.n}.`, 'ding'); mk.lvl = 1; told = 0; U.tab = 'adv'; U.sub.adv = 'now'; U.f = {}; claim = claim || Date.now(); enter(); U.show('welcome'); U.save(1); },
-  back:enter, newchar:() => { delete mk.appearance; U.close(); rename(); intro(); }, swap:(id, c) => { if (c.trip || c.fly) throw Error('Get back to an inn first.'); park(c); told = 0; G.acct.cur = id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); told = x.last ? x.last.t : 0; U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.save(1); },
+  back:enter, newchar:() => { U.close(); openCreation(); }, swap:(id, c) => { if (c.trip || c.fly) throw Error('Get back to an inn first.'); park(c); told = 0; G.acct.cur = id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); told = x.last ? x.last.t : 0; U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.save(1); },
   slot:() => U.order('slot').then(() => U.toast('There is room for one more')),
   skip:v => { if (U.fighting) return; skew += +v; U.close(); catchUp(); },
-  delchar:(v, c) => { if ((U.f.delname || '').trim().toLowerCase() !== c.name.toLowerCase()) throw Error('The name does not match.'); G.acct.chars = G.acct.chars.filter(x => x !== c); U.close(); U.f = {}; if (G.acct.chars[0]) { G.acct.cur = G.acct.chars[0].id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); U.save(1); } else { try { localStorage.removeItem(KEY); } catch (x) {} cloud(); rename(); intro(); } },
+  delchar:(v, c) => { if ((U.f.delname || '').trim().toLowerCase() !== c.name.toLowerCase()) throw Error('The name does not match.'); G.acct.chars = G.acct.chars.filter(x => x !== c); U.close(); U.f = {}; if (G.acct.chars[0]) { G.acct.cur = G.acct.chars[0].id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); U.save(1); } else { try { localStorage.removeItem(KEY); } catch (x) {} cloud(); openCreation(); } },
   exp:async () => { await navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(pack()))))); U.toast('Backup copied. Paste it somewhere safe.'); },
   impgo:() => { let o; try { o = JSON.parse(decodeURIComponent(escape(atob($('imptext').value.trim())))); } catch (x) {} if (o && o.v === 1) throw Error('That backup is from before the new names, so this version can’t read it.'); if (!good(o) || !o.chars.length) throw Error('That is not a Sherwood Idle backup.'); adopt(o); U.close(); catchUp(); U.save(1); },
 });
@@ -224,12 +234,12 @@ if (!G.online) { const menu = U.sheets.menu; U.sheets.menu = c => menu(c).replac
 
 const start = async d => {
   if (d && d.tab && U.subs[d.tab]) { U.tab = d.tab; Object.assign(U.sub, d.sub); } const L = local(); if (good(L)) { adopt(L); claim = L.claim || 0; }
-  const show = () => { if (G.acct && U.c) { enter(); catchUp(); } else { rename(); intro(); } };
+  const show = () => { if (G.acct && U.c) { enter(); catchUp(); } else { openCreation(); } };
   if (G.acct && U.c) { show(); N.start().then(sync); } else { await Promise.race([N.start(), new Promise(r => setTimeout(r, 8000))]); if (N.db) await sync(); if (!G.acct || !U.c) { show(); if (!N.db) { const t = setInterval(() => { if (N.db) { clearInterval(t); sync(); } if (N.state === 'solo') clearInterval(t); }, 500); } } }
 };
 const sync = async () => { // the newer of this browser's save and the account's save wins
   if (!N.db) return U.paint(); try { const s = await N.loadSave(), o = s && JSON.parse(s.s), L = local(); if (good(o) && o.chars.length && (!good(L) || !L.chars.length || (s.dev !== dev && s.savedAt > L.savedAt) || !G.acct)) { adopt(o); enter(); catchUp(); } claim = Date.now(); synced = 1; if (U.c) await cloud(); } catch (x) { console.warn('sync', x); setTimeout(sync, 15000); } U.paint(); };
 const hot = self.claude && self.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { U.save(1); return {tab:U.tab, sub:U.sub}; });
 G.boot = () => hot && hot.ready ? hot.ready(start) : start({}); // called by online.js unless a game server is running the characters
-U.enter = enter; U.intro = () => { rename(); intro(); };
+U.enter = enter; U.intro = openCreation;
 }

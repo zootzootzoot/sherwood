@@ -445,18 +445,8 @@
       const eq = c.eq || c.gear || {};
       const key = [c.race,c.body,c.cls,c.spec,...Object.values(WI.look(c)),...WI.POS.map(p=>eq[p])].join('|');
       if (key === this.lookKey) return this;
-      const demoId=window.DemoBodies?.id(c), fitted=demoId && DemoBodies.ready(c);
-      if(demoId && !fitted){
-        const draft={...c,eq:{...eq},appearance:WI.look(c)};
-        DemoBodies.request(demoId).then(asset=>{
-          if(!asset || this.lookKey!==key || this.demo)return;
-          const pose=this.cur.slice();
-          this.lookKey=null;
-          this.dress(draft);
-          this.cur.set(pose);
-          this.solve();
-        });
-      }
+      const modelId=DemoBodies.id(c);
+      const source=DemoBodies.ready(c)?null:DemoBodies.request(modelId);
       const {B,L,skin,height,cloak,edge,main,off,lean,pants} = window.outfit(Kit,this.mat,c,BODY[this.kind]);
       this.releaseDemo();
       if (this.body) {
@@ -467,19 +457,47 @@
       this.blinkIn=2.9; this.race=c.race; this.L=L; this.B=B; this.root.scale.setScalar(height);
       this.body=join(B,this.root,this.mat);
       this.demoLean=lean;
-      if(fitted)this.demo=DemoBodies.fit(this,c,skin,pants);
+      // Build the rig once. Until the skin is bound neither the rig's
+      // equipment nor its separate cape may contribute to a render pass.
+      this.body.visible=false;
+      this.loadFailed=false;
+      this.retryModel=null;
+      if(!source){
+        this.demo=DemoBodies.fit(this,c,skin,pants);
+        this.body.visible=true;
+      }else{
+        const rig=this.body, draft={...c,eq:{...eq},appearance:WI.look(c)};
+        const bind=asset=>{
+          if(this.body!==rig || !this.lookKey || this.demo)return;
+          if(!asset){
+            this.loadFailed=true;
+            this.retryModel=()=>{
+              this.loadFailed=false;
+              this.retryModel=null;
+              DemoBodies.request(modelId).then(bind);
+            };
+            return;
+          }
+          this.demo=DemoBodies.fit(this,draft,skin,pants);
+          this.demo.layers.enable(1);
+        };
+        source.then(bind);
+      }
       this.root.traverse(o=>o.layers.enable(1));
       this.cloaked=!!cloak;
       this.cape=new Cape(this.mat,cloak||BLACK,edge,10,14,.4*height,1.02*height);
-      this.cape.mesh.layers.enable(1); this.cape.mesh.visible=!!cloak; this.scene.add(this.cape.mesh);
+      this.cape.mesh.layers.enable(1); this.cape.mesh.visible=!!cloak && !!this.demo; this.scene.add(this.cape.mesh);
       this.main=main; this.off=off; this.lookKey=key;
       this.robe=!!eq.ch && WI.item(eq.ch)?.arm==='c';
       carriage(this,lean);
-      this.cur.set(this.ready); this.trL.h=[]; this.trR.h=[];
+      this.cur.set(this.ready);
+      for(const trail of [this.trL,this.trR]){
+        trail.h=[]; trail.a.value=trail.on=0; trail.mesh.visible=false;
+      }
       return this;
     }
     dispose() {
-      this.lookKey=null; this.releaseDemo();
+      this.lookKey=null; this.retryModel=null; this.releaseDemo();
       this.scene.remove(this.root,this.cape.mesh,this.trR.mesh,this.trL.mesh);
       this.body.skeleton.dispose(); this.body.geometry.dispose(); this.mat.dispose(); this.cape.g.dispose();
       for (const t of [this.trL,this.trR]) { t.g.dispose(); t.mesh.material.dispose(); }
@@ -558,10 +576,10 @@
       if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / this.fadeT); const u = this.fade; mix(this.cur, this.from, want, u * u * (3 - 2 * u)); } else this.cur.set(want);
       this.kickV.addScaledVector(this.kick, -dt * 210); this.kickV.multiplyScalar(Math.exp(-dt * 13)); this.kick.addScaledVector(this.kickV, dt); this.kick.clampLength(0, .55);
       this.solve();
-      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 5); this.u.uD.value = this.dis < .01 ? 0 : this.dis; const vis = this.dis < .97; this.body.visible = this.B.head.visible = vis; this.cape.mesh.visible = vis && this.cloaked; if (this.B.eyes) this.B.eyes.opacity = this.dis > .4 ? 0 : 1;
+      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 5); this.u.uD.value = this.dis < .01 ? 0 : this.dis; const vis = !!this.demo && this.dis < .97; this.body.visible = this.B.head.visible = vis; this.cape.mesh.visible = vis && this.cloaked; if (this.B.eyes) this.B.eyes.opacity = this.dis > .4 ? 0 : 1;
       this.flash.multiplyScalar(Math.exp(-dt * 11)); this.u.uF.value.copy(this.flash);
       this.root.updateMatrixWorld(true); if (this.cloaked) this.cape.update(dt, this.B.chest, this.root, this.clock, this.gust);
-      if (!this.off?.mel) this.trL.on=0; if (!this.main?.mel) this.trR.on=0;
+      if (!vis || !this.off?.mel) this.trL.on=0; if (!vis || !this.main?.mel) this.trR.on=0;
       const bl = this.tipHeight, tb = V(0, .2, 0).applyMatrix4(this.B.wR.matrixWorld), tt = V(0, bl, 0).applyMatrix4(this.B.wR.matrixWorld); this.trR.update(dt, tb, tt); this.tip = tt;
       if (!this.hero) this.trL.update(dt, V(0, .1, 0).applyMatrix4(this.B.wL.matrixWorld), V(0, .5, 0).applyMatrix4(this.B.wL.matrixWorld)); }
     solve() {

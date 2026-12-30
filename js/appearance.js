@@ -6,6 +6,7 @@
     const v=c?.appearance?.[k];
     return [k,Number.isInteger(v)&&v>=0&&v<4?v:0];
   }));
+  G.randomAppearance=()=>Object.fromEntries(fields.map(k=>[k,Math.floor(Math.random()*4)]));
   const swatches={
     human:['bd7954 895039 553127','512a19 221a22 d3a059 922f19'],
     dwarf:['af6a4c 694131 858294','a34820 462619 d9c9ae 2e2937'],

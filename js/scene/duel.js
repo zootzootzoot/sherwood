@@ -603,6 +603,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // ---------- every frame ----------
   const sh = V(), off = V(), look = V(), UP = V(0, 1, 0);
   const frame = real => {
+    const waiting=!me.demo?me:ally && !ally.f.demo?ally.f:
+      recs.find(r=>r.f instanceof Fighter && !r.f.demo)?.f;
+    S.modelStatus(waiting);
     real = Math.min(real, .05); clock += real; let dt; slow += (slowTo - slow) * Math.min(1, real * 9); if (stop > 0) { stop -= real; dt = real * .02; } else dt = real * slow; if (M.live && mode === 'fight' && !over) { dt = real; slow = 1; } if (ended === 2) endAt += real;
     for (let i = 0; i < q.length; i++) if ((q[i].t -= dt) <= 0) { const f = q.splice(i--, 1)[0].f; f(); if (dead) return; }
     if (tip && clock - tipAt > (tip === 'atk' ? 8 : 3.2)) drop(); // the moment has passed

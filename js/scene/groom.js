@@ -2,7 +2,7 @@
 // wide face of each lock follows the head as the strand turns over the crown.
 (() => {
   const T=THREE, sides=[-1,1], pi=Math.PI;
-  window.wardenGroom=(h,{f,hair,gold,bronze,tone,depth,beard,scalp})=>{
+  window.wardenGroom=(h,{f,hair,gold,bronze,tone,face,beard,scalp})=>{
     const dark=tone(hair,.51);
     function tuft(path,light=1,flat=.65,ref=[0,0,1]) {
       const curve=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(x,y,z)));
@@ -125,8 +125,13 @@
       }
     }
     if(beard) {
-      // Follow the actual cheek and lip contours before leaving the jaw.
-      const z=(x,y)=>1000*depth(x*.001,y*.001,(124-78*(x/100)**2)*.001);
+      // Cheek and jaw depth in mm at the eight beard roots for each face.
+      const anchors=[
+        [[124,123],[118,115],[114,109],[111,103],[107,96],[102,91],[96,84],[85,72]],
+        [[124,124],[119,116],[115,112],[113,108],[110,104],[107,101],[102,97],[95,90]],
+        [[124,123],[117,113],[113,106],[109,97],[104,86],[98,79],[89,69],[76,51]],
+        [[124,123],[119,115],[115,111],[112,106],[109,101],[105,97],[99,91],[91,83]]
+      ][face];
       const roots=h.k.length;
       h.ell(dark,0,[0,.009,.068],[.082,.046,.069]);
       for(const s of sides) {
@@ -143,7 +148,7 @@
         tuft(side([[97,73,56,2],[92,52,77,3],[84,33,88,.2]]),1.94);
         for(let i=0;i<8;i++){
           const x=i*11+5,a=x/90,y=35+45*a*a;
-          tuft(side([[x,y,z(x,y)-4,2],[x,y-14,z(x,y-14)+1,13],
+          tuft(side([[x,y,anchors[i][0]-4,2],[x,y-14,anchors[i][1]+1,13],
             [x*.94,4+17*a*a,133-61*a*a,16],[x*.79,-21+24*a*a,140-55*a*a,12],
             [x*.65+3,-48+37*a*a+7*Math.sin(4*i+s),135-46*a*a,.1]]),1.03+.25*Math.cos(i*5+s),.89);
         }

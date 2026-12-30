@@ -65,11 +65,11 @@
     const k=base+(c.body==='female'?'-female':'');
     return profiles[k]?k:'';
   };
-  const sources=new Map(),requests=new Map();
+  const sources=new Map(),requests=new Map(),failed=new Set();
   const {smoothstep,lerp}=T.MathUtils;
-  async function load(key){
+  async function load(key,retry){
     const file='art/'+key+'-h25-demo.glb?v=uv3';
-    const response=await fetch(file);
+    const response=await fetch(file,{cache:retry?'reload':'force-cache',signal:AbortSignal.timeout?.(120000)});
     if(!response.ok) throw Error('Demo model HTTP '+response.status);
     const bytes=await response.arrayBuffer(), header=new DataView(bytes);
     const length=header.getUint32(12,true), start=28+length;
@@ -105,7 +105,7 @@
         for(const tex of [map,normalMap,roughnessMap]){
           tex.dispose();tex.image.close?.();
         }
-      },5000);
+      },12000);
     };
     sources.set(key,source);
     source.retire();
@@ -503,12 +503,19 @@
   }
   window.DemoBodies={
     id,ready:c=>sources.has(id(c)),
+    failed:key=>failed.has(key),
     request(key){
-      if(!requests.has(key))requests.set(key,load(key).catch(e=>{
-        console.warn('Using original fighter',e);
-        requests.delete(key);
-        return null;
-      }));
+      if(!profiles[key])throw Error('Unknown character model: '+key);
+      if(!requests.has(key)){
+        const retry=failed.delete(key);
+        const pending=load(key,retry).catch(error=>{
+          failed.add(key);
+          requests.delete(key);
+          console.warn('Character model unavailable',key,error);
+          return null;
+        });
+        requests.set(key,pending);
+      }
       return requests.get(key);
     },
     fit

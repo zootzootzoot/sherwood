@@ -179,7 +179,7 @@
     for(const side of sides)for(const [x,y] of [[.019,-.042],[.033,-.011],[.032,.029]])
       cord(pin(0,y-.022,.021),pin(x*side,y,.021-x*.15),.0022,shine,.8);
   }
-  window.vestments = (K,mat,c,slots,{fitted,skin,width,girth,hips,hip,lean,pigment,trim,metal,lock}) => {
+  window.vestments = (K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal,lock}) => {
     const B={}, {ch,le,wa,wr,ha,fe,ne,sh,rg}=slots, f=c.body==='female';
     const robe=ch?.arm==='c', heavy=metal(ch)>.5, rich=ch?.q>=3;
     const cloth=pigment(ch), thread=ch?.q>=2 ? trim(ch) : [.43,.33,.19];
@@ -196,7 +196,7 @@
       [.432,.239,.166],[.476,.184,.138],[.516,.107,.102],[.532,.077,.076]
     ];
     const above=(rows,amount)=>rows.map(([y,x,z=x,d])=>[y,x+amount,z+amount,d]);
-    if(!fitted||f||robe||(ch&&c.race!=='orc'))panel(chest,cloth,metal(ch),bodice);
+    if(f||robe||(ch&&c.race!=='orc'))panel(chest,cloth,metal(ch),bodice);
     const r=c.race, bull=r==='horned', galesinger=r==='skywild', cloudborn=r==='skyhigh'||galesinger;
     const guard=r==='human' && c.cls==='warrior' && ch?.id==='g/ch/m/3/6/1' && !sh;
     const dye=new T.Color(({
@@ -272,7 +272,7 @@
       panel(chest,lining,.05,[[.442,.216,.179],[.524,.174,.149],[rich?.658:.573,.225,.184]],hood);
       const h=rich?.658:.573;
       panel(chest,thread,.7,[[h-.015,.222,.185],[h,.23,.188]],hood);
-    } else if(!heavy && (!fitted||f||r!=='orc')) {
+    } else if(!heavy && (f||r!=='orc')) {
       for(const a of [0,pi]) panel(chest,lining,.08,above(bodice,.004),{start:a-.105,arc:.21,slices:4});
       if (ch) for(let i=0;i<5;i++) {
         const [y,x,z,d=0]=bodice[i+2];
@@ -285,7 +285,7 @@
     panel(chest,lining,.56,[[.465,.19,.154],[.493,.158,.138,reach*.39],[.518,.115,.105,reach*.85],[.532,.098,.091,reach]]);
     panel(chest,thread,.82,[[.521,.115,.105,reach*.85],[.526,.118,.107,reach*.9],[.535,.109,.101,reach],[.539,.094,.088,reach]]);
     panel(chest,tint(lining,.64),.52,[[.535,.099,.095,reach],[.54,.084,.078,reach*1.14],[.541,.052,.052,reach*1.23]]);
-    if(fitted && ch && r==='dwarf'){
+    if(ch && r==='dwarf'){
       // Stand the padded collar up behind the neck, clear of the beard.
       const back={start:1.1,arc:pi*2-2.2,fall:.031,slices:36};
       panel(chest,lining,.12,[[.42,.212,.204,-.031],[.527,.176,.211,-.042],[.597,.158,.199,-.045],[.61,.145,.193,-.044],[.584,.082,.082]],back);
@@ -398,13 +398,13 @@
     for(const s of sides) {
       const side=s===1?'L':'R', upper=new K(), fore=new K(), thigh=new K(), shin=new K(), foot=new K();
       const limb={slices:14};
-      if(!fitted || f || robe || (ch && r!=='orc')){
+      if(f || robe || (ch && r!=='orc')){
       ball(upper,cloth,metal(ch),[0,0,0],[.096,.093,.104]);
       panel(upper,cloth,metal(ch),[[-.317,.064],[-.234,.074],[-.122,.086],[-.032,.091]],limb);
       panel(upper,lining,.08,[[-.289,.072],[-.218,.083]],limb);
       panel(upper,thread,.75,[[-.234,.085],[-.224,.085]],limb);
       }
-      if(fitted && ch && !f && !robe && r==='orc'){
+      if(ch && !f && !robe && r==='orc'){
         panel(upper,hide,.1,[[-.206,.092],[-.148,.103],[-.115,.105]],limb);
         panel(upper,brass,.84,[[-.205,.095],[-.191,.097]],limb);
       }
@@ -452,7 +452,7 @@
           }
           cabochon(upper,edge,[s*.022,.012,radius],[.044,.051,.013]);
           cabochon(upper,r==='gnome'?jewel:lining,[s*.022,.012,radius+.012],[.025,.028,.009]);
-        } else if(!fitted)panel(upper,dye,.04,[[-.187,.089],[-.103,.099],[-.057,.101]],limb);
+        }
       }
       if(sh) {
         const pad=pigment(sh), rim=trim(sh), silk=sh.arm==='c', high=sh.q>=3;
@@ -479,11 +479,7 @@
         }
       }
       const cuff=wr||ha, sleeve=robe||heavy, glove=ha ? pigment(ha) : skin;
-      if(!fitted){
-      ball(fore,sleeve ? lining : skin,.02,[0,0,0],[.062,.066,.067]);
-      panel(fore,sleeve ? cloth : skin,metal(ch),[[-.266,.047],[-.17,.059],[-.093,.074],[-.057,.072],[0,.058]],limb);
-      }
-      if(fitted)panel(fore,hide,.1,[[-.285,.046],[-.24,.057],[-.175,.071]],limb);
+      panel(fore,hide,.1,[[-.285,.046],[-.24,.057],[-.175,.071]],limb);
       if(cuff||sleeve) {
         const fabric=cuff ? pigment(cuff) : cloth, rim=cuff ? trim(cuff) : thread;
         const bottom=robe?.089:.062;
@@ -500,7 +496,7 @@
       ball(fore,glove,metal(ha),[-s*.035,-.282,.026],[.021,.037,.023],[-.68,0,-s*.68]);
       if (ha) panel(fore,glove,metal(ha),[[-.286,.049],[-.268,.061],[-.237,.061]],limb);
 
-      if(!fitted)panel(thigh,pants,metal(le),[[-.463,.077],[-.36,.082],[-.184,.102],[-.057,.107],[.016,.096]],limb);
+
       panel(thigh,hide,.12,[[-.306,.096],[-.273,.099]],limb);
       if(metal(le)>.5) panel(thigh,light,.85,[[-.388,.091],[-.251,.107],[-.156,.115]],{start:-1.14,arc:2.28,slices:10,fall:.025});
       const boot=fe?pigment(fe):hide, sole=tint(boot,.27), hoof=c.race==='horned';
