@@ -21,7 +21,10 @@ function cancel(){
   if(state) state.moving=false;
 }
 function view(c){
-  if(!open(c))return null;
+  if(!open(c)){
+    if(state){cancel();state=null;}
+    return null;
+  }
   if(state && state.id===c.id && state.since===c.trip.since && state.at!==c.trip.at){
     const a=G.road.origin(state.at),b=G.road.origin(c.trip.at);
     const dx=a.x-b.x,dz=a.z-b.z;
@@ -46,7 +49,13 @@ function send(s){
   s.sent=performance.now();s.dirty=false;
   const {x,z}=s;
   s.pending=U.road('roam',{op:'move',x,z}).then(error=>{
-    if(!error){if(!G.online && U.c?.trip?.phase==='fight')U.save?.(1);return;}
+    if(!error){
+      if(U.c?.trip?.phase==='fight'){
+        if(state===s){cancel();state=null;}
+        if(!G.online)U.save?.(1);
+      }
+      return;
+    }
     if(state===s && same(s,U.c)){
       s.x=U.c.trip.roam.x;s.z=U.c.trip.roam.z;s.dirty=false;
       cancel();U.toast(error);

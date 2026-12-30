@@ -653,7 +653,8 @@
         for(const m of pair)m.instanceMatrix.needsUpdate=true;
       }
       const q=points.find(p=>p.kind==='quarry');
-      ring.position.set(o.x+q.x,.035,o.z+q.z);
+      ring.visible=!!q;
+      if(q)ring.position.set(o.x+q.x,.035,o.z+q.z);
     }};
   }
 

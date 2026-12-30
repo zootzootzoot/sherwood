@@ -791,7 +791,7 @@ const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the
     p.bag = a.bag;
   }
   if (!F.ally && o.party) F.chapter = 'road';
-  list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if (F.ally) F.ally.focus = F.b.side; return F;
+  list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if(F.b.spot)a.yaw=wrap(atan2(F.b.x-a.x,F.b.z-a.z)); if (F.ally) F.ally.focus = F.b.side; return F;
 };
 const put = (F, m, d, dir) => { const player = !m.mob; m.i = F.n++; if (F.ally) { m.aim = 'a'; m.threat = {a:120, p:0}; } m.side = player ? 'b' : 'b' + (m.i + 1); m.x = F.a.x + sin(dir) * d; m.z = F.a.z + cos(dir) * d; m.ox = m.x; m.oz = m.z; m.yaw = wrap(dir + PI); m.gcd = player ? 0 : F.t + .5 + rnd(F) * 1.5; m.thinkAt = F.t; F.foes.push(m); return m; };
 // A cue: a sound and a shape at the edge of the clearing, `sec` before something may come. It says nothing about what is coming and never touches the dice,

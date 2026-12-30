@@ -849,7 +849,12 @@ const openField = c => {
 };
 // Pack members share attention. Test the whole motion segment so a grazing
 // crossing between two accepted samples cannot slip through unseen.
-G.road.senses=(c,pack=c.trip?.ahead?.m||[])=>{
+G.road.visiblePack=c=>{
+  const t=c.trip,until=t?.respawns?.[t.at];
+  if(until>c.t)return {m:[],returns:until*1000};
+  return t?.ahead||{m:[]};
+};
+G.road.senses=(c,pack=G.road.visiblePack(c).m)=>{
   const point=G.road.roamPoints(c).find(p=>p.kind==='quarry');
   if(!point)return [];
   return pack.map((m,i)=>({
@@ -859,23 +864,34 @@ G.road.senses=(c,pack=c.trip?.ahead?.m||[])=>{
 };
 const notice=(c,x,z)=>{
   const t=c.trip,r=t.roam,realm=G.road.wildlife;
-  const pack=realm?realm.view(c):t.ahead;
-  if(!pack?.m.length)return;
+  const pack=realm?realm.view(c):G.road.visiblePack(c);
+  if(!pack?.m.length){
+    const home=G.road.roamPoints(c).find(p=>p.kind==='quarry');
+    if(Math.hypot(home.x-r.x,home.z-r.z)>10)delete r.withdrew;
+    return;
+  }
   const dx=r.x-x,dz=r.z-z,len=dx*dx+dz*dz;
   if(!len)return;
-  const near=G.road.senses(c,pack.m).some(p=>{
-    const u=clamp(((p.x-x)*dx+(p.z-z)*dz)/len,0,1);
-    return Math.hypot(p.x-x-u*dx,p.z-z-u*dz)<=p.radius;
-  });
-  if(!near){delete r.withdrew;return;}
+  let entry=Infinity;
+  for(const p of G.road.senses(c,pack.m)){
+    const ux=p.x-x,uz=p.z-z;
+    const along=(ux*dx+uz*dz)/len;
+    const inside=p.radius*p.radius-(ux-along*dx)**2-(uz-along*dz)**2;
+    if(inside<0)continue;
+    const half=Math.sqrt(inside/len);
+    if(along+half>=0 && along-half<=1)entry=Math.min(entry,Math.max(0,along-half));
+  }
+  if(entry===Infinity){delete r.withdrew;return;}
   // After a fight allow the player to leave the pack's reach. Remaining
   // stationary, switching controls or reloading cannot chain pulls.
   if(r.withdrew)return;
   if(realm)realm.claim(c,pack.spawn);
+  // Combat starts at the first contact, even on a delayed movement sample.
+  r.x=x+dx*entry;r.z=z+dz*entry;
   r.withdrew=true;
   closeField(t);
   t.enterField=1;
-  G.road.attack(c);
+  G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z});
 };
 G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
@@ -978,11 +994,19 @@ const armed = (c, m) => { const r = G.myRate(c), mine = c.lvl < 10 ? 1 : Math.sq
 G.road.wanderer = c => { const w = armed(c, plain(c, G.ZONE[L[c.trip.at].z])); if (c.trip.pull) (c.trip.pull.came ||= []).push(w); return w; };
 // The creature behind a fighter, as this file knows it. A server's fight only gives name, level and kind back
 const known = (P, [type, o], i) => (P.mobs[i] || [...(P.came || []), ...(P.help || [])].find(([, x]) => x.n === o.n && x.level === o.level) || [, o])[1].src || G.newMob(o.n || 'Something', type === 'undead' ? 'Undead' : /beast|venom/.test(type) ? 'Beast' : 'Humanoid', o.level || 1);
-G.road.attack = (c, chapter) => {
+G.road.attack = (c, chapter, field) => {
   if (chapter !== c.trip?.party?.chapter) return 'The party has already moved on.';
   if (c.trip?.party) return partyAttack(c);
   const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
   const pack = {seed:Math.floor(R() * 2 ** 31), me:{manualOnly:manual(c), cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
+  if(field){
+    // Combat uses yards relative to the hero. Keep the direction, distance
+    // and positions of every pack member from the actual point of contact.
+    pack.field=field;
+    G.road.senses(c,t.ahead.m).forEach(({x,z},i)=>{
+      Object.assign(pack.mobs[i][1],{x:(x-field.x)/.9144,z:(z-field.z)/.9144});
+    });
+  }
   pack.streak = t.streak || 0; t.pull = pack; if (G.road.pull(c, pack)) { t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null; return ''; }
   t.pull = null; t.pick = 1; c.ph = {k:'travel', end:c.t + 1, tot:1}; return '';
 };
@@ -992,6 +1016,16 @@ G.road.dropPull = c => { const t = c.trip; if (!t || !t.pull) return; if (t.part
 G.road.settlePull = (c, r) => {
   if (c.trip?.party) return partySettle(c, r);
   const t = c.trip; if (!t || !t.pull) return null; if (r.hp == null) { t.pull = null; t.phase = 'work'; c.ph = null; return {n:0, streak:t.streak || 0}; } const s = G.cur(c), p = L[t.at], all = (r.mobs || t.pull.mobs).map((m, i) => { if (!m) return null; const x = known(t.pull, m, i); return {...x, hp:x.max}; }), dead = (r.kills || []).map(i => all[i]).filter(Boolean); for (const m of dead) m.hp = 0;
+  const field=t.pull.field;
+  if(field && field.at===t.at && t.fieldPos){
+    if(!G.road.wildlife && r.kills?.includes(0)){
+      for(const id in t.respawns)if(t.respawns[id]<=c.t)delete t.respawns[id];
+      (t.respawns||={})[t.at]=c.t+30;
+    }
+    const o=origins[t.at],x=field.x+r.ground?.x*.9144,z=field.z+r.ground?.z*.9144;
+    if(Number.isFinite(x)&&Number.isFinite(z)&&G.road.onLand(t.at,o.x+x,o.z+z))
+      Object.assign(t.fieldPos,{x,z,moved:c.t,reserve:1.5});
+  }
   t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.mana && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
   for (const k in r.used || {}) { const mana = k === 'manapot', id = c.bag[k] > 0 ? k : /pot/.test(k) ? Object.keys(c.bag).find(id => G.CONS[id]?.kind === 'potion' && (G.CONS[id].t === 'mp') === mana) : null; if (id && r.used[k]) G.take(c, id, 1); }
   const left = all.filter(m => m && m.hp > 0), F = c.F = {s, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};

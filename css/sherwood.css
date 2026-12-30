@@ -426,11 +426,34 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 .fieldActions{flex:1;text-align:center}
 #fieldGuide{font-size:15px;text-wrap:balance;color:#d8e2da}
 #fieldGuide span:first-child{display:none}
+#fieldGuide strong{display:block;font-weight:600;color:#ffad97}
+#fieldGuide strong:not(.safe)::before{
+ content:"";display:inline-block;width:.66em;height:.66em;border:1.5px solid #ff715e;
+ border-radius:50%;margin-right:5px;vertical-align:baseline
+}
+#fieldGuide .safe{color:#94e5cc}
+.fieldBattle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 5px}
+.fieldDock:has([data-field-use]):has(.fieldBattle:not([hidden])) .fieldKey{visibility:hidden;min-height:31px}
+.fieldDock:has([data-field-use]) .fieldBattle{position:absolute;inset:0 6px auto;padding-top:2px}
+.fieldBattle>span{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
+ font-weight:600;color:#a9d5ff;position:relative;padding-bottom:9px
+}
+.fieldBattle>span+span{color:#ffab98}
+.fieldBattle bdi{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fieldBattle b{color:var(--parchment);font-weight:600;font-variant-numeric:tabular-nums}
+.fieldBattle i,.fieldBattle>span::before{position:absolute;inset:auto 0 0;height:5px;border-radius:2px}
+.fieldBattle>span::before{content:"";background:#ffffff20}
+.fieldBattle i{background:currentColor;transform-origin:left}
+@media(max-width:499px){
+ .fieldBattle{font-size:13px;padding:0 2px;gap:9px}
+ #fieldGuide strong{font-size:13px}
+}
 #fieldHUD .fieldActions .btn{display:flex;gap:6px;align-items:center;justify-content:center;min-height:48px;line-height:1.1;padding:4px 8px}
 .fieldActions kbd{font:600 13px var(--body);border:1px solid currentColor;padding:0 4px;border-radius:3px}
 @media(pointer:coarse),(max-width:899px){
  #fieldGuide span:first-child{display:inline}
- #fieldGuide span:last-child,.fieldActions kbd{display:none}
+ #fieldGuide span:nth-child(2),.fieldActions kbd{display:none}
 }
 @media(max-width:499px){
  .fieldKey{padding:7px 8px;font-size:13px;gap:8px}
