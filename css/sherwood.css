@@ -22,7 +22,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  radial-gradient(ellipse at center,transparent 42%,#07141850 80%,#04101199)
 }
 #app:not([data-field]){background:linear-gradient(180deg,#07121588,transparent 22%,transparent 60%,#041012a3)}
-#app #side,#app[data-dock] #side,#shade #sheet,#settings,#itemTip,#tailor{
+#app #side,#app[data-dock] #side,#shade #sheet,#settings,#itemTip,#tailor section{
  --soft:#bfc9bf;--edge:#c5cebd45;--line:#e3e0c421;color:var(--ink);
  background:var(--hide);border:1px solid #b99d6a88;border-image:none;border-radius:2px;
  box-shadow:0 18px 64px #0108078c,inset 0 1px 0 #edd7a32b

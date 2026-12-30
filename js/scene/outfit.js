@@ -164,7 +164,7 @@
     sweep(h,tone(skin,.61),lower);
     sweep(h,ink,upper);
   }
-  function face(K,{r,f,helm,skin,hair,trim,eye,face,style,detail}) {
+  function face(K,{fitted,r,f,helm,skin,hair,trim,eye,face,style,detail}) {
     const h=new K(), dead=r==='undead', small=r==='gnome', elf=r==='elf', stout=r==='dwarf';
     const hood=helm?.arm==='c', shade=tone(skin,.48), lips=skin.map((v,i)=>v*[.69,.31,.38][i]);
     const g=new THREE.BufferGeometry(), coords=window.faceCage[r][f?1:0].map(v=>v*.0001);
@@ -246,10 +246,34 @@
           fit(elf?hair:bronze,[[.046+j*.01,.103,.119-j*.003,.002],[.041+j*.01,.088,.117-j*.004,.003],[.032+j*.01,.073,.115-j*.004,.0002]]);
       }
     }
+    if(fitted){
+      // Retain the fitted grooming and armour, replace the procedural face.
+      for(const values of [h.p,h.n,h.k,h.c,h.t,h.m])values.length=0;
+
+    }
+    if(fitted && stout)hair=tone(hair,.55);
     const warden=r==='human'&&window.wardenGroom;
     const beard=!!warden&&!f&&detail===0,scalp=!!warden&&style===0&&!helm;
     if(beard||scalp)warden(h,{f,skin,hair,ink,gold,bronze,sweep,lock,tone,depth,beard,scalp});
-    if(!beard&&!dead&&!elf&&!f&&detail!==3){
+    if(fitted && stout && detail===0){
+      const jawWidth=[1,1.07,.925,1.018][face];
+      // Sink the first row into the chin, then wrap the cheeks to the ear.
+      for(let j=-12;j<=12;j++){
+        const t=j/12,a=Math.abs(t),x=t*.096*jawWidth;
+        const z=.104-.081*a, y=.057+.055*a**3;
+        lock(h,tone(hair,.82+.25*Math.cos(j*4)),[
+          [x,y+.009,z-.014,.005],[x,y-.013,z+.005,.016],
+          [x,.014+.023*a,z+.013,.022],[x*.91,-.027+.04*a,.112-.084*a,.022],
+          [x*.74,-.070+.052*a,.096-.04*a,.013],
+          [x*.49,-.105+.066*a+.009*Math.sin(j*13),.086-.021*a,.0002]]);
+      }
+      for(const s of [-1,1]){
+        const w=s*jawWidth;
+        lock(h,hair,[[w*.086,.156,-.026,.009],[w*.097,.119,-.019,.015],[w*.094,.079,-.007,.021],[w*.089,.042,.013,.024],[w*.077,.003,.035,.016],[w*.065,-.026,.042,.001]]);
+        lock(h,hair,[[w*.051,.052,.073,.013],[w*.059,.014,.089,.016],[w*.054,-.044,.091,.012],[w*.044,-.087,.089,.001]]);
+        h.ring(gold,.88,.014,.004,[w*.056,-.033,.091]);
+      }
+    }else if(!beard&&!dead&&!elf&&!f&&detail!==3){
       const length=detail===1?.127:detail===2?.013:stout?.235:small?.028:.052;
       if(stout&&length>.1)h.ell(tone(hair,.71),0,[0,-.014,.061],[.087,.08,.067]);
       for(let j=-4;j<=4;j++){
@@ -292,6 +316,31 @@
       h.add(hoodGeo,cloth,0);sweep(h,trim,rim,1,.8);sweep(h,trim,binding,1,.8);
       h.add(new THREE.OctahedronGeometry(.032),trim,.75,[0,.26,.21],undefined,[.57,1,.38]);
       for(const s of [-1,1]) sweep(h,cloth,[[s*.084,.152,.018,.068],[s*.124,.05,.063,.054],[s*.133,-.087,.133,.062],[s*.175,-.14,.192,.003]]);
+    } else if(fitted && stout && !helm){
+      // The Dwarf crown sits behind the jaw pivot. Sweep back from the
+      // forehead into the nape instead of wrapping locks across the ears.
+      const short=style===3;
+      const cap=new THREE.SphereGeometry(1,48,20,0,Math.PI*2,0,1.63);
+      h.add(cap,tone(hair,.73),0,[0,.145,-.059],[-.53,0,0],[.119,.133,.127]);
+      for(let j=-6;j<=6;j++){
+        const t=j/6,a=Math.abs(t),x=t*.093;
+        const crest=(short?.002:.011)*(1-a*a),lift=.009*Math.cos(j*1.4);
+        lock(h,tone(hair,.93+.14*Math.sin(5*j)),[
+          [x,.223-.027*a+lift*.5,.038-.07*a*a,.005],
+          [x-.01,.241-.041*a+lift*.5,.022-.059*a*a,.019],
+          [x*.91-.02,.261+crest-.051*a*a+lift,-.037-.031*a,.023],
+          [x*.86-.01,.232+crest-.042*a*a+lift,-.119,.022],
+          [x*.74,.179-.029*a,-.161,.014],
+          [x*.61,.098,-.166,.001]]);
+      }
+      if(style===1)for(let j=-3;j<=3;j++){
+        const x=j*.025;
+        lock(h,hair,[[x,.169,-.134,.022],[x,.087,-.178,.028],[x*1.27,-.04,-.154,.02],[x*1.39,-.085,-.184,.001]]);
+      }
+      if(style===2){
+        h.ell(hair,0,[0,.236,-.182],[.065,.071,.062]);
+        h.ring(gold,.77,.054,.007,[0,.203,-.162]);
+      }
     } else if(!scalp) {
       // A continuous scalp panel follows the hairline down behind the ear.
       const verts=[],inds=[],cols=[],buzz=style===3;
@@ -369,17 +418,18 @@
     const metal=it=>({p:.92,m:.65,l:.09,c:0})[it?.arm]||0;
     const trim=it=>it?.q>=3?gold:it?.q>=2?bronze:iron;
     const L={...base,head,ua:base.ua*arms,fa:base.fa*arms,th:base.th*legs,sh:base.sh*legs,sx:.235*width,sy:.422,hy:.545};
-    const B=window.vestments(K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal,lock});
+    const fitted=window.DemoBodies?.ready(c);
+    const B=window.vestments(K,mat,c,slots,{fitted,skin,width,girth,hips,hip,lean,pigment,trim,metal,lock});
     for(const side of ['L','R']) for(const joint of ['t','s','u','f'])
       B[joint+side].geometry.scale(1,'ts'.includes(joint)?legs:arms,1);
     B.pelvis.geometry.scale(1,Math.min(1,legs),1);
-    const ctx={r:race,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
+    const ctx={fitted,r:race,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
     const skull=['horned','troll','orc'].includes(race) ? window.WildHead(K,ctx) : ['skyhigh','skywild'].includes(race) ? sky(K,ctx) : face(K,ctx);
     for(let i=0;i<skull.k.length;i++) if(skull.k[i]===3)skull.k[i]=4;
     B.head=skull.mesh(mat);
     B.head.geometry.scale(head,head,head).translate(0,0,lean);
     const ranged=c.cls==='hunter'&&G.spec(c).auto==='ranged'&&rg, main=ranged||mh, off=ranged||main?.two?null:oh;
     B.wR=window.forgeArm(K,mat,main); B.wL=window.forgeArm(K,mat,off);
-    return {B,L,skin,height:height*(female?.958:1),cloak:ba&&pigment(ba),edge:trim(ba),main,off,lean};
+    return {B,L,skin,pants:pigment(slots.le),height:height*(female?.958:1),cloak:ba&&pigment(ba),edge:trim(ba),main,off,lean};
   };
 })();

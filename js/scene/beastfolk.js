@@ -222,6 +222,7 @@
         [63,jaw*1.04,-99,159,.68],[99,118,-105,137,.77,7],[132,115,-118,124,.84],
         [178,119,-112,139,.86],[219,107,-98,112],[244,76,-74,85],[260,1,10,14]
       ];
+      if(!ctx.fitted){
       sculpt(skin,sections.map(([y,w,b,z,...args])=>[y,w===jaw||w===jaw*.77||w===jaw*.82||w===jaw*1.04?w:w*width,b,z,...args]));
       const lip=mix(shade,rgb(0x803e33),.41), mouthZ=troll?167:179;
       const brow=troll?131:130;
@@ -250,15 +251,32 @@
         [116,19,99,snout-36],[148,21,98,146],[171,9,98,125]]);
       else sculpt(ridge,[[70,17,122,snout-14],[80,36,107,snout,.61],
         [97,38,106,snout-2,.71],[129,24,103,154],[156,21,113,149],[175,9,111,139]]);
+      }
       for(const s of sides) {
         const x=troll?22:31,z=troll?167:162;
-        oval(skin,[x*s,84,z],[15,12,17]);
-        oval(black,[x*s,79,z+13],[8,4,5],[0,0,s*.34]);
+        if(!ctx.fitted)oval(skin,[x*s,84,z],[15,12,17]);
+        if(!ctx.fitted)oval(black,[x*s,79,z+13],[8,4,5],[0,0,s*.34]);
+        if(ctx.fitted){
+          if(f){
+            const u=s*24*width;
+            horn([[u,51,77,4],[u,55,90,5],[u,61,98,4],[u,69,102,2.7],[u,detail===2?85:74,102,.1]],bone);
+            continue;
+          }
+          // Start inside the oral crease. Only the crown clears the upper lip.
+          const x=39*width,tip=[119,108,133,123][detail],out=[43,42,43,51][detail]*width;
+          horn([[s*x,82,135,5],[s*x,83,150,7],[s*x,89,159,9],
+            [s*x,96,164,8],[s*out,(96+tip)*.5,166,5],[s*out,tip,163,.2]],bone);
+          mirrored(s)(mix(skin,rgb(0x72382c),.16),[
+            [0,73,164,1],[20*width,73,162,3],[32*width,75,159,5],
+            [x,77,157,6],[47*width,76,148,4],[60*width,72,129,.1]],.9);
+          if(detail===2)ring(bronze,[s*x,99,164],8,1.6,[0,0,0]);
+          continue;
+        }
         const root=jaw*(troll?.51:.57);
         const high=(troll?91:56)*(f?.68:1)*[1,.70,1.11,.91][detail];
         const spread=(troll?82:36)*[1,.85,.89,1.22][detail];
         const g=(troll?19:16)*(f?.69:1);
-        const z0=mouthZ-13;
+        const z0=(troll?167:179)-13;
         // The roots disappear into the lower lip. The cheekward bend happens
         // low, so even a long tusk stays outside the eye in three-quarter view.
         const path=[[root-16,25,z0-31,g*.8],[root,41,z0-6,g],[root+spread*.25,troll?42:54,z0+17,g*.84],
@@ -267,13 +285,26 @@
         horn(path.map(([x,y,z,w])=>[x*s,y,z,w]),bone);
         if(detail===2 || (troll && detail===0)) ring(bronze,[s*path[3][0],path[3][1],path[3][2]],g*.7,3,[pi/2,-s*.78,0]);
       }
-      if(orc && !f && !helm && style!==3) {
+      if(orc && !f && !helm && style!==3 && !ctx.fitted) {
         for(let i=-2;i<=2;i++) line(hair,[[i*12,15,171-Math.abs(i)*5,8],[i*12,-1,172-Math.abs(i)*5,13],[i*4,-54,168,.2]]);
         ring(bronze,[0,-26,170],17,4,[pi/2,0,0]);
       }
       if(!helm) {
+        const hairStart=h.p.length;
         const crest=troll ? style!==2 : style===1, braid=style===2 || f;
-        if(crest) {
+        if(ctx.fitted && style===0){
+          if(f){
+            const crown=new T.SphereGeometry(1,40,16,0,pi*2,0,1.48);
+            h.add(crown,hair,0,[0,.114,-.022],[-.57,0,0],[.113,.132,.127]);
+            for(const s of sides)line(hair,[[s*84,129,69,14],[s*93,162,61,23],[s*76,205,22,26],[s*31,237,-19,23],[0,247,-42,6]]);
+          }
+          // Tied crown. Let the natural brow and ears break the outline.
+          for(let i=-3;i<=3;i++){
+            const x=i*13;
+            line(dim(hair,1+.16*Math.cos(i*3)),[[x,220,31,15],[x,248,7,16],[x*.54,270,-28,19],[x*.35,310,-54,18],[x*1.16,296,-104,14],[x*1.44,235,-164,8],[x*1.13,150,-186,.1]],.84);
+          }
+          ring(gold,[0,275,-31],36,6,[pi/2,0,0]);
+        } else if(crest) {
           line(hair,[[0,175,92,13],[0,215,68,39],[0,241,-12,48],[0,207,-83,41],[0,139,-108,32],[0,94,-98,12]],1);
           const height=style===1?95:style===3?51:131;
           for(let j=0;j<13;j++) {
@@ -297,6 +328,9 @@
             line(hair,[[0,235,-112,37],[0,303,-117,33],[0,317,-178,42],[0,258,-234,33],[0,104,-211,.1]],1);
             ring(gold,[0,276,-116],34,6,[pi/2,0,0]);
           }
+        }
+        if(ctx.fitted)for(let j=hairStart;j<h.p.length;j+=3){
+          h.p[j+1]+=f?.017:.027;h.p[j+2]-=.014;
         }
         if(braid) for(const s of sides) plait(s,(troll?91:110)*width,157,52,f?225:161,17);
       }

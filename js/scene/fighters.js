@@ -433,18 +433,42 @@
       this.L = BODY[kind]; this.clips = hero ? SHIELD : BAKED; this.clock = Math.random() * 9; this.mode = 'guard'; this.walk = 0; this.stun = false; this.guarding = false; this.flash = V(); this.gust = 1; this.dis = this.disTo = 0; this.vel = V(); this.v = V(); this.gait = 0; this.act = null; this.look = 0;
       this.cur = STANCE[kind].slice(); this.from = this.cur.slice(); this.legs = this.cur.slice(); this.tgt = this.cur.slice(); this.fade = 1; this.fadeT = .12; this.kick = V(); this.kickV = V(); this.guardK = 0; this.stunK = 0; this.sneak = 0;
     }
+    releaseDemo(){
+      if(!this.demo)return;
+      this.demo.dispatchEvent({type:'release'});
+      this.demo.geometry.dispose();
+      this.demo.skeleton.dispose();
+      this.demo.material.dispose();
+      this.demo=null;
+    }
     dress(c) {
       const eq = c.eq || c.gear || {};
       const key = [c.race,c.body,c.cls,c.spec,...Object.values(WI.look(c)),...WI.POS.map(p=>eq[p])].join('|');
       if (key === this.lookKey) return this;
-      const {B,L,skin,height,cloak,edge,main,off,lean} = window.outfit(Kit,this.mat,c,BODY[this.kind]);
+      const demoId=window.DemoBodies?.id(c), fitted=demoId && DemoBodies.ready(c);
+      if(demoId && !fitted){
+        const draft={...c,eq:{...eq},appearance:WI.look(c)};
+        DemoBodies.request(demoId).then(asset=>{
+          if(!asset || this.lookKey!==key || this.demo)return;
+          const pose=this.cur.slice();
+          this.lookKey=null;
+          this.dress(draft);
+          this.cur.set(pose);
+          this.solve();
+        });
+      }
+      const {B,L,skin,height,cloak,edge,main,off,lean,pants} = window.outfit(Kit,this.mat,c,BODY[this.kind]);
+      this.releaseDemo();
       if (this.body) {
         this.body.skeleton.dispose(); this.body.geometry.dispose(); this.root.clear();
         this.scene.remove(this.cape.mesh); this.cape.g.dispose();
       }
       this.u.uLid.value.fromArray(skin);
       this.blinkIn=2.9; this.race=c.race; this.L=L; this.B=B; this.root.scale.setScalar(height);
-      this.body=join(B,this.root,this.mat); this.root.traverse(o=>o.layers.enable(1));
+      this.body=join(B,this.root,this.mat);
+      this.demoLean=lean;
+      if(fitted)this.demo=DemoBodies.fit(this,c,skin,pants);
+      this.root.traverse(o=>o.layers.enable(1));
       this.cloaked=!!cloak;
       this.cape=new Cape(this.mat,cloak||BLACK,edge,10,14,.4*height,1.02*height);
       this.cape.mesh.layers.enable(1); this.cape.mesh.visible=!!cloak; this.scene.add(this.cape.mesh);
@@ -455,6 +479,7 @@
       return this;
     }
     dispose() {
+      this.lookKey=null; this.releaseDemo();
       this.scene.remove(this.root,this.cape.mesh,this.trR.mesh,this.trL.mesh);
       this.body.skeleton.dispose(); this.body.geometry.dispose(); this.mat.dispose(); this.cape.g.dispose();
       for (const t of [this.trL,this.trR]) { t.g.dispose(); t.mesh.material.dispose(); }

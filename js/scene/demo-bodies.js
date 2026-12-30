@@ -1,0 +1,278 @@
+// Tripo H2.5 noncommercial preview. See docs/demo-roster.md for provenance.
+// Landmarks in exported metres: crown, jaw, shoulder Y, hip, knee, shoulder X,
+// elbow X, wrist X, neck radius, arm radius scale, depth centre, face depth origin.
+(() => {
+  const T=THREE;
+  // Source artwork width, height, crown, soles, eye line and base complexion.
+  const paint={
+    'orc-female':[1254,1254,81,1144,145,0xa28b39],
+    orc:[1402,1122,64,1062,115,0xa28b39],
+    dwarf:[1254,1254,52,1172,130,0xc27951],
+    human:[1536,1024,13,1006,75,0xa76436]
+  };
+  const profiles={
+    'orc-female':[.942,.819,.726,.446,.232,.119,.258,.394,.068,2.05,-.014,0],
+    human:[.872,.75,.668,.434,.231,.105,.245,.38,.058,2.08,-.027,-.018],
+    orc:[.749,.635,.585,.35,.186,.127,.246,.393,.064,2.42,-.009,.008],
+    dwarf:[.945,.766,.685,.41,.216,.159,.27,.386,.094,1.82,-.026,.012],
+  };
+  const id=c=>{const k=c.race+(c.body==='female'?'-female':'');return profiles[k]?k:'';};
+  const sources=new Map(),requests=new Map();
+  const {smoothstep,lerp}=T.MathUtils;
+  async function load(key){
+    const file='art/'+key+'-h25-demo.glb';
+    const response=await fetch(file);
+    if(!response.ok) throw Error('Demo model HTTP '+response.status);
+    const bytes=await response.arrayBuffer(), header=new DataView(bytes);
+    const length=header.getUint32(12,true), start=28+length;
+    const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)));
+    const prim=doc.meshes[0].primitives[0];
+    function attribute(id,size,Type=Float32Array){
+      const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];
+      return new T.BufferAttribute(new Type(bytes,start+v.byteOffset+(a.byteOffset||0),a.count*size),size);
+    }
+    async function texture({index},color=false){
+      const img=doc.images[doc.textures[index].source], v=doc.bufferViews[img.bufferView];
+      const blob=new Blob([new Uint8Array(bytes,start+v.byteOffset,v.byteLength)],{type:img.mimeType});
+      const tex=new T.Texture(await createImageBitmap(blob,{colorSpaceConversion:'none'}));
+      tex.flipY=false;
+      if(color)tex.colorSpace=T.SRGBColorSpace;
+      tex.anisotropy=4;
+      tex.needsUpdate=true;
+      return tex;
+    }
+    const mat=doc.materials[prim.material], pbr=mat.pbrMetallicRoughness;
+    const [map,normalMap,roughnessMap,portrait]=await Promise.all([
+      texture(pbr.baseColorTexture,true),texture(mat.normalTexture),texture(pbr.metallicRoughnessTexture),
+      new T.TextureLoader().loadAsync('art/'+key+'-paint.webp')
+    ]);
+    portrait.colorSpace=T.SRGBColorSpace;
+    portrait.anisotropy=8;
+    const source={portrait,map,normalMap,roughnessMap,position:attribute(prim.attributes.POSITION,3),
+      uv:attribute(prim.attributes.TEXCOORD_0,2),index:attribute(prim.indices,1,Uint32Array)};
+    source.users=0;
+    source.retire=()=>{
+      clearTimeout(source.timer);
+      source.timer=setTimeout(()=>{
+        if(source.users)return;
+        sources.delete(key);requests.delete(key);
+        for(const tex of [portrait,map,normalMap,roughnessMap]){
+          tex.dispose();tex.image.close?.();
+        }
+      },5000);
+    };
+    sources.set(key,source);
+    source.retire();
+    return source;
+  }
+
+  // Rest space follows the existing fighter's IK pivots. Keep the same reach,
+  // shoulder separation, planted feet and hit frames as the procedural fighter.
+  function fit(f,c,skin,pants){
+    const key=id(c),source=sources.get(key);
+    const [height,jaw,sy,hip,knee,sx,elbow,wrist,neck,scale,depth,faceZ]=profiles[key];
+    const eq=c.eq||c.gear||{}, clad=c.body==='female'||eq.ch && (key!=='orc'||WI.item(eq.ch)?.arm==='c');
+    const {B,L}=f,look=WI.look(c), {position:p,uv,index,map,normalMap,roughnessMap}=source;
+    const [width,rows,top,sole,eyes,base]=paint[key];
+    const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
+    const moustache=key==='dwarf' && look.detail===0;
+    const hair=new T.Color(WI.palette(c).hair[look.hair]);
+    const projected=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
+    const bones=[], inverse=[], bind=(key,x,y,z,roll=0)=>{
+      const rest=new T.Matrix4().makeRotationZ(roll).setPosition(x,y,z);
+      inverse.push(rest.invert());
+      return bones.push(B[key])-1;
+    };
+    const hips=bind('pelvis',0,0,0),chest=bind('chest',0,0,0),head=bind('head',0,L.hy,0);
+    const sides={};
+    for(const s of [-1,1]){
+      const k=s===1?'L':'R',roll=s*Math.PI/2;
+      sides[s]={upper:bind('u'+k,s*L.sx,L.sy,0,roll),fore:bind('f'+k,s*(L.sx+L.ua),L.sy,0,roll),
+        thigh:bind('t'+k,s*.1,-.04,0),shin:bind('s'+k,s*.1,-.04-L.th,0)};
+    }
+    const g=new T.BufferGeometry(), a=p.clone(), ids=new T.Uint8BufferAttribute(new Uint8Array(4*p.count),4);
+    const weights=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
+    const colors=new T.Float32BufferAttribute(new Float32Array(3*p.count),3);
+    const regions=new Uint8Array(p.count);
+    for(let i=0;i<p.count;i++){
+      const s=p.getX(i)<0?-1:1,x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),side=sides[s];
+      const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046);
+      const skull=smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
+      const leg=1-smoothstep(y,hip-.065,hip+.02);
+      let X=x*L.sx/sx,Y=(y-hip)*L.sy/(sy-hip),Z=(z-depth)*scale*.79;
+      let b=hips,d=chest,w=smoothstep(y,hip,hip+.078);
+      if(leg){
+        const t=1-leg;
+        const axis=key==='dwarf'?.155-y*.13:.102-y*.136;
+        X=lerp(.1+(x-axis)*scale*.82,X,t);
+        Y=lerp(-.04+(y-hip)*L.th/(hip-knee),Y,t);
+        Z=lerp((z-depth)*scale*.68,Z,t);
+        b=side.shin;d=side.thigh;w=smoothstep(y,knee-.03,knee+.03);
+        if(y>hip-.08){b=side.thigh;d=hips;w=t;}
+      } else if(arm){
+        const U=x<elbow?(x-sx)*L.ua/(elbow-sx):L.ua+(x-elbow)*L.fa/(wrist-elbow);
+        X=lerp(X,L.sx+U,arm);
+        Y=lerp(Y,L.sy+(y-sy)*scale,arm);
+        Z=lerp(Z,(z-depth-.032*smoothstep(x,elbow,wrist))*scale,arm);
+        b=chest;d=side.upper;w=arm;
+        if(x>elbow-.04){b=side.upper;d=side.fore;w=smoothstep(x,elbow-.035,elbow+.035);}
+      } else if(skull){
+        const wide=[1,1.07,.925,1.018][look.face];
+        const size=L.head*.26/(height-jaw);
+        X=lerp(X,x*size*wide,skull);
+        Y=lerp(Y,L.hy+(y-jaw)*size,skull);
+        Z=lerp(Z,f.demoLean+(z-faceZ)*size,skull);
+        b=chest;d=head;w=skull;
+      }
+      // Pull the wrist inside the bracer. A single welded surface can
+      // otherwise flare out into the base of the thumb before the cut.
+      if(arm && x>elbow){
+        const r=lerp(.113,.043,smoothstep(x,elbow,wrist-.01));
+        const k=Math.min(1,r/(Math.hypot(Y-L.sy,Z)||1));
+        Y=L.sy+(Y-L.sy)*k;
+        Z*=k;
+      }
+      if(!arm && !skull){
+        const t=smoothstep(Y,.015,.37);
+        const radius=Math.hypot(X/(L.sx*(.69+.33*t)),Z/(.134+.055*t));
+        if(radius>1 && Y>-.12){
+          const k=lerp(1,1/radius,smoothstep(Y,-.12,-.04));
+          X*=k;Z*=k;
+        }
+      }
+      // Hide covered skin under the fitted cuirass, and pull the shoulder
+      // into the socket so the cloak and shoulder pads can move freely.
+      if(clad && !skull && Y>-.03 && x<sx*1.16){
+        const tuck=(1-smoothstep(x,sx*.84,sx*1.16))*smoothstep(Y,-.03,.05);
+        X*=1-.16*tuck; Z*=1-.17*tuck; Y-=.064*smoothstep(Y,.355,.51)*tuck;
+      }
+      if(arm && eq.ch && x<elbow){
+        const radius=lerp(.104,.086,smoothstep(x,sx,elbow));
+        const k=lerp(1,Math.min(1,radius/(Math.hypot(Y-L.sy,Z)||1)),arm);
+        Y=L.sy+(Y-L.sy)*k; Z*=k;
+      }
+      if(clad && arm){
+        const k=1-.43*smoothstep(x,sx*.73,sx*.96)*(1-smoothstep(x,sx*1.16,elbow));
+        Y=L.sy+(Y-L.sy)*k;
+        Z*=k;
+      }
+      // Hands close around game weapons. Boots cover the feet.
+      const covered=clad && y>hip-.01 && (y<jaw-.018 || (x>neck*.84 && y<jaw+.03)) && x<elbow-.018;
+      if(covered||(arm && x>wrist-.009)||y<knee*.6)regions[i]=1;
+      const dye=y<hip+.012?pants:skin;
+      const dy=(height-y)*(sole-top)/height;
+      const dx=p.getX(i)*(sole-top)/height;
+      let front=smoothstep(z-faceZ,.01,.039)*skull;
+      if(moustache && skull && z>faceZ){
+        // Raise the lip surface itself so no separate strip can float.
+        const u=x*260/(height-jaw), v=(y-jaw)*260/(height-jaw);
+        const ridge=101-12*(u/62)**2-24*smoothstep(u,51,77);
+        const tuft=(1-smoothstep(Math.abs(v-ridge),2,13))*(1-smoothstep(u,59,77));
+        Z+=tuft*L.head*.007;
+      }
+      if(key==='orc' && skull){
+        // Fade the original painted teeth under the interchangeable pair.
+        const tooth=1-smoothstep(Math.hypot(x-.027,y-.676),.006,.012);
+        front*=1-tooth*smoothstep(z,.034,.057);
+        Z-=tooth*.005*smoothstep(z,.035,.06);
+        // Shape the mesh around the two crowns. The raised lower lip
+        // occludes the root while the upper lip recedes behind the enamel.
+        const mm=260/(height-jaw), h=(y-jaw)*mm, lateral=x*mm;
+        const socket=(1-smoothstep(Math.abs(lateral-39),2,26))*smoothstep(z,.04,.061);
+        const bulge=1-smoothstep(Math.abs(h-74),2,10);
+        Z+=L.head*.001*socket*(5*bulge-6*(1-smoothstep(Math.abs(h-90),3,12)));
+        Y+=L.head*.001*socket*bulge;
+      }
+      if(key==='orc-female' && skull){
+        const ghost=1-smoothstep(Math.hypot(x-.028,y-.851),.006,.013);
+        front*=1-ghost; Z-=ghost*.009*smoothstep(z,.017,.035);
+      }
+      projected.setXYZW(i,.5+dx/width,1-(top+dy)/rows,front,dy+top-eyes);
+      a.setXYZ(i,s*X,Y,Z);
+      colors.setXYZ(i,dye[0],dye[1],dye[2]);
+      ids.setXYZW(i,b,d,0,0);weights.setXYZW(i,1-w,w,0,0);
+    }
+    const faces=[];
+    for(let j=0;j<index.count;j+=3){
+      const i=index.array;
+      if(!(regions[i[j]]||regions[i[j+1]]||regions[i[j+2]]))faces.push(i[j],i[j+1],i[j+2]);
+    }
+    g.setIndex(faces);g.setAttribute('projected',projected);g.setAttribute('position',a);g.setAttribute('uv',uv);
+    g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
+    g.computeVertexNormals();
+    const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,
+      vertexColors:true,roughness:1,metalness:.06,normalScale:new T.Vector2(.8,.8)});
+    mat.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,f.u,{art:{value:source.portrait},base:{value:ref},iris:{value:iris},whiskers:{value:moustache?1:0},beardTint:{value:hair},orcMouth:{value:key==='orc'?1:0},eyeFit:{value:new T.Vector3(...({'orc-female':[.0195,.009,5.8],orc:[.0195,.009,5.2],dwarf:[.026,.011,6.1],human:[.0146,.008,5.2]})[key])}});
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest; attribute vec4 projected; varying vec4 vPortrait;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vPortrait=projected;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
+        '#include <common>\nvarying vec3 vRest; varying vec4 vPortrait; uniform sampler2D art; uniform vec3 base,iris,eyeFit; uniform vec3 beardTint; uniform float whiskers,orcMouth,uD,uNight,uBlink; uniform vec3 uF,uR,uE;')
+        .replace('#include <color_fragment>',`
+          float value=dot(diffuseColor.rgb,vec3(.26,.66,.08));
+          vec3 pigment=texture2D(art,vPortrait.xy).rgb;
+          float mask=vPortrait.z*(1.-smoothstep(.55,.74,min(pigment.r,min(pigment.g,pigment.b))));
+          vec3 tint=vColor.rgb/max(base,vec3(.025));
+          vec3 painted=pigment*mix(vec3(1.),tint,.82);
+          float dx=abs(vPortrait.x-.5);
+          vec2 eye=vec2((dx-eyeFit.x)/eyeFit.y,vPortrait.w/eyeFit.z);
+          eye.y+=.24*eye.x;
+          float aperture=.83-eye.x*eye.x;
+          float eyeArea=1.-smoothstep(.9,1.13,length(eye*vec2(.92,.64)));
+          float lid=abs(eye.y-.14*uBlink)-aperture*(1.-uBlink);
+          float irisR=length(eye*vec2(1.99,1.));
+          vec3 pupil=mix(vec3(.012,.006,.004),iris*(.76+.28*eye.y),smoothstep(.36,.54,irisR));
+          pupil=mix(pupil,vec3(.43,.34,.21),smoothstep(.79,1.04,irisR));
+          pupil+=1.45*(1.-smoothstep(.08,.22,length(eye*vec2(2.,1.)-vec2(.25,-.25))));
+          vec3 line=vec3(.036,.018,.012);
+          painted=mix(painted,mix(line,pupil,1.-smoothstep(-.21,.03,lid)),eyeArea*(1.-smoothstep(.12,.44,lid)));
+          vec3 coat=vColor.rgb*clamp(value*3.4,.65,1.30);
+          diffuseColor.rgb=mix(coat,painted,mask);
+          if(whiskers>.5){
+            float u=dx*1537.;
+            float v=260.-(78.+vPortrait.w)*1.225;
+            float h=v-101.+12.*pow(u/62.,2.)+24.*smoothstep(51.,77.,u);
+            float thickness=6.+5.*smoothstep(0.,19.,u)-3.*smoothstep(59.,77.,u);
+            float coverage=(1.-smoothstep(thickness-1.,thickness+1.,abs(h)))*(1.-smoothstep(70.,79.,u));
+            float strand=.77+.13*cos(h*1.4+.18*u)+.11*sin(h*.73);
+            vec3 tuft=beardTint*strand*mix(.29,.95,smoothstep(-10.,6.,h));
+            diffuseColor.rgb=mix(diffuseColor.rgb,tuft,coverage*vPortrait.z);
+          }
+          if(orcMouth>.5){
+            vec2 lip=vec2(dx*1402.,vPortrait.w-53.);
+            float groove=lip.y-.00165*lip.x*lip.x+1.35*(1.-smoothstep(1.,12.,abs(lip.x-23.)));
+            float mouth=vPortrait.z*(1.-smoothstep(29.,39.,lip.x))*(1.-smoothstep(12.,23.,abs(groove+5.)));
+            vec3 skinLip=vColor.rgb*mix(.65,1.04,smoothstep(-3.,5.,groove));
+            vec3 seam=mix(vec3(.026,.010,.007),skinLip,smoothstep(.65,2.6,abs(groove)));
+            diffuseColor.rgb=mix(diffuseColor.rgb,seam,mouth);
+          }
+          float dust=fract(sin(dot(floor(vRest*90.),vec3(47.2,39.1,17.7)))*2134.);
+          if(uD>0. && dust<uD)discard;`)
+        .replace('#include <opaque_fragment>',`
+          float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+          outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.82+.34*max(normal.z,0.)),mask*.65);
+          outgoingLight+=uR*edge*(.08+.25*uNight)+uF*(.25+edge);
+          if(uD>0.)outgoingLight+=uE*(1.-smoothstep(uD,uD+.06,dust));
+          #include <opaque_fragment>`);
+    };
+    const model=new T.SkinnedMesh(g,mat);
+    model.name=key+' H2.5 demo';model.frustumCulled=false;model.castShadow=model.receiveShadow=true;
+    model.bind(new T.Skeleton(bones,inverse),new T.Matrix4());
+    source.users++;
+    model.addEventListener('release',()=>{if(!--source.users)source.retire();});
+    f.body.add(model);
+    return model;
+  }
+  window.DemoBodies={
+    id,ready:c=>sources.has(id(c)),
+    request(key){
+      if(!requests.has(key))requests.set(key,load(key).catch(e=>{
+        console.warn('Using original fighter',e);
+        requests.delete(key);
+        return null;
+      }));
+      return requests.get(key);
+    },
+    fit
+  };
+})();

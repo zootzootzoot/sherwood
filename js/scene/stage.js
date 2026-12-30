@@ -386,7 +386,7 @@ const thumb=document.createElement('canvas');
 thumb.width=thumb.height=144;
 S.face=(c,to)=>{
   if(S.busy || !canvas.height || !canvas.width) return;
-  const key=[c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
+  const key=[window.DemoBodies?.ready(c),c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
   if(faceKey!==key){
     const kind=HEAVY.test(c.cls)?'hero':'foe';
     if(doll?.kind!==kind){doll?.dispose();doll=new Fighter(kind,studio);}
