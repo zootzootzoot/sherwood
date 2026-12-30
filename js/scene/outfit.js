@@ -255,7 +255,7 @@
     const warden=r==='human'&&window.wardenGroom;
     const beard=!!warden&&!f&&detail===0,scalp=!!warden&&style===0&&!helm;
     if(beard||scalp)warden(h,{f,skin,hair,ink,gold,bronze,sweep,lock,tone,depth,beard,scalp});
-    if(fitted && stout && detail===0){
+    if(fitted && stout && !f && detail===0){
       const jawWidth=[1,1.07,.925,1.018][face];
       // Sink the first row into the chin, then wrap the cheeks to the ear.
       for(let j=-12;j<=12;j++){
@@ -273,7 +273,7 @@
         lock(h,hair,[[w*.051,.052,.073,.013],[w*.059,.014,.089,.016],[w*.054,-.044,.091,.012],[w*.044,-.087,.089,.001]]);
         h.ring(gold,.88,.014,.004,[w*.056,-.033,.091]);
       }
-    }else if(!beard&&!dead&&!elf&&!f&&detail!==3){
+    }else if(!(fitted&&small&&detail===0)&&!beard&&!dead&&!elf&&!f&&detail!==3){
       const length=detail===1?.127:detail===2?.013:stout?.235:small?.028:.052;
       if(stout&&length>.1)h.ell(tone(hair,.71),0,[0,-.014,.061],[.087,.08,.067]);
       for(let j=-4;j<=4;j++){
@@ -382,7 +382,7 @@
               lock(h,tone(hair,1+.18*Math.sin(j*3)),[[s*x,.24,-.04,.026],[s*(x+.014),.138,-.076-j*.02,.043],[s*(x+.022),.004,-.106-j*.026,.041],[s*(x+.064),-.162-j*.03,-.14-j*.032,.001]]);
             }
           }
-          if(style===2||small&&style===0) {
+          if(style===2||small&&style===0&&(!fitted||f)) {
             const x=s*(small?.112:.047);
             h.ell(hair,0,[x,top-.036,-.091],[.062,.065,.067]);
             h.ring(gold,.85,.049,.008,[x,top-.078,-.091]);
@@ -391,7 +391,20 @@
             lock(h,tone(hair,1+.17*i),[[s*.05,.23,.09,.026],[s*.096,.29-i*.043,.021,.04],[s*.14,.302-i*.05,-.104,.026],[s*.16,.31-i*.061,-.186,.001]]);
         }
       }
-      if(small&&style===0){
+      if(fitted&&small&&f&&style===0){
+        // Swept copper fringe and two locks curling back to the ears.
+        for(let j=0;j<7;j++){
+          const t=j/6;
+          lock(h,tone(hair,.75+.28*Math.cos(j*2)),[
+            [.047,.261,-.002,.015],[.041-t*.031,.29-t*.033,.06,.031],
+            [.02-t*.083,.266-t*.054,.101,.032],[-.025-t*.073,.224-t*.052,.122-t*.045,.023],
+            [-.067-t*.039,.186-t*.047,.116-t*.074,.001]]);
+        }
+        for(const s of [-1,1]){
+          lock(h,hair,[[s*.082,.256,.054,.026],[s*.099,.192,.079,.029],[s*.094,.126,.079,.016],[s*.102,.088,.048,.001]]);
+          lock(h,tone(hair,.84),[[s*.054,.266,.053,.029],[s*.073,.234,.116,.034],[s*.104,.171,.076,.019],[s*.11,.131,.037,.001]]);
+        }
+      }else if(small&&style===0){
         // The strap ends at the outside rims, leaving both lenses clear.
         for(const s of [-1,1]) sweep(h,tone(hair,.32),[[s*.093,.221,.115,.014],[s*.133,.22,.036,.014],[s*.112,.213,-.089,.014],[s*.043,.209,-.139,.011]]);
         h.box(bronze,.83,[.045,.014,.013],[0,.219,.126]);

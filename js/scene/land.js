@@ -799,10 +799,11 @@
     Object.assign(U,impact.uniforms);
     Object.assign(U,contacts.u);
     U.skyRay={value:new T.Matrix4()};
+    U.airScale={value:1};
     U.inkWeight.value=.53;
     U.occlusion.value=.45;
     const comp = M(`${Ink.relief(1)}${Ink.strike}
-      uniform mat4 skyRay;uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
+      uniform float airScale;uniform mat4 skyRay;uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
         // Keep the paper still as the camera moves. The coarse wash and fine
@@ -811,7 +812,7 @@
         vec4 fiber=texture2D(uN,paper);
         float wash=texture2D(uN,paper*.43+fiber.ba*.013).r-.48;
         float tooth=h21(gl_FragCoord.xy)-.5;
-        float depth=distanceAt(u);
+        float depth=distanceAt(u)*airScale;
         float farPlane=smoothstep(10.,24.,depth);
         vec2 brush=px*clamp(.0016/px.y,1.,2.6);
         vec2 uv=u+(fiber.ba-.5)*brush*(.13+.46*farPlane);
@@ -897,6 +898,7 @@
     return { U, main, impact,
       size(w, h) { main.setSize(w, h); painting.setSize(w,h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
       render(scene, camera) {
+        U.airScale.value=camera.userData.airScale || 1;
         U.skyRay.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
         contacts.update(camera,Math.max(1.18,Math.min(2.55,main.height/510)));
         renderer.setRenderTarget(main); renderer.render(scene, camera);

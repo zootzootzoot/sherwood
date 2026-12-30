@@ -5,12 +5,36 @@
   const T=THREE;
   // Source artwork width, height, crown, soles, eye line and base complexion.
   const paint={
+    'gnome-female':[1254,1254,11,4712,591,0xd68757],
+    'gnome':[1254,1254,40,1186,211,0xc4794e],
+    'elf-female':[1254,1254,18,1224,95,0x98687c],
+    'elf':[1254,1254,22,1215,84,0x916c7f],
+    'dwarf-female':[1254,1254,60,1177,152,0xca8258],
+    'human-female':[1254,1254,17,1225,114,0xa76436],
     'orc-female':[1254,1254,81,1144,145,0xa28b39],
     orc:[1402,1122,64,1062,115,0xa28b39],
     dwarf:[1254,1254,52,1172,130,0xc27951],
     human:[1536,1024,13,1006,75,0xa76436]
   };
+  const irisRegion={
+    'gnome-female':[.151,.062,44],
+    'gnome':[.044,.016,10],
+    'elf-female':[.021,.011,6],
+    elf:[.017,.009,5],
+    'dwarf-female':[.034,.014,9],
+    'human-female':[.031,.0145,6.5],
+    'orc-female':[.0195,.009,5.8],
+    orc:[.0195,.009,5.2],
+    dwarf:[.026,.011,6.1],
+    human:[.0146,.008,5.2]
+  };
   const profiles={
+    'gnome-female':[.932,.708,.642,.392,.235,.128,.212,.355,.132,1.77,-.018,.002],
+    'gnome':[.924,.655,.588,.363,.19,.136,.219,.333,.148,1.71,-.045,-.008],
+    'elf-female':[.941,.815,.734,.477,.242,.104,.222,.382,.089,2.18,-.026,-.011],
+    'elf':[.969,.856,.772,.491,.256,.11,.23,.371,.087,2.08,-.048,-.016],
+    'dwarf-female':[.931,.748,.683,.42,.235,.153,.269,.352,.103,1.78,.005,.029],
+    'human-female':[.966,.797,.738,.457,.231,.118,.25,.381,.073,1.94,-.027,-.021],
     'orc-female':[.942,.819,.726,.446,.232,.119,.258,.394,.068,2.05,-.014,0],
     human:[.872,.75,.668,.434,.231,.105,.245,.38,.058,2.08,-.027,-.018],
     orc:[.749,.635,.585,.35,.186,.127,.246,.393,.064,2.42,-.009,.008],
@@ -96,7 +120,8 @@
     const regions=new Uint8Array(p.count);
     for(let i=0;i<p.count;i++){
       const s=p.getX(i)<0?-1:1,x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),side=sides[s];
-      const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046);
+      const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046)*
+        (1-smoothstep(y,jaw-.01,jaw+.015)*(1-smoothstep(x,neck,neck*1.55)));
       const skull=smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
       const leg=1-smoothstep(y,hip-.065,hip+.02);
       let X=x*L.sx/sx,Y=(y-hip)*L.sy/(sy-hip),Z=(z-depth)*scale*.79;
@@ -127,7 +152,7 @@
       // Pull the wrist inside the bracer. A single welded surface can
       // otherwise flare out into the base of the thumb before the cut.
       if(arm && x>elbow){
-        const r=lerp(.113,.043,smoothstep(x,elbow,wrist-.01));
+        const r=lerp(clad?.061:.113,.043,smoothstep(x,elbow,wrist-.01));
         const k=Math.min(1,r/(Math.hypot(Y-L.sy,Z)||1));
         Y=L.sy+(Y-L.sy)*k;
         Z*=k;
@@ -147,7 +172,7 @@
         X*=1-.16*tuck; Z*=1-.17*tuck; Y-=.064*smoothstep(Y,.355,.51)*tuck;
       }
       if(arm && eq.ch && x<elbow){
-        const radius=lerp(.104,.086,smoothstep(x,sx,elbow));
+        const radius=lerp(.104,clad?.059:.086,smoothstep(x,sx,elbow));
         const k=lerp(1,Math.min(1,radius/(Math.hypot(Y-L.sy,Z)||1)),arm);
         Y=L.sy+(Y-L.sy)*k; Z*=k;
       }
@@ -161,8 +186,33 @@
       if(covered||(arm && x>wrist-.009)||y<knee*.6)regions[i]=1;
       const dye=y<hip+.012?pants:skin;
       const dy=(height-y)*(sole-top)/height;
-      const dx=p.getX(i)*(sole-top)/height;
+      let dx=p.getX(i)*(sole-top)/height;
       let front=smoothstep(z-faceZ,.01,.039)*skull;
+      if(key==='human-female' && skull){
+        // Flatten the scan's raised eyelash ridge into the orbital curve.
+        const u=x*260/(height-jaw), v=(y-jaw)*260/(height-jaw);
+        const lid=smoothstep(u,22,36)*(1-smoothstep(u,72,81))*
+          (1-smoothstep(Math.abs(v-145),4,14))*smoothstep(z,.012,.034);
+        const surface=.104-.000018*(u-39)**2;
+        Z=lerp(Z,Math.min(Z,surface),lid);
+      }
+      if(key==='gnome-female' && skull){
+        // Round the hollow cheeks and relax the scan's heavy orbital ridges.
+        // The high-resolution portrait spans crown to chin on this head.
+        const u=x*1160, v=(y-jaw)*1160;
+        const bell=(a,b)=>Math.exp(-a*a-b*b);
+        const field=smoothstep(z,.037,.087)*(1-smoothstep(u,76,102))*smoothstep(v,8,38)*(1-smoothstep(v,157,204));
+        const orb=118-.0044*u*u-.0012*(v-117)**2;
+        const shape=orb+20*bell(u/18,(v-86)/16)+6*bell(u/13,(v-111)/29)
+          +9*bell((u-54)/33,(v-82)/26)-5*bell((u-42)/25,(v-127)/14)
+          +4*bell(u/30,(v-55)/10);
+        Z=lerp(Z,f.demoLean+L.head*shape*.001,field*.95);
+        X*=1+.045*bell((u-68)/45,(v-77)/44);
+        // Keep the drawing's ears and grey backdrop out of the jaw.
+        dx*=1-.21*smoothstep(u,50,100)-.21*(1-smoothstep(v,15,65));
+        front*=1-smoothstep(u,64,104);
+        front*=smoothstep(v,4,32);
+      }
       if(moustache && skull && z>faceZ){
         // Raise the lip surface itself so no separate strip can float.
         const u=x*260/(height-jaw), v=(y-jaw)*260/(height-jaw);
@@ -201,32 +251,40 @@
     g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
     g.computeVertexNormals();
     const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,
-      vertexColors:true,roughness:1,metalness:.06,normalScale:new T.Vector2(.8,.8)});
+      vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(key==='gnome-female'?.04:.36)});
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,f.u,{art:{value:source.portrait},base:{value:ref},iris:{value:iris},whiskers:{value:moustache?1:0},beardTint:{value:hair},orcMouth:{value:key==='orc'?1:0},eyeFit:{value:new T.Vector3(...({'orc-female':[.0195,.009,5.8],orc:[.0195,.009,5.2],dwarf:[.026,.011,6.1],human:[.0146,.008,5.2]})[key])}});
+      Object.assign(shader.uniforms,f.u,{
+        art:{value:source.portrait},base:{value:ref},iris:{value:iris},
+        copper:{value:key==='gnome-female'?1:0},whiskers:{value:moustache?1:0},beardTint:{value:hair},orcMouth:{value:key==='orc'?1:0},
+        eyeFit:{value:new T.Vector3(...irisRegion[key])}
+      });
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest; attribute vec4 projected; varying vec4 vPortrait;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vPortrait=projected;');
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
-        '#include <common>\nvarying vec3 vRest; varying vec4 vPortrait; uniform sampler2D art; uniform vec3 base,iris,eyeFit; uniform vec3 beardTint; uniform float whiskers,orcMouth,uD,uNight,uBlink; uniform vec3 uF,uR,uE;')
+        '#include <common>\nvarying vec3 vRest; varying vec4 vPortrait; uniform sampler2D art; uniform vec3 base,iris,eyeFit; uniform vec3 beardTint; uniform float copper,whiskers,orcMouth,uD,uNight; uniform vec3 uF,uR,uE;')
         .replace('#include <color_fragment>',`
           float value=dot(diffuseColor.rgb,vec3(.26,.66,.08));
           vec3 pigment=texture2D(art,vPortrait.xy).rgb;
-          float mask=vPortrait.z*(1.-smoothstep(.55,.74,min(pigment.r,min(pigment.g,pigment.b))));
+          float mask=vPortrait.z*(1.-smoothstep(.31,.60,min(pigment.r,min(pigment.g,pigment.b))));
           vec3 tint=vColor.rgb/max(base,vec3(.025));
-          vec3 painted=pigment*mix(vec3(1.),tint,.82);
+          // Preserve painted plane changes across skin choices without tinting the light.
+          vec3 painted=pigment*pow(max(tint,vec3(.01)),vec3(.84));
+          painted=mix(painted,vec3(dot(painted,vec3(.26,.66,.08))),.085);
+          painted=painted/(1.+.36*painted);
           float dx=abs(vPortrait.x-.5);
-          vec2 eye=vec2((dx-eyeFit.x)/eyeFit.y,vPortrait.w/eyeFit.z);
-          eye.y+=.24*eye.x;
-          float aperture=.83-eye.x*eye.x;
-          float eyeArea=1.-smoothstep(.9,1.13,length(eye*vec2(.92,.64)));
-          float lid=abs(eye.y-.14*uBlink)-aperture*(1.-uBlink);
-          float irisR=length(eye*vec2(1.99,1.));
-          vec3 pupil=mix(vec3(.012,.006,.004),iris*(.76+.28*eye.y),smoothstep(.36,.54,irisR));
-          pupil=mix(pupil,vec3(.43,.34,.21),smoothstep(.79,1.04,irisR));
-          pupil+=1.45*(1.-smoothstep(.08,.22,length(eye*vec2(2.,1.)-vec2(.25,-.25))));
-          vec3 line=vec3(.036,.018,.012);
-          painted=mix(painted,mix(line,pupil,1.-smoothstep(-.21,.03,lid)),eyeArea*(1.-smoothstep(.12,.44,lid)));
-          vec3 coat=vColor.rgb*clamp(value*3.4,.65,1.30);
+          // Tint existing painted iris pixels only. Never draw a second eye,
+          // eyelid, highlight or pupil on the skin.
+          vec2 region=vec2((dx-eyeFit.x)/eyeFit.y,vPortrait.w/eyeFit.z);
+          float tintArea=1.-smoothstep(.45,1.,dot(region,region));
+          float lightness=dot(pigment,vec3(.26,.66,.08));
+          float midtones=smoothstep(.012,.045,lightness)*(1.-smoothstep(.18,.36,lightness));
+          vec3 dye=iris/max(.05,dot(iris,vec3(.26,.66,.08)));
+          painted=mix(painted,pigment*mix(vec3(1.),dye,midtones*.22),tintArea);
+          // Preserve the value range of the drawing under the brow.
+          float fill=(1.-smoothstep(.6,1.85,length(region)))*vPortrait.z;
+          painted*=1.+.47*fill;
+          vec3 coat=vColor.rgb*clamp(.58+value*1.4,.64,1.09);
+          coat*=mix(vec3(1.),vec3(.76,.51,.32),copper);
           diffuseColor.rgb=mix(coat,painted,mask);
           if(whiskers>.5){
             float u=dx*1537.;
@@ -250,7 +308,15 @@
           if(uD>0. && dust<uD)discard;`)
         .replace('#include <opaque_fragment>',`
           float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-          outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.82+.34*max(normal.z,0.)),mask*.65);
+          // A broad cool half-tone, warm key, and narrow transition at the brow.
+          // Keep some scene light for real shadows, torches and time of day.
+          float key=dot(normal,normalize(vec3(-.44,.68,.72)));
+          float lit=smoothstep(.13,.33,key);
+          float high=smoothstep(.69,.87,key);
+          vec3 ramp=mix(vec3(.60,.59,.69),vec3(.90,.87,.88),lit)+vec3(.17,.145,.12)*high;
+          vec3 matte=diffuseColor.rgb*ramp*mix(vec3(1.),vec3(.58,.66,.86),uNight);
+          outgoingLight=mix(matte,min(outgoingLight,1.55*diffuseColor.rgb+.02),.24);
+          outgoingLight+=vec3(.005,.004,.005)*smoothstep(.03,.19,mask)*(1.-fill);
           outgoingLight+=uR*edge*(.08+.25*uNight)+uF*(.25+edge);
           if(uD>0.)outgoingLight+=uE*(1.-smoothstep(uD,uD+.06,dust));
           #include <opaque_fragment>`);

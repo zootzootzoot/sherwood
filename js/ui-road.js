@@ -195,8 +195,68 @@ U.acts.gatherSpot = (v,c) => {
   return U.order('order',{orders:{gatherSpot:g.pin===+v?null:+v,place:g.place,resource:g.resource}});
 };
 const detourNote = d => d ? `<p class="note">After the defeat at ${pn(at(d.from))}, your Run order sent you to ${pn(at(d.to))} for this trip only.</p>` : '';
+// Same departure sheet, road and report as a regular hunt. Loaned gear and
+// objectives are scoped to a single trip and never enter the trading inventory.
+const partyTitle = mode => ({switch:'Warrior & priest', warrior:'Warrior · Eda on orders', priest:'Priest · Warrior on orders', solo:'Warrior alone'})[mode];
+const partyPlan = c => {
+  const mode = U.f.partyMode || 'switch', stop = X.partyStop(c);
+  if (!stop || c.trip) return U.head('Set out') + '<p>Return to the inn to plan a trip.</p>';
+  return U.head('Set out with Eda', pn(at(c.at)) + ' → ' + pn(stop)) +
+    '<p class="lead">The inn lends you a level 20 warrior kit. Eda, a priest, can take the healing role or put you in charge of it.</p>' +
+    chips('partyRole', mode, [['switch','Switch freely'],['warrior','Warrior'],['priest','Priest'],['solo','Go alone']], 0) +
+    '<div class="note"><b>'+partyTitle(mode)+'</b><p>' +
+    (mode==='switch' ? 'Tap either portrait in a fight to take over. The other hero follows orders.' :
+      mode==='solo' ? 'Try the same road on your own. Return here to bring Eda.' : 'Stay in one role for the whole trip. Your partner follows orders.') +
+    '</p><p>Stop a lookout before he brings help.' + (mode==='solo' ? '' : ' Keep an eye out for a staff for Eda. Your orders take it home unless you choose the chapel.') + '</p></div>' +
+    '<p class="lead">Practice trip · Only the borrowed party is at risk. No XP, loot or PvP. Your gear and orders stay at the inn.' +
+    (c.job ? ' Your workshop job pauses until you return.' : '') + '</p>' +
+    U.btn('partyStart', mode, 'Set out', 'cta') + U.btn('sheet','out','Plan a regular trip','alt');
+};
+const partyMoment = (c, f) => {
+  const name = U.nm(c.name);
+  if (f.outcome === 'death') return (f.hp <= 0 ? name : 'Eda') + ' fell. The party turned back.';
+  if (f.outcome === 'retreat') return 'The party withdrew from the fight.';
+  if (f.patrol) return 'The lookout called in ' + (f.patrol === 1 ? 'a guard.' : f.patrol + ' guards.');
+  if (f.stopped) return (f.stopped==='p' ? 'Eda' : name) + ' stopped the lookout before help arrived.';
+  return 'The road is clear.';
+};
+const partyAhead = c => {
+  const t = c.trip, p = t.party;
+  if (t.phase === 'walk') return '<div class="ahead"><b class="gold">'+(t.home1 ? 'Heading home' : partyTitle(p.mode))+'</b><p>' +
+    (t.home1 ? (p.scout ? 'The rescued scout is with you.' : p.staff ? 'Eda carries the staff.' : 'Returning to the inn.') :
+     'Watch for a wounded lookout and a hound.') + '</p></div>';
+  if (t.phase === 'fight') return '<div class="ahead"><b>Following orders</b><p>The party is fighting.</p></div>';
+  const chapel = p.chapter === 'chapel';
+  return '<div class="ahead"><div><b class="gold">' + (chapel ? 'The chapel' : 'On the road') + '</b></div><p>' +
+    (chapel ? 'The keeper guards a trapped scout. Stop the lookout or face the patrol. Defeat costs Eda the staff.' :
+    'The lookout is running for help. Catch him before the patrol arrives.') + '</p><div class="btns fill">' +
+    (chapel ? U.btn('bank','walk','Take staff home','cta') : '') +
+    U.btn('pull', p.chapter, chapel ? 'Enter chapel' : 'Attack', chapel ? 'alt' : 'cta') + '</div>' +
+    '<small>' + (chapel ? 'Orders take the staff home.' : 'Your orders will fight if you step away.') + '</small></div>';
+};
+const partyBag = p => p.staff ? 'Staff of First Light' : 'Borrowed kit';
+const partyReport = (c, L, p) => {
+  const last = p.fights.at(-1);
+  return U.head(p.scout ? 'The scout is safe' : p.outcome==='death' ? 'The party fell' : p.outcome==='retreat' ? 'Back from the fight' : 'Back at the inn',
+      pn(at(p.stop)) + ' · ' + U.dur(L.sec)) +
+    '<p class="lead">' + (last ? partyMoment(c,last) : 'You turned back before the first fight.') + '</p>' +
+    (p.staff ? '<div class="note">Eda brought the Staff of First Light home.' + (p.scout ? ' The scout returned with you.' : ' The scout waits for another trip.') + '</div>' :
+    p.fights.length>1 ? '<div class="note">The staff was lost at the chapel.</div>' : '') +
+    p.fights.map(f => '<h3>'+(f.chapter==='road' ? 'Lookout on the road' : 'Chapel keeper') + ' · ' + f.secs + 's</h3>' +
+      (f!==last ? '<p>'+partyMoment(c,f)+'</p>' : '') +
+      (f.blow ? '<p>Crushing Blow hit '+(f.blow.on==='p' ? 'Eda' : U.nm(c.name))+' for '+n(f.blow.amount)+'.</p>' : '') +
+      (f.healed ? '<p>Eda restored '+n(Math.round(f.healed))+' health to '+U.nm(c.name)+'.</p>' : '') +
+      '<small>Warrior '+pctOf(f.hp)+' health'+(f.allyHp!=null ? ' · Priest '+pctOf(f.allyHp)+' health, '+pctOf(f.mana)+' mana' : '')+'</small>').join('') +
+    '<p class="lead">Practice trip · No XP, items or gold changed hands. Your hero and equipment are safe.</p>' +
+    U.btn('partyPlan','','Try another role','alt') + U.btn('close','','Back to the inn');
+};
+
 const out = c => {
   const t = c.trip, P = at(t.at), h = X.haul(c), m = X.mult(c), risky = G.risky(c, P.z), home = X.nearestInn(c, t.at), inst = c.act?.t === 'inst', walk = t.phase === 'walk', hunt = X.contract(c);
+  const party = t.party;
+  const partyControls = party && ('<button class="roadBag" data-a="sheet" data-v="haul">'+partyBag(party)+' ›</button>' +
+    '<div class="roadActions">' + (walk && !t.home1 ? U.btn('bank', 'walk', 'Turn back', 'alt') : '') + '</div>' +
+    '<div class="travelLinks"><button data-a="settings">Settings</button></div>');
   const combat = !walk && t.phase!=='camp' && c.ph?.k!=='gather' && c.ph?.k!=='scout', q = !hunt && combat && !inst && c.duty.goal==='quests' && G.nextQuest(c,G.ZONE[P.z]);
   if(U.field(c)) {
     const s=G.cur(c), enemy=c.ph?.k==='fight'&&!c.F?.over&&c.F?.m;
@@ -217,20 +277,21 @@ const out = c => {
     <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
     ${U.compass(P)}
     <div class="missions">
-      ${detourNote(t.detour)}${localTrail(c)}
+      ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
       ${ahead(c)}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}
       ${c.st.kills<3?`<span class="bootTrack">Innkeeper’s boots <b>${c.st.kills} / 3</b></span>`:''}
-      ${U.trail(c)}
+      ${U.trail(c)}`}
     </div>
     <div class="traveller">
-      <button class="roadBag" data-a="sheet" data-v="haul">${U.money(h.worth)}<span>· ${G.used(c)}/${G.slots(c)} slots</span><span class="gold">${t.sup>0?times(m):'No supplies'} ›</span></button>
+      ${party ? partyControls : `<button class="roadBag" data-a="sheet" data-v="haul">${U.money(h.worth)}<span>· ${G.used(c)}/${G.slots(c)} slots</span><span class="gold">${t.sup>0?times(m):'No supplies'} ›</span></button>
       <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'n_5821','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Resume':'Rest here','alt')}</div>
-      <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="settings" aria-haspopup="dialog">Settings</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>
+      <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="settings" aria-haspopup="dialog">Settings</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>`}
     </div>`;
   }
+  if (party) return '<h2>'+pn(P)+'</h2>'+partyAhead(c)+(walk ? way('way','To '+pn(at(t.to))) : '')+partyControls;
   return `<header class="roadHead"><div><small>${zone(P.z)}${risky ? ' · '+U.deep(X.depth(c,P)) : ''}</small><h2>${inst ? e(c.act.n) : pn(P)}</h2></div><button data-a="sheet" data-v="orders">Orders ›</button></header>
   ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
   ${ahead(c)}
@@ -244,7 +305,7 @@ const out = c => {
   <div class="roadActions">${inst ? U.btn('leave', '', 'Leave group', 'alt') : t.home1 ? U.btn('stand', '', 'Stay longer', 'alt') : U.btn('bank', 'walk', `Walk home${home && home.sec > 1 ? `<small>${U.dur(home.sec)}</small>` : ''}`, 'alt')}${inst ? '' : U.btn('bank', 'hearth', `n_5821<small>${c.hearth > c.t ? U.dur(c.hearth - c.t) : 'Bank now'}</small>`, 'alt', c.hearth > c.t || !!t.prize)}${inst || walk ? '' : U.btn('camp', '', t.stay ? 'Resume' : 'Rest here', 'alt')}</div>
   ${U.trail(c)}`;
 };
-const report = c => { const L = c.last; if (!L) return ''; return `<button type="button" class="haul" data-a="sheet" data-v="report"><span>${L.how === 'death' ? `Killed by ${e(L.by)}. Lost` : 'Your last trip brought home'}</span><span style="text-align:right">${U.dur(c.t - L.t)} ago</span><b class="v ${L.how === 'death' ? 'bad' : ''}">${U.money(L.worth)}</b><b class="mul" aria-hidden="true">›</b></button>`; };
+const report = c => { const L = c.last; if (!L) return ''; if (L.party) return U.btn('sheet','report','Last party trip · '+pn(at(L.party.stop))+' ›','alt'); return `<button type="button" class="haul" data-a="sheet" data-v="report"><span>${L.how === 'death' ? `Killed by ${e(L.by)}. Lost` : 'Your last trip brought home'}</span><span style="text-align:right">${U.dur(c.t - L.t)} ago</span><b class="v ${L.how === 'death' ? 'bad' : ''}">${U.money(L.worth)}</b><b class="mul" aria-hidden="true">›</b></button>`; };
 const inn = c => {
   const P = at(c.at), wait = X.departAt(c) - c.t, going = c.act && c.act.t === 'road', hurt = c.grief > c.t, jobs = G.acct.chars.filter(x => x.job && x.job.n > x.job.done), ready = jobs.reduce((a, w) => a + (X.parked(w) ? Math.min(w.job.n, Math.floor((c.t - w.job.t0) / w.job.T)) - w.job.done : 0), 0), bg = c.act && c.act.t === 'bg';
   return `<div class="at"><div><h2>${pn(P)}</h2><small>${hurt ? `A healer is patching you up. ${Math.ceil(c.grief - c.t)} seconds.` : bg ? 'Fighting in a battleground' : `${zone(P.z)}. Safe here${c.lvl < 60 && c.rest > G.XP[c.lvl] * .01 ? `, ${Math.round(c.rest / G.XP[c.lvl] * 100)}% rested` : ''}.`}</small></div></div>
@@ -253,6 +314,7 @@ const inn = c => {
   ${c.grave ? `<div class="hunt"><p><b>What you lost is still out there.</b> ${e(c.grave.by)} has it at ${pn(at(c.grave.at))}, for another ${U.dur(c.grave.until - c.t)}.</p>${going || hurt ? '' : `<div class="btns">${U.btn('sheet', 'out:' + c.grave.at, 'Go and get it')}</div>`}</div>` : ''}
   ${ready > 0 ? `<div class="found"><p>${ready} finished piece${ready > 1 ? 's' : ''} from the workshop.</p>${U.btn('jobget', '', 'Collect')}</div>` : ''}
   ${bg ? U.btn('stop', '', 'Leave the battleground', 'alt') : going ? `<div class="btns fill">${U.btn('stay', '', `Stay here<small>${wait > 0 ? `leaving in ${Math.ceil(wait)}s` : 'about to leave'}</small>`, 'alt')}${U.btn('sheet', 'out', 'Change the plan', 'alt')}</div>` : U.btn('sheet', 'out', 'Set out', 'cta', hurt)}
+  ${!going && !bg && !hurt && !c.spoils ? U.btn('partyPlan','','Travel with Eda<small>Warrior & priest · Practice trip</small>', 'alt') : ''}
   ${report(c)}${U.trail(c)}
   <div class="tiles">${tile('sheet', 'fly', I.fly, 'Travel', 'Flights and ships')}${tile('goto', 'chr:jobs', I.forge, 'Workshop', jobs.length ? `${jobs.length} job${jobs.length > 1 ? 's' : ''} running` : 'Make things here')}${tile('sheet', 'garr', I.flag, 'Garrison', 'Give gear for Honor')}${G.acct.chars.length > 1 ? tile('sheet', 'post2', I.post, 'Post', 'To your own characters') : tile('goto', 'chr:bags', I.bag, 'Your chest', `${G.used(c)} of ${G.slots(c)} slots`)}</div>`;
 };
@@ -271,6 +333,7 @@ const goals = c => Object.entries(GOAL).filter(([k]) => k === 'quests' || k === 
 const info = (c, p, o) => { const r = X.route(c, c.trip ? c.trip.at : c.at, p.i, !!c.trip), th = under(c, o, () => X.threat(c, p)), pay = X.pay(c, p); return {r, th, pay}; };
 const facts = (c, p, o) => { const {r, th, pay} = info(c, p, o); return `<div class="stats"><div><span>Getting there</span><b>${X.firstRide(c,p) ? 'First ride · 5s' : r ? r.sec < 30 ? 'You are here' : U.dur(r.sec) : 'No way'}</b></div><div><span>Creatures</span><b class="${U.con(c, p.lv || c.lvl)}">${p.lo ? `${p.lo} to ${p.hi}` : 'none'}</b></div><div><span>Pays</span><b class="gold">${times(pay)}</b></div><div><span>Enemy players</span><b class="${th > .3 ? 'bad' : ''}">${G.online?.account ? (G.risky(c,p.z) ? 'Nearby rivals only' : 'Safe') : th ? th > .5 ? `about ${th.toFixed(1)} an hour` : `1 in ${Math.round(1 / th)} hours` : 'none'}</b></div></div>`; };
 U.sheets.out = (c, v) => {
+  if (v === 'party') return partyPlan(c);
   const o = plan(c); if (v && U.f.outv !== v) { U.f.outv = v; o.place = +v; if (o.goal === 'quests') { const q = X.aim(c); if (!q || q.i !== +v) o.goal = 'hunt'; } }
   const p = target(c, o), P = U.f.pk || (U.f.pk = Object.fromEntries(Object.entries(c.packed || {[c.set.food]:4, [c.set.elixir]:4, [c.set.potion]:5}).filter(([id]) => id && c.bag[id]).map(([id, k]) => [id, Math.min(k, c.bag[id])]))), can = Object.keys(c.bag).filter(id => X.packable(c, id)), one = c.life && c.life.on;
   const q = p && o.goal==='quests' && G.nextQuest(c,G.ZONE[p.z]);
@@ -279,11 +342,18 @@ U.sheets.out = (c, v) => {
   ${c.lvl===1 && c.st.kills<3 ? '<p class="lead">Uncommon boots guaranteed on kill three.</p>' : ''}
   ${p && G.risky(c, p.z) ? `<p class="lead">${one ? '<b class="gold">Your one life counts out there.</b> Lose it and you drop everything you carry and wear.' : 'If someone kills you there, they take your haul and one thing you wear.'}</p>` : ''}
   ${can.length? `<details class="planDetails" ${U.open.packPlan?'open':''}><summary data-o="packPlan">Pack · ${Object.values(P).reduce((n,v)=>n+v,0)} supplies</summary>` : ''}${can.length ? `<div class="list">${can.map(id => `<div class="row">${U.ico(id)}<div class="m">${U.link(id)}<small>${c.bag[id]} in your chest</small></div><div class="step"><button type="button" class="arr" data-a="pk" data-v="-1:${e(id)}" aria-label="Pack fewer ${e(id)}" ${P[id] ? '' : 'disabled'}>−</button><b>${P[id] || 0}</b><button type="button" class="arr" data-a="pk" data-v="1:${e(id)}" aria-label="Pack more ${e(id)}" ${(P[id] || 0) < c.bag[id] ? '' : 'disabled'}>+</button></div></div>`).join('')}</div></details>` : '<p class="lead">No food or potions to pack.</p>'}
+  ${!c.act && !c.spoils ? U.btn('partyPlan','','Practice with Eda','alt') : ''}
   ${U.huntOrders(c,o,p,false)}${ordersOf(c, o, 'pl')}${U.btn('setout', '', 'Set out', 'cta', !p)}`;
 };
 U.sheets.orders = c => U.head('Orders', 'What you do while nobody is watching') + (c.trip ? `<h3>What to do</h3>${chips('ord', 'goal:' + c.duty.goal, goals(c).map(([k, x]) => ['goal:' + k, x[0]]), 0)}` : '') + U.huntOrders(c,c.duty,c.trip && at(c.trip.at),true) + ordersOf(c, c.duty, 'ord') + U.btn('close', '', 'Done');
 const cast = v => { const i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1); return {[k]:k === 'hours' ? +x : x}; };
 Object.assign(U.acts, {
+  partyPlan:() => { U.f.partyMode = 'switch'; U.show('out','party'); },
+  partyRole:v => { U.f.partyMode = v; },
+  partyStart:async v => {
+    await U.order('start',{party:v});
+    U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now';
+  },
   firstHunt:async () => {
     await U.order('start',{});
     U.f = {}; U.close(); U.tab='adv'; U.sub.adv='now';
@@ -291,16 +361,21 @@ Object.assign(U.acts, {
   pl:(v, c) => { Object.assign(plan(c), cast(v)); if (v.startsWith('goal:')) { plan(c).place = null; plan(c).quarry = null; } }, plagain:(v, c) => { plan(c).again = v ? 1 : 0; }, ord:v => U.order('order', {orders:cast(v)}), ordagain:v => U.order('order', {orders:{again:v ? 1 : 0}}).catch(x => U.toast(x.message)),
   pk:(v, c) => { const i = v.indexOf(':'), id = v.slice(i + 1), P = U.f.pk || (U.f.pk = {}); P[id] = Math.max(0, Math.min(c.bag[id] || 0, (P[id] || 0) + +v.slice(0, i))); }, pickmap:() => { U.close(); U.tab = 'map'; U.sub.map = 'map'; },
   setout:async (v, c) => { const o = plan(c), p = target(c, o), pack = Object.fromEntries(Object.entries(U.f.pk || {}).filter(([id, k]) => k > 0 && c.bag[id] >= k)), {goal, foe, pace, hours, again} = o, keep = goal === 'quests' ? null : p.i; if (c.act && c.act.t === 'road') await U.order('order', {orders:{again:0}}); await U.order('start', {...(goal === 'quests' && o.place == null ? {} : {to:p.i}), pack, orders:{goal, foe, pace, hours, again, place:keep, returnOn:o.returnOn || '', quarry:goal === 'hunt' && X.prey(c,p).some(m=>m[0]===o.quarry) ? o.quarry : null}}); U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; },
-  pull:() => U.order('pull'), more:() => U.order('more'), skip:() => U.order('skip'), flee:() => U.order('flee'), face:sd => U.order('face', {side:sd == null || sd === '' ? undefined : +sd}), bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
+  pull:chapter => U.order('pull',chapter ? {chapter} : {}), more:() => U.order('more'), skip:() => U.order('skip'), flee:() => U.order('flee'), face:sd => U.order('face', {side:sd == null || sd === '' ? undefined : +sd}), bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
   choose:id => U.order('choose', {item:id}).then(() => U.close()), gohere:v => U.order('go', {place:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }), flyto:v => U.order('fly', {to:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }),
   stop:(v, c) => { G.setAct(c, null); U.save(); },
 });
 
 // ---------- what you carry, the report, your one life ----------
 const loot = items => { const l = Object.keys(items).filter(id => G.item(id)).sort((a, b) => G.item(b).q - G.item(a).q || G.item(b).v * items[b] - G.item(a).v * items[a]); return l.length ? `<div class="bags">${l.slice(0, 48).map(id => U.ico(id, items[id])).join('')}</div>` : ''; };
-U.sheets.haul = c => { const t = c.trip, h = X.haul(c); if (!h) return U.head('Nothing yet') + '<p>You are at an inn. Everything you own is safe.</p>'; const P = at(t.at), L = [['How far out you are', X.pay(c, P)], ['Warmed up by staying out', 1 + X.warmth(c)], ['Your one life', 1 + X.lifePct(c) / 100], [`Pace: ${PACE[c.duty.pace][0].toLowerCase()}`, K.yield[c.duty.pace]], ...(t.sup > 0 ? [] : [['Out of supplies', K.dry]])];
+U.sheets.haul = c => {
+  const p = c.trip?.party;
+  if (p) return U.head('Shared bag',partyTitle(p.mode)) + '<h3>'+partyBag(p)+'</h3>' +
+    (p.staff ? '<p>Eda can replace her ash staff once you reach the inn. A defeat before then loses the staff.</p>' : '') +
+    '<p class="lead">Practice gear stays with the borrowed party. Your own bags stay at the inn.</p>' + U.btn('close','','Back to the road');
+ const t = c.trip, h = X.haul(c); if (!h) return U.head('Nothing yet') + '<p>You are at an inn. Everything you own is safe.</p>'; const P = at(t.at), L = [['How far out you are', X.pay(c, P)], ['Warmed up by staying out', 1 + X.warmth(c)], ['Your one life', 1 + X.lifePct(c) / 100], [`Pace: ${PACE[c.duty.pace][0].toLowerCase()}`, K.yield[c.duty.pace]], ...(t.sup > 0 ? [] : [['Out of supplies', K.dry]])];
   return U.head('What you are carrying', 'Yours once you reach an inn') + `<p class="lead">Supplies left for ${U.dur(t.sup)} · ${t.home1 ? 'Heading home' : 'Due home in '+U.dur(c.duty.hours*H-(c.t-t.since))}</p><div class="big"><div><b>${U.money(h.worth)}</b>in all</div><div><b>${U.money(h.gold)}</b>in coin</div><div><b>${n(t.kills)}</b>kills</div></div>${fieldMap(c)}${gatherSummary(t)}${U.finds(t)}${loot(h.items)}<h3>Why you earn ${times(X.mult(c))}</h3><div class="stats">${L.map(([a, b]) => `<div><span>${a}</span><b class="${b > 1 ? 'good' : b < 1 ? 'bad' : ''}">${times(b)}</b></div>`).join('')}</div><p class="lead">Coin, materials and the chance of finding gear all go up with it. Each hour out adds 5%, and banking starts that again.</p>`; };
-U.sheets.report = c => { const L = c.last; if (!L) return U.head('No trips yet'); const died = L.how === 'death';
+U.sheets.report = c => { const L = c.last; if (!L) return U.head('No trips yet'); if (L.party) return partyReport(c,L,L.party); const died = L.how === 'death';
   return (died ? `<div class="fallen"><h2>${L.one ? 'Your one life is over' : 'You fell'}</h2><p>${L.foe ? U.nm(L.by) : e(L.by)}, ${pn(at(L.at))}</p><p class="quip">${G.quip('deaths', Math.floor(L.t))}</p></div>` : U.head(L.how === 'hearth' ? 'Home in a blink' : L.how === 'orders' ? 'Home, as ordered' : 'Safe at the inn', `${pn(at(L.at))}, after ${U.dur(L.sec)}`)) +
   `<div class="big"><div><b class="${died ? 'bad' : ''}">${U.money(L.worth)}</b>${died ? 'lost' : 'banked'}</div><div><b>${n(L.kills)}</b>kills</div>${L.xp ? `<div><b>${n(L.xp)}</b>XP</div>` : ''}${L.won ? `<div><b>${L.won}</b>player${L.won > 1 ? 's' : ''} beaten</div>` : ''}${L.life ? `<div><b>+${L.life}%</b>your one life pays now</div>` : ''}</div>
   ${detourNote(L.detour)}${gatherSummary(L)}

@@ -16,7 +16,7 @@ const HEAVY = /warrior|paladin|shaman/, made = {};
 const ALT = {hero:{gutpunch:'kick', leap:'leapchop', kneel:'stagger', gloat:'win', sin1:'slice', sin2:'diag', disembowel:'valiantblow', crouch:'guard'}, foe:{valiantblow:'chop', payback:'slice', heavyblow:'kick', leapchop:'leap', guard:'dodgeB', drink:'throw', raise:'throw', finish:'disembowel', win:'gloat', stagger:'stag'}};
 const has = (f, n) => !!(Fighter.ACT[f.kind][n] || Fighter.KEYED[f.kind][n]), play = (f, n, t, o) => f.play(has(f, n) ? n : ALT[f.kind][n] || 'slice', t, o);
 const TYPES = {beast:'Beast', undead:'Undead', venom:'Beast', brute:'Humanoid', caster:'Humanoid', healer:'Humanoid'};
-const body = (side, actor, scene) => { const kind = HEAVY.test(actor.cls) ? 'hero' : 'foe', key = side + kind; const f = made[key] || (made[key] = new Fighter(kind, scene)); f.dress(actor); if (side === 'me') f.u.uR.value.set(.34, .56, .66); else f.u.uR.value.set(.62, .3, .26); f.root.visible = true; f.stop(); f.stun = f.guarding = f.free = f.held = false; f.charm = null; f.mode = 'guard'; f.cape.first = true; f.u.uE.value.set(.42, .07, .5); return f; };
+const body = (side, actor, scene) => { const kind = HEAVY.test(actor.cls) ? 'hero' : 'foe', key = side + kind; const f = made[key] || (made[key] = new Fighter(kind, scene)); f.dress(actor); if (side === 'me' || side === 'ally') f.u.uR.value.set(.34, .56, .66); else f.u.uR.value.set(.62, .3, .26); f.root.visible = true; f.stop(); f.stun = f.guarding = f.free = f.held = false; f.charm = null; f.mode = 'guard'; f.cape.first = true; f.u.uE.value.set(.42, .07, .5); return f; };
 
 const HTML = `<div id="d-nums" aria-hidden="true"></div><div id="d-bars"><i></i><i></i></div>
 <section id="d-foe" aria-label="Enemy"><div class="nm"><b><bdi id="d-name"></bdi></b><span id="d-lvl"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="auras" id="d-aurasB"></div><p id="d-cast"><b></b><small></small><i></i></p></section>
@@ -32,33 +32,9 @@ const local = spec => {
   return {F, dt:K.STEP, loop:a.loop, slots:a.slots, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, view:s => { const v = K.view(F, s, {lean:true}); v.raw = F[s]; return v; }, next() { K.step(F); return true; }, log() { const l = F.log.slice(n); n = F.log.length; return l; },
     press:k => K.press(F, 'a', k), face:id => { if (K.face) K.face(F, 'a', id); }, move:(x, z) => K.move(F, 'a', x, z), flee:() => K.flee(F, 'a'), result:() => G.fights.result(F, spec)};
 };
-// A fight run by a server (docs/server.md, "Live fights"). It sends ten pictures a second, already in the shape of Combat.view(); this queues
-// them for the screen, which draws in between. The screen always calls you 'a', whichever side the server gave you.
-const remote = (o, send) => {
-  const inbox = []; let now = o, end = null, log = [], sent = '0,0', at = 0, leave = null, shut = false;
-  const kit = o.you.slots.map(s => s && s.id);
-  // In a pack the server calls both the ambusher and every monster 'b'.
-  // Only the ambusher becomes 'a' on their screen. Keep monster IDs so
-  // a creature's death can't finish the player's encounter.
-  const localEvent = e => {
-    if (o.side === 'a') return e;
-    if (e.who === 'b' && e.id && e.id !== 'b') return {...e, victim:'b'};
-    if (e.who === 'a') return {...e, who:'b', ...(e.on && e.on !== 'b' && {victim:e.on})};
-    return {...e, who:'a'};
-  };
-  const M = {dt:.1, live:true, face:id => send({face:id}), loop:(o.loop || ['attack']).map(k => ({do:k.do || k})), slots:kit, get t() { return now.at; }, over:null, how:null, view:s => s === 'a' ? now.you : now.foe,
-    next() { if (!inbox.length) { if (end && !M.over) { M.over = end.result; M.how = end.how === 'escaped' ? 'escaped' : end.how; } return false; }
-      do { now = inbox.shift(); for (const e of now.log || []) log.push(localEvent(e)); } while (inbox.length > 3); // after a hiccup, catch up at once
-      return true; },
-    log() { const l = log; log = []; return l; }, press:(k, on) => send(on ? {press:k, on} : {press:k}), target:id => send({target:id}), flee:() => send({flee:true}),
-    move(x, z) { const l = Math.max(1, Math.hypot(x, z)), m = [Math.round(x / l * 20) / 20, Math.round(z / l * 20) / 20], k = m.join(), t = performance.now(); if (k === sent || (t - at < 90 && k !== '0,0')) return; sent = k; at = t; send({move:m}); },
-    result() { const r = end ? end.result : 'draw', gone = end && end.how === 'escaped'; return {win:r === 'win' && !gone, how:r === 'win' ? (gone ? 'fled' : 'win') : r === 'dropped' ? 'dropped' : r === 'draw' ? 'draw' : 'lose', hp:0, used:{}, secs:now.at}; },
-    onclose(f) { if (shut) f(); else leave = f; }};
-  if (o.you.foes) M.pack = true; return {M, picture(m) { inbox.push(m); }, end(m) { end = m; }, close() { shut = true; if (leave) leave(); }};
-};
 const live = (o, send) => {
   const c = G.ui && G.ui.c, h = c && c.trip && c.trip.hunted; let base = null; try { if (h && h.foe) base = G.road.spec(c); } catch (x) {}
-  const who = (v, b) => ({id:'', lvl:c ? c.lvl : 1, spec:0, gear:{}, bag:{}, ...b, name:b && b.name || v.n, cls:v.cls, race:v.race, body:v.body || b?.body, appearance:v.appearance || b?.appearance, hp:v.hp, maxHp:b && b.maxHp || v.max}), R = remote(o, send);
+  const who = (v, b) => ({id:'', lvl:c ? c.lvl : 1, spec:0, gear:{}, bag:{}, ...b, name:b && b.name || v.n, cls:v.cls, race:v.race, body:v.body || b?.body, appearance:v.appearance || b?.appearance, hp:v.hp, maxHp:b && b.maxHp || v.max}), R = globalThis.FightPlayback(o, send);
   const spec = {seed:h ? Math.floor(h.until) >>> 0 : 1, kind:'ambush', place:'', look:'forest', hour:new Date().getHours(), ...base, first:o.foe.stealth ? 'foe' : 'me', me:{...who(o.you, base && base.me), spec:o.you.spec}, foe:who(o.foe, base && base.foe)};
   if (o.running) spec.running = true; // already under way: no opening scene
   if (o.you.foes) Object.assign(spec, {mobs:[], rival:spec.foe, only:o.side === 'b'}); // creatures are in it too, but whoever broke in came for the player alone
@@ -67,6 +43,17 @@ const live = (o, send) => {
 // A fight against creatures: one, or a pack, with more arriving. H runs it: {F, dt, t, over, how, next, view, log, press, target, move, flee}, the shape
 // HuntLink.open gives for a fight the server also runs. here() is the same thing for a fight only this page runs. F can be replaced at any time, so nothing keeps it.
 const here = spec => {
+  // Party encounters use precisely the same units, roles and script as the server.
+  if (spec.partySpec) {
+    const F = HuntLink.begin(K, spec.partySpec), side = () => F.ally ? F.selected : 'a';
+    let seen = 0;
+    return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; },
+      next() { K.step(F); return true; }, view:id => K.view(F, id, {lean:true}),
+      log() { const l = F.log.slice(seen); seen = F.log.length; return l; },
+      select:id => K.select(F,id), press:(k,id) => side() && K.press(F,side(),k,id),
+      target:id => side() && K.target(F,side(),id), move:(x,z) => side() && K.move(F,side(),x,z),
+      face:id => K.face(F,'a',id), flee:() => K.flee(F,'a')};
+  }
   const [a] = G.fights.units({...spec, foe:spec.me, first:'none'}, true); a.ctl = 'live'; a.touched = 0; a.stealth = false; a.hp = Math.max(1, Math.round(a.max * Math.min(1, (spec.me.hp || spec.me.maxHp) / spec.me.maxHp))); if (spec.me.res != null) { if (a.C.shapes) a.mana = spec.me.res; if (a.resName === 'Mana') a.res = spec.me.res; } a.slots = a.slots.map(k => k && K.A[k].item && !a.bag[k] ? null : k);
   const mob = m => K.mob(m.type, m), F = K.hunt(a, spec.mobs.map(mob), spec.seed, {adds:(spec.adds || []).map(x => ({...x, mob:mob(x.mob)})), cues:spec.cues || [], help:(spec.help || []).map(mob)}); let n = 0;
   return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, next() { K.step(F); return true; }, view:s => K.view(F, s, {lean:true}), log() { const l = F.log.slice(n); n = F.log.length; return l; },
@@ -74,11 +61,20 @@ const here = spec => {
 };
 // What the screen sees of it. view('b') is whoever you are aiming at, foes() is everybody you can see. swap() lets a server take over halfway, when an enemy player joins.
 const chase = (H, spec) => {
-  let v = null, last = null, kit = H.F ? H.F.a : H, far = H.F ? null : H, shut = null; const look = () => v || (v = H.view('a')), foes = () => (look().foes || []).filter(f => !f.stealth), stale = f => (...x) => { f(...x); v = null; };
-  return {pack:true, get F() { return H.F; }, get live() { return !!far; }, get shared() { return !!far || !!H.shared; }, get dt() { return H.dt; }, loop:kit.loop, slots:kit.slots, get t() { return H.t; }, get over() { return H.over; }, get how() { return H.how; }, foes,
-    view(s) { const a = look(); if (s === 'a') { if (H.F) a.raw = H.F.a; return a; } const l = foes(); return last = l.find(f => f.id === a.target) || l[0] || last; },
-    next() { this.view('b'); const r = H.next(); v = null; return r; }, log:() => H.log(), press:stale((k, id) => H.press(k, id)), aim:stale(id => H.target(id)), face:stale(id => { if (H.face) H.face(id); }), move:(x, z) => H.move(x, z), flee:() => H.flee(),
-    swap(R) { H = far = R; v = null; if (R.onclose && shut) R.onclose(shut); }, onclose(f) { shut = f; if (H.onclose) H.onclose(f); },
+  let v = null, priest = null, last = null, kit = H.F ? H.F.a : H, far = H.F ? null : H, shut = null;
+  const look = () => v || (v = H.view('a')), partner = () => priest || (priest = H.view('p'));
+  const focused = () => H.F?.ally && H.F.selected === 'p' ? partner() : look();
+  const foes = () => (focused().foes || []).filter(f => !f.stealth);
+  const stale = f => (...x) => { const seq = f(...x); v = priest = null; return seq; };
+  return {pack:true, get F() { return H.F; }, get live() { return !!far; }, get ack() { return H.ack; }, get predict() { return H.predict; }, get rate() { return H.rate; }, get shared() { return !!far || !!H.shared; }, get dt() { return H.dt; }, get loop() { return H.F?.selected === 'p' ? H.F.ally.loop : kit.loop; },
+    get slots() { return H.F?.selected === 'p' ? H.F.ally.slots : kit.slots; },
+    select:stale(id => H.select(id)), get t() { return H.t; }, get over() { return H.over; }, get how() { return H.how; }, foes,
+    view(s) {
+      if (s === 'a') { const a = look(); if (H.F) a.raw = H.F.a; return a; }
+      if (s === 'p') { const p = partner(); p.raw = H.F.ally; return p; }
+      const a = focused(), l = foes(); return last = l.find(f => f.id === a.target) || l[0] || last; },
+    next() { this.view('b'); const r = H.next(); v = priest = null; return r; }, log:() => H.log(), press:stale((k, id) => H.press(k, id)), aim:stale(id => H.target(id)), face:stale(id => { if (H.face) H.face(id); }), move:(x, z, manual) => H.move(x, z, manual), flee:() => H.flee(),
+    swap(R) { H = far = R; v = priest = null; if (R.onclose && shut) R.onclose(shut); }, onclose(f) { shut = f; if (H.onclose) H.onclose(f); },
     result() { if (far) return far.result(); const F = H.F, win = F.over === 'a', got = K.result ? K.result(F) : {}; return {...got, win, how:win ? 'win' : F.how === 'clear' ? 'fled' : F.how === 'escaped' ? 'dropped' : 'lose', hp:F.a.hp > 0 ? Math.max(1, Math.round(F.a.hp / F.a.max * spec.me.maxHp)) : 0, res:F.a.C.shapes ? F.a.mana : F.a.res, secs:F.t, F}; }};
 };
 const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new Promise(done => {
@@ -95,15 +91,34 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     if (wear.petKind !== kind) { wear.bite = 0; wear.pet(kind); }
   };
   const record = (id, v, f) => { let i = 0; while (recs.some(r => r.slot === i)) i++; const r = {id, slot:i, f, wear:wears[i] || (wears[i] = new Wear(scene)), p:{x:v.x || 0, z:v.z || 0, yaw:v.yaw || 0, px:v.x || 0, pz:v.z || 0, py:v.yaw || 0}, at:V(), last:V(), V:v, show:v.hp / v.max, dead:0, chip:null}; r.wear.clear(); syncPet(r.wear, v); recs.push(r); return r; }, aim = r => { foe = r.f; wearB = r.wear; pf = r.p; fp = r.at; aimed = r; }; let aimed = null;
-  if (pack) { const vs = M.foes(); for (const v of vs) record(v.id, v, bodyOf(v)); aim(recs.find(r => r.id === M.view('a').target) || recs[0]); } else { aim(record('b', M.view('b'), body('foe', spec.foe, scene))); foe.dis = foe.disTo = 1; foe.dye(G.CLASSES[spec.foe.cls].col, spec.me.cls === spec.foe.cls); }
+  if (pack) { const vs = M.foes(); for (const v of vs) record(v.id, v, bodyOf(v)); aim(recs.find(r => r.id === M.view('b')?.id) || recs[0]); } else { aim(record('b', M.view('b'), body('foe', spec.foe, scene))); foe.dis = foe.disTo = 1; foe.dye(G.CLASSES[spec.foe.cls].col, spec.me.cls === spec.foe.cls); }
   const wet = /forest|night|jungle|swamp|gloom/.test(spec.look) && spec.seed % 5 < 2, day = () => W.day; W.setLook(spec.look, S.hour == null ? spec.hour : S.hour, true); W.settle(roadZ, null); W.storm(wet ? 1 : 0); W.update(0, roadZ, cam, true);
   const site = W.amb; let wagon = false;
 
   // ---------- the rules ----------
   let A0 = M.view('a'), B0 = M.view('b'); // what the rules say about you and about them, after their last step
-  const hidden = () => !!B0.stealth, first = {a:A0.stealth, b:B0.stealth}, scale = {a:spec.me.maxHp / A0.max, b:pack ? spec.me.maxHp / A0.max : spec.foe.maxHp / B0.max}, amt = (n, side) => Math.max(1, Math.round(n * scale[side])), potion = M.slots.find(k => k && K.A[k].potion) || null;
+  // Keep both bodies in their own world positions. Selecting a hero only
+  // redirects inputs and the action bar. It never swaps models or moves the camera.
+  const ally = M.F?.ally && spec.ally ? (() => {
+    const v = M.view('p');
+    const actor = {name:spec.ally.n || 'Eda', lvl:spec.ally.level || spec.me.lvl, cls:'priest', spec:0,
+      race:'human', ...spec.ally, body:'female',
+      gear:spec.ally.gear || {mh:'g/T/-/20/2/1',ch:'g/ch/c/20/2/2',sh:'g/sh/c/20/2/2',le:'g/le/c/20/2/1'}};
+    const f = body('ally', actor, scene), wear = made.wearP || (made.wearP = new Wear(scene,true));
+    f.dis = f.disTo = 0; f.dye(G.CLASSES[actor.cls].col); wear.clear();
+    root.classList.add('party');
+    const ring = made.allyRing || (made.allyRing = new T.Mesh(
+      new T.RingGeometry(.56,.64,48).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({color:0x7fffe5, transparent:true, opacity:.95, depthWrite:false, side:T.DoubleSide})));
+    ring.visible = false; scene.add(ring);
+    return {f, ring, wear, V:v, at:V(), last:V(), p:{x:v.x, z:v.z, yaw:v.yaw}, show:v.hp/v.max, name:actor.name};
+  })() : null;
+  const active = () => ally && M.F.selected === 'p' ? ally.V : A0;
+  const controls = () => !ally || !!M.F.selected;
+  const locationOf = () => active() === A0 ? mp : ally.at;
+  const hidden = () => !!B0.stealth, first = {a:A0.stealth, b:B0.stealth}, scale = {a:spec.me.maxHp / A0.max, p:1, b:pack ? spec.me.maxHp / A0.max : spec.foe.maxHp / B0.max}, amt = (n, side) => Math.max(1, Math.round(n * scale[side])), potion = M.slots.find(k => k && K.A[k].potion) || null;
   const BLANK = {auras:[], cc:null, form:null}; syncPet(wearA, A0);
-  const far = K.CLASS[spec.me.cls].ranged || (K.CLASS[spec.me.cls].specs[spec.me.spec || 0] || [])[2] && K.CLASS[spec.me.cls].specs[spec.me.spec || 0][2].ranged; let pressed = -9, tipAt = 0, soaked = 0, mode = 'cine', acc = 0, seenLog = 0, slow = 1, slowTo = 1, stop = 0, trauma = 0, clock = 0, step = 0, q = [], stunFx = 0, zoomFx = 0, abFx = 0, dark = 1, darkTo = 0, eyesT = 0, over = false, bolt = 0, boltIn = 5, view = 0, viewTo = 0, swing = 0, hidT = 0, fly = null, tip = '', hands = false, walking = false, ended = 0, glide = null, dead = false;
+  const rangedHero = K.CLASS[spec.me.cls].ranged || (K.CLASS[spec.me.cls].specs[spec.me.spec || 0] || [])[2] && K.CLASS[spec.me.cls].specs[spec.me.spec || 0][2].ranged; let pressed = -9, tipAt = 0, soaked = 0, mode = 'cine', acc = 0, seenLog = 0, slow = 1, slowTo = 1, stop = 0, trauma = 0, clock = 0, step = 0, q = [], stunFx = 0, zoomFx = 0, abFx = 0, dark = 1, darkTo = 0, eyesT = 0, over = false, bolt = 0, boltIn = 5, view = 0, viewTo = 0, swing = 0, hidT = 0, fly = null, tip = '', hands = false, walking = false, ended = 0, glide = null, dead = false;
   const pm = {x:0, z:0, yaw:0, px:0, pz:0, py:0}, show = {a:A0.hp / A0.max, get b() { return aimed.show; }, set b(v) { aimed.show = v; }}, spot = roadZ, mp = V(0, 0, roadZ), last = [V()]; for (const r of recs) r.at.set(0, 0, roadZ - 2.7);
   const later = (t, f) => q.push({t, f}); // runs on game time, so slow motion stretches it
   const cine = v => { mode = v ? 'cine' : 'fight'; root.classList.toggle('cine', v); };
@@ -118,7 +133,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const numbers=CombatNumbers(cam,()=>$('nums'),()=>calm);
   const num=(text,p,col,sz)=>numbers.show(text,p,sz>=44?'heavy':'',col,sz);
   const call0 = (t, sub, hold) => { const c = $('call'); c.className = ''; c.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } void c.offsetWidth; c.className = hold ? 'hold' : 'on'; }, uncall = () => { if ($('call').className === 'hold') $('call').className = ''; };
-  const call = call0, mine = $('mine'), bars = () => { for (const [el, v] of [[mine.querySelector('.bar'), show.a], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(show.a * spec.me.maxHp); mine.classList.toggle('low', show.a < .35); };
+  const call = call0, mine = $('mine'), bars = () => {
+    const hp = active() === A0 ? show.a : ally.show;
+    for (const [el, v] of [[mine.querySelector('.bar'), hp], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(hp * (active() === A0 ? spec.me.maxHp : ally.V.max)); mine.classList.toggle('low', hp < .35); };
   const btns = Slots.build($('ring'), $('row'), wire), el = k => k === 'attack' ? $('attack') : btns.find(b => b.dataset.k === k); Slots.fill(btns, M.slots);
   const shortcuts = '1234567890-=';
   btns.forEach((button, i) => {
@@ -153,7 +170,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // How each blow is swung: the motion and the seconds until it lands. Anything not named here gets a plain cut, and spells leave the hand.
   const MOVES = {}; for (const [m, t, ids] of [['slice', .15, 'gash hamstring wing rakingclaws spinningblades sacredstrike storm openvein stranglewire riposte talonstrike answeringblow'], ['diag', .16, 'breakarmor groundslam lava overwhelm runningkick weaselbite raggedwound claw'], ['valiantblow', .18, 'valiantblow grievousstrike bloodluststrike heavyblow maul impalingthrust markedgrave'], ['leapchop', .2, 'finishoff ravage ambush'], ['payback', .17, 'payback'], ['heavyblow', .14, 'charge cutoff rockethelmx shieldbutt shieldcrush skullrattle dbash leap'], ['chop', .14, 'lowblow pounce disarm feralbite'], ['sin1', .1, 'wickedstrike shiv phantomstrike maim'], ['stab', .15, 'backthrust tearapart deepbleed ripopen findgap bite'], ['gutpunch', .12, 'gutpunch eyejab'], ['kick', .13, 'kick pommelstrike'], ['disembowel', .1, 'disembowel'], ['raise', 0, 'warmedallion refusefall breakfree']]) for (const k of ids.split(' ')) MOVES[k] = [m, t];
   const spell = k => { const a = info(k); return !!a.spell && !a.weapon || k === 'dustmagic' || a.trinket && !a.leap && k !== 'warmedallion'; }, shoot = k => k === 'shot' || !!info(k).shot, tint = k => new T.Color(Slots.tint(k)), glow = k => { const c = tint(k); return [c.r * 1.2, c.g * 1.2, c.b * 1.2]; };
-  const drink = k => !!info(k).potion || k === 'tea' || k === 'stone' || k === 'bandage', gesture = (k, f) => spell(k) || shoot(k) ? ['throw', .16] : drink(k) ? ['drink', 0] : info(k).me ? ['raise', 0] : f.hero ? [['slice', .15], ['diag', .16]][Math.random() * 2 | 0] : [['sin1', .1], ['stab', .14]][Math.random() * 2 | 0], flying = [], recOf = f => recs.find(r => r.f === f) || aimed, byId = id => recs.find(r => r.id === id) || aimed, wear = f => f === me ? wearA : recOf(f).wear;
+  const drink = k => !!info(k).potion || k === 'tea' || k === 'stone' || k === 'bandage', gesture = (k, f) => spell(k) || shoot(k) ? ['throw', .16] : drink(k) ? ['drink', 0] : info(k).me ? ['raise', 0] : f.hero ? [['slice', .15], ['diag', .16]][Math.random() * 2 | 0] : [['sin1', .1], ['stab', .14]][Math.random() * 2 | 0], flying = [], recOf = f => recs.find(r => r.f === f) || aimed, byId = id => recs.find(r => r.id === id) || aimed, wear = f => f === me ? wearA : f === ally?.f ? ally.wear : recOf(f).wear;
   const motion = (f, n, t, o) => { if (wear(f).now) wear(f).act('hit'); play(f, n, t, o); }, TOTEM = {manatide:[.25, .65, 1.6], ground:[.4, .9, 1.3], quakingtotem:[.7, .5, .25], clingingearthtotem:[.5, .9, .3], burningtotem:[1.4, .5, .15]}, props = [];
   const ringOut = (p, c, r = 6, n = 44, y = .25) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; FX.add(p.x, y, p.z, Math.cos(a) * r * 2.6, rnd(0, .5), Math.sin(a) * r * 2.6, {l:rnd(.4, .7), c, s:rnd(.06, .13), glow:1.5, dr:3.4}); } }, pillar = (p, c, n = 30) => { for (let i = 0; i < n; i++) { const an = i / n * 6.283; FX.add(p.x + Math.cos(an) * .6, rnd(.1, 1.7), p.z + Math.sin(an) * .6, 0, rnd(.3, 1.2), 0, {l:rnd(.4, .9), c, s:rnd(.03, .07), glow:1.6, w:2}); } };
   const prop = (k, at, end, mineE) => { const c = info(k).arm ? glow(k) : TOTEM[k], g = new T.Group(), m = new T.MeshStandardMaterial({color:info(k).arm ? 0x2b2f33 : 0x5a3b22, roughness:.8, emissive:new T.Color(...c).multiplyScalar(.25)});
@@ -161,7 +178,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     g.position.set(at.x, 0, at.z); g.rotation.y = foe.root.rotation.y + 3.1; scene.add(g); props.push({k, g, c, end, mineE, born:clock}); }, unprop = i => { const o = props.splice(i, 1)[0]; scene.remove(o.g); o.g.traverse(x => { if (x.geometry) { x.geometry.dispose(); x.material.dispose(); } }); };
   const cast = (k, A, D) => { const a = info(k), c = glow(k), from = A.at('wR', [0, .1, 0]), wind = a.me ? 1 : 1.5; burst(from, tint(k), 18); snd(a.me ? a.heal || a.hot || a.school === 'holy' ? 'holy' : 'potion' : a.school === 'nature' && a.dmg ? 'zap' : a.school === 'frost' ? 'chill' : a.school === 'fire' ? 'bomb' : 'cast', wind);
     if (k === 'pillarfire') { const p = D.root.position; ringOut(p, [1.5, .5, .12], 3.2, 40); for (let i = 0; i < 46; i++) { const q = rnd(0, 6.283), r = Math.sqrt(Math.random()) * WIDE * .8; FX.add(p.x + Math.cos(q) * r, .1, p.z + Math.sin(q) * r, 0, rnd(2.5, 7), 0, {l:rnd(.4, .9), c:[1.5, .5, .12], s:rnd(.1, .26), glow:2, dr:1.6}); } burst(V(p.x, 1.2, p.z), 0xff7a2a, 52); snd('bomb'); hit(.45, .05); return; }
-    if (a.me) return pillar(A.root.position, c); if (a.near) return ringOut(A.root.position, c, a.near * .9); if (k === 'judge' || k === 'swiftverdict' || k === 'hammer' || k === 'atonement') { const p = D.root.position; for (let i = 0; i < 26; i++) FX.add(p.x + rnd(-.15, .15), 3.4 - i * .1, p.z + rnd(-.15, .15), 0, -6, 0, {l:.35, c, s:.14, glow:1.8}); return; }
+    if (a.me) return pillar(ally && (D === me || D === ally.f) ? D.root.position : A.root.position, c); if (a.near) return ringOut(A.root.position, c, a.near * .9); if (k === 'judge' || k === 'swiftverdict' || k === 'hammer' || k === 'atonement') { const p = D.root.position; for (let i = 0; i < 26; i++) FX.add(p.x + rnd(-.15, .15), 3.4 - i * .1, p.z + rnd(-.15, .15), 0, -6, 0, {l:.35, c, s:.14, glow:1.8}); return; }
     if (a.leech && !a.cast) { flying.push({t:0, a:from, D, c, fat:1}); return later(.2, () => flying.push({t:0, a:mid(D), D:A, c:[.4, 1.1, .35], fat:.8})); } flying.push({t:0, a:from, D, c, fat:a.dmg > 400 ? 1.9 : 1, bolt:a.school === 'nature' && !!a.dmg}); };
   // Spells that fall on a patch of ground, for as long as they are kept up. Found by name: [what falls, how fast, how wide, slant]
   const SKY = {icestorm:'ice', firefromabove:'fire', volley:'arrow', howlingstorm:'wind'}, sky = k => SKY[k], WIDE = 4.2 * YD * 1.35;
@@ -169,7 +186,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       if (what === 'wind') { FX.add(x, y + rnd(.1, 2.4), z, -Math.sin(q) * 7, rnd(0, .8), Math.cos(q) * 7, {l:.45, c:[.5, .62, .6], s:rnd(.05, .12), a:.7, glow:.8}); if (Math.random() < .03) { sparks(V(x, y + .3, z), 10, [.6, .9, 1.3], 5); burst(V(x, 2, z), 0x9fd8ff, 22); snd('zap'); } continue; }
       const c = what === 'ice' ? [.55, .9, 1.4] : what === 'fire' ? [1.5, .5, .12] : [1, .9, .7], s = what === 'arrow' ? .04 : .1; for (let j = 0; j < 3; j++) FX.add(x + 1.1 + j * .06, y + 4.4 + j * .22, z, -3.2, -13, 0, {l:.34, c, s:s * (1 - j * .22), glow:what === 'arrow' ? .8 : 2}); if (Math.random() < .55) later(.33, () => { sparks(V(x, y + .08, z), what === 'arrow' ? 2 : 5, c, 2.4); if (what === 'fire' && Math.random() < .4) smoke(V(x, y + .6, z), 1, [.1, .07, .05], .6, .3); }); } };
   const beam = (f, D, k) => { const what = sky(k); if (what) return pour(what, D.root.position); const a = info(k), c = glow(k), from = f.at('wR', [0, .12, 0]), to = a.me ? f.at('chest', [0, .2, 0]) : mid(D), back = a.leech || a.burn; if (a.me) { if (Math.random() < .5) pillar(f.root.position, c, 3); return; } for (let i = 0; i < 5; i++) { const u = Math.random(), w = Math.sin(clock * 9 + u * 9) * .09; FX.add(from.x + (to.x - from.x) * u + w, from.y + (to.y - from.y) * u + w * .7, from.z + (to.z - from.z) * u, (from.x - to.x) * (back ? .9 : -.9), 0, (from.z - to.z) * (back ? .9 : -.9), {l:rnd(.12, .3), c, s:rnd(.05, .13), glow:2}); } };
-  const spells = dt => { for (const [f, D] of [[me, foe], ...recs.map(r => [r.f, me])]) if (f.charm && f.dis < .6) { const p = f.at('wR', [rnd(-.12, .12), rnd(0, .25), rnd(-.12, .12)]); FX.add(p.x, p.y, p.z, rnd(-.3, .3), rnd(.1, .8), rnd(-.3, .3), {l:rnd(.2, .45), c:f.charm, s:rnd(.04, .1), glow:1.8}); if (Math.random() < .2) burst(p, new T.Color(...f.charm), 9); if (f.beam) beam(f, D, f.beam); }
+  const spells = dt => { for (const [f, D] of [[me, foe], ...(ally ? [[ally.f, foe]] : []), ...recs.map(r => [r.f, ally && r.V.aim === 'p' ? ally.f : me])]) if (f.charm && f.dis < .6) { const p = f.at('wR', [rnd(-.12, .12), rnd(0, .25), rnd(-.12, .12)]); FX.add(p.x, p.y, p.z, rnd(-.3, .3), rnd(.1, .8), rnd(-.3, .3), {l:rnd(.2, .45), c:f.charm, s:rnd(.04, .1), glow:1.8}); if (Math.random() < .2) burst(p, new T.Color(...f.charm), 9); if (f.beam) beam(f, D, f.beam); }
     for (let i = props.length; i--;) { const o = props[i]; if (M.t > o.end) { unprop(i); continue; } if (Math.random() < dt * 9) FX.add(o.g.position.x + rnd(-.3, .3), rnd(.05, info(o.k).arm ? .2 : 1), o.g.position.z + rnd(-.3, .3), 0, rnd(.1, .5), 0, {l:.8, c:o.c, s:.05, glow:1.3}); o.g.scale.y = Math.min(1, (clock - o.born) * 6); }
     for (let i = flying.length; i--;) { const f = flying[i], b = mid(f.D); f.t += dt / .16; const u = Math.min(1, f.t);
       if (u === 1 && f.contacts) for (const deliver of f.contacts) deliver();
@@ -183,22 +200,25 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const unwarn0 = () => {
     thrown = null;
     castBar.className = '';
+    castBar.firstChild.textContent = castTime.textContent = '';
     if (tip === 'kck') { tip = ''; slowTo = 1; uncall(); unhint(); }
   };
   const crushing = v => v.hp > 0 && v.cast?.ab === 'mcrush';
   const crushRange = K.A.mcrush.range[1] + K.CAST_LEEWAY;
   const castHud = left => {
     // Some remote pack views send thrown windups as events only.
-    const c = B0.cast || B0.windup || (thrown && {...thrown, left:thrown.end-M.t});
+    const c = B0.call > 0 ? {name:'Calling for help', left:B0.call, of:2.2} : B0.cast || B0.windup || (thrown && {...thrown, left:thrown.end-M.t});
     if (hidden() || !c || c.left <= 0 || B0.hp <= 0) {
       if (castBar.className) unwarn0();
       return;
     }
     const remaining = Math.max(0, c.left - Math.min(left,M.dt));
     const fraction = Math.min(1, remaining / Math.max(.001,c.of));
-    const crush = crushing(B0), outside = crush && K.dist(A0,B0) > crushRange;
+    const crush = crushing(B0), victim = ally && c.on === 'p' ? ally.V : A0;
+    const outside = crush && K.dist(victim,B0) > crushRange;
     const name = c.name || Slots.name(c.ab);
-    const label = crush ? (outside ? 'Out of reach' : 'Move beyond ' + crushRange + ' yd') : name;
+    const label = crush && ally && (!controls() || victim !== active()) ?
+      (victim === A0 ? spec.me.name : ally.name) + (outside ? ' · Safe' : ' · Crush') : crush ? (outside ? 'Out of reach' : 'Move beyond ' + crushRange + ' yd') : name;
     if (castBar.firstChild.textContent !== label) castBar.firstChild.textContent = label;
     const seconds = (Math.max(1,Math.ceil(remaining*10))/10).toFixed(1) + 's';
     if (castTime.textContent !== seconds) castTime.textContent = seconds;
@@ -207,11 +227,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     castBar.classList.toggle('urgent',!outside && remaining <= .7);
     castBar.lastChild.style.transform = `scaleX(${c.chan ? fraction : 1-fraction})`;
   };
-  const unwarn = unwarn0, unstun = () => { me.stun = false; root.classList.remove('stun'); Sound.muffle(false); stunFx = 0; if (tip === 'ins') { tip = ''; slowTo = 1; unhint(); } uncall(); }, used = id => { const b = el(id); if (b) { b.classList.add('used'); b.classList.remove('hint'); } };
+  const unwarn = unwarn0, unstun = () => { if (!ally) me.stun = false; root.classList.remove('stun'); Sound.muffle(false); stunFx = 0; if (tip === 'ins') { tip = ''; slowTo = 1; unhint(); } uncall(); }, used = id => { const b = el(id); if (b) { b.classList.add('used'); b.classList.remove('hint'); } };
 
   // What to say when the enemy does something that changes your plan
   const note = k => { const a = info(k), b = a.buff || {}; return b.immAll ? 'Nothing works on them until it fades' : b.immPhys ? 'Weapons can’t hurt them' : b.dodge >= .25 ? 'They’re dodging. Hold your big hits' : b.inp < .5 ? 'They’re shrugging off damage' : b.thorns > 100 ? 'Every hit hurts you back' : b.refl ? `The next ${b.refl} spell comes back at you` : b.ground ? 'It swallows your next spell' : b.out > 1 || b.outPhys > 1.15 || b.outMagic > 1.1 || b.crit > .3 || b.haste > 1.25 ? 'Their burst is coming' : (a.next || {}).instant ? 'Their next spell is instant' : ''; };
-  const breaks = kind => { const s = A0.slots.filter(x => x && x.can && (info(x.id).frees || []).includes(kind) && !(info(x.id).use && !info(x.id).use.includes(kind) && !info(x.id).brk)); return (s.find(x => x.id !== 'warmedallion') || s[0] || {}).id; };
+  const breaks = kind => { const s = active().slots.filter(x => x && x.can && (info(x.id).frees || []).includes(kind) && !(info(x.id).use && !info(x.id).use.includes(kind) && !info(x.id).brk)); return (s.find(x => x.id !== 'warmedallion') || s[0] || {}).id; };
   // Events from every creature share side b. Match a hit to the actor and
   // action that launched it, never to a previous swing or another creature.
   const contacts = new Map();
@@ -233,7 +253,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const event = e => {
     const firstFlight = flying.length;
     let delay = 0;
-    const mineE = e.who === 'a', R1 = pack ? byId(mineE ? e.on == null ? A0.target : e.on : e.id) : aimed, foe = R1.f, A = mineE ? me : foe, D = e.victim ? byId(e.victim).f : mineE ? foe : me, name = Slots.name(e.ab), a = info(e.ab), own = mineE ? A0 : R1.V, main = R1 === aimed, warn = main ? warn0 : () => {}, unwarn = main ? unwarn0 : () => {}, call = mineE || main || /^(join|run|help)$/.test(e.k) ? call0 : () => {};
+    const friend = ally && e.who === 'p', mineE = e.who === 'a' || friend;
+    const player = friend ? ally.V : A0;
+    const R1 = pack ? byId(mineE ? e.on ?? player.target : e.id) : aimed, foe = R1.f;
+    const A = friend ? ally.f : mineE ? me : foe;
+    const D = e.victim ? byId(e.victim).f : ally && e.on === 'p' ? ally.f :
+      ally && e.on === 'a' ? me : mineE ? foe : ally && R1.V.aim === 'p' ? ally.f : me;
+    const name = Slots.name(e.ab), a = info(e.ab), own = mineE ? player : R1.V;
+    const main = R1 === aimed, warn = main ? warn0 : () => {}, unwarn = main ? unwarn0 : () => {};
+    const call = mineE || main || /^(join|run|help)$/.test(e.k) ? call0 : () => {};
     switch (e.k) {
       case 'use': {
         if (shoot(e.ab)) { if (!A.act || e.ab !== 'shot') motion(A, 'throw', .1, {after:1.6}); snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:e.ab === 'shot' ? [1, .95, .8] : glow(e.ab), arrow:1}); break; }
@@ -251,7 +279,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
         if (a.brk || a.frees && A.stun) { snd('warmedallion'); const p = A.at('wR', [0, .5, 0]), c = e.ab === 'warmedallion' ? [.5, .82, 1] : glow(e.ab); burst(p, new T.Color(...c), 46); flash(.12, .2, .28); for (let i = 0; i < 40; i++) { const q = i / 40 * 6.283; FX.add(A.root.position.x, 1, A.root.position.z, Math.cos(q) * 5, rnd(-.2, .4), Math.sin(q) * 5, {l:rnd(.4, .7), c, s:.07, glow:1.6, dr:3}); } if (mineE) { if (tip === 'ins') taught('ins'); call('Free'); } else call(name, 'They break free'); }
         else if (!mineE && note(e.ab)) { snd('warnBlock'); call(name, note(e.ab)); } else if (mineE && (a.buff || a.next) && !a.spell && (a.cd || 0) >= 60) { snd('roar'); A.flash.set(.5, .2, .06); call(name); }
         break; }
-      case 'cast': { const t = e.end - M.t; if (e.ab === 'mcrush') { call0(name, 'Interrupt it, stun it or step away', false); snd('warnDodge', t); snd('roar'); A.flash.set(.7, .1, .03); ringOut(A.root.position, [1.5, .25, .08], 3.4, 40); if (R1.chip) buzz([20, 40, 20]); } motion(A, a.me && !a.spell ? 'drink' : 'throw', e.chan ? .3 : t, {after:e.chan ? .02 : 1}); A.charm = glow(e.ab); A.beam = e.chan ? e.ab : null; snd(e.chan && a.dmg ? 'dread' : 'disappearx'); if (!mineE) { snd('warnBlock'); const s = A0.slots.find(x => x && x.can && x.lit && (info(x.id).kick || info(x.id).cc && !info(x.id).cast)); if (main && s && t > .8 && a.spell) teach('kck', `They’re casting ${name}`, `${Slots.name(s.id)} stops it`, s.id); } break; }
+      case 'cast': { const t = e.end - M.t; if (e.ab === 'mcrush') { call0(name, 'Interrupt it, stun it or step away', false); snd('warnDodge', t); snd('roar'); A.flash.set(.7, .1, .03); ringOut(A.root.position, [1.5, .25, .08], 3.4, 40); if (R1.chip) buzz([20, 40, 20]); } motion(A, a.me && !a.spell ? 'drink' : 'throw', e.chan ? .3 : t, {after:e.chan ? .02 : 1}); A.charm = glow(e.ab); A.beam = e.chan ? e.ab : null; snd(e.chan && a.dmg ? 'dread' : 'disappearx'); if (!mineE) { snd('warnBlock'); const s = active().slots.find(x => x && x.can && x.lit && (info(x.id).kick || info(x.id).cc && !info(x.id).cast)); if (main && s && t > .8 && a.spell) teach('kck', `They’re casting ${name}`, `${Slots.name(s.id)} stops it`, s.id); } break; }
       case 'castEnd': { const was = A.beam; A.charm = A.beam = null; if (!mineE) unwarn(); if (was) { A.stop(); break; } if (info(e.ab).shot) { snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:[1, .8, .4], arrow:1}); break; } cast(e.ab, A, D); if (a.pet) wear(A).snap(); break; }
       case 'windup': {
         const t = e.end - M.t; if (a.thrown) { motion(A, 'throw', .26); later(.24, () => { const to = own.raw && own.raw.wind ? own.raw.wind.spot : {x:mineE ? pf.x : pm.x, z:mineE ? pf.z : pm.z}; fly = {t:0, d:Math.max(.1, t - .24), a:A.at('fR', [0, -.3, 0]), b:V(to.x * YD, .1, spot + (to.z + 1.5) * YD)}; nade.visible = true; }); if (mineE) { taught('hid'); } else warn(name, t); }
@@ -261,10 +289,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'miss': case 'block': atContact(e, e.k === 'block' ? D : A, () => land(e, mineE, A, D)); break;
       case 'item': if (mineE) { if (a.potion) taught('pot'); if (M.slots.includes(e.ab)) used(e.ab); } else if (a.potion) call(name, 'They drink'); break;
       case 'cc': atContact(e, D, () => { if (over) return; const kind = e.kind; if (K.HARD.includes(kind)) { A.stop(); A.stun = kind === 'stun' || kind === 'blind' || kind === 'sleep' || kind === 'incap'; snd(kind === 'turnsheep' ? 'sheep' : kind === 'fear' ? 'dread' : kind === 'charm' ? 'holy' : e.ab === 'trap' ? 'chill' : 'thud');
-          if (mineE) { root.classList.add('stun'); if (kind !== 'turnsheep') Sound.muffle(true); if (!stunFx) { zoomFx = .06; abFx = .012; } stunFx = kind === 'turnsheep' ? .45 : 1; const b = breaks(kind); if (e.sec > 1.6 && b) teach('ins', '', `${Slots.name(b)} breaks it${b === 'warmedallion' ? '. You only get one' : ''}`, b); } else call(Slots.KIND[kind]); }
+          if (mineE && (!ally || M.F.selected === e.who)) { root.classList.add('stun'); if (kind !== 'turnsheep') Sound.muffle(true); if (!stunFx) { zoomFx = .06; abFx = .012; } stunFx = kind === 'turnsheep' ? .45 : 1; const b = breaks(kind); if (e.sec > 1.6 && b) teach('ins', '', `${Slots.name(b)} breaks it${b === 'warmedallion' ? '. You only get one' : ''}`, b); } else call(Slots.KIND[kind]); }
         else { num(Slots.KIND[kind] || kind, up(A, .3), kind === 'root' ? '#9fd0ff' : '#d9b3ff', 26); snd(kind === 'root' ? /ringfrost|bittercold/.test(e.ab) ? 'chill' : 'roots' : 'snuff'); } }); break;
       case 'stun': break;
-      case 'stunEnd': A.stun = false; if (mineE) unstun(); break;
+      case 'stunEnd': A.stun = false; if (mineE && (!ally || M.F.selected === e.who)) unstun(); break;
       case 'resist': num(e.why === 'dr' ? 'Immune' : 'Resisted', up(A), '#cfd8d2', 24); break;
       case 'locked': num('Interrupted', up(A), '#ffd873', 30); snd('parry'); sparks(A.at('wR', [0, .1, 0]), 26, [1, .8, .35], 5); break;
       case 'slow': atContact(e, D, () => num('Slowed', up(A, .3), '#9fd0ff', 20)); break;
@@ -277,14 +305,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'stealthIn': A.disTo = mineE ? .3 : 1; smoke(mid(A), 24, [.045, .03, .07], .9, .5); snd('disappearx'); if (!mineE) { hidT = 0; unwarn(); play(foe, 'crouch'); heat(.2); darkTo = .75; boltIn = 1.7; const g = M.slots.find(k => k && (info(k).thrown || info(k).sees)); if (!know.hid && g && M.t > 3) teach('hid', 'They’re gone', `${wet ? 'Watch the puddles' : 'Watch the dust'}. ${Slots.name(g)} flushes them out`, g); else call('They’re gone'); } break;
       case 'stealthOut': A.disTo = 0; if (!mineE) { foe.dis = Math.min(foe.dis, .6); darkTo = 0; heat(1); if (M.t > 3) { play(foe, 'leap', .06); foe.trR.on = .4; snd('ambush'); zoomFx = .09; } if (tip === 'hid') taught('hid'); } break;
       case 'boom': { nade.visible = false; fly = null; if (!mineE) unwarn(); const p = V(e.x * YD, .5, spot + (e.z + 1.5) * YD); snd('bomb'); flash(1.1, .65, .28); burst(p, 0xff8a35, 48); sparks(p, 60, [1, .5, .16], 10); smoke(p, 16, [.14, .11, .09], 1.1, .4); kickup(p, 26, 2.4); hit(.9, .08); zoomFx = .1; break; }
-      case 'heal': { const big = e.amt * scale[e.who] > spec.me.maxHp * .07; later(a.potion ? .45 : 0, () => { if (big) { snd(a.potion || e.ab === 'stone' ? 'potion' : 'holy'); burst(mid(A), 0x67ff6a, 16); pillar(A.root.position, [.35, 1, .32], 26); } if (e.amt > 4) num('+' + amt(e.amt, e.who), up(A), '#8bec77', big ? 38 : 19); if (mineE) show.a = e.hp / own.max; else R1.show = e.hp / own.max; bars(); }); break; }
-      case 'flee': if (mineE) { me.stop(); call('Run!', 'They’re after the bag now'); } else call('They’re running'); break;
+      case 'heal': { const big = e.amt * scale[e.who] > spec.me.maxHp * .07; later(a.potion ? .45 : 0, () => { if (big) { snd(a.potion || e.ab === 'stone' ? 'potion' : 'holy'); burst(mid(A), 0x67ff6a, 16); pillar(A.root.position, [.35, 1, .32], 26); } if (e.amt > 4) num('+' + amt(e.amt, e.who), up(A), '#8bec77', big ? 38 : 19); if (friend) ally.show = e.hp / own.max; else if (mineE) show.a = e.hp / own.max; else R1.show = e.hp / own.max; bars(); }); break; }
+      case 'flee': if (mineE) { me.stop(); call(ally ? 'Fall back together' : 'Run!', ally ? 'Make it to the road' : 'They’re after the bag now'); } else call('They’re running'); break;
       case 'cue': notice(e); break;
       case 'gaveUp': if (R1.id === e.id) { R1.dead = .001; R1.f.disTo = 1; R1.show = 0; if (R1.chip) R1.chip.classList.add('dead'); } break;
       case 'cueEnd': if (cue && cue.id === e.id) { if (cue.faced) call('Nothing there'); uncue(); } break;
       case 'faced': break;
       case 'ambush': uncue(); call0('Ambush', e.n || ''); snd('ambush'); zoomFx = .1; hit(.6, .05); break;
       case 'join': { const saw = cue && cue.faced; uncue(); if (R1.id !== e.id) break; const p = R1.V.type === 'player'; call(e.denied ? 'You caught them creeping' : saw ? 'You saw it coming' : p ? 'Ambush' : 'Another one', p ? R1.V.n || '' : G.t(R1.V.n || '')); } snd('dread'); hit(.3, 0); burst(mid(foe), 0xff5a3a, 20); break;
+      case 'call': call0('Calling for help', 'Stun or finish the ' + G.t(R1.V.n || 'runner')); snd('warnBlock'); break;
       case 'run': R1.runs = true; call('Going for help', `Slow, stun or finish the ${G.t(R1.V.n || 'runner')}`); snd('warnBlock'); break;
       case 'help': R1.runs = false; call('It brought help', '', false); snd('dread'); break;
       case 'target': break;
@@ -308,12 +337,12 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // Who is in the fight now, and who you are aiming at
   const muster = () => { const visible = M.foes(); for (const v of visible) { let r = recs.find(r => r.id === v.id); if (!r) { r = record(v.id, v, bodyOf(v)); r.f.dis = 1; r.f.disTo = 0; chipFor(r); } r.V = v; syncPet(r.wear, v); if (v.hp <= 0) fell(r); }
     for (let i = recs.length; i--;) { const r = recs[i]; if (r.wear.petKind && !visible.some(v => v.id === r.id)) syncPet(r.wear, null); if (r.dead && r.dead > 2.4 && r !== aimed) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); else r.f.root.visible = false; if (r.chip) { r.chip.remove(); r.tag.remove(); } recs.splice(i, 1); } }
-    const t = recs.find(r => r.id === A0.target); if (t && t !== aimed) { aim(t); title(t); unwarn(); bars(); } };
+    const t = recs.find(r => r.id === active().target); if (t && t !== aimed) { aim(t); title(t); unwarn(); bars(); } };
   const land = (e, mineE, A, D) => {
-    const p = mid(D), d = dirTo(A.root.position, D.root.position), hurtSide = D === me ? 'a' : 'b';
+    const p = mid(D), d = dirTo(A.root.position, D.root.position), hurtSide = D === me ? 'a' : D === ally?.f ? 'p' : 'b';
     if (e.k === 'miss') { num({range:'Out of reach', dodge:'Dodged', parry:'Parried', miss:'Missed', immune:'Immune', grounded:'Grounded', reflected:'Reflected'}[e.why] || 'Missed', p.add(V(0, .35, 0)), mineE ? '#cfd8d2' : '#bfe9ff', mineE ? 24 : 32); if (e.why === 'parry') { sparks(D.at('wR', [0, .5, 0]), 20, [1, .78, .4], 6); snd('parry'); play(D, 'guard', 0, {speed:1.6}); } else if (e.why === 'dodge') play(D, 'dodgeB', 0, {speed:1.2}); else if (e.why === 'reflected' || e.why === 'grounded') { snd('unravelenemy'); sparks(p, 24, [.6, .9, 1.2], 6); } return; }
     if (e.k === 'block') { const h = A.at('wL', [0, .05, .12]); sparks(h, 14, [1, .7, .35], 4); snd('guard'); play(A, 'guard', 0, {speed:1.4}); return; } // here A is the one holding the shield
-    const big = e.crit && e.dmg > 90 || e.dmg > 260, a = info(e.ab), dot = !!a.dot && e.dmg < 60 || !!a.chan || /^(thorns|touch|stormshield|galerage)$/.test(e.ab); if (e.hp != null) { if (D !== me) { const r = recOf(D); r.show = Math.min(r.show, e.hp / r.V.max); } else show.a = Math.min(show.a, e.hp / A0.max); } bars(); wear(D).act('hurt'); wear(D).hitK = 1; if (!e.dmg) { if (clock - soaked > .9) { soaked = clock; num('Absorbed', p, '#bfe9ff', 20); } return; } const n = amt(e.dmg, hurtSide);
+    const big = e.crit && e.dmg > 90 || e.dmg > 260, a = info(e.ab), dot = !!a.dot && e.dmg < 60 || !!a.chan || /^(thorns|touch|stormshield|galerage)$/.test(e.ab); if (e.hp != null) { if (D === ally?.f) ally.show = Math.min(ally.show,e.hp / ally.V.max); else if (D !== me) { const r = recOf(D); r.show = Math.min(r.show, e.hp / r.V.max); } else show.a = Math.min(show.a, e.hp / A0.max); } bars(); wear(D).act('hurt'); wear(D).hitK = 1; if (!e.dmg) { if (clock - soaked > .9) { soaked = clock; num('Absorbed', p, '#bfe9ff', 20); } return; } const n = amt(e.dmg, hurtSide);
     if (e.blocked) return num('-' + n, p, '#c9d3cd', 22);
     num((mineE ? '' : '-') + n, p, mineE ? big ? '#ffd873' : '#f2f1e6' : '#ff8a76', big ? 44 : dot || /^(swing|shot|pet)$/.test(e.ab) ? 20 : 28);
     if (dot || e.ab === 'pet') { if (!spell(e.ab)) gore(p, 2, d); return; }
@@ -327,12 +356,34 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // ---------- how it begins ----------
   const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   const follow = (k, dt) => { // draw between the last two rule steps
-    for (const [o, v, was, f] of [[pm, mp, last[0], me], ...recs.map(r => [r.p, r.at, r.last, r.f])]) { v.set((o.px + (o.x - o.px) * k + (o.sx || 0)) * YD, 0, spot + (o.pz + (o.z - o.pz) * k + 1.5 + (o.sz || 0)) * YD); if (o.sx || o.sz) { const f = Math.exp(-dt * 9); o.sx = Math.abs(o.sx) < .02 ? 0 : o.sx * f; o.sz = Math.abs(o.sz) < .02 ? 0 : o.sz * f; } f.root.rotation.y = lerpA(o.py, o.yaw, k); if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
-    if (cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
+    const pos = dt && M.predict && M.predict();
+    for (const [o, v, was, f] of [[pm, mp, last[0], me], ...(ally ? [[ally.p, ally.at, ally.last, ally.f]] : []), ...recs.map(r => [r.p, r.at, r.last, r.f])]) {
+      if (o === pm && pos) v.set(pos.x * YD, 0, spot + (pos.z + 1.5) * YD);
+      else v.set((o.px + (o.x - o.px) * k + (o.sx || 0)) * YD, 0, spot + (o.pz + (o.z - o.pz) * k + 1.5 + (o.sz || 0)) * YD); if (o.sx || o.sz) { const f = Math.exp(-dt * 9); o.sx = Math.abs(o.sx) < .02 ? 0 : o.sx * f; o.sz = Math.abs(o.sz) < .02 ? 0 : o.sz * f; } f.root.rotation.y = lerpA(o.py, o.yaw, k); if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
+    if (ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
     // With several, look at the one you aim at but lean towards the others who are close
     let x = 0, z = 0; for (const r of recs) { if (r.dead) continue; const dx = r.at.x - mp.x, dz = r.at.z - mp.z, l = Math.hypot(dx, dz) || 1, w = (r === aimed ? 2.2 : l < 14 ? 1 : .2) / l; x += dx * w; z += dz * w; } if (Math.hypot(x, z) > .3) viewTo = Math.atan2(-x, -z); };
-  const follows = cut => { if (pack) { let D = mp.distanceTo(fp), n = 0; for (const r of recs) if (!r.dead && r !== aimed && r.at.distanceTo(mp) < 12) { n++; } const u = Math.min(1, Math.max(0, D - 3) / 9), k = Math.min(1, n / 2); return shot([.95 - u * .3, 2.55 + k * .5 - u * .2, 3.7 + k * .9 + u * .5], [.05, .45, -Math.max(1.6, Math.min(8, D * .6))], 58 + k * 5 - u * 9, 4, cut); } const D = mp.distanceTo(fp), d = Math.min(9, D), wide = Math.min(1, Math.max(0, d - 2) / 6), far = Math.min(1, Math.max(0, D - 7) / 12); shot([1.3 - wide * .4 - far * .15, 2.2 + wide * .3 - far * .3, 2.95 + wide * .7 + far * .6], [.08 + far * .25, .42 + wide * .15 + far * .2, -Math.max(1.3, d * .66)], 56 + wide * 4 - far * 15, 5, cut); };
-  const sync = () => { for (const [o, f] of [[pm, A0], ...recs.map(r => [r.p, pack ? r.V : B0])]) if (f.x !== undefined) Object.assign(o, {x:f.x, z:f.z, yaw:f.yaw, px:f.x, pz:f.z, py:f.yaw}); follow(1, 0); viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); view = viewTo; last[0].copy(mp); for (const r of recs) r.last.copy(r.at); me.cape.first = foe.cape.first = true; };
+  // Frame the entire pair and their threats along the road. The pilot and
+  // selected target never enter this calculation, so a switch cannot turn the camera.
+  const partyShot = cut => {
+    const c = Math.cos(view), s = Math.sin(view);
+    let x0 = 0, x1 = 0, z0 = 0, z1 = 0;
+    const include = p => {
+      const x = (p.x-mp.x)*c - (p.z-mp.z)*s, z = (p.z-mp.z)*c + (p.x-mp.x)*s;
+      x0 = Math.min(x0,x); x1 = Math.max(x1,x); z0 = Math.min(z0,z); z1 = Math.max(z1,z);
+    };
+    include(ally.at);
+    for (const r of recs) if (!r.dead) include(r.at);
+    const x = (x0+x1)*.5, z = (z0+z1)*.5, width = x1-x0+2.1, depth = z1-z0;
+    const aspect = Math.max(.4,Math.min(1.45,innerWidth/innerHeight));
+    const range = Math.max(6.7, width/(aspect*1.1)+depth*.19, 3.1+depth*1.08);
+    // Camera pullback should not make the front line disappear into the
+    // distance haze, especially on a portrait display.
+    cam.userData.airScale = Math.min(1,9/range);
+    return shot([x,range*.39+1,z+range*.92],[x,-range*.104,z],66,7,cut);
+  };
+  const follows = cut => { if (ally) return partyShot(cut); if (pack) { let D = mp.distanceTo(fp), n = 0; for (const r of recs) if (!r.dead && r !== aimed && r.at.distanceTo(mp) < 12) { n++; } const u = Math.min(1, Math.max(0, D - 3) / 9), k = Math.min(1, n / 2); return shot([.95 - u * .3, 2.55 + k * .5 - u * .2, 3.7 + k * .9 + u * .5], [.05, .45, -Math.max(1.6, Math.min(8, D * .6))], 58 + k * 5 - u * 9, 4, cut); } const D = mp.distanceTo(fp), d = Math.min(9, D), wide = Math.min(1, Math.max(0, d - 2) / 6), far = Math.min(1, Math.max(0, D - 7) / 12); shot([1.3 - wide * .4 - far * .15, 2.2 + wide * .3 - far * .3, 2.95 + wide * .7 + far * .6], [.08 + far * .25, .42 + wide * .15 + far * .2, -Math.max(1.3, d * .66)], 56 + wide * 4 - far * 15, 5, cut); };
+  const sync = () => { for (const [o, f] of [[pm, A0], ...(ally ? [[ally.p, ally.V]] : []), ...recs.map(r => [r.p, pack ? r.V : B0])]) if (f.x !== undefined) Object.assign(o, {x:f.x, z:f.z, yaw:f.yaw, px:f.x, pz:f.z, py:f.yaw}); follow(1, 0); viewTo = ally ? Math.PI + .48 : Math.atan2(mp.x - fp.x, mp.z - fp.z); view = viewTo; last[0].copy(mp); if (ally) { ally.last.copy(ally.at); ally.f.cape.first = true; } for (const r of recs) r.last.copy(r.at); me.cape.first = foe.cape.first = true; };
   const fight = hard => { cine(false); walking = false; eyesT = 0; me.mode = 'guard'; sync(); follows(true); heat(1); if (hard) { slow = .35; C.p.multiplyScalar(1.12); zoomFx = .16; abFx = .03; trauma = 1; } slowTo = 1; };
   const clearing = v => { wagon = v; W.arena(spot - .4, v, pack ? 24 : 9.5); };
   bars();
@@ -351,7 +402,19 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
 
   // ---------- how it ends ----------
   const finish = () => { if (ended) return; ended = 1; if (pack) return later(.5, () => { const r = M.result(); unwarn(); tip = ''; unstun(); uncall(); unhint(); me.charm = me.beam = null; me.stun = false; me.vel.set(0, 0, 0); cine(true); $('stick').className = ''; stick.id = null; hands = false; heat(0); let wait = 1.5;
-      if (r.win) { play(me, 'win'); snd('win'); shot([1.2, 2.0, 3.5], [0, .1, -2.4], 54, 1.6); call(fallen > 1 ? 'All of them' : 'Dead', spec.streak ? `${spec.streak} in a row. The next one pays ${spec.streak * 10}% more` : '', true); } else if (r.how === 'fled' || r.how === 'dropped') call('You got away', r.how === 'dropped' ? 'The bag is theirs now' : '', true); else { wait = 3; play(me, 'die', 0, {speed:.9}); snd('lose'); darkTo = .35; later(1, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); } later(wait, leave); ended = 2; });
+      if (ally) {
+        ally.f.charm = ally.f.beam = null; ally.f.stun = false; ally.f.vel.set(0,0,0);
+        if (r.win) {
+          play(me,'win'); play(ally.f,'win'); snd('win');
+          call(spec.party?.chapter === 'chapel' ? 'The scout is safe' : 'Road clear','Both heroes made it',true);
+        } else if (r.how === 'fled' || r.how === 'dropped') {
+          call('You both got away','Heading home',true);
+        } else {
+          const lost = ally.V.hp <= 0;
+          wait = 2.5; play(lost ? ally.f : me,'die',0,{speed:.9}); snd('lose'); darkTo = .35;
+          call((lost ? ally.name : spec.me.name) + ' fell','The expedition ends here',true);
+        }
+      } else if (r.win) { play(me, 'win'); snd('win'); shot([1.2, 2.0, 3.5], [0, .1, -2.4], 54, 1.6); call(fallen > 1 ? 'All of them' : 'Dead', spec.streak ? `${spec.streak} in a row. The next one pays ${spec.streak * 10}% more` : '', true); } else if (r.how === 'fled' || r.how === 'dropped') call('You got away', r.how === 'dropped' ? 'The bag is theirs now' : '', true); else { wait = 3; play(me, 'die', 0, {speed:.9}); snd('lose'); darkTo = .35; later(1, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); } later(wait, leave); ended = 2; });
     later(.02, () => {
     const r = M.result(), D = mp.distanceTo(fp); me.charm = foe.charm = me.beam = foe.beam = null; me.stun = foe.stun = false; unwarn(); tip = ''; unstun(); uncall(); darkTo = 0; foe.stun = foe.guarding = me.guarding = false; foe.vel.set(0, 0, 0); me.vel.set(0, 0, 0); cine(true); $('stick').className = ''; stick.id = null; stick.x = stick.y = 0; hands = false; me.disTo = foe.disTo = 0; unhint(); heat(0); let wait;
     if (M.how === 'escaped' || M.how === 'time') { shot([.4, 2.2, 3.4], [.1, .8, -4], 56, 1.1); call(r.how === 'dropped' ? 'You got away' : r.win ? 'They fall first' : r.how === 'fled' ? 'They got away' : r.how === 'draw' ? 'Nobody wins' : 'You fall first', r.how === 'dropped' ? 'The bag is theirs now' : '', true); wait = 2.4; }
@@ -363,12 +426,24 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     else { wait = 3.8; play(me, 'die', 0, {speed:.9}); snd('lose'); slow = slowTo = .4; later(.6, () => { slowTo = 1; }); darkTo = .35; foe.stop(); later(.5, () => play(foe, 'gloat')); later(1.3, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); }
     later(wait, leave); ended = 2; }); };
   const leave = () => { if (ended === 3) return; ended = 3; root.classList.add('out'); setTimeout(close, 430); };
-  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
+  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
   on(root, 'pointerdown', () => { if (ended === 2 && mode === 'cine' && endAt > 1.4) leave(); }); let endAt = 0;
 
   // ---------- touch and keys ----------
   const stick = {x:0, y:0, id:null, ox:0, oy:0}, live = () => mode === 'fight' && !over;
-  const press = k => { if (!live()) return; pressed = clock; M.press(k); if (tip === 'atk') taught('atk'); }, buzz = n => { if (navigator.vibrate) navigator.vibrate(n); };
+  // A thin rim means the command is in flight. An acknowledgement retires it
+  // even for refused actions. Only fight events can start a hit or cooldown.
+  const pending = new Map();
+  const press = (k, target) => {
+    if (!live()) return;
+    pressed = clock;
+    const n = M.press(k, target);
+    if (M.live && Number.isInteger(M.ack) && Number.isInteger(n)) {
+      const button = el(k);
+      if (button) { button.dataset.pending = ''; pending.set(button, {n, until:clock + .7}); }
+    }
+    if (tip === 'atk') taught('atk');
+  }, buzz = n => { if (navigator.vibrate) navigator.vibrate(n); };
   // Repeat ordinary presses on the fight clock, never on a browser timer.
   // Leave the entire input buffer to a manually selected ability.
   const attacks = new Set(), attackButton = $('attack');
@@ -378,18 +453,19 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     attackButton.classList.toggle('sustained', attacks.size > 0);
   };
   const startAttack = source => {
-    if (!live() || fled) return;
+    if (!live() || fled || !controls()) return;
     if (!attacks.size) use('attack');
     attacks.add(source);
     attackButton.classList.add('sustained');
   };
   const repeatAttack = () => {
-    if (!attacks.size || fled || M.t < retryAt || !A0.next || K.HARD.includes(A0.cc?.kind) || A0.busy || A0.gcd > .15) return;
+    const hero = active();
+    if (!attacks.size || fled || !controls() || M.t < retryAt || !hero.next || K.HARD.includes(hero.cc?.kind) || hero.busy || hero.gcd > .15) return;
     press('attack');
     retryAt = M.t + K.QUEUE;
   };
   // A refused press says why, unless it is about to be ready and the engine will keep it waiting
-  const use = k => { if (!k || !live()) return; retryAt = M.t + K.QUEUE + K.STEP; const bt = el(k); if (bt) { bt.classList.add('dn'); setTimeout(() => bt.classList.remove('dn'), 110); } buzz(10); if (k === 'attack') return press(k); const v = A0, s = v.slots.find(x => x && x.id === k), alt = second(k); if (alt) { pressed = clock; return M.press(k, alt.id); } if (tip === 'kck') taught('kck'); if (s && s.why && !(s.why === 'cd' && s.cd <= K.QUEUE)) { const w = $('why'); w.textContent = Slots.why(s.why, v.cc, info(k).fin && v.cp < info(k).fin ? 'combo points' : v.resName); w.className = ''; void w.offsetWidth; w.className = 'on'; } press(k); };
+  const use = k => { if (!k || !live() || !controls()) return; retryAt = M.t + K.QUEUE + K.STEP; const bt = el(k); if (bt) { bt.classList.add('dn'); setTimeout(() => bt.classList.remove('dn'), 110); } buzz(10); if (k === 'attack') return press(k); const v = active(), s = v.slots.find(x => x && x.id === k), alt = second(k); if (alt) return press(k, alt.id); if (tip === 'kck') taught('kck'); if (s && s.why && !(s.why === 'cd' && s.cd <= K.QUEUE)) { const w = $('why'); w.textContent = Slots.why(s.why, v.cc, info(k).fin && v.cp < info(k).fin ? 'combo points' : v.resName); w.className = ''; void w.offsetWidth; w.className = 'on'; } press(k, ally && M.F.selected === 'p' && healing.has(k) ? healTo : undefined); };
   function wire(b) { const key = () => b.id === 'd-attack' ? 'attack' : b.dataset.k === 'null' ? null : b.dataset.k;
     b.type = 'button'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
       if (key() !== 'attack') return use(key());
@@ -399,59 +475,128 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   cueEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); buzz(10); face(); }); cueEl.addEventListener('click', e => { if (e.detail === 0) face(); });
   for (const name of ['pointerup','pointercancel','lostpointercapture'])
     on(window, name, e => releaseAttack(e.pointerId), true);
-  wire($('attack')); if (pack) $('run').textContent = 'Run for it'; $('run').addEventListener('click', () => { if (live()) { releaseAttack(); M.flee(); $('run').classList.remove('show'); } });
+  wire($('attack')); if (pack) $('run').textContent = ally ? 'Retreat' : 'Run for it'; $('run').addEventListener('click', () => { if (live()) { releaseAttack(); M.flee(); $('run').classList.remove('show'); } });
   $('snd').classList.toggle('off', !S.sound); $('snd').onclick = () => { G.ui.acts.sound(!S.sound); if (S.sound) heat(live() ? 1 : 0); else Sound.heat(0); $('snd').classList.toggle('off', !S.sound); };
-  const knob = $('stick'), pick = r => { if (!live() || r.dead || r === aimed || barred(r)) return; buzz(10); M.aim(r.id); A0 = M.view('a'); muster(); B0 = M.view('b'); snd('ready'); };
+  const knob = $('stick'), pick = r => { if (!live() || !controls() || r.dead || r === aimed || barred(r)) return; buzz(10); M.aim(r.id); A0 = M.view('a'); if (ally) ally.V = M.view('p'); muster(); B0 = M.view('b'); snd('ready'); };
   // The pack: a button for each of them, always in the same place, and a small bar over every head
   function barred(r) { return !!spec.only && r.V.type !== 'player'; }
   function chipFor(r) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.innerHTML = '<b></b><span><i></i></span><em></em><u></u>'; { const n = G.t(r.V.n || ''); b.firstChild.textContent = n.length > 14 ? n.split(' ').pop() : n; b.setAttribute('aria-label', barred(r) ? `${n}, not your fight` : `Target ${n}`); } if (barred(r)) { b.disabled = true; b.classList.add('barred'); } b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pick(r); }); b.addEventListener('click', e => { if (e.detail === 0) pick(r); }); $('pack').append(b); r.chip = b; r.tag = document.createElement('i'); r.tag.className = 'tag'; r.tag.innerHTML = '<i></i>'; $('nums').append(r.tag); }
   // Spells of that kind go to somebody you are not hitting, or it would break at once
-  const second = k => { const a = info(k); if (!pack || !a.cc || !/^(turnsheep|sleep|charm|incap|fear)$/.test(a.cc[0] || a.cc) || !a.range || a.range[1] < 10) return null; const l = recs.filter(r => !r.dead && r !== aimed && (k !== 'mindcontrol' || r.V.type === 'player' || r.V.kind === 'humanoid' && !r.V.elite) && !(r.V.cc && r.V.cc.left > 1.5) && r.at.distanceTo(mp) < a.range[1] * YD); return l.sort((p, q) => q.V.hp - p.V.hp)[0] || null; };
+  const second = k => { const a = info(k); if (!pack || !a.cc || !/^(turnsheep|sleep|charm|incap|fear)$/.test(a.cc[0] || a.cc) || !a.range || a.range[1] < 10) return null; const l = recs.filter(r => !r.dead && r !== aimed && (k !== 'mindcontrol' || r.V.type === 'player' || r.V.kind === 'humanoid' && !r.V.elite) && !(r.V.cc && r.V.cc.left > 1.5) && r.at.distanceTo(locationOf()) < a.range[1] * YD); return l.sort((p, q) => q.V.hp - p.V.hp)[0] || null; };
   const tv = V(), tags = () => { for (const r of recs) if (r.tag) { tv.copy(r.at); tv.y = r.f.root.position.y + r.f.h + .22; tv.project(cam); const on = live() && !r.dead && tv.z < 1 && Math.abs(tv.x) < 1; r.sx = on ? (tv.x * .5 + .5) * innerWidth : -999; r.sy = (-tv.y * .5 + .5) * innerHeight; r.tag.style.opacity = on ? 1 : 0; if (on) { r.tag.style.transform = `translate(${r.sx}px,${Math.max(118, r.sy)}px)`; r.tag.firstChild.style.transform = `scaleX(${r.show})`; r.tag.classList.toggle('mine', r === aimed); } }
     mark.visible = live() && !aimed.dead; if (mark.visible) { mark.position.set(aimed.at.x, foe.root.position.y + .05, aimed.at.z); mark.scale.setScalar((.5 + Math.min(.4, foe.h * .13)) * (1 + .04 * Math.sin(clock * 5))); mark.rotation.y = clock * .7; } };
   if (pack) for (const r of recs) chipFor(r);
   const growled = v => v.auras && v.auras.find(a => a.id === 'growl' && a.left > 0);
-  const packHud = () => { const to = {}; for (const x of A0.slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); const em = k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
-  on(root, 'pointerdown', e => { if (!live() || stick.id !== null || e.target.closest('button')) return; stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
-  on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; });
-  for (const n of ['pointerup', 'pointercancel']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && n === 'pointerup' && clock - stick.at < .3 && !stick.far) { const r = recs.filter(r => !r.dead && r.sx > 0).map(r => [Math.hypot(r.sx - e.clientX, r.sy + 50 - e.clientY), r]).sort((a, b) => a[0] - b[0])[0]; if (r && r[0] < 80) pick(r[1]); } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; });
-  const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } };
-  on(window, 'keydown', e => { if (e.repeat || !live()) return; const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
-  const resetInput = () => {
+  const packHud = () => { const to = {}; for (const x of active().slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); c.classList.toggle('calling', v.call > 0); const em = v.call > 0 ? 'Calling · ' + v.call.toFixed(1) + 's' : k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ally && v.aim === 'p' ? 'On ' + ally.name : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
+  on(root, 'pointerdown', e => { if (!live() || !controls() || stick.id !== null || e.target.closest('button')) return; stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
+  on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; if (M.live && live()) M.move(-x, -y); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && n === 'pointerup' && clock - stick.at < .3 && !stick.far) { const r = recs.filter(r => !r.dead && r.sx > 0).map(r => [Math.hypot(r.sx - e.clientX, r.sy + 50 - e.clientY), r]).sort((a, b) => a[0] - b[0])[0]; if (r && r[0] < 80) pick(r[1]); } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
+  const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } if (M.live && live()) M.move(-stick.x, -stick.y); };
+  on(window, 'keydown', e => { if (e.repeat || !live()) return; if (ally && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (e.code === 'KeyE' && !cue) { e.preventDefault(); selectPilot(spec.party?.fixed ? spec.party.selected : M.F.selected === 'a' ? 'p' : 'a'); return; }
+    if (e.code === 'Escape') { e.preventDefault(); selectPilot(null); return; }
+    if (e.code === 'KeyH' && M.F.selected === 'p') { e.preventDefault(); cycleHeal(); return; }
+    if (!controls()) return;
+  }
+  const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
+  const resetInput = (send = true) => {
     releaseAttack(); held.clear(); stick.id = null; stick.up = clock;
     stick.x = stick.y = 0; knob.className = ''; pressed = -9;
-    if (live()) M.move(0, 0);
+    if (send && live() && controls()) M.move(0, 0);
   };
-  on(window, 'blur', resetInput);
-  on(document, 'visibilitychange', () => { if (document.hidden) resetInput(); });
+  const release = () => {
+    if (ally && live() && controls()) selectPilot(null); else resetInput();
+  };
+  on(window, 'blur', release);
+  on(document, 'visibilitychange', () => { if (document.hidden) release(); });
   on(document, 'gesturestart', e => e.preventDefault());
 
   // ---------- the buttons and bars ----------
   let restWas = null, cpWas = 0, fled = false, nextWas = '', readyWas = false, ccWas = {}, ccOf = 1;
+  // Only input ownership changes on handoff. A spell in flight belongs to its
+  // original caster, and neither hero inherits the other's held keys.
+  const healing = new Set(['flash','wordwarding','contritionheal','restorex','greatheal']);
+  let pilot, healTo;
+  const portraits = {};
+  function syncPilot() {
+    pilot = M.F.selected;
+    resetInput(false); hands = false; retryAt = 0;
+    readyWas = restWas = null; nextWas = ''; cpWas = 0; ccWas = {};
+    $('attack').classList.remove('ready');
+    if (tip) drop();
+    stunFx = pilot && active().stun > 0 ? 1 : 0;
+    root.classList.toggle('stun', !!stunFx); Sound.muffle(!!stunFx);
+    Slots.fill(btns, M.slots);
+    $('pad').inert = !pilot;
+    root.classList.toggle('orders', !pilot);
+    $('orders').setAttribute('aria-pressed', !pilot);
+    $('heal').hidden = pilot !== 'p';
+    bars();
+  }
+  function selectPilot(id) {
+    if (!ally || !live() || fled || M.over || id === M.F.selected ||
+        (id !== null && (id !== 'a' && id !== 'p' || M.F.fixed && M.F.fixed !== id))) return;
+    M.select(id);
+    A0 = M.view('a'); ally.V = M.view('p'); muster(); B0 = M.view('b');
+    syncPilot(); hud(0); snd('ready');
+  }
+  function cycleHeal() {
+    if (!live() || pilot !== 'p') return;
+    healTo = !healTo ? 'a' : healTo === 'a' ? 'p' : undefined;
+    partyHud();
+  }
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  function partyHud() {
+    for (const id of ['a','p']) {
+      const v = id === 'a' ? A0 : ally.V, b = portraits[id];
+      const hp = Math.max(0, Math.ceil(100*v.hp/v.max));
+      const state = v.cast ? Slots.name(v.cast.ab) + ' ' + v.cast.left.toFixed(1) :
+        v.cc ? Slots.KIND[v.cc.kind] || 'Held' :
+        ({attack:'Attacking', heal:'Healing', protect:'Guarding', held:'Held', dodge:'Dodging', follow:'Following',
+          retreat:'Leaving', manual:'In hand'})[v.intent] || (pilot === id ? 'In hand' : 'Orders');
+      if (b.getAttribute('aria-pressed') !== String(pilot === id)) b.setAttribute('aria-pressed', pilot === id);
+      put(b.children[2], hp + '%');
+      b.children[3].firstChild.style.transform = 'scaleX(' + hp/100 + ')';
+      b.classList.toggle('low', hp < 30);
+      put(b.lastChild, state);
+    }
+    put($('heal').firstChild, 'Heal · ' + (healTo === 'p' ? ally.name : healTo === 'a' ? spec.me.name : 'Lowest'));
+  }
   const cps = $('flow'), hud = real => {
-    if (pack) packHud(); const v = A0, at = $('attack'), n = v.next || nextWas || M.loop[0].do, ready = v.gcd <= 0 && !!v.next && !v.busy && !v.stun, left = Math.max(0, acc); const rest = !v.next && !v.busy && B0.cc && /turnsheep|incap|blind|sleep|charm/.test(B0.cc.kind); if (rest !== restWas) { restWas = rest; nextWas = ''; if (rest) at.querySelector('span').textContent = 'Let it last'; }
+    if (pack) packHud();
+    if (spec.party && $('call').firstChild?.nodeValue === 'Calling for help' &&
+        !recs.some(r => !r.dead && r.V.call > 0)) {
+      $('call').className = ''; $('call').textContent = '';
+    }
+    if (ally) partyHud(); const v = active(), at = $('attack'), n = v.next || nextWas || M.loop[0].do, ready = v.gcd <= 0 && !!v.next && !v.busy && !v.stun, left = Math.max(0, acc); const rest = !v.next && !v.busy && B0.cc && /turnsheep|incap|blind|sleep|charm/.test(B0.cc.kind); if (rest !== restWas) { restWas = rest; nextWas = ''; if (rest) at.querySelector('span').textContent = 'Let it last'; }
     if (!rest && n !== nextWas) { nextWas = n; at.querySelector('svg').outerHTML = Slots.svg(n); at.querySelector('span').textContent = Slots.name(n); at.classList.toggle('lit', info(n).dmg > 290 || !!info(n).fin); }
     if (ready !== readyWas) { readyWas = ready; at.classList.toggle('ready', ready); if (ready) snd('ready'); } at.classList.toggle('off', !v.next); at.style.setProperty('--cd', Math.max(0, (v.gcd - left) / v.gcdLen).toFixed(3)); let lit = 0;
     v.slots.forEach((x, i) => { if (!x) return; const b = btns[i], off = K.A[x.id] && !K.A[x.id].off && v.gcd > 0, wait = Math.max(x.cd, off ? v.gcd : 0), of = x.cd >= wait ? x.of || v.gcdLen : v.gcdLen; b.style.setProperty('--cd', Math.min(1, wait / of).toFixed(3));
       const t = x.cd > Math.max(1, v.gcd + .06) && x.of > 1 ? x.cd > 99 ? Math.ceil(x.cd / 60) + 'm' : Math.ceil(x.cd) + '' : '', on = !!x.lit && !v.away && x.can && lit++ < 3; if (b.children[1].textContent !== t) b.children[1].textContent = t; b.classList.toggle('off', !x.can && x.why !== 'cd' && !!x.why); b.classList.toggle('hint', tip ? b.classList.contains('hint') : on); });
     for (const [id, a] of [['aurasA', v.auras], ['aurasB', hidden() ? [] : B0.auras]]) { const top = a.filter(x => !/^(betterhamstring|stagform)$/.test(x.id)).sort((p, r) => (K.HARD.includes(r.kind) - K.HARD.includes(p.kind)) || (id === 'aurasA' ? r.bad - p.bad : 0) || p.left - r.left).slice(0, id === 'aurasA' ? 4 : 8), box = $(id), key = top.map(x => x.id).join(); if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = top.map(x => `<i class="${x.bad ? 'bad' : ''}" style="--tint:${Slots.tint(x.id)}" title="${esc(Slots.name(x.id))}">${Slots.svg(x.id, x.kind)}<b></b></i>`).join(''); } top.forEach((x, i) => { box.children[i].lastChild.textContent = x.left < 30 ? Math.ceil(x.left) : ''; }); }
     { const c = v.cc, b = $('cc'); b.className = c ? 'on' : ''; if (c) { if (c.kind !== ccWas.kind || c.left > ccWas.left + .05) ccOf = Math.max(c.left, .1); b.firstChild.textContent = Slots.KIND[c.kind] || Slots.name(c.id); b.lastChild.style.transform = `scaleX(${Math.min(1, c.left / ccOf)})`; } ccWas = c || {}; }
-    $('run').classList.toggle('show', show.a < (pack ? .55 : .4) && !fled);
+    $('run').classList.toggle('show', (!!spec.party || show.a < (pack ? .55 : .4)) && !fled);
     const pool = (v.resName || 'Mana').toLowerCase(); if (mine.dataset.res !== pool) { mine.dataset.res = pool; mine.querySelector('.rage .fill').style.background = `linear-gradient(${POOL[pool] || POOL.mana})`; } mine.querySelector('.rage .fill').style.transform = `scaleX(${Math.min(1, v.res / 100)})`;
     const combo = spec.me.cls === 'rogue' || v.form === 'cat' || spec.me.cls === 'druid' && v.form === 'stealth'; if (cps.children.length !== (combo ? 5 : 0)) cps.innerHTML = combo ? '<i></i>'.repeat(5) : ''; if (combo) for (let i = 0; i < 5; i++) cps.children[i].className = i < v.cp ? 'on' : ''; if (v.cp > cpWas && v.cp === 5) snd('flow', 5); cpWas = v.cp;
     { const c = v.cast || v.windup, b = $('own'); b.className = c ? 'on' : ''; if (c) { b.firstChild.textContent = Slots.name(c.ab); const u = Math.min(1, Math.max(0, (c.left - left) / c.of)); b.lastChild.style.transform = `scaleX(${c.chan ? u : 1 - u})`; } }
     castHud(left);
-    if (!know.atk && !tip && ready && M.t > 1) teach('atk', 'Tap or hold Attack', 'Tap once for one move. Hold to repeat your rotation.', 'attack');
-    if (v.away && !tip && M.t > 3.2) { if (!$('call').className) call('Fighting by your plan', 'Tap Attack to take over', true); } else if ($('call').textContent.startsWith('Fighting by')) uncall();
+    if (!ally && !know.atk && !tip && ready && M.t > 1) teach('atk', 'Tap or hold Attack', 'Tap once for one move. Hold to repeat your rotation.', 'attack');
+    if (!ally && v.away && !tip && M.t > 3.2) { if (!$('call').className) call('Fighting by your plan', 'Tap Attack to take over', true); } else if ($('call').textContent.startsWith('Fighting by')) uncall();
   };
   let ofF = M.F; // when a server corrects the fight, everybody glides to the right place instead of jumping
   const take = (o, v, fix) => { if (v.x !== undefined) { if (fix) { o.sx = (o.sx || 0) + o.x - v.x; o.sz = (o.sz || 0) + o.z - v.z; o.px = v.x; o.pz = v.z; } o.x = v.x; o.z = v.z; o.yaw = v.yaw; } };
   // Without a finger on the stick your feet do the obvious thing: keep up with them, or stay in casting range. Only while you are playing.
-  const feet = () => { if (hands && stick.id === null && !held.size && clock - stick.up > .8) hands = false; if (hands) return M.move(-stick.x, -stick.y); const v = A0, d = B0.stealth || B0.x === undefined ? 0 : Math.hypot(v.x - B0.x, v.z - B0.z); M.move(0, v.away || v.busy || fled || clock - pressed > 3 || (pack && recs.some(r => !r.dead && crushing(r.V))) || (B0.cc && /turnsheep|incap|blind|sleep/.test(B0.cc.kind) && far) ? 0 : d > (far ? 26 : 2.4) ? 1 : 0); };
+  const feet = () => { if (!controls()) return; if (hands && stick.id === null && !held.size && clock - stick.up > .8) hands = false; if (hands && ally) {
+      // Convert screen-space steering to the selected actor's own target basis.
+      const v = active(), yaw = Math.atan2(B0.x-v.x,B0.z-v.z)-view;
+      return M.move(stick.x*Math.cos(yaw)-stick.y*Math.sin(yaw),stick.y*Math.cos(yaw)+stick.x*Math.sin(yaw));
+    }
+    if (hands) return M.move(-stick.x, -stick.y, M.live && (stick.id !== null || held.size > 0)); const v = active(), far = v === A0 ? rangedHero : true, d = B0.stealth || B0.x === undefined ? 0 : Math.hypot(v.x - B0.x, v.z - B0.z); M.move(0, v.away || v.busy || fled || clock - pressed > 3 || (pack && recs.some(r => !r.dead && crushing(r.V))) || (B0.cc && /turnsheep|incap|blind|sleep/.test(B0.cc.kind) && far) ? 0 : d > (far ? 26 : 2.4) ? 1 : 0); };
   const rules = dt => {
-    acc += dt; while (acc >= M.dt && !M.over) { feet(); if (!M.next()) { acc = M.dt; break; } acc -= M.dt; for (const o of [pm, ...recs.map(r => r.p)]) { o.px = o.x; o.pz = o.z; o.py = o.yaw; } A0 = M.view('a'); syncPet(wearA, A0); if (pack) muster(); B0 = M.view('b'); if (!pack) syncPet(wearB, B0); const fix = pack && M.F !== ofF; ofF = M.F; take(pm, A0, fix); if (pack) { for (const r of recs) if (!r.dead) take(r.p, r.V, fix); } else take(pf, B0);
+    if (M.live) feet(); // also flush the latest stick sample between pictures
+    acc += dt * (M.rate || 1); while (acc >= M.dt && !M.over) { if (!M.live) feet(); if (!M.next()) { acc = M.dt; break; } acc -= M.dt; for (const o of [pm, ...(ally ? [ally.p] : []), ...recs.map(r => r.p)]) { o.px = o.x; o.pz = o.z; o.py = o.yaw; } A0 = M.view('a'); if (ally) { ally.V = M.view('p'); if (pilot !== M.F.selected || M.F !== ofF) syncPilot(); } syncPet(wearA, A0); if (pack) muster(); B0 = M.view('b'); if (!pack) syncPet(wearB, B0); const fix = pack && M.F !== ofF; ofF = M.F; take(pm, A0, fix); if (ally) take(ally.p, ally.V, fix); if (pack) { for (const r of recs) if (!r.dead) take(r.p, r.V, fix); } else take(pf, B0);
       contacts.clear();
-      for (const e of M.log()) { if (e.k === 'flee' && e.who === 'a') { releaseAttack(); fled = true; } if (e.who === 'a' && (e.k === 'hit') && info(e.ab).range && info(e.ab).range[1] > 9) lastShot = e.ab; event(e); } }
+      for (const e of M.log()) { if (e.k === 'flee' && (e.who === 'a' || ally && e.who === 'p')) { releaseAttack(); fled = true; } if (e.who === 'a' && (e.k === 'hit') && info(e.ab).range && info(e.ab).range[1] > 9) lastShot = e.ab; event(e); } }
     if (M.over) { releaseAttack(); over = true; return finish(); } repeatAttack(); follow(Math.min(1, acc / M.dt), dt); follows(); };
   let lastShot = null;
 
@@ -462,18 +607,32 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     for (let i = 0; i < q.length; i++) if ((q[i].t -= dt) <= 0) { const f = q.splice(i--, 1)[0].f; f(); if (dead) return; }
     if (tip && clock - tipAt > (tip === 'atk' ? 8 : 3.2)) drop(); // the moment has passed
     if (live()) { rules(dt); if (live()) hud(real); }
+    for (const [button, p] of pending) if (M.ack >= p.n || clock >= p.until || !live()) {
+      delete button.dataset.pending;
+      pending.delete(button);
+    }
     if (walking) { mp.z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; snd('step'); kickup(V(0, 0, mp.z - .2), 4, .6); } }
     else if (mode === 'fight' && !wearA.now && Math.floor(me.walk / Math.PI) !== step) { step = Math.floor(me.walk / Math.PI); if (me.v.lengthSq() > 1) { snd('step'); kickup(mp, 5, .8); } }
     if (glide) { glide.t += dt / .5; const u = Math.min(1, glide.t); mp.lerpVectors(glide.from, glide.to, u * u * (3 - 2 * u)); if (u >= 1) glide = null; }
     if (hidden() && M.t > 3 && live()) { hidT -= dt; if (hidT <= 0) { hidT = .27; kickup(fp, 9, 1.1); } foe.dis += ((bolt > .15 ? .72 : 1) - foe.dis) * Math.min(1, real * 12); foe.disTo = foe.dis; }
     if (fly) { fly.t += dt; const u = Math.min(1, fly.t / fly.d); nade.position.lerpVectors(fly.a, fly.b, u); nade.position.y += Math.sin(u * Math.PI) * 1.1; FX.add(nade.position.x, nade.position.y, nade.position.z, 0, .2, 0, {l:.25, c:[1, .5, .15], s:.06, glow:1.5}); }
     // light, fighters, cloth
-    const gy = p => Math.abs(p.x) > 2.6 ? Land.hills(p.x, p.z) : 0; me.root.position.set(mp.x, gy(mp), mp.z); for (const r of recs) { r.f.root.position.set(r.at.x, gy(r.at), r.at.z); if (r.dead) r.dead += dt; } me.gust = foe.gust = .9 + .5 * Math.sin(clock * .7) + (walking ? 1.1 : 0); me.update(dt); for (const r of recs) r.f.update(dt); if (mode === 'fight' || ended) { const kept = pack && !ended && recs.find(r => !r.dead && growled(r.V)); if (kept) wearA.bite = Math.max(wearA.bite || 0, .3); /* the pet stands on the one it keeps busy */ wearA.update(dt, me, A0, spec.me.cls, FX, ended ? null : (kept ? kept.f : foe).root.position, A0.pet !== false && !ended); if (pack) { for (const r of recs) if (!r.dead) { r.wear.update(dt, r.f, r.V, r.V.cls || '', FX, ended ? null : me.root.position, !!r.wear.petKind && !ended); } else r.wear.clear(); tags(); } else wearB.update(dt, foe, B0.auras ? B0 : BLANK, spec.foe.cls, FX, ended ? null : me.root.position, B0.pet !== false && !hidden() && !ended); } if (eyesT) { foe.B.head.visible = true; if (foe.B.eyes) foe.B.eyes.opacity = 1; }
+    const gy = p => Math.abs(p.x) > 2.6 ? Land.hills(p.x, p.z) : 0; me.root.position.set(mp.x, gy(mp), mp.z);
+    if (ally) {
+      const f = ally.f;
+      f.root.position.set(ally.at.x,gy(ally.at),ally.at.z);
+      f.gust = me.gust; f.update(dt);
+      ally.wear.update(dt,f,ally.V,'priest',FX,ended ? null : foe.root.position,false);
+      ally.ring.visible = live() && controls();
+      ally.ring.position.copy(active() === A0 ? me.root.position : f.root.position);
+      ally.ring.position.y += .055;
+    }
+    for (const r of recs) { r.f.root.position.set(r.at.x, gy(r.at), r.at.z); if (r.dead) r.dead += dt; } me.gust = foe.gust = .9 + .5 * Math.sin(clock * .7) + (walking ? 1.1 : 0); me.update(dt); for (const r of recs) r.f.update(dt); if (mode === 'fight' || ended) { const kept = pack && !ended && recs.find(r => !r.dead && growled(r.V)); if (kept) wearA.bite = Math.max(wearA.bite || 0, .3); /* the pet stands on the one it keeps busy */ wearA.update(dt, me, A0, spec.me.cls, FX, ended ? null : (kept ? kept.f : foe).root.position, A0.pet !== false && !ended); if (pack) { for (const r of recs) if (!r.dead) { r.wear.update(dt, r.f, r.V, r.V.cls || '', FX, ended ? null : me.root.position, !!r.wear.petKind && !ended); } else r.wear.clear(); tags(); } else wearB.update(dt, foe, B0.auras ? B0 : BLANK, spec.foe.cls, FX, ended ? null : me.root.position, B0.pet !== false && !hidden() && !ended); } if (eyesT) { foe.B.head.visible = true; if (foe.B.eyes) foe.B.eyes.opacity = 1; }
     for (const [i, f, k] of [[0, me, 'oL'], [1, me, 'oR'], [2, foe, 'oL'], [3, foe, 'oR']]) { W.feet[i].setFromMatrixPosition(f.B[k].matrixWorld); if (f.dis > .9) W.feet[i].y = 9; }
     const lp = me.at('pelvis', [.3, .12, .3]); W.lantern.position.set(lp.x + (walking ? .95 : -.1), 1.5, mp.z + (walking ? -1.25 : .9)); W.lantern.intensity = (mode === 'fight' ? 2 : 2.8) * (1 - day() * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)) * (1 - dark * .8);
     if (wet) { boltIn -= dt; if (boltIn < 0 && mode === 'fight') { boltIn = rnd(9, 20); strike(rnd(.5, 1.8)); } } bolt = Math.max(0, bolt - real * 1.9); W.bolt.value = calm ? 0 : bolt * bolt * (bolt > .82 || bolt < .66 ? 1 : .15);
     if (wagon && Math.random() < dt * 34) { const a = rnd(-1.3, 1.3), z = site.group.position.z + site.z; FX.add(site.x + a, rnd(.8, 1.9), z + rnd(-.5, .5), rnd(-.2, .7), rnd(.9, 2.4), rnd(-.3, .3), {l:rnd(.8, 2.4), c:[1, .42, .1], s:rnd(.015, .04), glow:2.2, w:2.5, dr:.5}); if (Math.random() < .3) FX.add(site.x + a, 2.4, z, rnd(.1, .6), rnd(.7, 1.2), 0, {l:3, c:[.03, .028, .028], s:rnd(.5, .9), a:.32, gr:2.4}); }
-    W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; W.update(dt, cz, cam, true); W.flake(FX, cz, dt); scene.fog.density = Math.min(scene.fog.density, .034); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x += cx; W.moon.target.updateMatrixWorld();
+    W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; W.update(dt, cz, cam, true); W.flake(FX, cz, dt); scene.fog.density = Math.min(scene.fog.density, .034 * (cam.userData.airScale || 1)); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x += cx; W.moon.target.updateMatrixWorld();
     watch(dt); spells(dt); FX.update(dt);
     // camera
     const k = 1 - Math.exp(-real * C.k); C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; if (live()) { const o = Math.abs(lerpA(view, viewTo, 1) - view); view = lerpA(view, viewTo, 1 - Math.exp(-real * (4 + Math.min(14, o * 12)))); } // swings faster the further they get round you
@@ -483,12 +642,33 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     look.set(C.l.x + sh.x * .6, C.l.y + sh.y * .6 + Math.min(.5, wide * .5), C.l.z).applyAxisAngle(UP, view).add(mp); cam.lookAt(look); cam.rotateZ(tr * .03 * Math.sin(clock * 51)); cam.fov = C.f * (1 - Math.min(.2, wide * .22)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     // grade
     const low = live() && show.a < .3; dark += (darkTo - dark) * Math.min(1, real * 3.5); U.dark.value = dark; U.day.value = day(); U.hurt.value = Math.max(low ? .3 + .14 * Math.sin(clock * 7.6) : 0, U.hurt.value - real * 1.5); U.grey.value += ((stunFx ? .8 : 0) - U.grey.value) * Math.min(1, real * 8); flashV.multiplyScalar(Math.exp(-real * 13)); U.flash.value.copy(flashV); zoomFx *= Math.exp(-real * 7); abFx *= Math.exp(-real * 7); U.zoom.value = calm ? 0 : zoomFx; U.ab.value = calm ? 0 : abFx + tr * .008; U.t.value = clock % 60;
-    for (const f of [me, ...recs.map(r => r.f)]) if (f.u && f.u.uNight) f.u.uNight.value = 1 - U.day.value; // creatures have no such light
+    for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) if (f.u && f.u.uNight) f.u.uNight.value = 1 - U.day.value; // creatures have no such light
     post.impact.update(real,cam);
     if (!api.fast) { W.sight(cam.position, mp, walking ? mp : fp); if (wet) W.reflect(R, cam); post.render(scene, cam); } if (S.sound) { Sound.tick(real, low); }
     numbers.draw(real);
   };
-  const api = G.fights.now = {get F() { return M.F; }, M, recs, frame, use, el, wearA, wearB, get a() { return A0; }, get b() { return B0; }, stick, spec, get mode() { return mode; }, get ended() { return ended; }, get cue() { return cue; }, get view() { return view; }, set hands(v) { hands = v; }, me, foe, mp, fp, cam, R, W, close}; // for tests
+  if (ally) {
+    root.insertAdjacentHTML('beforeend', '<div id="d-party" role="group" aria-label="Take control"><button type="button" id="d-orders">Orders<kbd>Esc</kbd></button></div><button type="button" id="d-heal"><span></span><kbd>H</kbd></button>');
+    for (const id of ['a','p']) {
+      const b = portraits[id] = document.createElement('button');
+      b.type = 'button'; b.dataset.pilot = id;
+      b.disabled = !!M.F.fixed && M.F.fixed !== id;
+      b.innerHTML = '<i class="faceTile"></i><b></b><strong></strong><span><i></i></span><small></small>';
+      const n = id === 'p' ? 10 : Math.max(0,Object.keys(G.RACES).indexOf(spec.me.race)) + (spec.me.body === 'female' ? 10 : 0);
+      b.firstChild.style.backgroundPosition = (n%5)*25 + '% ' + Math.floor(n/5)*100/3 + '%';
+      b.children[1].textContent = id === 'p' ? ally.name : spec.me.name;
+      b.title = (id === 'p' ? 'Priest' : 'Warrior') + (b.disabled ? ' · Orders only' : ' · E');
+      b.setAttribute('aria-label', b.children[1].textContent + ', ' + b.title);
+      b.onclick = () => selectPilot(id);
+      $('party').insertBefore(b,$('orders'));
+    }
+    $('orders').onclick = () => selectPilot(null);
+    $('orders').title = 'Both heroes follow orders. Choose a portrait to resume.';
+    $('heal').onclick = cycleHeal;
+    $('heal').title = 'Choose a target for healing and wards';
+    syncPilot(); partyHud();
+  }
+  const api = G.fights.now = {get F() { return M.F; }, M, recs, frame, use, el, wearA, wearB, ally, select:selectPilot, get active() { return active(); }, get a() { return A0; }, get b() { return B0; }, stick, spec, get mode() { return mode; }, get ended() { return ended; }, get cue() { return cue; }, get view() { return view; }, set hands(v) { hands = v; }, me, foe, mp, fp, cam, R, W, close}; // for tests
   { const l = level; level = 0; size(); const hid = [nade, me.trR.mesh, me.trL.mesh, foe.trR.mesh, foe.trL.mesh], d = [me.dis, foe.dis]; hid.push(shade); hid.forEach(o => { o.visible = true; }); foe.dis = .5; foe.update(0); for (const b of ready) { b.root.visible = true; b.root.position.copy(fp); } U.zoom.value = .1; wearA.warm(true); wearB.warm(true); if (wet) W.reflect(R, cam); post.render(scene, cam); hid.forEach(o => { o.visible = false; }); U.zoom.value = 0; wearA.warm(false); wearB.warm(false); [me.dis, foe.dis] = d; for (const b of ready) Beast.give(b); level = l; size(); } // draw everything once, so nothing has to be prepared mid-fight
   let then = 0, soft = 1 / 60, rest = 0; const ts = [], pace = Pace(LEVELS, level, l => { level = l; size(); rest = 15; });
   const loop = t => { if (dead) return; requestAnimationFrame(loop); if (G.fights.step) return; const d = (t - then) / 1000; then = t; if (d > .5 && !M.live || d <= 0) return; soft += (Math.min(d, .05) - soft) * .2; frame(Math.abs(d - soft) < .006 ? soft : d); // steady steps hide small timing wobble
@@ -497,7 +677,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
 });
 const bare = spec => ({...spec, foe:{name:spec.mobs[0].n, lvl:spec.mobs[0].level, cls:'', race:'', maxHp:1}});
 // For a fight the server also runs: hunt(HuntLink object, spec) gives {done, swap(start, send)}. After swap the server's pictures go to the {picture, end, close} it returns.
-const hunt = (H, spec) => { let M; const done = open(bare(spec), () => M = chase(H, spec)); return {done, close:() => { const n = G.fights.now; if (n && n.M === M) n.close(); }, swap(o, send) { const R = remote(o, send); M.swap(R.M); return {picture:R.picture, end:m => { R.end(m); return done; }, close:R.close}; }}; };
+const hunt = (H, spec) => { let M; const done = open(bare(spec), () => M = chase(H, spec)); return {done, close:() => { const n = G.fights.now; if (n && n.M === M) n.close(); }, swap(o, send) { const R = globalThis.FightPlayback(o, send); M.swap(R.M); return {picture:R.picture, end:m => { R.end(m); return done; }, close:R.close}; }}; };
 { const plain = G.fights.live; G.fights.use({open, hunt, pack:spec => open(bare(spec), () => chase(here(spec), spec)), live:(o, send) => S.manual ? plain(o, send) : live(o, send)}); }
 }
 }

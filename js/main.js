@@ -14,7 +14,10 @@ const saveCharacter = c => {
 const pack = () => ({v:2, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(saveCharacter)});
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (x) { return null; } };
 const good = o => o && o.v === 2 && Array.isArray(o.chars) && o.chars.every(c => c && G.CLASSES[c.cls] && G.RACES[c.race] && c.eq && c.bag && c.tal);
-const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id; };
+const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id;
+  // A local reload has no live fight owner. Resume the current pack under orders.
+  for (const c of o.chars) if (c.trip?.party && c.trip.pull) X.dropPull(c);
+};
 
 // Saves go to this browser at once and to the account at most once a minute. `claim` marks the device that last took over play.
 const cloud = async () => { if (!N.db || !synced || paused || !G.acct) return; if (busy) { again = 1; return; } busy = 1; try { const s = await N.loadSave(); if (s && s.dev !== dev && s.claim > claim) { hold(s); return; } const o = pack(); await N.save({s:JSON.stringify(o), savedAt:o.savedAt, dev, claim}); last = Date.now(); } catch (x) { console.warn('save', x); } finally { busy = 0; if (again) { again = 0; cloud(); } } };
@@ -44,6 +47,21 @@ X.judge = c => { if (!G.live || document.hidden || c !== U.c || G.online || $('a
 // A pull you fight yourself. What wanders in was rolled before it starts; only the picture of the fight knows, and it doesn't tell.
 X.pull = (c, pack) => {
   if (!G.live || !G.fights.pack || !G.stage?.on || G.stage.manual && !G.fights.step || c !== U.c || G.online) return false; const flat = ([type, o]) => ({...o, type}), K = G.ROAD, t = c.trip, adds = [], cues = [], sp = X.spec(c, {n:'', race:c.race, cls:c.cls, lvl:c.lvl, rate:{dps:1, hps:0, ehp:1, hp:1}, eq:{}});
+  if (pack.party) {
+    U.cancelLook?.(); U.fighting = 1; U.close();
+    G.fights.pack(X.partyScene(c, pack)).then(r => {
+      U.fighting = 0;
+      if (c.trip !== t || t.pull !== pack) return;
+      if (r.F?.over) X.settlePull(c, X.partyResult(r.F));
+      else X.dropPull(c);
+      U.save(1); U.paint(1);
+    }).catch(error => {
+      console.error(error); U.fighting = 0;
+      if (c.trip === t && t.pull === pack) X.dropPull(c);
+      U.save(1); U.paint(1);
+    });
+    return true;
+  }
   for (let s = 1; s < 90; s++) { const p = s < K.joinFrom ? (K.joinPull + K.noise * (t.streak || 0)) / K.joinFrom : K.joinSec; if (adds.length < 2 && Math.random() < p) adds.push({at:s, mob:flat(X.wanderer(c))}); else if (Math.random() < p) cues.push({at:s}); }
   U.cancelLook?.(); U.fighting = 1; U.close(); const known = pack.mobs.map(flat), more = [...adds.map(a => a.mob), ...pack.help.map(flat)];
   G.fights.pack({seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {

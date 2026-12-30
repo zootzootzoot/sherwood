@@ -79,6 +79,7 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #d-attack.lit svg{color:var(--gold)}
 #d-pad .on{filter:brightness(1.5)}
 #d-pad button.dn{transform:scale(.92)}
+#d-pad button[data-pending]{outline:1px solid #b4e9ff;outline-offset:2px}
 #d-pad button.off{filter:brightness(.55)}
 #d-pad button.used{filter:grayscale(1) brightness(.4)}
 #d-pad button.hint{animation:d-hint .45s ease-in-out infinite alternate}
@@ -205,3 +206,39 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #roadcue{position:fixed;z-index:8;top:20%}
 @media(min-width:900px){#roadcue.right{right:calc(clamp(272px,24vw,356px) + 36px)}#roadcue.right i{display:none}} /* clear of the panel on a wide screen */
 #d-nums b.heavy{--lean:-8deg;-webkit-text-stroke:4px #210d21;paint-order:stroke fill;text-shadow:1px 3px #ce3814,2px 5px #210d21}
+
+/* Party controls stay in the same place when the kit and target change. */
+#d-party{position:absolute;top:calc(var(--t) + 3px);left:10px;width:min(375px,100% - 62px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:5px}
+#d-party button,#d-heal{background:linear-gradient(155deg,#233437ef,#0a171bee);color:#f7e9c5;border:1px solid #93846b;border-radius:6px;box-shadow:0 2px 8px #0005;text-shadow:0 1px 2px #000;font:700 14px/1.1 'Source Sans 3',sans-serif;padding:6px}
+#d-party button[aria-pressed=true]{border-color:#a6ffdf;background:linear-gradient(150deg,#24584f,#0b201e);box-shadow:0 0 0 1px #70ffcd99,0 2px 10px #031b19;color:#e9fff3}
+#d-party [data-pilot]{display:grid;text-align:left;grid-template-columns:auto 1fr auto;grid-template-rows:16px 5px 14px;gap:3px;align-items:center}
+#d-party .faceTile{grid-row:1/-1;margin:0 4px 0 1px}
+#d-party b,#d-party small,#d-heal span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#d-party strong{font-size:12px;color:#b2f4be;font-variant-numeric:tabular-nums}
+#d-party .low strong{color:#ff967d}
+#d-party span,#d-party small{grid-column:2/-1}
+#d-party small{font:600 12px/1 'Source Sans 3',sans-serif;color:#fcefdc}
+#d-party span{height:100%;background:#050c0d}
+#d-party span i{display:block;height:100%;background:linear-gradient(#95eb97,#4caa71);transform-origin:left}
+#d-party .low span i{background:#e85339}
+#d-party button:disabled{opacity:1;cursor:default}
+#d-party kbd,#d-heal kbd{font:600 12px/1 'Source Sans 3',sans-serif;color:#dec08d;margin:3px auto 0;display:block}
+#d-heal:not([hidden]){display:flex;align-items:center;gap:8px;position:absolute;left:14px;bottom:calc(var(--b) + 135px);height:44px;max-width:35vw;color:#a4ffcc;padding:8px 12px}
+#d-heal kbd{margin:0}
+#duel.orders #d-pad,#duel.orders #d-thumb,#duel.cine #d-party,#duel.cine #d-heal{visibility:hidden}
+#duel.party #d-run{padding:10px 7px;right:8px}
+#duel.party #d-foe{padding-right:76px}
+@media(pointer:coarse){#d-party kbd,#d-heal kbd{display:none}}
+@media(min-width:900px){#duel.party #d-foe{left:390px;padding-right:96px}#duel.party #d-run{top:calc(var(--t) + 42px)}}
+@media(max-width:899px){#duel.party #d-foe{top:62px}#duel.party #d-run{top:calc(var(--t) + 68px)}#duel.party #d-call{top:calc(var(--t) + 164px);font-size:25px}}
+@media(max-width:430px){#d-party .faceTile{width:24px;height:24px}#d-party [data-pilot]{padding:6px 4px}#d-heal:not([hidden]){padding:6px;max-width:32vw}}
+@media(max-width:366px){#d-party .faceTile{display:none}#d-party [data-pilot]{grid-template-columns:0 1fr auto}#d-party b{grid-column:2}}
+@media(max-height:480px){#duel.party #d-pack{top:calc(var(--t) + 154px)}#duel.party #d-call{top:40%;pointer-events:none}#d-heal:not([hidden]){bottom:calc(var(--b) + 34px)}}
+.chip.calling{background:#492819ed;box-shadow:inset 0 0 0 2px #ffd27e}.chip.calling em{color:#fff1b8}
+@media(max-width:899px) and (min-height:481px){
+  /* The nearer hero occupies the lower right when the lookout runs. */
+  #duel.party #d-pack{top:calc(var(--t) + 157px);right:8px;bottom:auto;flex-direction:column}
+  #duel.party .chip{width:102px}
+  #duel.party:not(.cine) #d-call{right:112px;padding:0 7px;font-size:22px}
+  #duel.party #d-call small{font-size:15px}
+}

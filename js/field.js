@@ -32,4 +32,100 @@ U.compass=p=>{
   if(maps.size>20) maps.clear(); maps.set(p.i,art); return art;
 };
 U.field=c=>U.dock()&&c.trip&&c.act?.t==='road';
+
+// Road hunts have two different rulesets. On orders, the plan rolls its own
+// interrupt. Running is the only immediate response the traveller controls.
+// Keep this off the panel so its 1s rebuild never swallows a tap mid-cast.
+const warning=document.createElement('div');
+warning.id='roadStrike'; warning.hidden=true;
+warning.setAttribute('role','group'); warning.setAttribute('aria-label','Incoming heavy blow');
+warning.innerHTML='<div><strong>Heavy blow</strong><b></b><small>Your plan will try to stop it</small></div>'+
+  '<button type="button">Run <kbd>X</kbd></button><i></i>';
+const flee=warning.querySelector('button'), time=warning.querySelector('b'), fill=warning.querySelector('i');
+document.getElementById('app').append(warning);
+let warned;
+const roadCast=()=>{
+  const c=U.c, f=c?.F;
+  if(!G.online && !U.fighting && !U.sheet && !U.tailor && c && U.field(c) && G.road.busy(c) &&
+    f.m.strikeAt!=null && !f.m.struck && f.m.hp>0 && f.m.strikeAt>f.t+(c.carry||0)) return f;
+};
+const shortcut=()=>U.shortcuts && !U.tabs.some(([, ,key])=>key==='X');
+const updateStrike=()=>{
+  const f=roadCast();
+  const left=f && f.m.strikeAt-f.t-(U.c.carry||0);
+  if(!(left>0)) {
+    if(warned){warning.hidden=true; warned=null;}
+    return;
+  }
+  warned=f; warning.hidden=false;
+  warning.classList.toggle('urgent',left<=1);
+  time.textContent=(Math.max(1,Math.ceil(left*10-1e-6))/10).toFixed(1)+'s';
+  fill.style.transform='scaleX('+Math.min(1,left/3)+')';
+  flee.disabled=f.tired>f.t;
+  flee.firstChild.nodeValue=flee.disabled?'Cut off':'Run ';
+  flee.lastChild.hidden=flee.disabled || !shortcut();
+};
+flee.onclick=()=>{
+  // A queued tap must never run from the next creature.
+  if(warned && roadCast()===warned && !flee.disabled) {
+    U.order('flee').catch(e=>U.toast(e.message)).finally(()=>U.paint(1));
+  }
+};
+document.addEventListener('keydown',e=>{
+  if(!warned || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
+     e.key.toUpperCase()!=='X' || !shortcut() || e.target.closest?.('dialog,input,textarea,select,[contenteditable]')) return;
+  e.preventDefault(); flee.click();
+});
+
+// While fighting by hand, offer one equipped, instant response to the
+// current target's visible cast. Use the same control and legality checks
+// as a normal slot press. Never select another enemy or reveal a hidden one.
+let cue;
+const castOf=q=>q.F?.foes?.find(m=>m.side===q.b?.id)?.cast;
+const counter=q=>{
+  const K=globalThis.Combat, F=q?.F, foe=q?.b;
+  const hero=F?.ally ? F.selected && K.at(F,F.selected) : F?.a;
+  const cast=q && castOf(q);
+  if(!hero || !q || q.mode!=='fight' || q.ended || q.M.live || !F?.foes || F.over || F.a.flee ||
+    !foe?.cast || foe.stealth || foe.dead || foe.id!==(q.active || q.a).target || cast?.k!==foe.cast.ab ||
+    cast.end-F.t<=K.STEP || !K.A[foe.cast.ab]?.spell) return;
+  if(foe.cast.ab==='mcrush' && foe.dist>K.A.mcrush.range[1]+K.CAST_LEEWAY) return;
+  const can=s=>{
+    if(!s?.can || !q.el(s.id)) return false;
+    const a=K.A[s.id];
+    if(!a || a.cast || a.thrown || a.near || (hero.C.shapes && a.form && a.form!==hero.form)) return false;
+    if(!a.kick && a.cc?.[0]!=='stun') return false;
+    return K.can(F,hero,s.id) && K.worth(F,hero,s.id);
+  };
+  const slots=(q.active || q.a).slots;
+  return slots.find(s=>s && K.A[s.id]?.kick && can(s)) || slots.find(can);
+};
+const updateCounter=()=>{
+  const q=!G.online && U.fighting && U.c?.trip?.pull && G.fights.now;
+  const slot=q && counter(q);
+  if(cue && slot && cue.q===q && cue.cast===castOf(q) && slot.id===cue.id) return;
+  if(cue) {
+    cue.slot.classList.remove('roadCounter');
+    cue.button.remove(); cue=null;
+  }
+  if(!slot) return;
+  const bar=document.getElementById('d-cast');
+  if(!bar) return;
+  const id=slot.id, cast=castOf(q), source=q.el(id), button=document.createElement('button');
+  button.type='button'; button.className='roadStop';
+  const action=Combat.A[id].kick?'Interrupt':'Stun', name=Slots.name(id);
+  button.textContent=action;
+  button.setAttribute('aria-label',action+' with '+name);
+  button.title=action+' with '+name;
+  const key=source.querySelector('kbd');
+  if(key) button.append(key.cloneNode(true));
+  button.onclick=()=>{
+    if(G.fights.now===q && castOf(q)===cast && counter(q)?.id===id) q.use(id);
+  };
+  bar.querySelector('small').before(button);
+  source.classList.add('roadCounter');
+  cue={q,cast,id,button,slot:source};
+};
+const refresh=U.live;
+U.live=()=>{ refresh(); updateStrike(); updateCounter(); };
 }

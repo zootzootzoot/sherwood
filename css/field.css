@@ -277,3 +277,41 @@
  .traveller .travelLinks button{font-size:13px}
 }
 @media(max-width:899px){#roadChat{display:none}}
+
+/* Solo road casts. This rail uses the same space as the unit portraits
+   and stays independent of the scrolling missions and movement controls. */
+#roadStrike[hidden],#app:not([data-field]) #roadStrike{display:none}
+#roadStrike{
+  position:fixed;left:22px;top:202px;width:clamp(264px,23vw,323px);
+  display:flex;align-items:center;gap:10px;padding:8px 8px 10px 12px;z-index:4;
+  background:linear-gradient(95deg,#391e14fa,#1c1511f5);border:1px solid #ffb97599;
+  color:#ffe1aa;border-radius:6px;box-shadow:0 3px 16px #0007;
+  font:600 16px/1.2 var(--body);font-variant-numeric:tabular-nums;overflow:hidden;
+}
+#roadStrike>div{display:grid;flex:1;grid-template-columns:1fr auto;gap:3px}
+#roadStrike strong{font-weight:700}
+#roadStrike small{grid-column:1/-1;color:#f5d6bd;font-size:14px}
+#roadStrike>i{position:absolute;left:0;bottom:0;width:100%;height:4px;background:#ffc374;transform-origin:left}
+#roadStrike.urgent{background:#6c2218fa;border-color:#ffbc86;color:white}
+#roadStrike.urgent>i{background:#fff2ad}
+#roadStrike button,#d-cast button.roadStop{min-height:44px;background:linear-gradient(#ffe3a2,#d9a859);color:#2d190d;border:1px solid #ffe1a7;box-shadow:inset 0 0 0 2px #55390a30;border-radius:5px;padding:0 10px;font:700 16px var(--body);text-shadow:none;touch-action:manipulation}
+#roadStrike button:disabled{color:#edd6c7;background:#2b1f1a;border-color:#79523c;font-size:14px}
+#roadStrike kbd,#d-cast button.roadStop kbd{margin-left:6px;border:1px solid #845a24;border-radius:3px;padding:0 3px;font:700 13px var(--body)}
+#d-cast.on:has(.roadStop){height:44px;padding-right:0;gap:6px}
+#d-cast button.roadStop{order:1;flex:none;font-size:15px}
+#duel:has(#d-cast.on .roadStop) #d-call{top:max(17%,calc(var(--t) + 138px))}
+#d-cast.on:has(.roadStop) b{font-size:clamp(13px,4vw,16px)}
+.hideHints #roadStrike kbd{display:none}
+#d-pad button.slot.roadCounter{outline:3px solid #ffe999;outline-offset:2px;box-shadow:0 0 18px 5px #ed9c4d99}
+#d-pad button.slot.roadCounter span{color:#ffe89f}
+@media(pointer:coarse), (max-width:480px){
+  #d-cast button.roadStop kbd,#roadStrike kbd{display:none}
+}
+@media(max-width:899px){
+  #roadStrike{left:10px;top:calc(var(--t) + 84px);width:min(322px,100% - 20px)}
+  #app[data-field]:has(#roadStrike:not([hidden])) #loot{top:calc(var(--t) + 158px);max-height:calc(100dvh - 478px)}
+}
+@media(max-height:560px) and (max-width:899px){
+  #roadStrike{width:min(310px,52vw)}
+  #app[data-field]:has(#roadStrike:not([hidden])) #loot{visibility:hidden}
+}

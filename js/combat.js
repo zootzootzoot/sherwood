@@ -138,12 +138,30 @@ const facing = (f, e, arc) => Math.abs(wrap(bearing(f, e) - f.yaw)) < arc;  // a
 const behind = (f, e) => !facing(e, f, 1.75);                               // f stands behind e
 const norm = s => typeof s === 'string' ? {do:s} : s;
 const rnd = F => { F.s = (Math.imul(F.s, 1664525) + 1013904223) >>> 0; return F.s / 4294967296; };
-const other = (F, f) => f === F.a ? F.b : F.a;                              // in a pack fight F.b is whichever creature is targeted
-const who = (F, id) => id === 'a' ? F.a : F.foes ? F.foes.find(m => m.side === id) || F.b : F.b;
-const at = (F, side) => side === 'a' ? F.a : F.foes ? F.foes.find(m => !m.mob) || null : F.b;   // the player on a side. In a pack fight 'b' is the enemy player who joined
+const hero = (F, f) => f === F.a || !!F.ally && f === F.ally;
+const other = (F, f) => {
+  if (f === F.a) return F.b; // warrior's focus, also used in older solo hunt saves
+  if (!F.ally) return F.a;
+  if (f === F.ally) return actor(F, f.focus) || F.b;
+  return f.aim === 'p' ? F.ally : F.a;
+};
+const support = (F, f, a) => !!F.ally && f === F.ally && a?.me && a.spell && (a.heal || a.abs || a.hot);
+const weakest = F => F.a.hp / F.a.max <= F.ally.hp / F.ally.max ? F.a : F.ally;
+const aidRange = 30;
+// Actor IDs live for the whole fight, including after death. F.b in a hunt is a
+// movable focus, never a fallback for a missing ID. Players can only address hero seats, never a creature ID.
+const actor = (F, id) => id === 'a' ? F.a : id === 'p' ? F.ally || null : F.foes ? F.foes.find(m => m.side === id) || null : id === 'b' ? F.b : null;
+const at = (F, side) => side === 'a' || side === 'b' || side === 'p' ? actor(F, side) : null;
+const accepts = (F, f, a, target) => {
+  if (!a || !target) return false;
+  if (a.ally) return !!f.mob && !!target.mob; // a player joining a hunt is not a creature ally
+  if (support(F, f, a)) return hero(F, target);
+  if (a.me) return target === f;
+  return hero(F, f) !== hero(F, target);
+};
 const up = F => F.foes.filter(m => m.hp > 0);
 const foesNear = (F, c, d) => F.foes.filter(m => m.hp > 0 && dist(c, m) <= d);
-const say = (F, f, k, x) => F.log.push({t:Math.round(F.t * 100) / 100, who:f === F.a ? 'a' : 'b', k, ...x, ...(F.foes && f !== F.a ? {id:f.side} : {})});
+const say = (F, f, k, x) => F.log.push({t:Math.round(F.t * 100) / 100, who:hero(F, f) ? f.side : 'b', k, ...x, ...(F.foes && !hero(F, f) ? {id:f.side} : {})});
 // auras: f.au[id] = {id, end, of, bad, kind (unravelenemy type), m (modifiers), cc, dot/hot, abs, src}
 const mul = (f, k) => { let v = 1; for (const i in f.au) { const m = f.au[i].m; if (m && m[k] !== undefined) v *= m[k]; } return v; };
 const add = (f, k) => { let v = 0; for (const i in f.au) { const m = f.au[i].m; if (m && m[k]) v += m[k]; } return v; };
@@ -166,6 +184,8 @@ const make = (cls, o = {}) => {
     opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
     x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
     stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null};
+  if (o.cd) for (const [k, value] of Object.entries(o.cd))
+    if (Number.isFinite(value) && value > 0 && (own(A, k) || f.kit.some(id => A[id].group === k))) f.cd[k] = value;
   if (cls === 'warrior') {
     f.keepRage = 25 + (f.tal.n_4997 || 0) * 5;
     f.sweeps = f.tal.n_5004 ? 5 : 0;
@@ -191,7 +211,11 @@ const start = (a, b, seed = 1) => {
 const stopCast = (F, f, why) => { if ((why === 'cancel' || why === 'moved') && f.cast && !f.cast.chan) f.gcd = Math.min(f.gcd, F.t + .3); if (f.cast) { say(F, f, 'castStop', {ab:f.cast.k, why}); f.cast = null; } if (f.wind) { say(F, f, 'windStop', {ab:f.wind.k, why}); f.wind = null; } };
 const reveal = (F, f) => { if (f.stealth) { f.stealth = false; if (F.foes && f.cue) { say(F, f, 'ambush', {cue:f.cue, n:f.n, type:'player'}); f.cue = null; } say(F, f, 'stealthOut', {}); } };
 const fight = (F, f, e) => { f.comb = e.comb = F.t; };
-const mend = (F, f, amt, ab) => { let v = amt * f.U[2]; if (f.hp < f.max * .25 && rankOf(f,'n_5198')) v *= 1.15; for (const i in f.au) if (f.au[i].wound) { v *= f.au[i].wound; break; } v = Math.round(Math.min(f.max - f.hp, v)); if (v > 0) { f.hp += v; say(F, f, 'heal', {ab, amt:v, hp:f.hp}); } return v; };
+const mend = (F, f, amt, ab, source = f) => { if (F.ally && f.hp <= 0) return 0; let v = amt * source.U[2]; if (f.hp < f.max * .25 && rankOf(f,'n_5198')) v *= 1.15; for (const i in f.au) if (f.au[i].wound) { v *= f.au[i].wound; break; } v = Math.round(Math.min(f.max - f.hp, v)); if (v > 0) {
+    f.hp += v;
+    if (F.ally && hero(F, source)) for (const m of up(F)) m.threat[source.side] += v * .45;
+    say(F, f, 'heal', {ab, amt:v, hp:f.hp, ...(F.ally && {by:source.side, on:f.side})});
+  } return v; };
 const aura = (F, f, id, o) => { const tag = o.tag; if (tag) for (const i in f.au) if (f.au[i].tag === tag && f.au[i].by === o.by && i !== id) lose(F, f, i, 'replaced'); f.au[id] = {id, end:F.t + o.dur, of:o.dur, ...o}; say(F, f, 'aura', {ab:id, sec:o.dur, bad:!!o.bad}); sync(F, f); };
 const cc = (F, f, e, k, kind, sec, cat) => {
   const a = A[k] || {}; if (immune(e, a, kind) || kind === 'fear' && spendWard(F, e)) { say(F, e, 'resist', {ab:k, kind}); return false; }
@@ -244,7 +268,7 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
   if (sure) f.next = null, lose(F, f, 'iceveins', 'used'), lose(F, f, 'blessedfavor', 'used'), lose(F, f, 'clearmind', 'used');
   let blocked = false; const bl = add(e, 'block') + (e.board ? .08 : 0); if (direct && phys && !o.shot && bl && !hard(e) && facing(e, f, 1.6) && rnd(F) < bl) { d *= .4; blocked = true; e.win.guarded = F.t + 5; say(F, e, 'block', {ab:k}); }
   for (const i in e.au) { const s = e.au[i]; if (s.abs && d > 0 && (!s.only || s.only === sch)) { const x = Math.min(s.abs, d); s.abs -= x; d -= x; if (s.abs <= .5) { lose(F, e, i, 'broken'); say(F, e, 'shieldBroke', {ab:i}); } } }
-  d = Math.round(d); e.hp = Math.max(0, e.hp - d); fight(F, f, e); if (F.foes && e === F.a && d) { e.lastHit = f.side; if (direct && phys && f.mob && behind(f, e) && (e.mx || e.mz || e.flee) && rnd(F) < .4 && !immune(e, null, 'slow')) aura(F, e, 'daze', {dur:3, bad:1, slow:.5}); } if (direct) { reveal(F, e); if (!a.quiet) reveal(F, f); }
+  d = Math.round(d); e.hp = Math.max(0, e.hp - d); fight(F, f, e); if (F.ally && e.threat && hero(F, f)) e.threat[f.side] += d * (f === F.a ? 2 : 1); if (F.foes && hero(F, e) && d) { e.lastHit = f.side; if (direct && phys && f.mob && behind(f, e) && (e.mx || e.mz || e.flee) && rnd(F) < .4 && !immune(e, null, 'slow')) aura(F, e, 'daze', {dur:3, bad:1, slow:.5}); } if (direct) { reveal(F, e); if (!a.quiet) reveal(F, f); }
   if (e.C.stances || e.form === 'bear') e.res = Math.min(100, e.res + d / 90);
   if (d || direct) for (const i of Object.keys(e.au)) { const x = e.au[i]; if (!x) continue; if (x.brk && !(x.by === f.side && x.id === k)) lose(F, e, i, 'hit'); else if (x.cc === 'fear' && x.id !== 'gravecoil' && rnd(F) < (direct ? .22 : .06)) lose(F, e, i, 'hit'); else if (x.cc === 'root' && x.id !== k && rnd(F) < (direct ? cold ? .5 : .22 : .05)) lose(F, e, i, 'hit'); else if (x.m && x.m.dazed && direct) { lose(F, e, i, 'hit'); aura(F, e, 'daze', {dur:3, bad:1, slow:.5}); } }
   if (e.cast && direct && d) { const b = A[e.cast.k]; if (b.fragile || e.cast.k === 'rapidhealing') stopCast(F, e, 'hit'); else if (b.spell && !e.cast.pushed) { e.cast.pushed = 1; if (!e.cast.chan) e.cast.end += .3 * (1 - .1 * rankOf(e,'n_5172') - .05 * rankOf(e,'n_5247') - .1 * rankOf(e,'n_5384')); } }
@@ -276,7 +300,7 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
   if (!e.hp && f.cls === 'warrior') f.win.kill = F.t + 15;
   if (e.au.markedgrave?.by === f.side && k !== 'markedgrave') e.au.markedgrave.stored += d * .35;
   if (direct && phys && !o.shot && !a.item && !a.race && !a.trinket && !o.thorn && (f.cls === 'rogue' || f.cls === 'warrior' || f.cls === 'paladin')) martialHit(F, f, e, k, amt, crit);
-  say(F, f, 'hit', {ab:k, dmg:d, crit, blocked, hp:e.hp, ...(F.foes && f === F.a ? {on:e.side} : {})}); return d;
+  say(F, f, 'hit', {ab:k, dmg:d, crit, blocked, hp:e.hp, ...(F.foes && (F.ally || f === F.a) ? {on:e.side} : {})}); return d;
 };
 
 // ---------------------------------------------------------------- can I press this?
@@ -320,7 +344,15 @@ const reachOf = (f,a) => {
   return base;
 };
 const why = (F, f, k, soon, on) => { // null if it can be pressed now, or the reason it can't
-  const a = own(A, k) && A[k], e = on || other(F, f); if (!a || !f.kit.includes(k)) return 'unknown'; if (a.item && !(f.bag[k] > 0) || a.once && f.used1) return 'none';
+  const a = own(A, k) && A[k]; if (!a || !f.kit.includes(k)) return 'unknown';
+  if (on != null && (actor(F, on.side) !== on || on.hp <= 0 || !accepts(F, f, a, on))) return 'target';
+  if (support(F, f, a)) {
+    const recipient = on || weakest(F);
+    if (recipient.hp <= 0) return 'target';
+    if (dist(f, recipient) > aidRange) return 'range';
+  }
+  const e = on && !a.me ? on : other(F, f);
+  if (a.item && !(f.bag[k] > 0) || a.once && f.used1) return 'none';
   if ((f.cd[a.group || k] || 0) > F.t + (soon ? QUEUE : 0) || a.potion && (f.cd.potion || 0) > F.t || a.bomb && (f.cd.bomb || 0) > F.t || (f.cd[k] || 0) > F.t + (soon ? QUEUE : 0)) return 'cd';
   for (const i in f.au) { const c = f.au[i].cc; if (c && HARD.includes(c) && !(a.use || []).includes(c)) return 'cc'; } if (flag(f, 'frozen')) return 'cc';
   if (a.spell && !a.brk && (has(f, 'silence') || f.lock[a.school] > F.t)) return 'locked'; if (!a.spell && !a.me && !a.item && !a.trinket && !a.race && !a.shot && has(f, 'disarm') && !f.C.shapes && a.dmg) return 'locked';
@@ -359,21 +391,21 @@ const bleeding = e => { for (const i in e.au) if (e.au[i].dot && e.au[i].bad) re
 
 // ---------------------------------------------------------------- pressing it
 const strip = (F, f, n, kinds, bad, by) => { let c = 0; const L = Object.values(f.au).filter(x => !!x.bad === bad && kinds.includes(x.kind)).sort((p, q) => (q.cc ? 1 : 0) - (p.cc ? 1 : 0)); for (const x of L) if (c < n) { lose(F, f, x.id, 'dispelled'); c++; } if (c) say(F, f, 'unravelenemy', {n:c, by}); return c; };
-const healSpell = (F, f, k, base, crit) => {
-  const amount = mend(F, f, base * (crit ? 1.5 : 1), k);
+const healSpell = (F, f, k, base, crit, recipient = f) => {
+  const amount = mend(F, recipient, base * (crit ? 1.5 : 1), k, f);
   if (!amount || !crit) return;
   const ward = rankOf(f, 'n_5184'), protection = rankOf(f, f.cls === 'shaman' ? 'n_5250' : 'n_5192');
-  if (ward) aura(F, f, 'aegis', {dur:10, abs:amount * .1 * ward, kind:'magic'});
-  if (protection) aura(F, f, f.cls === 'shaman' ? 'ancestor' : 'inspired', {dur:10, kind:'magic', m:{inPhys:1 - protection * .04}});
+  if (ward) aura(F, recipient, 'aegis', {dur:10, abs:amount * .1 * ward, kind:'magic'});
+  if (protection) aura(F, recipient, f.cls === 'shaman' ? 'ancestor' : 'inspired', {dur:10, kind:'magic', m:{inPhys:1 - protection * .04}});
 };
-const helpMe = (F, f, k) => {
+const helpMe = (F, f, k, recipient = f) => {
   const a = A[k]; if (a.frees) for (const x of Object.values(f.au)) if (x.cc && a.frees.includes(x.cc) || x.slow && !x.cc && a.frees.includes('slow')) lose(F, f, x.id, k);
   if (a.cures) { const c = strip(F, f, a.n || 9, a.cures, true, k); if (a.cures.includes('bleed')) for (const x of Object.values(f.au)) if (x.bad && x.bleed) lose(F, f, x.id, k); if (c && a.healOn) mend(F, f, a.healOn * demonPower(f, a), k); }
   if (a.gain && a.me) f.res = Math.min(100, f.res + a.gain); if (a.mana && !a.chan) { if (f.C.shapes && f.resName !== 'Mana') f.mana = Math.min(100, f.mana + a.mana); else if (f.resName === 'Mana') f.res = Math.min(100, f.res + a.mana); }
   if (a.me && a.heal && !a.chan) { const cr = f.next && f.next.crit && a.spell || ['priest', 'shaman', 'paladin'].includes(f.cls) && a.spell && rnd(F) < .12;
     if (cr && f.cls === 'paladin') f.res = Math.min(100, f.res + a.cost * .14 * (f.tal.n_5046 || 0));
-     if (cr) { f.next = null; for (const i of ['blessedfavor', 'clearmind']) lose(F, f, i, 'used'); } healSpell(F, f, k, a.heal, cr); } if (a.healPct && !a.chan) { const v = Math.min(f.max - f.hp, Math.round(f.max * a.healPct)); f.hp += v; say(F, f, 'heal', {ab:k, amt:v, hp:f.hp}); if (a.drainAll) f.res = 0; }
-  if (a.abs) aura(F, f, k, {dur:a.abs[1], abs:a.abs[0] * f.U[2] * demonPower(f, a), only:a.only, kind:a.magic ? 'magic' : null, tag:a.tag}); if (a.hot && a.me) aura(F, f, k, {dur:a.hot[1], dot:{per:-a.hot[0] / a.hot[1], tick:F.t + 1}, kind:a.magic ? 'magic' : null, m:a.buff});
+     if (cr) { f.next = null; for (const i of ['blessedfavor', 'clearmind']) lose(F, f, i, 'used'); } healSpell(F, f, k, a.heal, cr, recipient); } if (a.healPct && !a.chan) { const v = Math.min(f.max - f.hp, Math.round(f.max * a.healPct)); f.hp += v; say(F, f, 'heal', {ab:k, amt:v, hp:f.hp}); if (a.drainAll) f.res = 0; }
+  if (a.abs) aura(F, recipient, k, {dur:a.abs[1], abs:a.abs[0] * f.U[2] * demonPower(f, a), only:a.only, kind:a.magic ? 'magic' : null, tag:a.tag}); if (a.hot && a.me) aura(F, recipient, k, {...(F.ally && {by:f.side}), dur:a.hot[1], dot:{per:-a.hot[0] / a.hot[1], tick:F.t + 1}, kind:a.magic ? 'magic' : null, m:a.buff});
   else if (a.buff) aura(F, f, k, {dur:k === 'slice' ? 6 + f.cp * 3 : a.buff.dur, m:a.buff, kind:a.magic ? 'magic' : null, tag:a.tag, left:a.buff.orbs || (a.buff.mend ? a.buff.mend[1] : 0)}); if (a.tag === 'forbear') f.forbear = F.t + 60; if (a.next) f.next = {...a.next, by:k}; if (a.once) f.used1 = 1;
   if (k === 'wildswings') f.au[k].left = 4;
   if (k === 'slice') f.cp = 0;
@@ -433,25 +465,26 @@ const hitOne = (F, f, e, k, spot, extra) => {
 const blockedKind = (e, a) => Object.values(e.au).some(x => x.m && x.m.immK && (x.m.immK.includes(a.kind) || a.bleed && x.m.immK.includes('bleed')));
 const fire = (F, f, k, on) => {
   if (!can(F, f, k, false, on)) return false; const a = A[k], e = on || other(F, f);
+  const recipient = support(F, f, a) ? on || weakest(F) : f;
   if (f.C.shapes) { if (a.form && f.form !== a.form) { const s = {cat:'catform', bear:'bearform'}[a.form]; bank(f); f.mana -= 10 * shiftCost(f); if (f.resName === 'Mana') f.res = f.mana; say(F, f, 'use', {ab:s}); f.gcd = F.t + 1.5; helpMe(F, f, s); return 'shift'; } // one press shifts, the next one uses it
     if ((a.caster || a.spell && !a.off && !a.shift && k !== 'fairylight') && f.form && !(f.form === 'owlform' && !(a.heal || a.hot))) { bank(f); f.form = null; pool(f); f.res = f.mana; delete f.au.stagform; reveal(F, f); say(F, f, 'form', {form:null}); } }
   else if (f.C.stances && a.form && a.form !== f.form) { f.form = a.form; f.res = Math.min(f.res, f.keepRage || 25); say(F, f, 'form', {form:f.form}); } else if (f.form === 'shadow' && a.school === 'holy' && !['wordwarding', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear', 'clearmind'].includes(k)) { f.form = null; say(F, f, 'form', {form:null}); }
   if (f.shieldEquipped == null && a.shield && !f.T.board) { f.boardTo = F.t + 5; f.board = true; }
-  if (a.item) { f.bag[k]--; const u = F.used[f === F.a ? 'a' : 'b']; u[k] = (u[k] || 0) + 1; say(F, f, 'item', {ab:k}); }
+  if (a.item) { f.bag[k]--; const u = F.used[hero(F, f) ? 'a' : 'b']; u[k] = (u[k] || 0) + 1; say(F, f, 'item', {ab:k}); }
   const c = cost(f, a); if ((a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana') f.mana -= c; else f.res -= c; if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
   if (a.potion) f.cd.potion = F.t + 120; if (a.bomb) f.cd.bomb = F.t + 60; if (a.cd) f.cd[a.group || k] = F.t + recovery(f,k,a);
   if (!a.off) { const g = f.gcdLen; f.gcd = F.t + g; say(F, f, 'gcd', {ab:k, sec:g}); } if (f.au.wolf && k !== 'wolf' && !a.off) lose(F, f, 'wolf', 'cancel');
   const inst = f.next && f.next.instant && a.spell && a.cast && !a.chan; if (inst) { const by = f.next.by; f.next = null; lose(F, f, by, 'used'); }
-  if (a.cast && !inst) { if (!a.me || a.dmg) reveal(F, f); const s = (a.cast - (k === 'searmana' ? .5 * rankOf(f,'n_5181') : 0)) * (a.spell ? mul(f, 'castx') / (f.R.haste || 1) : 1); const faster = k === 'sacredlight' && f.au.lightwithin; if (faster) lose(F, f, 'lightwithin', 'used'); f.cast = {k, from:F.t, end:F.t + s - (faster ? 1 : 0), chan:a.chan ? {n:a.chan, done:0} : null, ...(F.foes && f === F.a ? {on:e.side} : {})}; say(F, f, 'cast', {ab:k, end:f.cast.end, chan:!!a.chan}); }
-  else if (a.windup) { reveal(F, f); f.wind = {k, from:F.t, end:F.t + a.windup, spot:{x:e.x, z:e.z}, ...(F.foes && f === F.a ? {on:e.side} : {})}; say(F, f, 'windup', {ab:k, end:F.t + a.windup}); }
+  if (a.cast && !inst) { if (!a.me || a.dmg) reveal(F, f); const s = (a.cast - (k === 'searmana' ? .5 * rankOf(f,'n_5181') : 0)) * (a.spell ? mul(f, 'castx') / (f.R.haste || 1) : 1); const faster = k === 'sacredlight' && f.au.lightwithin; if (faster) lose(F, f, 'lightwithin', 'used'); f.cast = {k, from:F.t, end:F.t + s - (faster ? 1 : 0), chan:a.chan ? {n:a.chan, done:0} : null, ...(F.foes && (F.ally || f === F.a) ? {on:a.me ? recipient.side : e.side} : {})}; say(F, f, 'cast', {ab:k, end:f.cast.end, chan:!!a.chan, ...(F.ally && {on:f.cast.on})}); }
+  else if (a.windup) { reveal(F, f); f.wind = {k, from:F.t, end:F.t + a.windup, spot:{x:e.x, z:e.z}, ...(F.foes && hero(F, f) ? {on:e.side} : {})}; say(F, f, 'windup', {ab:k, end:F.t + a.windup}); }
   else if (a.arm) { say(F, f, 'use', {ab:k}); f.arm = {k, at:F.t + a.arm, x:f.x, z:f.z, end:F.t + 20}; }
-  else { say(F, f, 'use', {ab:k}); if (a.me) helpMe(F, f, k); else land(F, f, e, k); }
+  else { say(F, f, 'use', {ab:k, ...(F.ally && {on:a.me ? recipient.side : e.side})}); if (a.me) helpMe(F, f, k, recipient); else land(F, f, e, k); }
   return true;
 };
 const chanTick = (F, f, e, k) => { if (F.foes && f === F.a && A[k].aoe) for (const m of foesNear(F, e, A[k].aoe)) if (m !== e) chanOne(F, f, m, k); if (F.foes && e.hp <= 0) return stopCast(F, f, 'dead'); chanOne(F, f, e, k); };
 const chanOne = (F, f, e, k) => { const a = A[k], n = a.chan; if (a.me) { if (a.heal) {
     if (k === 'contritionheal' && f.next?.by === 'clearmind') { f.cast.blessed = true; f.next = null; lose(F, f, 'clearmind', 'used'); }
-    healSpell(F, f, k, a.heal / n, f.cast.blessed || k === 'contritionheal' && rnd(F) < .12);
+    healSpell(F, f, k, a.heal / n, f.cast.blessed || k === 'contritionheal' && rnd(F) < .12, e);
   } if (a.healPct) mend(F, f, f.max * a.healPct / n / f.U[2], k); if (a.mana) f.res = Math.min(100, f.res + a.mana / n); return; }
   if (e.stealth || flag(e, 'immAll')) return stopCast(F, f, 'lost'); if (a.dmg) { const r = hurt(F, f, e, a.dmg / n, k, {sure:1, school:a.school}); if (a.leech && r > 0) mend(F, f, r, k); } if (a.burn && e.resName === 'Mana') { const m = Math.min(e.res, a.burn / n); e.res -= m; if (a.gainburn) f.res = Math.min(100, f.res + m); } if (a.slow && !immune(e, a, 'slow')) aura(F, e, k, {dur:a.slow[1] / 2 + (k === 'icestorm' ? 2 * rankOf(f,'n_5295') / 3 : 0), bad:1, by:f.side, slow:a.slow[0], kind:'magic'}); };
 
@@ -470,19 +503,50 @@ const doPress = (F, f, k, on) => {
   const r = fire(F, f, n.do); if (!r) return false; f.open = r === 'shift' ? f.open : n.open; if (n.at !== undefined && r !== 'shift') f.ptr = (n.at + 1) % f.loop.length; return true;
 };
 // Inputs. side is 'a' or 'b'. Anything the player does keeps them in control; three seconds of nothing hands over to the away fighter.
-const live = (F, side) => { const f = at(F, side); if (f) f.touched = F.t; return f; };
-const press = (F, side, k = 'attack', on) => { const f = live(F, side); if (f) f.want = {k, end:F.t + QUEUE + 1e-6, ...(on && F.foes ? {on} : {})}; };
-const move = (F, side, mx, mz) => { const f = mx || mz ? live(F, side) : at(F, side); if (!f) return; const l = Math.max(1, hypot(mx, mz)); f.mx = mx / l; f.mz = mz / l; };
+// One input owner. A change of hands cancels the old request, never a cast in progress.
+const select = (F, side) => {
+  if (!F.ally || F.over || F.a.flee || side !== null && (side !== 'a' && side !== 'p' || F.fixed && side !== F.fixed)) return false;
+  if (F.selected === side) return true;
+  F.selected = side;
+  for (const f of [F.a, F.ally]) {
+    f.mx = f.mz = 0; f.hold = false; f.want = null;
+    f.ctl = f.side === side ? 'live' : 'away';
+    if (f.ctl === 'live') f.touched = F.t;
+  }
+  return true;
+};
+const control = (F, side) => F.ally && (side !== F.selected || F.a.flee || F.over) ? null : at(F, side);
+const live = (F, side) => { const f = control(F, side); if (f) { f.touched = F.t; if (F.ally) f.ctl = 'live'; } return f; };
+const press = (F, side, k = 'attack', on) => {
+  const f = control(F, side);
+  if (!f) return;
+  if (on == null && own(A, k) && support(F, f, A[k])) on = weakest(F).side;
+  if (on != null) {
+    const target = actor(F, on);
+    if (!target || target.hp <= 0 || !own(A, k) || !accepts(F, f, A[k], target)) return;
+  }
+  live(F, side);
+  f.want = {k, end:F.t + QUEUE + 1e-6, ...(on != null ? {on} : {})};
+};
+const move = (F, side, mx, mz) => { const f = mx || mz ? live(F, side) : control(F, side); if (!f) return; const l = Math.max(1, hypot(mx, mz)); f.mx = mx / l; f.mz = mz / l; };
 const hold = (F, side, on) => { const f = live(F, side); if (f) f.hold = !!on; }; // no longer does anything. Kept so older pages and recorded inputs still run
-const flee = (F, side) => { const f = at(F, side); if (!f || f.flee || F.over) return; f.flee = true; stopCast(F, f, 'flee'); say(F, f, 'flee', {}); };
+const flee = (F, side) => {
+  const f = at(F, side);
+  if (!f || f.flee || F.over) return;
+  for (const member of F.ally ? [F.a, F.ally] : [f]) {
+    member.flee = true; stopCast(F, member, 'flee');
+    if (F.ally) { member.want = null; member.mx = member.mz = 0; }
+  }
+  say(F, f, 'flee', {});
+};
 const peek = (F, side) => { const f = at(F, side), n = f && next(F, f, true); return n && n.do; }; // looking must never change the fight
-const isAway = (F, f) => f.ctl === 'away' || F.t - f.touched > HANDS_OFF;
+const isAway = (F, f) => !!F.ally && hero(F, f) && F.selected !== f.side || f.ctl === 'away' || F.t - f.touched > HANDS_OFF;
 
 // ---------------------------------------------------------------- one step of time
 // A charm follows the priest's focus. With no other foe, send the victim away to make room to heal.
 const obeyPriest = (F, f, charm) => {
-  const priest = who(F, charm.by);
-  if (priest.hp <= 0 || priest.flee || dist(priest, f) > 40) return lose(F, f, charm.id, 'lost');
+  const priest = actor(F, charm.by);
+  if (!priest || priest.hp <= 0 || priest.flee || dist(priest, f) > 40) return lose(F, f, charm.id, 'lost');
   const mark = F.foes && priest === F.a && up(F).find(m => m === F.b && m !== f && !m.stealth && !soft(m));
   const goal = mark || priest, d = dist(f, goal), range = f.far || REACH;
   f.push = null; f.yaw = wrap(bearing(f, goal) + (mark ? 0 : PI));
@@ -496,12 +560,15 @@ const obeyPriest = (F, f, charm) => {
     f.x += delta * sin(f.yaw); f.z += delta * cos(f.yaw);
   }
 };
+const runSpeed = f => RUN * (immune(f, null, 'slow') ? 1 : 1 - slowed(f)) * mul(f, 'spd') * (f.R.spd || 1) * (f.stealth ? .8 : 1);
+// Voluntary movement before the backpedal penalty, for the local player's display only.
+const moveSpeed = f => f.hp <= 0 || f.push || hard(f) || has(f, 'root') || flag(f, 'frozen') ? 0 : runSpeed(f);
 const walk = (F, f, e) => {
   const h = hard(f), want = bearing(f, e), root = has(f, 'root'), ice = flag(f, 'frozen');
   if (h && h.id === 'mindcontrol') return obeyPriest(F, f, h);
   if (h && h.cc === 'fear') { const d = h.dir + Math.floor((F.t - (h.end - h.of)) / 1.6) * 2.1, v = 5 * (1 - slowed(f)); if (!root) { f.x += sin(d) * v * STEP; f.z += cos(d) * v * STEP; f.yaw = wrap(d); } return void (f.push = null); }
   if (!h && !e.stealth && !ice) { const g = wrap((f.look && F.t < f.look.end ? bearing(f, f.look) : want) - f.yaw), t = 7; f.yaw = wrap(f.yaw + Math.max(-t * STEP, Math.min(t * STEP, g))); }
-  if ((h || ice) && !f.push) return; let mx = f.mx, mz = f.flee && !f.mx && !f.mz ? -1 : f.mz, v = RUN * (immune(f, null, 'slow') ? 1 : 1 - slowed(f)) * mul(f, 'spd') * (f.R.spd || 1) * (f.stealth ? .8 : 1); if (mz < 0) v *= f.flee ? 1.3 : f.running ? .8 : .75; if (root) v = 0;
+  if ((h || ice) && !f.push) return; let mx = f.mx, mz = f.flee && !f.mx && !f.mz ? -1 : f.mz, v = runSpeed(f); if (mz < 0) v *= f.flee ? 1.3 : f.running ? .8 : .75; if (root) v = 0;
   if (f.push) { if (F.t >= f.push.end) f.push = null; else { mx = f.push.mx; mz = f.push.mz; v = f.push.v; } } if (h && !f.push) return;
   if ((mx || mz) && v && f.cast && !A[f.cast.k].moving) stopCast(F, f, 'moved'); if ((mx || mz) && v) f.still = F.t; if (!(mx || mz) || !v) return;
   const s = sin(want), c = cos(want); f.x += (mz * s + mx * c) * v * STEP; f.z += (mz * c - mx * s) * v * STEP;
@@ -525,29 +592,108 @@ const pulseTotems = (F, f, e) => {
     b.placed = true;
   }
 };
+// One running simulation for both members. A monster changes focus only after a
+// meaningful threat lead. A cast already underway still belongs to its original target.
+const chooseThreat = (F, m) => {
+  if (!m.mob || m.hp <= 0 || m.running) return;
+  const next = m.aim === 'a' ? 'p' : 'a';
+  if (m.threat[next] <= m.threat[m.aim] * 1.15) return;
+  m.aim = next; m.thinkAt = F.t;
+  say(F, m, 'focus', {on:next});
+};
+// Steering is relative to each hero's own target. Keep the same basis for a dodge
+// or a return to healing range, even when another enemy has the hero's attention.
+const steer = (F, f, point, direction) => {
+  const e = other(F, f), dx = point.x - f.x, dz = point.z - f.z;
+  const x = e.x - f.x, z = e.z - f.z, d = hypot(dx, dz) * hypot(x, z) || 1;
+  f.mx = direction * (dx * z - dz * x) / d;
+  f.mz = direction * (dx * x + dz * z) / d;
+};
+const orders = (F, f) => {
+  f.mx = f.mz = 0;
+  if (f.flee) { f.intent = 'retreat'; return; }
+  if (hard(f)) { f.intent = 'held'; return; }
+  const danger = F.foes.find(m => m.hp > 0 && m.cast?.k === 'mcrush' && m.cast.end - F.t < 1.85 && dist(f, m) < reachOf(m, A.mcrush) + CAST_LEEWAY + .6);
+  if (danger && (!f.cast || f.cast.end > danger.cast.end - .7)) {
+    f.intent = 'dodge';
+    steer(F, f, danger, -1);
+    return;
+  }
+  if (f === F.a) {
+    const attacker = F.foes.find(m => m.hp > 0 && m.aim === 'p' && !m.running);
+    if (attacker) {
+      aim(F, attacker);
+      f.intent = 'protect';
+      f.mz = dist(f, attacker) > 2.5 ? 1 : 0;
+      if (!f.want && !f.cast && !f.wind) {
+        if (can(F, f, 'charge', false)) f.want = {k:'charge', end:F.t + QUEUE};
+        else f.want = {k:'attack', end:F.t + QUEUE};
+      }
+      return;
+    }
+    f.intent = 'attack';
+    think(F, 'a', f.brain, SKILL[f.skill], () => rnd(F));
+    return;
+  }
+  // Eda uses her real kit, mana, range and cooldowns. She may have inherited a
+  // manual cast. Finish it before choosing a different action or moving to help.
+  if (f.cast || f.wind || f.want) return;
+  const injured = weakest(F), pct = injured.hp / injured.max;
+  if (pct < .8) {
+    f.intent = 'heal';
+    if (dist(f, injured) > aidRange - 1) { steer(F, f, injured, 1); return; }
+    const priority = pct < .35 ? ['wordwarding','flash','contritionheal'] : ['flash','contritionheal'];
+    for (const k of priority) if (can(F, f, k, false, injured)) {
+      f.want = {k, on:injured.side, end:F.t + QUEUE};
+      return;
+    }
+    if (f.gcd > F.t) return;
+  }
+  const e = other(F, f);
+  if (dist(f, F.a) > 22) { f.intent = 'follow'; steer(F, f, F.a, 1); return; }
+  f.intent = 'attack';
+  if (dist(f, e) > 27) f.mz = 1;
+  else if (!soft(e) && can(F, f, 'smite', false)) f.want = {k:'smite', on:e.side, end:F.t + QUEUE};
+};
 const step = F => {
-  if (F.over) return F; F.t += STEP; if (F.foes) arrive(F); const Q = F.foes ? rnd(F) < .5 ? [F.a, ...F.foes] : [...F.foes, F.a] : rnd(F) < .5 ? [F.a, F.b] : [F.b, F.a];
+  if (F.over) return F; F.t += STEP; if (F.foes) arrive(F); const Q = F.ally ? rnd(F) < .5 ? [F.a, F.ally, ...F.foes] : [...F.foes, F.a, F.ally] : F.foes ? rnd(F) < .5 ? [F.a, ...F.foes] : [...F.foes, F.a] : rnd(F) < .5 ? [F.a, F.b] : [F.b, F.a];
   for (const f of Q) {
     if (F.foes && f.hp <= 0) continue;
+    if (F.ally && f.mob) chooseThreat(F, f);
     const e = other(F, f), rg = f.C.shapes ? {Mana:1.2, Energy:11, Rage:0}[f.resName] : f.C.regen; f.res = Math.min(100, f.res + rg * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') : 1) * STEP); if (f.C.shapes) { bank(f); if (f.resName !== 'Mana') f.mana = Math.min(100, f.mana + 1 * mul(f, 'mregen') * STEP); if (f.resName !== 'Energy') f.energy = Math.min(100, f.energy + 11 * STEP); }
     const dr = add(f, 'drain'); if (dr && f.resName === 'Mana') f.res = Math.max(0, f.res - dr * STEP); if (f.boardTo && f.boardTo < F.t && !f.T.board) { f.board = false; f.boardTo = 0; }
     if (f.au.markedgrave && F.t >= f.au.markedgrave.end) {
       const mark = f.au.markedgrave;
       lose(F, f, 'markedgrave', 'time');
-      if (mark.stored) hurt(F, who(F, mark.by), f, mark.stored, 'markedgrave', {direct:false});
+      const source = actor(F, mark.by);
+      if (source && mark.stored) hurt(F, source, f, mark.stored, 'markedgrave', {direct:false});
     }
     if (f.cls === 'shaman') pulseTotems(F, f, e);
-    for (const i of Object.keys(f.au)) { const x = f.au[i]; if (!x) continue; if (x.dot && F.t >= x.dot.tick) { x.dot.tick += 1; if (x.dot.per < 0) mend(F, f, -x.dot.per, i); else { const src = x.by ? who(F, x.by) : e, r = hurt(F, src, f, x.dot.per, i, {direct:false, school:x.dot.school}); if (i === 'embers') x.dot.left--; if (x.dot.leech && r > 0) mend(F, src, r * .8, i); if (i === 'creepingrot' && src.T.duskfalls && rnd(F) < src.T.duskfalls && !src.next) { src.next = {instant:1, by:'duskfalls'}; aura(F, src, 'duskfalls', {dur:10}); } } } if (x.cc === 'turnsheep') f.hp = Math.min(f.max, f.hp + f.max * .02 * STEP); if (f.au[i] === x && F.t >= x.end) { lose(F, f, i, 'time'); if (f.next && f.next.by === i) f.next = null; } }
+    for (const i of Object.keys(f.au)) { const x = f.au[i]; if (!x) continue; if (x.dot && F.t >= x.dot.tick) { x.dot.tick += 1; if (x.dot.per < 0) mend(F, f, -x.dot.per, i, F.ally && x.by ? actor(F, x.by) : f); else { const src = x.by ? actor(F, x.by) : e; if (!src) { lose(F, f, i, 'lost'); continue; } const r = hurt(F, src, f, x.dot.per, i, {direct:false, school:x.dot.school}); if (i === 'embers') x.dot.left--; if (x.dot.leech && r > 0) mend(F, src, r * .8, i); if (i === 'creepingrot' && src.T.duskfalls && rnd(F) < src.T.duskfalls && !src.next) { src.next = {instant:1, by:'duskfalls'}; aura(F, src, 'duskfalls', {dur:10}); } } } if (x.cc === 'turnsheep') f.hp = Math.min(f.max, f.hp + f.max * .02 * STEP); if (f.au[i] === x && F.t >= x.end) { lose(F, f, i, 'time'); if (f.next && f.next.by === i) f.next = null; } }
     const tr = flag(f, 'quakingtotem'); if (tr && (tr.x == null || dist(f, tr) <= 20) && F.t >= (tr.tick || 0)) { tr.tick = F.t + 1.5; for (const x of ccs(f)) if (['fear', 'charm', 'sleep'].includes(x.cc) && F.t - (x.end - x.of) > .5) lose(F, f, x.id, 'quakingtotem'); }
     if (f.stealth && F.t > (f.sneakAt || 0) + 12 && f.sneakAt) reveal(F, f); if (f.stealth && (e.seenTo > F.t || f.au.fairylight || f.au.mark)) reveal(F, f); sync(F, f);
-    if (f.mob) mobThink(F, f); else if (isAway(F, f)) think(F, f === F.a ? 'a' : 'b', f.brain, SKILL[f.skill], () => rnd(F)); else if (f.brain.on) f.brain = {};
-    if (f.wind && F.t >= f.wind.end - 1e-6) { const w = f.wind; f.wind = null; land(F, f, w.on ? who(F, w.on) : e, w.k, w.spot); }
-    if (f.cast) { const c = f.cast, a = A[c.k], eAt = c.on ? who(F, c.on) : e; if (a.pet && f.petOff > F.t) stopCast(F, f, 'lost'); else if (c.chan) { const each = (c.end - c.from) / c.chan.n; while (f.cast === c && c.chan.done < c.chan.n && F.t >= c.from + each * (c.chan.done + 1) - 1e-6) { c.chan.done++; chanTick(F, f, eAt, c.k); } if (f.cast === c && !a.me && dist(f, eAt) > a.range[1] + 6) stopCast(F, f, 'range'); if (f.cast === c && c.chan.done >= c.chan.n) { if (c.k === 'arcanedarts') lose(F, f, 'arcanecharge', 'used'); f.cast = null; say(F, f, 'castEnd', {ab:c.k}); } }
+    if (f.mob) mobThink(F, f); else if (F.ally && (isAway(F, f) || f.flee)) orders(F, f); else if (isAway(F, f)) think(F, f === F.a ? 'a' : 'b', f.brain, SKILL[f.skill], () => rnd(F)); else if (f.brain.on) f.brain = {};
+    if (f.wind && F.t >= f.wind.end - 1e-6) {
+      const w = f.wind, target = w.on == null ? e : actor(F, w.on);
+      if (!accepts(F, f, A[w.k], target)) stopCast(F, f, 'lost');
+      else { f.wind = null; land(F, f, target, w.k, w.spot); }
+    }
+    if (f.cast) { const c = f.cast, a = A[c.k], eAt = c.on != null ? actor(F, c.on) : a.me ? f : e; if (!accepts(F, f, a, eAt) || a.pet && f.petOff > F.t || support(F, f, a) && eAt.hp <= 0) stopCast(F, f, 'lost'); else if (support(F, f, a) && dist(f, eAt) > aidRange + CAST_LEEWAY) stopCast(F, f, 'range'); else if (c.chan) { const each = (c.end - c.from) / c.chan.n; while (f.cast === c && c.chan.done < c.chan.n && F.t >= c.from + each * (c.chan.done + 1) - 1e-6) { c.chan.done++; chanTick(F, f, eAt, c.k); } if (f.cast === c && !a.me && dist(f, eAt) > a.range[1] + 6) stopCast(F, f, 'range'); if (f.cast === c && c.chan.done >= c.chan.n) { if (c.k === 'arcanedarts') lose(F, f, 'arcanecharge', 'used'); f.cast = null; say(F, f, 'castEnd', {ab:c.k, ...(F.ally && {on:eAt.side})}); } }
       else if (F.t >= c.end - 1e-6) { f.cast = null; if (F.foes && !f.mob && !a.me && eAt.hp <= 0) { say(F, f, 'miss', {ab:c.k, why:'dead'}); }
-        else { say(F, f, 'castEnd', {ab:c.k}); if (a.ally) mobHeal(F, f, c.k); else if (a.me) helpMe(F, f, c.k); else if (!eAt.stealth && dist(f, eAt) <= reachOf(f,a) + CAST_LEEWAY && (!a.need || needs[a.need](F, f, eAt, a))) land(F, f, eAt, c.k); else say(F, f, 'miss', {ab:c.k, why:'range'}); } } }
+        else { say(F, f, 'castEnd', {ab:c.k, ...(F.ally && {on:eAt.side})});
+          if (F.ally && c.k === 'mcrush') {
+            for (const member of [F.a, F.ally]) {
+              if (dist(f, member) <= reachOf(f,a) + CAST_LEEWAY) land(F, f, member, c.k);
+              else say(F, f, 'miss', {ab:c.k, on:member.side, why:'range'});
+            }
+          } else if (a.ally) mobHeal(F, f, c.k); else if (a.me) helpMe(F, f, c.k, eAt); else if (!eAt.stealth && dist(f, eAt) <= reachOf(f,a) + CAST_LEEWAY && (!a.need || needs[a.need](F, f, eAt, a))) land(F, f, eAt, c.k); else say(F, f, 'miss', {ab:c.k, why:'range'}); } } }
     if (f.arm && F.foes) { const t = f.arm, m = F.t >= t.at && F.foes.find(x => x.hp > 0 && hypot(x.x - t.x, x.z - t.z) < 3.5 && !(soft(x))); if (F.t > t.end) f.arm = null; else if (m) { f.arm = null; say(F, f, 'trap', {ab:t.k, on:m.side}); hitOne(F, f, m, t.k); } }
     else if (f.arm) { const t = f.arm; if (F.t > t.end) f.arm = null; else if (F.t >= t.at && !e.stealth && hypot(e.x - t.x, e.z - t.z) < 3.5) { f.arm = null; say(F, f, 'trap', {ab:t.k}); land(F, f, e, t.k); } }
-    if (f.want) { if (f.want.end < F.t) f.want = null; else { const t = f.want.on && F.foes ? F.foes.find(m => m.side === f.want.on && m.hp > 0) : undefined; if (f.want.on && !t) f.want = null; else if (doPress(F, f, f.want.k, t)) f.want = null; } }
+    if (f.want) {
+      const {k, on, end} = f.want, target = on == null ? undefined : actor(F, on);
+      if (end < F.t || on != null && (!own(A, k) || !accepts(F, f, A[k], target) || target.hp <= 0)) f.want = null;
+      else if (doPress(F, f, k, target)) f.want = null;
+    }
     const sf = soft(e), ready = !hard(f) && !f.stealth && !f.flee && !e.stealth && !sf && !flag(f, 'frozen'), hst = mul(f, 'haste') * (f.R.haste || 1);
     if (ready && dist(f, e) <= REACH && F.t >= f.swing && !f.cast && !f.wind && !(f.form && ['travel'].includes(f.form)) && !flag(f, 'noswing') && facing(f, e, 1.3)) { const w = f.C.shapes ? f.form === 'cat' ? [1, 58] : f.form === 'bear' ? [2.4, 105] : [2.5, 45] : f.C.swing, dis = has(f, 'disarm') && !f.C.shapes; f.swing = F.t + w[0] / hst; let r = hurt(F, f, e, w[1] * (dis ? .4 : 1), 'swing', {swing:1}); if (r >= 0 && (f.C.rage || f.form === 'bear')) f.res = Math.min(100, f.res + (f.C.rage || 13)); if (r >= 0) onHit(F, f, e, w[1]); }
     if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) { f.shot = F.t + f.C.shot[0] / hst; say(F, f, 'use', {ab:'shot'}); hurt(F, f, e, f.C.shot[1], 'shot', {shot:1, swing:1}); }
@@ -567,15 +713,25 @@ const MOB = { // hp and dps are for a creature equal to a level 41 player. speed
 };
 const mob = (type, o = {}) => {
   const M = MOB[type], p = o.power || 1, lead = !!o.leader, big = lead ? 2 : o.elite ? 2.4 : 1, max = Math.round(M.hp * p * big), C = {hp:max, gcd:1.5, res:'Mana', start:100, regen:3, swing:[M.speed, M.dps * M.speed], ranged:0};
-  return {mob:type, kind:o.kind || M.kind, tags:lead ? [...M.tags, 'caster', 'leader'] : M.tags, elite:!!o.elite || lead, leader:lead, cls:'mob', spec:0, race:null, R:{}, T:{}, U:[1, 1, 1], n:o.n || type, level:o.level || 41, C, p:p * (lead ? 1.1 : o.elite ? 1.5 : 1), max, hp:max, res:100, mana:100, energy:0, rage:0, resName:'Mana', cp:0, kit:[...(lead ? ['mcrush'] : []), ...M.kit], bag:{}, slots:[], petKind:null, petOff:0, far:lead ? 0 : M.far || 0, runs:!!M.runs && !o.elite && !lead,
+  return {mob:type, kind:o.kind || M.kind, tags:lead ? [...M.tags, 'caster', 'leader'] : M.tags, elite:!!o.elite || lead, leader:lead, cls:'mob', spec:0, race:null, R:{}, T:{}, U:[1, 1, 1], n:o.n || type, level:o.level || 41, C, p:p * (lead ? 1.1 : o.elite ? 1.5 : 1), max, hp:o.hp > 0 && o.hp < 1 ? Math.max(1, Math.round(max * o.hp)) : max, res:100, mana:100, energy:0, rage:0, resName:'Mana', cp:0, kit:[...(lead ? ['mcrush'] : []), ...M.kit], bag:{}, slots:[], petKind:null, petOff:0, far:lead ? 0 : M.far || 0, runs:!!M.runs && !o.elite && !lead,
     opener:[], loop:[], react:[], rules:[], open:0, ptr:0, ctl:'mob', skill:'away', touched:-99, ranged:false, form:null, board:false, x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:0, stealth:false, comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:1.5, cd:{}, cast:null, wind:null, want:null, stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1e9, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null, say:0, ...(Number.isFinite(o.x) && Number.isFinite(o.z) ? {spot:{x:o.x, z:o.z}} : {})};
 };
 const FULL = 5; // creatures and players against you at once, arrivals included
 const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the creatures are after
   const list = pack.slice(0, FULL), F = start(a, list[0], seed); a.z = 0; a.yaw = 0; F.foes = []; F.coming = []; F.past = []; F.cues = (o.cues || []).map(x => ({at:x.at, from:x.from})).sort((p, q) => p.at - q.at); F.qn = 0; F.help = (o.help || []).slice(0, FULL); F.adds = (o.adds || []).map(x => ({...x})).sort((p, q) => p.at - q.at); F.n = 0;
-  list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; return F;
+  if (o.ally) {
+    if (a.cls !== 'warrior' || o.ally.cls !== 'priest' || pack.some(m => !m.mob)) throw Error('A party hunt needs a warrior, a priest and creatures.');
+    const p = F.ally = o.ally;
+    p.side = 'p'; p.x = -3; p.z = -5;
+    F.selected = o.party?.selected === 'p' ? 'p' : o.party?.selected === null ? null : 'a';
+    F.fixed = o.party?.fixed ? F.selected || 'a' : null;
+    F.chapter = o.party?.chapter === 'chapel' ? 'chapel' : 'road';
+    p.bag = a.bag;
+  }
+  if (!F.ally && o.party) F.chapter = 'road';
+  list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if (F.ally) F.ally.focus = F.b.side; return F;
 };
-const put = (F, m, d, dir) => { const player = !m.mob; m.i = F.n++; m.side = player ? 'b' : 'b' + (m.i + 1); m.x = F.a.x + sin(dir) * d; m.z = F.a.z + cos(dir) * d; m.ox = m.x; m.oz = m.z; m.yaw = wrap(dir + PI); m.gcd = player ? 0 : F.t + .5 + rnd(F) * 1.5; m.thinkAt = F.t; F.foes.push(m); return m; };
+const put = (F, m, d, dir) => { const player = !m.mob; m.i = F.n++; if (F.ally) { m.aim = 'a'; m.threat = {a:120, p:0}; } m.side = player ? 'b' : 'b' + (m.i + 1); m.x = F.a.x + sin(dir) * d; m.z = F.a.z + cos(dir) * d; m.ox = m.x; m.oz = m.z; m.yaw = wrap(dir + PI); m.gcd = player ? 0 : F.t + .5 + rnd(F) * 1.5; m.thinkAt = F.t; F.foes.push(m); return m; };
 // A cue: a sound and a shape at the edge of the clearing, `sec` before something may come. It says nothing about what is coming and never touches the dice,
 // so a creature, a player and a false alarm can't be told apart until somebody acts. dir: an angle round the player.
 const cue = (F, o = {}) => {
@@ -586,12 +742,17 @@ const cue = (F, o = {}) => {
 // Someone else joins: a creature from mob(), or an enemy player from make() with ambush for an opener from stealth. Returns the cue's id, or false if there is no room.
 // With cue:id they arrive now, at that cue's place, even if it ended up to 3 seconds ago. Without it a new cue starts and they come when it ends. m null: a false alarm. salt: a number from the server, stirred into the dice.
 const join = (F, m, o = {}) => {
-  if (!F.foes || F.over || m && up(F).length + F.coming.filter(c => c.m).length >= FULL || m && !m.mob && (at(F, 'b') || F.coming.some(c => c.m && !c.m.mob))) return false; const was = o.cue && [...F.coming, ...F.past].find(c => c.id === o.cue && !c.m); if (o.cue && !was) return false;
+  if (!F.foes || F.over || F.ally && m && !m.mob || m && up(F).length + F.coming.filter(c => c.m).length >= FULL || m && !m.mob && (at(F, 'b') || F.coming.some(c => c.m && !c.m.mob))) return false; const was = o.cue && [...F.coming, ...F.past].find(c => c.id === o.cue && !c.m); if (o.cue && !was) return false;
   if (o.salt !== undefined) F.s = (Math.imul(F.s ^ o.salt, 1540483477) >>> 0) || 1; if (was && !m) return false; if (was) { enter(F, was, m); return was.id; }
   const id = cue(F, {dir:o.dir === undefined ? o.from : o.dir, sec:o.tell}); if (id) F.coming[F.coming.length - 1].m = m; return id;
 };
 // Turn to look at a cue. Whoever is looking the right way when it ends can't be taken by surprise. Until then you can't strike what is behind you.
-const face = (F, side, id) => { const c = side === 'a' && F.foes && F.coming.find(x => x.id === id); if (!c || F.over) return false; const f = live(F, 'a'); f.look = {x:c.x, z:c.z, end:c.at + .15}; say(F, f, 'faced', {id}); return true; };
+const face = (F, side, id, automatic = false) => {
+  const c = F.foes && F.coming.find(x => x.id === id);
+  if (!c || F.over || side !== 'a' && side !== 'p') return false;
+  const f = automatic ? at(F, side) : live(F, side);
+  if (!f) return false;
+  f.look = {x:c.x, z:c.z, end:c.at + .15}; say(F, f, 'faced', {id}); return true; };
 const seenIt = (F, c) => facing(F.a, c, 1) && !hard(F.a);
 const enter = (F, c, m) => { // the cue is over and they are here
   const i = F.coming.indexOf(c), late = i < 0, ready = late ? c.ready : seenIt(F, c), hide = m.stealth && !ready, k = hide ? .6 : .1; if (!late) F.coming.splice(i, 1); else F.past.splice(F.past.indexOf(c), 1);
@@ -603,30 +764,70 @@ const arrive = F => {
   while (F.adds.length && F.adds[0].at <= F.t + 2) { const x = F.adds.shift(); join(F, x.mob, {dir:x.from}); } while (F.cues.length && F.cues[0].at <= F.t + 2) cue(F, {dir:F.cues.shift().from}); if (F.past.length) F.past = F.past.filter(c => c.at > F.t - 3);
   for (const c of F.coming.slice()) if (c.at <= F.t) { if (c.m) enter(F, c, c.m); else { c.ready = seenIt(F, c); F.coming.splice(F.coming.indexOf(c), 1); F.past.push(c); quiet(F, c); } }
 };
-const aim = (F, m) => { if (F.b === m) return; F.b = m; F.a.cp = 0; say(F, F.a, 'target', {on:m.side}); };
+const aim = (F, m, f = F.a) => {
+  if (other(F, f) === m) return;
+  if (f === F.a) F.b = m; else f.focus = m.side;
+  f.cp = 0; say(F, f, 'target', {on:m.side});
+};
 const target = (F, side, id) => { // no id: the next one along
-  if (side !== 'a' || !F.foes || F.over) return false; const L = up(F).filter(m => !m.stealth); if (!L.length) return false; const m = id ? L.find(x => x.side === id) : L[(L.indexOf(F.b) + 1) % L.length]; if (!m) return false; live(F, side); aim(F, m); return true;
+  const f = control(F, side);
+  if (!f || !hero(F, f) || !F.foes || F.over) return false;
+  const L = up(F).filter(m => !m.stealth); if (!L.length) return false;
+  const m = id ? L.find(x => x.side === id) : L[(L.indexOf(other(F, f)) + 1) % L.length];
+  if (!m) return false;
+  live(F, side); aim(F, m, f); return true;
 };
 // A hunter's pet or a voidguard keeps one creature you aren't fighting busy. It goes on while you run.
 const HOLD = 5, GROWL = 18, growl = (F, f) => { const m = up(F).filter(x => x.mob && !x.leader && !x.running && !hard(x) && (x !== F.b || f.flee) && dist(f, x) < 24).sort((p, q) => dist(f, p) - dist(f, q))[0]; if (!m) return; f.growlAt = F.t + (f.petKind === 'bear' ? 12 : GROWL); stopCast(F, m, 'growl'); aura(F, m, 'growl', {dur:HOLD, bad:1, by:f.side, m:{noswing:1}}); };
 const LEASH = 40;
 const settle = F => {
   const a = F.a, out = m => { m.gone = m.lost = 1; m.last = m.hp; m.hp = 0; m.cast = m.want = null; say(F, m, 'gaveUp', {}); };
-  for (const m of F.foes) if (m.hp <= 0 && !m.gone) { m.gone = 1; m.died = F.t; m.cast = m.wind = m.want = null; m.au = {}; sync(F, m); say(F, m, 'death', {}); } else if (m.hp > 0 && (m.mob ? !m.running && hypot(m.x - m.ox, m.z - m.oz) > LEASH && dist(a, m) > 3 : (a.flee || m.flee) && dist(a, m) > ESCAPE)) out(m);
-  const L = up(F), more = F.coming.length || !a.flee && F.adds.some(x => x.at < F.t + 1), rival = at(F, 'b'); if (a.hp <= 0) { F.over = 'b'; F.how = 'death'; say(F, a, 'death', {}); return F; }
+  for (const m of F.foes) if (m.hp <= 0 && !m.gone) { m.gone = 1; m.died = F.t; m.cast = m.wind = m.want = null; m.au = {}; sync(F, m); say(F, m, 'death', {}); } else if (m.hp > 0 && (m.mob ? !m.running && hypot(m.x - m.ox, m.z - m.oz) > LEASH && dist(a, m) > 3 && (!F.ally || dist(F.ally, m) > 3) : (a.flee || m.flee) && dist(a, m) > ESCAPE)) out(m);
+  const L = up(F), more = F.coming.length || !a.flee && F.adds.some(x => x.at < F.t + 1), rival = at(F, 'b'); const fallen = a.hp <= 0 ? a : F.ally && F.ally.hp <= 0 ? F.ally : null;
+  if (fallen) { F.over = 'b'; F.how = 'death'; say(F, fallen, 'death', {}); return F; }
+  if (F.ally && L.length && other(F, F.ally).hp <= 0) aim(F, L[0], F.ally);
   if (!L.length && !more) { if (a.flee) { F.over = 'b'; F.how = rival && rival.lost ? 'escaped' : 'clear'; say(F, a, 'escaped', {}); } else { F.over = 'a'; F.how = 'death'; } } else if (F.t > 300) { F.over = 'both'; F.how = 'time'; } else if (F.b.hp <= 0 || F.b.stealth) { const v = L.filter(m => !m.stealth).sort((p, q) => !!soft(p) - !!soft(q) || dist(a, p) - dist(a, q))[0]; if (v) aim(F, v); }
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j], d = dist(p, q); if (d < 1.8 && p.mob && q.mob) { const ux = d > .01 ? (q.x - p.x) / d : sin(j), uz = d > .01 ? (q.z - p.z) / d : cos(j), v = (1.8 - d) * .2; if (!hard(p)) { p.x -= ux * v; p.z -= uz * v; } if (!hard(q)) { q.x += ux * v; q.z += uz * v; } } }
   return F;
 };
 // The outcome in numbers. how: win, death, clear (outran creatures, costs nothing), dropped (ran from a player, so the bag is lost) or time. kills are places in the order they joined, the first pack first.
-const result = (F, side = 'a') => { const f = at(F, side), e = F.foes ? F.foes : [other(F, f)], win = F.over === side; return {win, how:F.over === 'both' ? 'time' : win ? 'win' : F.how === 'escaped' ? 'dropped' : F.how, hp:Math.max(0, f.hp) / f.max, res:(f.C.shapes ? f.mana : f.res) / 100, kills:side === 'a' ? F.foes ? e.filter(m => m.hp <= 0 && !m.lost).map(m => m.i) : win ? [0] : [] : win ? ['a'] : [], left:F.foes ? e.filter(m => m.lost).map(m => m.i) : [], by:side === 'a' && F.over === 'b' ? F.a.lastHit || null : null, secs:Math.round(F.t * 10) / 10, used:{...F.used[side]}}; };
+const result = (F, side = 'a') => { const f = at(F, side), e = F.foes ? F.foes : [other(F, f)], win = F.over === side; return {win, how:F.over === 'both' ? 'time' : win ? 'win' : F.how === 'escaped' ? 'dropped' : F.how, hp:Math.max(0, f.hp) / f.max, res:(f.C.shapes ? f.mana : f.res) / 100, kills:side === 'a' ? F.foes ? e.filter(m => m.hp <= 0 && !m.lost).map(m => m.i) : win ? [0] : [] : win ? ['a'] : [], left:F.foes ? e.filter(m => m.lost).map(m => m.i) : [], by:side === 'a' && F.over === 'b' ? F.a.lastHit || null : null, secs:Math.round(F.t * 10) / 10, used:{...F.used[side]}, ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:F.ally.res / 100}, fallen:F.a.hp <= 0 ? 'a' : F.ally.hp <= 0 ? 'p' : null})}; };
 // A fight is plain data. After JSON.parse, the current target has to be the same object as the one in the pack again.
-const save = F => JSON.stringify({...F, b:F.foes ? F.b.side : F.b}), load = t => { const F = JSON.parse(t); if (F.foes) F.b = F.foes.find(m => m.side === F.b) || F.foes[0]; for (const f of [F.a, ...(F.foes || [F.b]), ...(F.coming || []).map(c => c.m).filter(Boolean)]) if (CLASS[f.cls]) { f.C = CLASS[f.cls]; f.tal ||= {}; } return F; };
-const mobHeal = (F, m, k) => { const L = F.foes.filter(x => x.mob && x.hp > 0 && dist(m, x) < 30).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (L) mend(F, L, A[k].heal * m.p, k); };
+const save = F => JSON.stringify({...F, b:F.foes ? F.b.side : F.b});
+const load = t => {
+  const F = JSON.parse(t);
+  if (F.foes) {
+    F.b = F.foes.find(m => m.side === F.b) || F.foes[0];
+    // Earlier hunt saves attached the enemy focus even to a self-only heal.
+    if (!F.ally && F.a.cast && A[F.a.cast.k]?.me) F.a.cast.on = F.a.side;
+  }
+  if (F.ally) F.ally.bag = F.a.bag;
+  for (const f of [F.a, ...(F.ally ? [F.ally] : []), ...(F.foes || [F.b]), ...(F.coming || []).map(c => c.m).filter(Boolean)]) if (CLASS[f.cls]) { f.C = CLASS[f.cls]; f.tal ||= {}; }
+  return F;
+};
+const mobHeal = (F, m, k) => { const L = F.foes.filter(x => accepts(F, m, A[k], x) && x.hp > 0 && dist(m, x) < 30).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (L) mend(F, L, A[k].heal * m.p, k); };
 const mobThink = (F, m) => { // twice a second, not every step
-  const a = F.a, d = dist(m, a), t = F.t; if (hard(m)) { m.mx = m.mz = 0; return; } if (m.running && (d > 17 || t > m.running)) m.thinkAt = t; if (t < m.thinkAt) return; m.thinkAt = t + .5; m.mx = m.mz = 0;
+  const a = other(F, m), d = dist(m, a), t = F.t;
+  if (hard(m)) { m.mx = m.mz = 0; if (m.call) m.call = 0; return; }
+  if (m.running && (d > 17 || t > m.running || m.call)) m.thinkAt = t;
+  if (t < m.thinkAt) return;
+  m.thinkAt = t + .5; m.mx = m.mz = 0;
   if (m.runs && !m.ran && m.hp / m.max < .2 && !m.running) { m.running = t + 7; stopCast(F, m, 'flee'); say(F, m, 'run', {}); }
-  if (m.running) { if (d > 17 || t > m.running) { m.running = 0; m.ran = 1; if (d > 13 && F.help.length) { say(F, m, 'help', {}); join(F, F.help.shift(), {dir:bearing(a, m)}); } } else { m.mz = -1; return; } }
+  if (m.running) {
+    if (!m.call && d <= 17 && t <= m.running) { m.mz = -1; return; }
+    // In the loaned expedition a runner must complete the shout. Death stops it,
+    // a stun breaks it, and the enemy is stationary and visible during the call.
+    if (F.chapter && F.help.length && (m.call || d > 13)) {
+      if (!m.call) { m.call = t + 2.2; say(F, m, 'call', {end:m.call}); }
+      if (t < m.call) return;
+    }
+    m.running = 0; m.ran = 1;
+    if ((m.call || d > 13) && F.help.length) {
+      say(F, m, 'help', {}); join(F, F.help.shift(), {dir:bearing(a, m)});
+      if (F.chapter === 'chapel' && F.help.length) join(F, F.help.shift(), {dir:bearing(a, m) + .27});
+    }
+    if (m.call) m.call = 0;
+  }
   if (a.stealth || m.au.growl) return; const shut = has(m, 'silence') || Object.values(m.lock).some(x => x > t), far = m.far && !shut ? m.far : 0; if (!m.cast) m.mz = far ? d > far ? 1 : 0 : d > 2.4 ? 1 : 0;
   if (m.cast || m.gcd > t || t < m.say) return;
   for (const k of m.kit) { const b = A[k]; if (k === 'mheal' && !F.foes.some(x => x.mob && x.hp > 0 && x.hp / x.max < .6 && dist(m, x) < 30) || k === 'mwildfrenzy' && m.hp / m.max > .4 || k === 'mstun' && a.flee || b.foe && a.au[k]) continue; if (fire(F, m, k)) { if (b.cast) m.mz = 0; m.say = t + 1 + rnd(F) * 2; break; } }
@@ -783,7 +984,7 @@ const CONTROL = ['mindcontrol', 'knockout', 'turnsheep', 'wintersleep', 'beguile
 const AREA = ['cleave', 'spinningblades', 'groundslam', 'witheringshout', 'hallowedground', 'volley', 'multi', 'stormblades', 'sacredburst', 'explodingtotem', 'chain', 'wavefire', 'cone', 'pillarfire', 'icestorm', 'arcaneburst', 'firefromabove', 'swipe', 'howlingstorm', 'demolitioncharge', 'ironbomb'];
 // Who to hit: whoever runs for help, then an enemy player, then a healer, then the weakest. What to do about the rest: control one, scatter or freeze them when hurt, or hit them all.
 const packPlay = (F, f, b, L, rng, t) => {
-  for (const c of F.coming) if (!b.cues || !b.cues[c.id]) { (b.cues ||= {})[c.id] = 1; if (rng() < L.eye * .7) (b.turn = {id:c.id, at:t + L.see[0] + rng() * (L.see[1] - L.see[0])}); } if (b.turn && t >= b.turn.at) { face(F, 'a', b.turn.id); b.turn = null; }
+  for (const c of F.coming) if (!b.cues || !b.cues[c.id]) { (b.cues ||= {})[c.id] = 1; if (rng() < L.eye * .7) (b.turn = {id:c.id, at:t + L.see[0] + rng() * (L.see[1] - L.see[0])}); } if (b.turn && t >= b.turn.at) { face(F, 'a', b.turn.id, !!F.ally); b.turn = null; }
   if (t >= (b.lookAt || 0)) { b.lookAt = t + .5 + L.see[0]; const V = up(F).filter(m => !m.stealth), smart = rng() < L.wit, rank = m => soft(m) ? 9 : m.running ? dist(f, m) < 25 ? 0 : 5 : !m.mob ? 1 : m.mob === 'healer' ? 2 : 3; if (V.length > 1 && smart) { const m = V.sort((p, q) => rank(p) - rank(q) || p.hp - q.hp || p.i - q.i)[0]; if (m && m !== F.b && (rank(m) < rank(F.b) || soft(F.b) || m.hp < F.b.hp * .6)) aim(F, m); } b.clever = rng() < L.wit; }
   const V = up(F).filter(m => !m.stealth); { const c = up(F).find(m => m.cast && m.cast.k === 'mcrush' && t - m.cast.from > L.see[0] && dist(f, m) < 25); if (c && b.crush !== c.cast.from) { b.crush = c.cast.from; b.dodge = rng() < L.eye ? c.side : null; } if (c && b.dodge === c.side && !f.wind) for (const k of STOPS) if (f.kit.includes(k) && can(F, f, k, true, c) && !(f.cast && !A[k].off)) return {k, on:c.side}; }
   if (V.length < 2 || !b.clever || f.cast || f.wind || f.gcd > t + QUEUE) return null; const near = foesNear(F, f, 10).length, free = V.filter(m => m !== F.b && !hard(m) && !m.running);
@@ -858,12 +1059,15 @@ const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the
   const f = at(F, side), e = other(F, f), l = x => Math.max(0, (x || 0) - F.t), h = ccs(f).sort((p, q) => (HARD.includes(q.cc) - HARD.includes(p.cc)) || q.end - p.end)[0], cdOf = k => { const a = A[k]; return l(Math.max(f.cd[k] || 0, f.cd[a.group] || 0, a.potion ? f.cd.potion || 0 : 0, a.bomb ? f.cd.bomb || 0 : 0, a.tag === 'forbear' ? f.forbear || 0 : 0)); };
   const lit = new Set(); for (const r of rules(f)) if (r.do !== 'run' && f.slots.includes(r.do) && !lit.has(r.do) && !((f.cd[r.do] || 0) > F.t + QUEUE) && fits(F, f, e, r) && can(F, f, r.do, true) && worth(F, f, r.do)) lit.add(r.do);
   const slot = k => { if (!k) return null; const alternate = k === 'mindcontrol' && F.foes && f === F.a && F.foes.find(m => m !== e && m.hp > 0 && !hard(m) && can(F, f, k, false, m));
-    const w = alternate ? null : why(F, f, k); return {id:k, cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
-  return {...companionView(F, f), hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:peek(F, side), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
+    const w = alternate ? null : why(F, f, k); return {id:k, ...(support(F, f, A[k]) && {on:weakest(F).side}), cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
+  return {...companionView(F, f), ...(F.ally && {
+    id:f.side, cls:f.cls, n:f.n, allyId:f === F.a ? 'p' : 'a', selected:F.selected, fixed:F.fixed,
+    intent:isAway(F, f) ? f.intent || 'orders' : 'manual'
+  }), hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:peek(F, side), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
     cc:h ? {kind:h.cc, id:h.id, left:l(h.end), of:h.of} : null, auras:Object.values(f.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), slots:f.slots.map(slot), trap:!!f.arm,
-    cast:f.cast && {ab:f.cast.k, left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? F.b.side : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, left:l(m.cast.end), of:m.cast.end - m.cast.from, chan:!!m.cast.chan}, target:m === F.b, dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
+    cast:f.cast && {ab:f.cast.k, ...(F.ally && {on:f.cast.on}), left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? (f === F.ally ? f.focus : F.b.side) : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, ...(F.ally && {on:m.cast.on}), left:l(m.cast.end), of:m.cast.end - m.cast.from, chan:!!m.cast.chan}, target:m === (f === F.ally ? e : F.b), ...(F.ally && {aim:m.aim}), ...(F.chapter && {call:m.hp > 0 ? l(m.call) : 0}), dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
 };
 const run = (F, act) => { while (!F.over) { if (act) act(F); step(F); } return F; };
-root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, cue, join, face, target, result, save, load, at, isAway, peek, view, companionView, can, why, worth, dist, behind, facing, test, think};
+root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, select, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, cue, join, face, target, result, save, load, actor, at, isAway, peek, view, companionView, moveSpeed, can, why, worth, dist, behind, facing, test, think};
 if (typeof module !== 'undefined') module.exports = root.Combat;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
