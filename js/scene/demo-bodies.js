@@ -5,8 +5,6 @@
   const T=THREE;
   // Source artwork width, height, crown, soles, eye line and base complexion.
   const paint={
-    'skyhigh-female':[1254,1254,66,1156,144,0xd5ba89],
-    'skyhigh':[1254,1254,16,1222,87,0xc49e75],
     'horned-female':[1254,1254,19,1197,101,0x70402a],
     'undead-female':[1254,1254,10,1220,74,0x97898d],
     'undead':[1254,1254,6,1206,94,0x97898d],
@@ -25,8 +23,6 @@
     human:[1536,1024,13,1006,75,0xa76436]
   };
   const irisRegion={
-    'skyhigh-female':[.025,.011,11],
-    'skyhigh':[.029,.012,12],
     'horned-female':[.03,.01,7],
     'undead-female':[.021,.008,6],
     'undead':[.021,.008,6],
@@ -45,8 +41,6 @@
     human:[.0146,.008,5.2]
   };
   const profiles={
-    'skyhigh-female':[.961,.821,.752,.47,.25,.125,.255,.395,.09,1.92,.023,.031],
-    'skyhigh':[.996,.857,.781,.454,.263,.134,.259,.395,.099,1.91,-.008,.005],
     'horned-female':[1,.835,.742,.458,.261,.143,.256,.389,.119,1.88,-.03,.001],
     'undead-female':[.974,.852,.810,.484,.273,.108,.252,.394,.068,1.99,-.017,.012],
     'undead':[.975,.818,.817,.474,.258,.131,.269,.401,.078,1.97,-.029,.102],
@@ -64,7 +58,13 @@
     orc:[.749,.635,.585,.35,.186,.127,.246,.393,.064,2.42,-.009,.008],
     dwarf:[.945,.766,.685,.41,.216,.159,.27,.386,.094,1.82,-.026,.012],
   };
-  const id=c=>{const k=c.race+(c.body==='female'?'-female':'');return profiles[k]?k:'';};
+  // Both Cloudborn factions share the elf source and texture cache.
+  // Their frame, skin, hair and equipment still use the saved race ID.
+  const id=c=>{
+    const base=c.race==='skyhigh'||c.race==='skywild'?'elf':c.race;
+    const k=base+(c.body==='female'?'-female':'');
+    return profiles[k]?k:'';
+  };
   const sources=new Map(),requests=new Map();
   const {smoothstep,lerp}=T.MathUtils;
   async function load(key){
@@ -112,6 +112,42 @@
     return source;
   }
 
+  // Relax only the selected surface, treating UV seam copies as one point.
+  // Keep the perimeter fixed so neighboring features retain their shape.
+  function soften(p,a,faces,mask){
+    const groups=new Map(), vertices=[];
+    for(let i=0;i<p.count;i++)if(mask[i]){
+      const key=p.getX(i)+','+p.getY(i)+','+p.getZ(i);
+      let point=groups.get(key);
+      if(!point){
+        point={ids:[],neighbors:new Set(),next:new T.Vector3()};
+        groups.set(key,point);
+      }
+      point.ids.push(i);
+      vertices[i]=point;
+    }
+    for(let j=0;j<faces.length;j+=3){
+      for(let k=0;k<3;k++){
+        const point=vertices[faces[j+k]];
+        if(!point)continue;
+        point.neighbors.add(faces[j+(k+1)%3]);
+        point.neighbors.add(faces[j+(k+2)%3]);
+      }
+    }
+    const temp=new T.Vector3();
+    for(let pass=0;pass<12;pass++){
+      for(const {ids,neighbors,next} of groups.values()){
+        if(!neighbors.size)continue;
+        next.set(0,0,0);
+        for(const i of neighbors)next.add(temp.fromBufferAttribute(a,i));
+        next.divideScalar(neighbors.size).lerp(temp.fromBufferAttribute(a,ids[0]),1-mask[ids[0]]*.62);
+      }
+      for(const {ids,neighbors,next} of groups.values()){
+        if(neighbors.size)for(const i of ids)a.setXYZ(i,next.x,next.y,next.z);
+      }
+    }
+  }
+
   // Rest space follows the existing fighter's IK pivots. Keep the same reach,
   // shoulder separation, planted feet and hit frames as the procedural fighter.
   function fit(f,c,skin,pants){
@@ -121,7 +157,7 @@
     const {B,L}=f,look=WI.look(c), {position:p,uv,index,map,normalMap,roughnessMap}=source;
     const [width,rows,top,sole,eyes,base]=paint[key];
     const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
-    const natural=['horned','troll','skyhigh','undead'].includes(c.race);
+    const natural=['horned','troll','undead'].includes(c.race);
     const moustache=key==='dwarf' && look.detail===0;
     const hair=new T.Color(WI.palette(c).hair[look.hair]);
     const landmarks=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
@@ -141,11 +177,20 @@
     const weights=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
     const colors=new T.Float32BufferAttribute(new Float32Array(3*p.count),3);
     const regions=new Uint8Array(p.count);
+    const roundJaw=key==='elf-female'||key==='gnome-female';
+    const mm=260/(height-jaw);
+    const softenMask=roundJaw||natural?new Float32Array(p.count):null;
     for(let i=0;i<p.count;i++){
       const s=p.getX(i)<0?-1:1,x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),side=sides[s];
       const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046)*
         (1-smoothstep(y,jaw-.01,jaw+.015)*(1-smoothstep(x,neck,neck*1.55)));
-      const skull=(key==='troll'?smoothstep(z,-.104,-.046):key==='undead'?smoothstep(z,.008,.069)*(1-smoothstep(x,.061,.083)):1)*smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
+      let skull=(key==='troll'?smoothstep(z,-.104,-.046):key==='undead'?smoothstep(z,.008,.069)*(1-smoothstep(x,.061,.083)):1)*smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
+      // The chin extends below the jaw landmark. Keep its underside with
+      // the mandible while the throat continues to blend into the torso.
+      if(roundJaw && y>jaw-.04){
+        const chin=smoothstep((z-faceZ)*mm,27,76)*(1-smoothstep(x*mm,75,100));
+        skull=Math.max(skull,chin*smoothstep((y-jaw)*mm,-37,-11));
+      }
       const leg=1-smoothstep(y,hip-.065,hip+.02);
       let X=x*L.sx/sx,Y=(y-hip)*L.sy/(sy-hip),Z=(z-depth)*scale*.79;
       let b=hips,d=chest,w=smoothstep(y,hip,hip+.078);
@@ -215,11 +260,24 @@
       if(key==='undead-female'){
         // The exported skull looks upward. Pivot the brow toward the road.
         if(skull && !arm){
-          const h=Y-L.hy, d=Z-f.demoLean, t=.22*skull;
+          const h=Y-L.hy, d=Z-f.demoLean, t=.135*skull;
           Y=L.hy+h*Math.cos(t)-d*Math.sin(t);
           Z=f.demoLean+h*Math.sin(t)+d*Math.cos(t);
         }
-        if(x<sx*1.44 && y<jaw+.004 && y>sy-.085)regions[i]=1;
+        if(x<sx*1.44 && y<jaw+.004 && y>sy-.085){
+          if(z<faceZ+.026 || y<jaw-.008)regions[i]=1;
+          else {
+            const under=1-smoothstep(y,jaw-.008,jaw+.004);
+            Y+=under*.012;
+            Z=lerp(Z,f.demoLean+.025,under);
+          }
+        }
+      }
+      // Tuck the back edge of the mane into the collar.
+      if(c.race==='horned' && z<faceZ && y<jaw+.018 && y>sy-.05 && x<neck){
+        const taper=(1-smoothstep(y,jaw-.018,jaw+.018))*(1-smoothstep(z,faceZ-.046,faceZ));
+        X*=1-.44*taper;
+        Z=lerp(Z,f.demoLean-.062,taper);
       }
       const covered=clad && y>hip-.01 && (y<jaw-.018 || (x>neck*.84 && y<jaw+.03)) && x<elbow-.018;
       if(covered||(arm && x>wrist-.009)||y<knee*.6)regions[i]=1;
@@ -279,12 +337,24 @@
         const chin=114-.004*u*u+5*bell(u/35,(v-55)/12)+2*bell(u/29,(v-26)/18);
         const weight=lerp(field*.95,smoothstep(z,.034,.075)*(1-smoothstep(u,52,84))*skull,lower);
         Z=lerp(Z,f.demoLean+L.head*lerp(shape,chin,lower)*.001,weight);
-        X*=1-.09*bell((u-51)/24,(v-23)/24);
+
         X*=1+.045*bell((u-68)/45,(v-77)/44);
         // Follow the baked cheek falloff with the complexion controls.
         dx*=1-.21*smoothstep(u,50,100)-.21*(1-smoothstep(v,15,65));
         front*=1-smoothstep(u,64,104);
-        front*=smoothstep(v,4,32);
+        front*=smoothstep(v,-9,36);
+      }
+      if(roundJaw && skull){
+        const u=x*mm,v=(y-jaw)*mm,depthMM=(z-faceZ)*mm;
+        const elf=key==='elf-female';
+        const lower=(1-smoothstep(v,-6,44))*smoothstep(depthMM,27,78)*skull;
+        const turn=1-smoothstep(u,62,94);
+        Y+=L.head*.001*lower*turn*((elf?16:13)+.003*u*u);
+        Z-=L.head*.001*turn*lower*(5+13*(1-smoothstep(v,-14,13)));
+        X*=1-(elf?.047:.076)*turn*(1-smoothstep(v,11,65))*smoothstep(depthMM,14,56);
+        if(elf)front*=smoothstep(v,-2,38);
+        softenMask[i]=smoothstep(depthMM,14,50)*(1-smoothstep(u,66,93))*
+          smoothstep(v,-35,-10)*(1-smoothstep(v,18,43));
       }
       if(moustache && skull && z>faceZ){
         // Raise the lip surface itself so no separate strip can float.
@@ -307,22 +377,28 @@
         Y+=L.head*.001*socket*bulge;
       }
       // Preserve painted fur, horn and tusk boundaries all around the skull.
-      if(natural)front=skull;
-      if(c.race==='skyhigh' && skull){
-        // The export gave the lower mandible a second projecting hook.
-        // Tuck it under the upper beak while preserving the feather disk.
-        const mm=260/(height-jaw), u=x*mm, v=(y-jaw)*mm;
-        const tip=key==='skyhigh'?76:64;
-        const depthMM=(z-faceZ)*mm;
-        const mask=smoothstep(depthMM,70,112)*(1-smoothstep(u,18,47))*
-          smoothstep(v,13,38)*(1-smoothstep(v,121,160));
-        const hook=110+58*Math.exp(-((v-tip)**2)/1400)-.023*u*u;
-        Z=lerp(Z,f.demoLean+L.head*.001*hook,mask);
-        if(key==='skyhigh')Z-=Math.max(0,depthMM-98)*L.head*.00092*(1-smoothstep(v,29,48))*(1-smoothstep(u,22,50));
+      if(natural){
+        front=skull;
+        const u=x*mm,v=(y-jaw)*mm,h=(z-faceZ)*mm;
+        if(skull && !arm){
+          // Feather the transition from the cheek to muzzle and sockets.
+          softenMask[i]=skull*smoothstep(h,25,76)*(1-smoothstep(u,66,100))*
+            (1-smoothstep(v,112,177))*(c.race==='troll'?.18:.42);
+          if(c.race==='undead'){
+            const socket=smoothstep(u,9,30)*(1-smoothstep(u,55,85))*
+              smoothstep(v,97,125)*(1-smoothstep(v,149,184))*smoothstep(h,28,58);
+            Z+=L.head*.001*socket*Math.max(0,96-h)*.72;
+          }
+          if(c.race==='horned'){
+            Z-=L.head*.00032*Math.max(0,h-125);
+          }
+        }
       }
       // Compress the stretched tip from the single-view reconstruction.
       if(key==="troll" && skull && x<.029 && z>.094){
-        Z-=(z-.094)*L.head*.92*(1-smoothstep(x,.012,.029));
+        const bridge=1-smoothstep(x,.012,.029);
+        Z-=(z-.094)*L.head*1.14*bridge;
+        Y+=L.head*.014*smoothstep(z,.105,.155)*bridge;
       }
       if(key==="troll-female" && skull){
         const u=x*2080,v=(y-jaw)*2080;
@@ -342,6 +418,7 @@
       const i=index.array;
       if(!(regions[i[j]]||regions[i[j+1]]||regions[i[j+2]]))faces.push(i[j],i[j+1],i[j+2]);
     }
+    if(softenMask)soften(p,a,faces,softenMask);
     g.setIndex(faces);g.setAttribute('landmarks',landmarks);g.setAttribute('position',a);g.setAttribute('uv',uv);
     g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
     g.computeVertexNormals();

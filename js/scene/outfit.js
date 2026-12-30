@@ -70,47 +70,6 @@
       h.c[i]*=.58+u*.54+shine*.38; h.c[i+1]*=.58+u*.39+shine*.51; h.c[i+2]*=.68+u*.22+shine*.79;
     }
   }
-  function sky(K,{fitted,r,f,helm,skin,hair,eye,face,style,detail,trim}) {
-    const h=new K(), owl=r==='skyhigh', shadow=tone(hair,.45), beak=owl?bronze:gold;
-    const feather=(col,a,b,c,w)=>sweep(h,col,[[...a,.004],[...b,w],[...c,.0005]],.42);
-    h.ell(skin,0,[0,.143,-.025],[.134,.149,.137]);
-    const length=[1,1.11,.95,1.18][face]*(owl?1:1.14);
-    for(const s of [-1,1]){
-      const x=s*(owl?.061:.056);
-      h.ell(hair,0,[x,.146,.052],[.084,.102,.069]);
-      h.ell(owl?ivory:skin,0,[x,.134,.075],[.076,.091,.053]);
-      h.ell(owl?shadow:ink,0,[x,.142,.111],[.048,owl?.052:.033,.024],[0,0,s*.34]);
-      const rad=owl?.034:.022;
-      h.ell(tone(eye,2.1),0,[x,.14,.126],[rad,rad,.019]);
-      h.ell(ink,0,[x,.14,.14],[rad*.61,rad*.78,.009]);
-      h.ell(ivory,0,[x-.008,.151,.149],[.005,.005,.003]);
-      for(let j=0;j<6;j++){
-        const w=j*.018, a=.176-j*.022;
-        feather(j%2?hair:tone(hair,1.25),[s*.077,a,.098],[s*(.131-w*.35),a-.004,.048],[s*(.207-w),a-.024-j*.007,-.082],.027);
-      }
-      feather(helm?pigment(helm):hair,[0,.153,.14],[x,.193,.124],[s*.165,.25+style*.023,-.054],f?.024:.035);
-      for(let j=0;j<=detail+1;j++){
-        const t=.06+j*.015;
-        feather(j%2?skin:hair,[s*.035,.204,-.02],[s*t,.245,-.06],[s*(t+.043),.309+style*.018-j*.037,(owl?-.135:-.206)-j*.032],.035);
-      }
-      if(!owl) {
-        // Swept falcon mask with a distinct dark tear stripe.
-        feather(tone(hair,.48),[x,.138,.128],[x*1.25,.101,.12],[x*1.27,.043,.093],.015);
-        for(let j=0;j<3;j++)
-          feather(tone(hair,1+j*.18),[x,.182,.081],[s*(.104+j*.008),.211-j*.022,.014],[s*(.191+j*.009),.247-j*.032,-.119],.023);
-      }
-      if(f) h.ring(gold,.87,.02,.004,[s*.111,.048,.055],[0,0,0]);
-    }
-    for(let j=-3;j<=3;j++){
-      const x=j*.025;
-      feather(j%2?skin:tone(skin,.8),[x,.094,.073],[x,.046,.079],[x*1.32,-.06+Math.abs(x),.06],.026);
-    }
-    sweep(h,shadow,[[0,.095,.109,.041],[0,.068,.157,.035],[0,.074,.178,.003]],.9);
-    sweep(h,beak,[[0,.19,.097,.008],[0,.143,.125,.039],[0,.114,.165,.047],[0,.098,.178*length,.029],[0,.049,.173*length,.001]],.91);
-    if(fitted)for(const values of [h.p,h.n,h.k,h.c,h.t,h.m])values.length=0;
-    if(helm)h.ring(trim,.9,.128,.012,[0,.219,-.012],null,[1,1.07,1]);
-    return h;
-  }
   // Project paint, lids and jewelry onto the customized face. Rasterize the
   // frontmost surface once at millimetre intervals in the local face plane.
   function faceDepth(g){
@@ -437,8 +396,9 @@
     for(const side of ['L','R']) for(const joint of ['t','s','u','f'])
       B[joint+side].geometry.scale(1,'ts'.includes(joint)?legs:arms,1);
     B.pelvis.geometry.scale(1,Math.min(1,legs),1);
-    const ctx={fitted,r:race,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
-    const skull=['horned','troll','orc'].includes(race) ? window.WildHead(K,ctx) : ['skyhigh','skywild'].includes(race) ? sky(K,ctx) : face(K,ctx);
+    const headRace=race==='skyhigh'||race==='skywild'?'elf':race;
+    const ctx={fitted,r:headRace,f:female,helm:he,skin,hair:locks,eye,trim:trim(he),ink,ivory,gold,bronze,rgb,sweep,pigment,face:look.face,style:look.style,detail:look.detail};
+    const skull=['horned','troll','orc'].includes(race) ? window.WildHead(K,ctx) : face(K,ctx);
     for(let i=0;i<skull.k.length;i++) if(skull.k[i]===3)skull.k[i]=4;
     B.head=skull.mesh(mat);
     B.head.geometry.scale(head,head,head).translate(0,0,lean);

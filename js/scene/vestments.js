@@ -197,14 +197,14 @@
     ];
     const above=(rows,amount)=>rows.map(([y,x,z=x,d])=>[y,x+amount,z+amount,d]);
     if(!fitted||f||robe||(ch&&c.race!=='orc'))panel(chest,cloth,metal(ch),bodice);
-    const r=c.race, bull=r==='horned', raven=r==='skywild', wing=r==='skyhigh'||raven;
+    const r=c.race, bull=r==='horned', galesinger=r==='skywild', cloudborn=r==='skyhigh'||galesinger;
     const guard=r==='human' && c.cls==='warrior' && ch?.id==='g/ch/m/3/6/1' && !sh;
     const dye=new T.Color(({
       human:0x245ac8,dwarf:0x067b67,elf:0x8149bd,gnome:0xb62d61,skyhigh:0x287ea7,
       orc:0xc52819,troll:0xef611e,horned:0x138f94,undead:0x68238b,skywild:0xc73922
     })[r]||0x47547a).toArray();
     const ivory=[.97,.76,.45], gold=[1,.57,.125], silver=[.6,.81,.99];
-    const edge=r==='elf'||r==='undead'||raven?silver:gold;
+    const edge=r==='elf'||r==='undead'||galesinger?silver:gold;
     const neckStart=chest.k.length;
     panel(chest,skin,0,[[.466,.091,.082],[.514,.072,.067,lean*.34],[.552,.061,.059,lean*.77],[.628,.061,.057,lean]]);
     chest.k.fill(4,neckStart);
@@ -222,22 +222,6 @@
           [side*x,.425-.018*j,-.354+j*j*.005,.048],
           [side*(x+.016),.297-.011*j,-.39+j*j*.005,.001]
         ]);
-      }
-    }
-    // The wing folds around the shoulder, then opens into a fan of long primaries.
-    // The rows step towards the viewer so their ridges catch separate highlights.
-    if(wing) for(const side of sides) {
-      const mantle=raven?[.041,.065,.111]:[.97,.914,.782];
-      const tips=raven?[.085,.21,.29]:[.425,.627,.882];
-      ball(chest,mantle,.04,[side*.331,.413,-.186],[.132,.344,.075],[0,0,-side*.66]);
-      for(let row=0;row<3;row++) for(let i=0;i<8;i++) {
-        const y=.649-i*.039-row*.012, x=.475-i*.029;
-        const len=[.824,.492,.277][row]+i*.023;
-        const rot=[.143,0,-side*(2.55+i*.082-row*.029)];
-        const pos=[side*x,y,-.202+row*.037+i*.003];
-        const plume=row===0?tips:row===1?mantle.map((a,j)=>(a+tips[j])*.5):mantle;
-        chest.blade(tint(plume,1.12-i*.051),.09,.052,len,.029,side*.23*len,pos,rot);
-        if(!row)chest.blade(mantle,.17,.005,len*.89,.031,side*.23*len*.79,pos,rot);
       }
     }
     chest.k.fill(4,furStart);
@@ -433,8 +417,8 @@
         // A quilted inner sleeve seats each shell against the arm, and the
         // rolled hems turn back into it rather than exposing a hollow lip.
         const seat=(y,b)=>panel(upper,lining,.53,[[y-.031,.06],[y-.028,.096],[y-.016,b-.018],[y-.007,b],[y+.035,b-.019]],o);
-        if(bull || r==='elf'||wing) {
-          const leaf=bull?[.25,.091,.036]:wing?cloth:[.025,.334,.205];
+        if(bull || r==='elf'||cloudborn) {
+          const leaf=bull?[.25,.091,.036]:cloudborn?cloth:[.025,.334,.205];
           const b=bull?.152:.143, flute={...o,pleats:.025,slices:48};
           seat(-.086,b);
           panel(upper,leaf,.55,[[-.073,b-.003],[-.012,b],[.041,b-.006],[.085,.108],[.11,.065],[.12,0]],flute);
@@ -446,7 +430,7 @@
             panel(upper,edge,.87,[[-.022,b+.007],[.041,b+.001],[.086,.114],[.113,.069],[.123,0]],{...o,start:a-.046,arc:.092,slices:3});
             const z=Math.cos(a);
             cabochon(upper,edge,[s*.019,.028,z*(b+.002)],[.043,.063,.014],[0,0,s*.195]);
-            cabochon(upper,bull?dye:wing?lining:dye,[s*.019,.028,z*(b+.015)],[.025,.043,.009],[0,0,s*.195]);
+            cabochon(upper,bull?dye:cloudborn?lining:dye,[s*.019,.028,z*(b+.015)],[.025,.043,.009],[0,0,s*.195]);
           }
         } else if(r==='human'||r==='gnome'||r==='dwarf'||(r==='orc'?s===1:s===-1)) {
           const spike=['orc','troll','undead'].includes(r), dwarf=r==='dwarf';
@@ -531,11 +515,11 @@
       // The wrapping ends where real greaves take over. Keep the spare
       // silhouette of bare talons and the troll's two long toes on the road.
       if(!fe && !robe) {
-        if(wing||r==='troll'||r==='undead'){
-          const wrap=wing?edge:r==='undead'?[.35,.29,.19]:hide;
+        if(cloudborn||r==='troll'||r==='undead'){
+          const wrap=cloudborn?edge:r==='undead'?[.35,.29,.19]:hide;
           for(let j=0;j<4;j++) {
             const y=-.244-j*.053, a=.093-j*.004;
-            panel(shin,tint(wrap,.69+.09*j),wing?.44:.04,[[y-.055,a],[y-.047,a+.003],[y,a+.005]],{slices:16,fall:.026,start:j%2?-pi:0});
+            panel(shin,tint(wrap,.69+.09*j),cloudborn?.44:.04,[[y-.055,a],[y-.047,a+.003],[y,a+.005]],{slices:16,fall:.026,start:j%2?-pi:0});
           }
         } else if(r==='dwarf'||r==='human'||r==='gnome') {
           const a=r==='dwarf'?.117:.095;
@@ -557,13 +541,13 @@
         for(const x of [-.049,.049]) {
           panel(foot,[.068,.042,.036],.24,[[-.055,0,0,.1],[-.052,.046,.137,.098],[-.025,.048,.14,.098],[.068,.039,.088,.059],[.092,0,0,.054]],{pos:[x,0,0],slices:9});
         }
-      } else if(!fe&&(wing||r==='troll')) {
-        const toes=wing?3:2, hue=wing?brass:skin, start=foot.k.length;
+      } else if(!fe&&r==='troll') {
+        const toes=2, hue=skin, start=foot.k.length;
         ball(foot,hue,0,[0,.029,.021],[.079,.082,.099]);
         for(let i=0;i<toes;i++){
-          const x=(i-(toes-1)*.5)*(wing?.058:.083);
-          ball(foot,hue,0,[x,.001,.112],[wing?.031:.042,.047,.104],[.13,x*2,0]);
-          ball(foot,wing?ink:ivory,.24,[x*1.17,-.013,.196],[.024,.031,.045],[.36,x*2,0]);
+          const x=(i-(toes-1)*.5)*.083;
+          ball(foot,hue,0,[x,.001,.112],[.042,.047,.104],[.13,x*2,0]);
+          ball(foot,ivory,.24,[x*1.17,-.013,.196],[.024,.031,.045],[.36,x*2,0]);
         }
         foot.k.fill(4,start);
       } else {

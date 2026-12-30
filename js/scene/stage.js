@@ -255,7 +255,7 @@ const draw = dt => {
   const drive=S.calm?0:Math.sin(Math.PI*.5*phase)**2;
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
-  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? .1+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
+  me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? (c.closeup?0:.1)+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3)); me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
   kick*=Math.exp(-dt*12);
   if(pending && (pending.wait-=stepTime)<=0){
     contact(pending);pending=null;
@@ -286,13 +286,12 @@ const draw = dt => {
     const rise=me.L.th+me.L.sh-.92, center=(1.01+rise*.55)*scale;
     const d=(S.cover.y>.3?3.84:S.cover.y?4.57:4.32)*(.32+.68*scale)/area;
     if(c.closeup) {
-      const target=me.at('head',[0,.087*me.L.head,.04]);
-      const dist=(c.race==='horned'?1.44:1.07)*scale*me.L.head/area;
-      cam.position.copy(target).add(new T.Vector3(-.14*dist,.055*dist,dist));cam.lookAt(target);
+      frameHead(me,cam,area,c.race);
     } else {
       cam.position.set(-.18*d,center+.19*scale,z+d); cam.lookAt(0,center,z);
     }
-    cam.fov=39; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    if(!c.closeup)cam.fov=39;
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     W.lantern.position.set(-1,2*scale,z+1.7); W.lantern.intensity=5.2;
   } else if (S.cover.y>.2) {
     cam.fov=Math.min(87,cam.fov*(1+S.cover.y*1.28));
@@ -314,7 +313,7 @@ const draw = dt => {
     const focus=me.at('head',[0,.045,0]);
     portraitKey.target.position.copy(focus);
     portraitKey.position.copy(focus).add(keyOffset);
-    backdrop.position.copy(cam.position).add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(6));
+    backdrop.position.copy(cam.position).add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(Math.max(6,cam.position.distanceTo(focus)+1.5)));
     backdrop.quaternion.copy(cam.quaternion);
     try {
       R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(fitting,cam);
@@ -335,6 +334,20 @@ studio.environment = scene.environment;
 studio.add(new T.HemisphereLight(0xe0eaff,0x795035,1.5));
 for(const [x,y,z,color,power] of [[-2,3,3,0xffe6c0,2.7],[2,2,-2,0x8abfff,3.8],[1,0,2,0xffbc82,.65]]) {
   const light=new T.DirectionalLight(color,power); light.position.set(x,y,z); studio.add(light);
+}
+// A long portrait lens keeps the near cheek and muzzle in proportion.
+// Neutralize the guard pose on the preview rig only. The turntable still
+// rotates the whole actor, so the hair and accessories follow the head.
+function frameHead(actor,camera,area,race){
+  actor.B.head.quaternion.identity();
+  actor.B.head.updateMatrixWorld(true);
+  const size=actor.L.head, scale=actor.root.scale.x*size;
+  const target=actor.at('head',[0,.115*size,actor.demoLean||0]);
+  const height=(race==='horned'?.635:race==='troll'?.66:.584)*scale/area;
+  camera.fov=14;
+  camera.position.copy(target);
+  camera.position.z+=height/(2*Math.tan(camera.fov*Math.PI/360));
+  camera.lookAt(target);
 }
 const fitting=studio.clone(), portraitPass=Ink.studio(R);
 fitting.environment=scene.environment;
@@ -372,6 +385,7 @@ S.portrait = (to,delta=0) => {
   const a=to.clientWidth/to.clientHeight, scale=doll.root.scale.x;
   const w2=Math.min(canvas.width,canvas.height*a), h2=w2/a;
   lens.aspect=canvas.width/canvas.height;
+  lens.fov=32;
   const distance=4.62*(.32+.68*scale)*canvas.height/h2;
   lens.position.set(0,1.16*scale,distance); lens.lookAt(0,(1.08+(doll.L.th+doll.L.sh-.92)*.5)*scale,0); lens.updateProjectionMatrix();
   const output=R.outputColorSpace;
@@ -391,11 +405,11 @@ S.face=(c,to)=>{
     const kind=HEAVY.test(c.cls)?'hero':'foe';
     if(doll?.kind!==kind){doll?.dispose();doll=new Fighter(kind,studio);}
     doll.dress({...c,eq:{he:c.eq.he,ch:c.eq.ch,sh:c.eq.sh}});
-    doll.root.rotation.y=.34; doll.update(.016);
-    const center=doll.at('head',[0,.107,.02]), d=Math.min(canvas.width,canvas.height);
+    doll.root.rotation.y=0; doll.update(.016);
+    const d=Math.min(canvas.width,canvas.height);
     lens.aspect=canvas.width/canvas.height;
-    lens.position.copy(center); lens.position.z+=(c.race==="horned"?1.38:1.02)*doll.L.head*doll.root.scale.x*canvas.height/d;
-    lens.lookAt(center); lens.updateProjectionMatrix();
+    frameHead(doll,lens,d/canvas.height,c.race);
+    lens.updateProjectionMatrix();
     const output=R.outputColorSpace;
     R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(studio,lens);
     thumb.getContext('2d').drawImage(canvas,(canvas.width-d)/2,(canvas.height-d)/2,d,d,0,0,144,144);

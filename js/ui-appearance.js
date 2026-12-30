@@ -2,7 +2,7 @@
 // inventory, and removing a helm here cannot unequip it in the world.
 {
 const G = globalThis.WI, U = G.ui;
-const detail = c => ({horned:'Horns',orc:'Tusks',troll:'Tusks',skyhigh:'Plumes',skywild:'Plumes',undead:'Decay'})[c.race]
+const detail = c => ({horned:'Horns',orc:'Tusks',troll:'Tusks',undead:'Decay'})[c.race]
   || (c.body==='male' && ['human','gnome','dwarf'].includes(c.race) ? 'Beard' : 'Adornment');
 U.acts.customize = (v,c) => {
   if (U.tailor || U.fighting) return;
@@ -21,7 +21,7 @@ U.acts.customize = (v,c) => {
       ${choices.map((text,i)=>`<button data-trait="${key}" data-value="${key==='body'?text.toLowerCase():i}"
         ${palette[key]?`style="--dye:${palette[key][i]}" class="swatch" aria-label="${label} ${i+1}"`:''}>${palette[key]?'':text}</button>`).join('')}
     </div>`;
-  const plumes=['skyhigh','skywild'].includes(draft.race), mane=draft.race==='horned';
+  const mane=draft.race==='horned';
   panel.innerHTML=`
     <div class="turntable">
       <div class="lens">
@@ -34,11 +34,11 @@ U.acts.customize = (v,c) => {
       <header><h2>Appearance</h2><button data-edit="random">Randomize</button></header>
       <div class="traits">
         ${row('body','Body',['Male','Female'])}
-        ${row('skin',mane?'Fur':plumes?'Feathers':'Skin')}
+        ${row('skin',mane?'Fur':'Skin')}
         ${row('face','Face')}
         ${row('eye','Eyes')}
-        ${row('style',mane?'Mane':plumes?'Crest':'Hairstyle')}
-        ${row('hair',mane?'Mane color':plumes?'Crest color':'Hair color')}
+        ${row('style',mane?'Mane':'Hairstyle')}
+        ${row('hair',mane?'Mane color':'Hair color')}
         ${row('detail',detail(draft))}
       </div>
       <footer><button data-edit="cancel">Cancel</button><button data-edit="reset">Reset</button><button data-edit="save">${creating?'Apply':'Save changes'}</button></footer>
