@@ -303,12 +303,40 @@ const roamMini = points => `<button type="button" data-a="fieldAtlas" class="roa
 const fieldText = (el,text) => { if (el.textContent!==text) el.textContent=text; };
 const rangeText = d => d<.01 ? '0m' : d>=1000 ? (d/1000).toFixed(1)+'km' : Math.ceil(d)+'m';
 const bearing = (x,z) => '↑↗→↘↓↙←↖'[(Math.round(Math.atan2(x,-z)*4/Math.PI)+8)%8];
-function fieldChart(c,pos,hud,senses,battle) {
+// Wildlife competes with the local pack for one threat readout. Select by
+// distance to contact, not by distance to the wilderness stop or pack leader.
+const withdrawing = (c,s) => c.trip.roam.withdrew===(s.id??'primary');
+function fieldSight(c,pos) {
+  const pack=X.visiblePack(c), senses=X.senses(c,pack.m), battles=pack.battle?[pack.battle]:[];
+  for (const animal of X.neighbors(c,pos)) {
+    if (animal.battle) battles.push(animal.battle);
+    else senses.push(animal);
+  }
+  const distance=p=>Math.hypot(p.x-pos.x,p.z-pos.z);
+  let gap=Infinity, threat, mob, extra=0, battle, fighting=Infinity;
+  let safe=false;
+  senses.forEach((s,i)=>{
+    const d=distance(s)-s.radius;
+    const ignored=withdrawing(c,s);
+    // A creature the player has just escaped never obscures a live threat.
+    if (threat && (safe===ignored ? d>=gap : ignored ? gap<=26 : d>26)) return;
+    safe=ignored;
+    gap=d; threat=s; mob=pack.m[i]||s;
+    extra=i<pack.m.length?pack.m.length-1:0;
+  });
+  for (const b of battles) {
+    const d=distance(b.mob);
+    if (d<fighting) { battle=b; fighting=d; }
+  }
+  const focus=gap<=26 ? threat : battle?.mob || (pack.returns ? null : threat);
+  return {senses,battles,focus,mob,extra,battle,gap,threat,safe,returns:pack.returns};
+}
+function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   const id=c.trip.at, o=X.origin(id), land=X.land(id), x=o.x+pos.x, z=o.z+pos.z;
   const canvas=hud.querySelector('canvas'), ctx=canvas.getContext('2d');
   const pin=U.fieldPin(c), last=canvas.chart, now=performance.now(), target=battle?.hero.id;
   // Stationary players still see peer movement without repainting every frame.
-  if (last && last.x===x && last.z===z && last.pin===pin && last.target===target && last.senses===senses.length && now-last.time<100) return last;
+  if (last && last.x===x && last.z===z && last.pin===pin && last.target===target && last.senses===senses.length && last.ignored===c.trip.roam.withdrew && now-last.time<100) return last;
   let inn, goal, home=Infinity, away=Infinity;
   for (const s of land.sites) {
     const d=Math.hypot(s.x-x,s.z-z), p=at(s.id);
@@ -316,7 +344,8 @@ function fieldChart(c,pos,hud,senses,battle) {
     if (pin!=null ? s.id===pin : s.id!==id && p.k==='wild' && d<away) { goal=s; away=d; }
   }
   // Zoom out between settlements, back in as landmarks come into reach.
-  const radius=Math.max(25,Math.min(380,home+8,Math.hypot(pos.x,pos.z-5)+8)), k=56/radius;
+  const nearby=focus?Math.hypot(focus.x-pos.x,focus.z-pos.z):Infinity;
+  const radius=Math.max(25,Math.min(380,home+8,Math.hypot(pos.x,pos.z-5)+8,nearby*1.5+8)), k=56/radius;
   ctx.setTransform(3,0,0,3,168,168);
   ctx.fillStyle='#20392f';ctx.fillRect(-56,-56,112,112);
   ctx.beginPath();
@@ -339,22 +368,29 @@ function fieldChart(c,pos,hud,senses,battle) {
   }
   // Use the exact pack geometry from movement validation. A character
   // withdrawing from combat cannot draw another pull until clear.
-  ctx.lineWidth=1.4;ctx.strokeStyle='#ff6856';ctx.fillStyle='#ff453731';
-  if (!c.trip.roam.withdrew) for (const m of senses) {
-    ctx.beginPath();ctx.arc((m.x-pos.x)*k,(m.z-pos.z)*k,m.radius*k,0,Math.PI*2);
-    ctx.fill();ctx.stroke();
+  ctx.lineWidth=1.4;ctx.strokeStyle='#ff6856';
+  for (const m of senses) {
+    const u=(m.x-pos.x)*k, v=(m.z-pos.z)*k;
+    if (!withdrawing(c,m)) {
+      ctx.beginPath();ctx.arc(u,v,m.radius*k,0,Math.PI*2);
+      ctx.fillStyle='#ff453731';ctx.fill();ctx.stroke();
+    }
+    if (m!==focus) {
+      ctx.fillStyle='#ff9379';ctx.beginPath();ctx.arc(u,v,2,0,Math.PI*2);ctx.fill();
+    }
   }
   for (const peer of G.explore.peers(c)) {
-    if (peer.id===battle?.hero.id) continue;
+    if (battles.some(b=>b.hero.id===peer.id)) continue;
     ctx.beginPath();ctx.arc((peer.x-pos.x)*k,(peer.z-pos.z)*k,3,0,Math.PI*2);
     ctx.fillStyle='#a3c9ff';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#152638';ctx.stroke();
   }
-  if (battle) {
-    const h=battle.hero,m=battle.mob;
+  for (const {hero:h,mob:m} of battles) {
     ctx.beginPath();ctx.moveTo((h.x-pos.x)*k,(h.z-pos.z)*k);
     ctx.lineTo((m.x-pos.x)*k,(m.z-pos.z)*k);ctx.strokeStyle='#ffe7ad';ctx.stroke();
     ctx.beginPath();ctx.arc((h.x-pos.x)*k,(h.z-pos.z)*k,3.5,0,Math.PI*2);
     ctx.fillStyle='#97caff';ctx.fill();
+    ctx.beginPath();ctx.arc((m.x-pos.x)*k,(m.z-pos.z)*k,3,0,Math.PI*2);
+    ctx.fillStyle='#ff9379';ctx.fill();
   }
   for (const [type,s,d] of [['inn',inn,home],['goal',goal,away]]) {
     const row=hud.querySelector('[data-nav="'+type+'"]');
@@ -374,13 +410,10 @@ function fieldChart(c,pos,hud,senses,battle) {
     }
     ctx.restore();
   }
-  canvas.chart={x,z,pin,target,senses:senses.length,time:now,k,inn:home<=5?inn:null};
+  canvas.chart={x,z,pin,target,senses:senses.length,ignored:c.trip.roam.withdrew,time:now,k,inn:home<=5?inn:null};
   return canvas.chart;
 }
-const quarryName = pack => {
-  const foe=pack[0];
-  return G.t(foe.n)+' · '+foe.lvl+(pack.length>1?' +'+(pack.length-1):'');
-};
+const quarryName = (foe,extra) => G.t(foe.n)+' · '+foe.lvl+(extra?' +'+extra:'');
 const respawn = (c,returns) => {
   const seconds=Math.ceil(returns/1000-c.t);
   return seconds>0 ? 'Returns in '+seconds+'s' : 'Returning';
@@ -392,9 +425,10 @@ function battleVitals(el,fighter,label) {
   fieldText(el.children[1],hp+'%');
   el.children[2].style.transform='scaleX('+hp/100+')';
 }
-function updateThreat(c,hud,pos,pack,senses) {
-  const {m,battle,returns}=pack, active=m.length>0, quarry=hud.querySelector('.fieldKey .field-quarry');
-  const name=active?quarryName(m):battle?'In combat':returns?respawn(c,returns):'No sighting';
+function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
+  const quarry=hud.querySelector('.fieldKey .field-quarry');
+  const name=focus && focus===threat ? quarryName(mob,extra) : battle?'In combat':returns?respawn(c,returns):'No sighting';
+  quarry.classList.toggle('alert',gap<=7 && !safe);
   fieldText(quarry.children[1],name);
   const report=hud.querySelector('.fieldBattle');
   if (!battle && !report.hidden) {
@@ -410,18 +444,11 @@ function updateThreat(c,hud,pos,pack,senses) {
     battleVitals(report.children[1],battle.mob,G.t(battle.mob.n));
   }
   const guide=hud.querySelector('#fieldGuide'), risk=guide.lastElementChild;
-  guide.hidden=!!battle;
-  if (!active) { risk.hidden=true; return; }
-  // The nearest detection boundary may belong to a different pack member
-  // than the lead creature. Show the one the player would reach first.
-  let gap=Infinity, radius;
-  for (const s of senses) {
-    const distance=Math.hypot(s.x-pos.x,s.z-pos.z)-s.radius;
-    if (distance<gap) { gap=distance; radius=s.radius; }
-  }
+  guide.hidden=!!battle && gap>26;
   risk.hidden=gap>26;
-  risk.classList.toggle('safe',!!c.trip.roam.withdrew);
-  fieldText(risk,c.trip.roam.withdrew?'Move clear to fight again':'Red ring · Combat within '+radius+'m');
+  if (risk.hidden) return;
+  risk.classList.toggle('safe',safe);
+  fieldText(risk,safe?'Move clear to fight again':'Red ring · Combat within '+threat.radius+'m');
 }
 U.exploreHUD = c => {
   const t=c.trip, p=at(t.at), points=X.roamPoints(c);
@@ -457,13 +484,13 @@ U.updateExplore = (c,pos) => {
   const hero=document.getElementById('fieldHero');
   if (!hero || !pos || !c.trip?.roam) return;
   hero.setAttribute('transform',`translate(56 56) rotate(${-pos.yaw*180/Math.PI})`);
-  const hud=document.getElementById('fieldHUD'), pack=X.visiblePack(c), senses=X.senses(c,pack.m);
-  const {k,inn}=fieldChart(c,pos,hud,senses,pack.battle);
-  updateThreat(c,hud,pos,pack,senses);
+  const hud=document.getElementById('fieldHUD'), sight=fieldSight(c,pos);
+  const {k,inn}=fieldChart(c,pos,hud,sight);
+  updateThreat(c,hud,sight);
   let near='';
   for (const point of X.roamPoints(c)) {
-    const kind=point.kind, quarry=kind==='quarry', {x,z}=quarry && pack.battle ? pack.battle.mob : point;
-    const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz), taken=quarry&&!pack.m.length&&!pack.battle;
+    const kind=point.kind, quarry=kind==='quarry', {x,z}=quarry && sight.focus ? sight.focus : point;
+    const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz), taken=quarry&&!sight.focus;
     const tag=hud.querySelector('[data-range="'+kind+'"]'), marker=hud.querySelector('[data-point="'+kind+'"]');
     if (!tag || !marker) continue;
 

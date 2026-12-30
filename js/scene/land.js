@@ -607,7 +607,7 @@
       return g;
     }
     let previous='';
-    return {group,update(points,{id,pose},has,t){
+    return {group,update(points,{id,pose,eye,focus},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
@@ -640,12 +640,24 @@
         g.jewel.position.y=1.84+.11*Math.sin(t*2);
       }
       low[0].visible=low[1].visible=has.grass;
+      // Cut away scenery along the camera-to-actor segment. The actor can
+      // be north of the player, including just inside a detection radius.
+      const obscures=p=>{
+        const tx=p.x-o.x,tz=p.z-o.z;
+        const radius=has.leaves?1+4.4*p.scale:1+2.2*p.scale;
+        for(const f of focus){
+          if(tz<f.z-1.5 || tz>eye.z+1)continue;
+          const vx=eye.x-f.x,vz=eye.z-f.z,dx=tx-f.x,dz=tz-f.z;
+          const u=Math.max(0,Math.min(1,(vx*dx+vz*dz)/(vx*vx+vz*vz||1)));
+          if(u*eye.y<12*p.scale && (dx-vx*u)**2+(dz-vz*u)**2<radius*radius)return true;
+        }
+        return false;
+      };
       for(const pair of trees)for(const m of pair)m.count=0;
       for(const tile of tiles.values())for(const p of tile.trees){
         const dx=p.x-x,dz=p.z-z;
         if(dz>11||dx*dx+dz*dz>54**2)continue;
-        // Cut away the canopy between camera and player.
-        if(dz>-1.5&&Math.abs(dx)<4.5)continue;
+        if(obscures(p))continue;
         scatter(p,true);
       }
       for(const pair of trees){

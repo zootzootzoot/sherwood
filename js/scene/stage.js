@@ -224,11 +224,22 @@ S.look = c => {
 // ---------- the others: whoever stands down the road, and whoever joins a quick fight ----------
 // They are the same bodies the full fight uses (Beast), so meeting them here also gets them ready for it.
 let crowd = [], crowdKey = '', stand = 0; const WAIT = [[1.4, 0], [-1.35, .5], [2.2, 1.6], [-2.2, 2.1], [.05, 2.7]], JOIN = [[-.62, -2.35], [1.75, -2.7], [-1.35, -3.1], [2.35, -3.5]];
+function takeCreature(m){
+  const look=G.monsterLook(m.model||m.n,m.type);
+  return Beast.take({...look,size:(look.size||1)*(m.trait?1.32:m.elite?1.15:1)},scene);
+}
 const drop1 = o => { if (o.b.c.dead < 0) o.b.disTo = 1; o.out = 1; }, others = (c, mode) => {
-  if (!globalThis.Beast) return; const t = c.trip, pack = t?.roam ? G.road.visiblePack(c) : t?.ahead, ahead = pack?.m?.length && (mode === 'walk' || mode === 'rest') ? pack.m : null, adds = mode === 'fight' && c.F && c.F.adds || null, list = (ahead || adds || []).slice(0, 5), kind = ahead ? 'ahead' : adds ? 'adds' : '', key = c.id + kind + (ahead ? ahead[0].n + (pack.at || '') : mobKey);
+  if (!globalThis.Beast) return;
+  const t=c.trip;
+  if(t?.roam || t?.enterField && t.fieldPos && t.phase==='work'){
+    for(const o of crowd)Beast.give(o.b);
+    crowd=[]; crowdKey='';
+    return;
+  }
+  const pack = t?.ahead, ahead = pack?.m?.length && (mode === 'walk' || mode === 'rest') ? pack.m : null, adds = mode === 'fight' && c.F && c.F.adds || null, list = (ahead || adds || []).slice(0, 5), kind = ahead ? 'ahead' : adds ? 'adds' : '', key = c.id + kind + (ahead ? ahead[0].n + (pack.at || '') : mobKey);
   if (key !== crowdKey) { crowdKey = key; crowd.forEach(drop1); stand = z - 9.5; } if (ahead && (z - stand > 16 || z < stand)) stand = z - 9.5; // the scene has moved on
   list.forEach((x, i) => { const m = x.m && x.m.n ? x.m : x, id = kind + i + m.n; let o = crowd.find(o => !o.out && o.i === i); if (o && o.id !== id) { drop1(o); o = null; }
-    if (!o) { const L = G.monsterLook(m.model || m.n, m.type), b = Beast.take({...L, size:(L.size || 1) * (m.trait ? 1.32 : m.elite ? 1.15 : 1)}, scene); o = {id, i, b, kind, at:rnd(.6, 1.8), turn:rnd(-1.2, 1.2)}; b.dis = 1; b.disTo = 0; crowd.push(o); if (kind === 'ahead' && i && S.sound) Sound.play('step2'); }
+    if (!o) { const b=takeCreature(m); o = {id, i, b, kind, at:rnd(.6, 1.8), turn:rnd(-1.2, 1.2)}; b.dis = 1; b.disTo = 0; crowd.push(o); if (kind === 'ahead' && i && S.sound) Sound.play('step2'); }
     const [px, pz] = (kind === 'ahead' ? WAIT : JOIN)[i] || [0, 3]; o.b.root.position.set(px * (kind === 'ahead' ? 1.15 : 1), 0, kind === 'ahead' ? stand - pz : z + pz); if (x.hp <= 0 && o.b.c.dead < 0) o.b.play('die'); });
   for (const o of crowd) if (!o.out && o.i >= list.length) { if (kind === 'adds') o.b.play('die'); drop1(o); }
   if (ahead && z - stand < 5.6) moving = false; // stop at a safe distance and look them over
@@ -308,6 +319,7 @@ const travellers=new Map();
 function releaseTraveller(id){
   const {actor,tag}=travellers.get(id);
   actor.dispose();
+  releaseTag(tag);
   travellers.delete(id);
 }
 function releaseTag(tag){
@@ -335,13 +347,6 @@ function nameplate(person,ally){
 }
 // Only the realm can expose a battle. Reuse the same hero if it is also
 // present in the nearby list and remove both labels as soon as vision ends.
-let observed=null;
-function releaseObservation(){
-  if(!observed)return;
-  Beast.give(observed.actor);
-  releaseTag(observed.tag);
-  observed=null;
-}
 function hpLabel(tag,person,ally){
   const ratio=person.max>0?Math.max(0,Math.min(1,person.hp/person.max)):null;
   if(tag.userData.hp===ratio)return;
@@ -356,45 +361,86 @@ function hpLabel(tag,person,ally){
   }
   map.needsUpdate=true;
 }
-function battleFrame(battle,dt){
-  const hero=travellers.get(battle?.hero.id);
-  if(!hero)return releaseObservation();
-  const p=battle.mob,key=battle.hero.id+'|'+p.n;
-  if(observed?.key!==key){
-    releaseObservation();
-    const actor=Beast.take(G.monsterLook(p.model||p.n,p.type),scene);
-    actor.root.position.set(p.x,0,p.z);
-    actor.dis=actor.disTo=0;
-    observed={actor,key,tag:nameplate({name:G.t(p.n)},false)};
+// Keep one pool for the primary quarry, its companions and surrounding
+// wildlife. The same physical spawn can change from idle to observed combat.
+const inhabitants=new Map();
+function releaseBody(key){
+  const {actor,tag}=inhabitants.get(key);
+  if(tag)releaseTag(tag);
+  actor.root.name='';
+  Beast.give(actor);
+  inhabitants.delete(key);
+}
+const mobLabel=V(), allyLabel=V();
+function drawInhabitant(key,p,dt,battle,pose,lens){
+  const hero=battle && travellers.get(battle.hero.id);
+  if(battle&&!hero){if(inhabitants.has(key))releaseBody(key);return;}
+  let entry=inhabitants.get(key);
+  const model=p.model||p.n;
+  if(entry && (entry.model!==model || entry.type!==p.type)){
+    releaseBody(key);entry=null;
   }
-  const {actor,tag}=observed,pos=actor.root.position;
+  if(!entry){
+    const actor=takeCreature(p);
+    actor.root.position.set(p.x,0,p.z);
+    actor.root.name='wildlife:'+key;
+    actor.dis=actor.disTo=0;
+    entry={actor,model,type:p.type};
+    inhabitants.set(key,entry);
+  }
+  const {actor}=entry,pos=actor.root.position;
+  if(!hero){
+    if(entry.tag){releaseTag(entry.tag);entry.tag=null;}
+    entry.heroHp=entry.mobHp=undefined;
+    // Never wander away from the position used by the detection test.
+    // Resting animals look around and turn to watch a close approach.
+    const dx=pose.x-p.x,dz=pose.z-p.z,phase=(p.id%360)*2.39996;
+    const yaw=dx*dx+dz*dz<(p.radius+3)**2 ? Math.atan2(dx,dz)
+      : phase+.32*Math.sin(actor.c.t*.73+phase);
+    const turn=yaw-actor.root.rotation.y;
+    actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(entry.ready?Math.min(1,dt*6):1);
+    entry.ready=true;
+    actor.vel.set(0,0,0);
+    pos.set(p.x,0,p.z);
+    actor.update(dt);
+    return;
+  }
+  if(!entry.tag)entry.tag=nameplate({name:G.t(p.n)},false);
   const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz);
   const u=d>9||d<.025?1:Math.min(1,dt*9/d);
   pos.set(pos.x+dx*u,0,pos.z+dz*u);
   actor.root.rotation.y=p.yaw;
   actor.vel.set(0,0,d>.06?5:0);
   // React to reported health changes only. Never simulate another fight.
-  if(p.hp<observed.mobHp){
+  if(p.hp<entry.mobHp){
     actor.play('hit');
     hero.actor.play('diag',.14);
     spark(actor.at('chest'),7,[1,.55,.17]);
   }
-  if(battle.hero.hp<observed.heroHp){
+  if(battle.hero.hp<entry.heroHp){
     actor.play('attack');
     hero.actor.play('hitA',.05);
     spark(hero.actor.at('chest'),6,[1,.28,.1]);
   }
-  observed.mobHp=p.hp;
-  observed.heroHp=battle.hero.hp;
+  entry.mobHp=p.hp;
+  entry.heroHp=battle.hero.hp;
   actor.update(dt);
-  tag.position.copy(actor.at('head',[0,1,0]));
-  tag.scale.copy(hero.tag.scale);
-  hpLabel(tag,p,false);
+  entry.tag.position.copy(actor.at('head',[0,1,0]));
+  entry.tag.scale.copy(hero.tag.scale);
+  // In melee the two plaques often project onto the same few pixels.
+  // Stack them in screen space without moving either combatant.
+  mobLabel.copy(entry.tag.position).project(lens);
+  allyLabel.copy(hero.tag.position).project(lens);
+  if(Math.abs(mobLabel.x-allyLabel.x)*w<190 && Math.abs(mobLabel.y-allyLabel.y)*h<44){
+    mobLabel.y=allyLabel.y+44/h;
+    entry.tag.position.copy(mobLabel.unproject(lens));
+  }
+  hpLabel(entry.tag,p,false);
 }
-function drawTravellers(c,dt,battle){
+function drawTravellers(c,dt,battles,lens){
   const seen=new Set();
   const peers=G.explore.peers(c);
-  for(const p of battle?[battle.hero,...peers]:peers){
+  for(const p of battles.length?[...battles.map(b=>b.hero),...peers]:peers){
     if(seen.has(p.id))continue;
     if(p.id===c.id||!Number.isFinite(p.x)||!Number.isFinite(p.z)||
         !Object.hasOwn(G.CLASSES,p.cls)||!Object.hasOwn(G.RACES,p.race))continue;
@@ -412,7 +458,7 @@ function drawTravellers(c,dt,battle){
     const {actor,tag}=t,pos=actor.root.position;
     actor.dress(p).dye(G.CLASSES[p.cls].col);
     const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz);
-    if(p===battle?.hero)t.yaw=p.yaw;
+    if(Number.isFinite(p.yaw))t.yaw=p.yaw;
     else if(d>.06)t.yaw=Math.atan2(dx,dz);
     const turn=t.yaw-actor.root.rotation.y;
     actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14);
@@ -425,11 +471,10 @@ function drawTravellers(c,dt,battle){
     tag.position.copy(actor.at('head',[0,.55,0]));
     tag.visible=!!actor.demo;
     hpLabel(tag,p,true);
-    const width=tag.position.distanceTo(cam.position)*Math.tan(cam.fov*Math.PI/360)*190/h;
+    const width=tag.position.distanceTo(lens.position)*Math.tan(lens.fov*Math.PI/360)*190/h;
     tag.scale.set(width,width*.2,1);
   }
   for(const id of travellers.keys())if(!seen.has(id))releaseTraveller(id);
-  battleFrame(battle,dt);
 }
 const dangerRings=[];
 function showReach(senses){
@@ -437,7 +482,7 @@ function showReach(senses){
   senses.forEach(({x,z,radius},i)=>{
     let ring=dangerRings[i];
     if(!ring){
-      ring=new T.Mesh(new T.RingGeometry(.981,1,96).rotateX(-Math.PI/2),
+      ring=i?dangerRings[0].clone():new T.Mesh(new T.RingGeometry(.981,1,96).rotateX(-Math.PI/2),
         new T.MeshBasicMaterial({color:0xff482f,transparent:true,opacity:.7,depthWrite:false}));
       scene.add(ring);dangerRings.push(ring);
     }
@@ -459,27 +504,68 @@ S.atlasCamera=(lens,pose,foe=null,blend=0)=>{
   lens.updateProjectionMatrix();
   lens.updateMatrixWorld();
 };
+// Both exploration and combat see the same site and the same neighbours.
+// Cull by distance, then by the actual camera, allowing room for rings
+// extending in from offscreen. Hidden server entries never get a body.
+const frustum=new T.Frustum(), clip=new T.Matrix4(), bounds=new T.Sphere();
+S.atlasView=(c,pose,lens,dt,field,combatants=[])=>{
+  const at=field?field.at:c.trip.at;
+  const site=c?.trip?.at===at;
+  const pack=site && (!field||field.spawn>1000) ? G.road.visiblePack(c) : null;
+  const primary=pack?.m||[], senses=site?G.road.senses(c,primary):[];
+  const seen=new Set(), rings=[], battles=[], visible=[];
+  const withdrew=c?.trip?.roam?.withdrew;
+  frustum.setFromProjectionMatrix(clip.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
+  const visit=(key,p,battle)=>{
+    if(battle)p=battle.mob;
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;
+    const d=(pose.x-p.x)**2+(pose.z-p.z)**2;
+    if(d>35**2)return;
+    bounds.center.set(p.x,1,p.z);
+    bounds.radius=battle?4:p.radius+1;
+    if(!frustum.intersectsSphere(bounds))return;
+    if(!battle && (key.startsWith('primary:')?'primary':p.id)!==withdrew) rings.push(p);
+    bounds.radius=inhabitants.has(key)?5:3;
+    if(!frustum.intersectsSphere(bounds))return;
+    seen.add(key);
+    visible.push({key,p,battle});
+    if(battle)battles.push(battle);
+  };
+  if(pack?.battle)visit('primary:0',null,pack.battle);
+  else senses.forEach((sense,i)=>visit('primary:'+i,{...primary[i],...sense,id:at*5+i}));
+  if(site)for(const p of G.road.neighbors(c,pose)){
+    if(p.id!==field?.spawn)visit(String(p.id),p,p.battle);
+  }
+  showReach(rings);
+  let released=false;
+  for(const key of inhabitants.keys())if(!seen.has(key)){releaseBody(key);released=true;}
+  if(site)drawTravellers(c,dt,battles,lens);
+  else for(const id of travellers.keys())releaseTraveller(id);
+  for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,pose,lens);
+  const focus=[pose,...combatants];
+  for(const {actor} of inhabitants.values())focus.push(actor.root.position);
+  for(const {actor} of travellers.values())focus.push(actor.root.position);
+  W.explore(senses.length?G.road.roamPoints(c):[],{id:at,pose,eye:lens.position,focus});
+  if(released)Beast.trim();
+};
+function clearAtlas(){
+  showReach([]);
+  for(const key of inhabitants.keys())releaseBody(key);
+  for(const id of travellers.keys())releaseTraveller(id);
+  W.explore(null);
+}
 const fieldCamera = (pose,c,dt) => {
   S.atlasCamera(cam,pose);
-  const pack=G.road.visiblePack(c), senses=G.road.senses(c,pack?.m||[]);
-  showReach(!c.trip.roam||c.trip.roam.withdrew?[]:senses);
-  W.explore(senses.length?G.road.roamPoints(c):[],{id:c.trip.at,pose});
-  drawTravellers(c,dt,pack?.battle);
-  for(const o of crowd) if(!o.out && o.kind==='ahead'){
-    if(!senses[o.i])continue;
-    const {x,z:zz}=senses[o.i];
-    o.b.root.position.set(x,0,zz);
-    o.b.root.rotation.y=Math.atan2(pose.x-x,pose.z-zz);
-  }
+  S.atlasView(c,pose,cam,dt);
 };
-const leaveField = () => {
+const leaveField = field => {
   if (!inField) return;
   inField=false;
-  showReach([]);
-  releaseObservation();
-  for(const id of travellers.keys())releaseTraveller(id);
   fieldSite=null;
-  W.explore(null);
+  if(!field)clearAtlas();
+  else for(const key of inhabitants.keys()){
+    if(field.spawn>1000 ? key===String(field.spawn) : key.startsWith('primary:'))releaseBody(key);
+  }
   frame();
   me.root.position.x=0;
   me.root.position.z=z;
@@ -488,7 +574,7 @@ const leaveField = () => {
   me.v.set(0,0,0);
   me.cape.first=true;
   if(attire) attire.petAt=null;
-  others(cur,now);
+  if(!field)others(cur,now);
 };
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
@@ -733,7 +819,7 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = (v,field) => { if(v) leaveField(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+S.lend = (v,field) => { if(v) leaveField(field); else if(field)clearAtlas(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = field ? 0 : 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
 S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);

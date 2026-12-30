@@ -84,7 +84,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // The field uses real atlas metres. The ordinary duel keeps its legacy
   // staging scale. Both map actors, cues and thrown items through this frame.
   const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
-  S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
+  S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
   let foe, wearB, pf, fp; const recs = [], wears = made.wears || (made.wears = []), lookOf = v => v.look || G.monsterLook(v.n, TYPES[v.type]), bodyOf = v => { if (v.type !== 'player') { const L = lookOf(v); return Beast.take(v.leader ? {...L, size:(L.size || 1) * 1.32} : L, scene); } const f = body('foe', {race:'human', gear:{}, ...spec.rival, cls:v.cls}, scene); f.h = 1.9; f.dye(G.CLASSES[v.cls].col, spec.me.cls === v.cls); return f; };
@@ -329,7 +329,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   }, T0 = G.t;
   let fallen = 0;
   // Something moved. A sound and a shape on the side it came from, the same whatever it turns out to be. Tapping that side turns you to it.
-  let cue = null; const cueEl = $('cue'), cv = V(), cueAt = () => cv.set(cuox + e.x * YD, 0, spot + (cue.z + 1.5) * YD);
+  let cue = null; const cueEl = $('cue'), cv = V(), cueAt = () => cv.set(ox + cue.x * YD, 0, spot + (cue.z + 1.5) * YD);
   const shade = made.shade || (made.shade = new T.Mesh(new T.PlaneGeometry(1.5, 2.3).translate(0, 1.05, 0), new T.ShaderMaterial({transparent:true, depthWrite:false, uniforms:{a:{value:0}, t:{value:0}}, vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader:'varying vec2 u;uniform float a,t;void main(){vec2 p=(u-.5)*vec2(1.5,2.3);p.x+=sin(p.y*5.+t*3.)*.03;float d=min(length((p-vec2(0.,.62))*vec2(1.,.85))-.17,max(length((p-vec2(0.,-.35))*vec2(1.,.42))-.36,-1.));float k=1.-smoothstep(-.12,.12,d);float e=smoothstep(.03,.012,length(vec2(abs(p.x)-.06,p.y-.64)));gl_FragColor=vec4(mix(vec3(.004,.008,.01),vec3(1.1,.95,.7),e*.8),k*a*smoothstep(-1.1,-.5,p.y));}'}))); shade.visible = false; scene.add(shade);
   const sideOf = p => { const x = p.x - mp.x, z = p.z - mp.z, c = Math.cos(view), s = Math.sin(view); return x * c - z * s; }; // more than nothing: to your right
   const notice = e => { cue = {id:e.id, x:e.x, z:e.z, t:0, d:Math.max(.5, e.end - M.t), faced:0}; cueAt(); cue.side = sideOf(cv) < 0 ? -1 : 1; snd('rustle', cue.side); kickup(cv, 14, 1.3); if (navigator.vibrate) navigator.vibrate(18); cueEl.className = 'cue on ' + (cue.side < 0 ? 'left' : 'right'); teach('cue', 'Something moved', 'Tap that side to face it', null); };
@@ -390,9 +390,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const fight = hard => { cine(false); walking = false; eyesT = 0; me.mode = 'guard'; sync(); follows(true); heat(1); if (hard) { slow = .35; C.p.multiplyScalar(1.12); zoomFx = .16; abFx = .03; trauma = 1; } slowTo = 1; };
   const clearing = v => { wagon = v; W.arena(spot - .4, v, pack ? 24 : 9.5); };
   bars();
-  const fieldTerrain=()=>{
-    W.explore([],{id:field.at,pose:mp});
+  const fieldTerrain=(dt=0)=>{
     S.atlasCamera(cam,mp,fp,calm?0:Math.min(1,clock*2.6));
+    S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at));
   };
   if(field){
     dark=0;
@@ -440,7 +440,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     else { wait = 3.8; play(me, 'die', 0, {speed:.9}); snd('lose'); slow = slowTo = .4; later(.6, () => { slowTo = 1; }); darkTo = .35; foe.stop(); later(.5, () => play(foe, 'gloat')); later(1.3, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); }
     later(wait, leave); ended = 2; }); };
   const leave = () => { if (ended === 3) return; ended = 3; root.classList.add('out'); setTimeout(close, 430); };
-  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); if(field)W.explore(null); S.lend(false,field); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
+  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false,field); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
   on(root, 'pointerdown', () => { if (ended === 2 && mode === 'cine' && endAt > 1.4) leave(); }); let endAt = 0;
 
   // ---------- touch and keys ----------
@@ -681,7 +681,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     const lp = me.at('pelvis', [.3, .12, .3]); W.lantern.position.set(lp.x + (walking ? .95 : -.1), 1.5, mp.z + (walking ? -1.25 : .9)); W.lantern.intensity = (mode === 'fight' ? 2 : 2.8) * (1 - day() * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)) * (1 - dark * .8);
     if (wet) { boltIn -= dt; if (boltIn < 0 && mode === 'fight') { boltIn = rnd(9, 20); strike(rnd(.5, 1.8)); } } bolt = Math.max(0, bolt - real * 1.9); W.bolt.value = calm ? 0 : bolt * bolt * (bolt > .82 || bolt < .66 ? 1 : .15);
     if (wagon && Math.random() < dt * 34) { const a = rnd(-1.3, 1.3), z = site.group.position.z + site.z; FX.add(site.x + a, rnd(.8, 1.9), z + rnd(-.5, .5), rnd(-.2, .7), rnd(.9, 2.4), rnd(-.3, .3), {l:rnd(.8, 2.4), c:[1, .42, .1], s:rnd(.015, .04), glow:2.2, w:2.5, dr:.5}); if (Math.random() < .3) FX.add(site.x + a, 2.4, z, rnd(.1, .6), rnd(.7, 1.2), 0, {l:3, c:[.03, .028, .028], s:rnd(.5, .9), a:.32, gr:2.4}); }
-    W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; if(field)fieldTerrain(); W.update(dt, field?mp.z:cz, cam, true); W.flake(FX, field?mp.z:cz, dt,field?mp.x:0); scene.fog.density = Math.min(scene.fog.density, .034 * (cam.userData.airScale || 1)); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x = cx+2.6; W.moon.target.updateMatrixWorld();
+    W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; if(field)fieldTerrain(dt); W.update(dt, field?mp.z:cz, cam, true); W.flake(FX, field?mp.z:cz, dt,field?mp.x:0); scene.fog.density = Math.min(scene.fog.density, .034 * (cam.userData.airScale || 1)); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x = cx+2.6; W.moon.target.updateMatrixWorld();
     watch(dt); spells(dt); FX.update(dt);
     // camera
     trauma=Math.max(0,trauma-real*1.9);

@@ -409,6 +409,10 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 .field-sign{color:#f2c474}
 .field-scout{color:#76e6d6}
 .field-quarry{color:#ff9379}
+.fieldKey .field-quarry.alert{color:#ffc0ad}
+.fieldKey .field-quarry.alert svg{filter:drop-shadow(0 0 4px #ff563f)}
+.fieldKey .field-quarry.alert b{color:#ff9379;font-weight:750}
+.fieldActions:has(.fieldBattle:not([hidden])) #fieldGuide span{display:none}
 .fieldDock{
  position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);
  border-block:1px solid var(--rule);background:linear-gradient(112deg,#112420ed,#071115f2);

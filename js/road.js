@@ -565,7 +565,7 @@ const leg = (c,l) => {
   // Account for the approach from open ground before joining this road.
   if(r)t.approach={x:r.x,z:r.z,sec:Math.hypot(r.x,r.z-5)/5};
   else delete t.approach;
-  delete t.roam;delete t.fieldPos;delete t.gather;
+  delete t.roam;delete t.fieldPos;delete t.fieldPack;delete t.gather;
   t.phase='walk';t.to=l.to;t.from=c.t;t.end=c.t+l.sec+back+(t.approach?.sec||0);
   if(!t.party)G.forfeitTrial(c);
   c.ph=c.F=t.ahead=null;t.pick=0;
@@ -844,54 +844,116 @@ const closeField = t => {
 };
 const openField = c => {
   const t = c.trip;
+  if(t.fieldPack){
+    t.ahead=t.fieldPack;
+    delete t.fieldPack;
+  }
   t.roam = t.fieldPos || {x:0,z:5,moved:c.t,reserve:1.5};
   delete t.fieldPos;
+};
+// A shared population generated from absolute atlas cells. The cache holds
+// only terrain data. Ownership, death and respawn are resolved separately.
+const cells=new Map(),spacing=26;
+const detection=m=>m.trait?7:m.elite?6.5:m.type==='Humanoid'?5.5:4.5;
+const resident=(land,world,i,j)=>{
+  // Coordinates fit inside +/-8192 cells on every continent.
+  const id=1001+((world*16384+i+8192)*16384+j+8192);
+  if(cells.has(id))return cells.get(id);
+  let seed=(Math.imul(i,73856093)^Math.imul(j,19349663)^Math.imul(world+1,83492791))>>>0;
+  const roll=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const x=(i+.2+.6*roll())*spacing,z=(j+.2+.6*roll())*spacing;
+  let result=null,nearest,dist=Infinity;
+  if(!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
+    for(const p of land.wild){
+      const d=(x-p.x)**2+(z-p.z)**2;
+      if(d<dist){nearest=p.id;dist=d;}
+    }
+    if(nearest!=null && G.road.onLand(nearest,x,z)){
+      const p=L[nearest],pool=p.m.filter(m=>!m[5]);
+      const [,n,type,lo,hi]=pool[Math.floor(roll()*pool.length)];
+      const lvl=lo+Math.floor(roll()*(hi-lo+1)),radius=detection({type});
+      // A road is a reliable line through the wilderness. Creatures can
+      // stand close to the verge without covering the center of the path.
+      if(!land.roads.some(r=>{
+        const dx=r.bx-r.x,dz=r.bz-r.z;
+        const u=clamp(((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1),0,1);
+        return (x-r.x-u*dx)**2+(z-r.z-u*dz)**2<(radius+1)**2;
+      }))result={id,x,z,n,type,lvl,radius};
+    }
+  }
+  if(cells.size>=8192)cells.delete(cells.keys().next().value);
+  cells.set(id,result);
+  return result;
+};
+G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos)=>{
+  if(!pose||!c.trip)return [];
+  const o=origins[c.trip.at],land=G.road.land(c.trip.at),wx=o.x+pose.x,wz=o.z+pose.z,out=[];
+  for(let i=Math.floor((wx-range)/spacing);i<=Math.floor((wx+range)/spacing);i++)
+    for(let j=Math.floor((wz-range)/spacing);j<=Math.floor((wz+range)/spacing);j++){
+      const p=resident(land,o.world,i,j);
+      if(p && (wx-p.x)**2+(wz-p.z)**2<=range*range)out.push({...p,x:p.x-o.x,z:p.z-o.z});
+    }
+  return out;
+};
+G.road.neighbors=(c,pose)=>{
+  const t=c.trip,out=[];
+  for(const site of G.road.residents(c,65,pose)){
+    if(t.respawns?.[site.id]>c.t || t.pull?.field?.spawn===site.id)continue;
+    const status=c._residents?.[site.id];
+    if(!status)out.push(site);
+    else if(status.battle)out.push({...site,battle:status.battle});
+  }
+  return out;
 };
 // Pack members share attention. Test the whole motion segment so a grazing
 // crossing between two accepted samples cannot slip through unseen.
 G.road.visiblePack=c=>{
   const t=c.trip,until=t?.respawns?.[t.at];
   if(until>c.t)return {m:[],returns:until*1000};
-  return t?.ahead||{m:[]};
+  return t?.roam?t.ahead||{m:[]}:c._primary||t?.fieldPack||t?.ahead||{m:[]};
 };
 G.road.senses=(c,pack=G.road.visiblePack(c).m)=>{
   const point=G.road.roamPoints(c).find(p=>p.kind==='quarry');
   if(!point)return [];
   return pack.map((m,i)=>({
     x:point.x+(i%2?-1:1)*Math.ceil(i/2)*1.3,z:point.z-i*.42,
-    radius:m.trait?7:m.elite?6.5:m.type==='Humanoid'?5.5:4.5
+    radius:detection(m)
   }));
 };
 const notice=(c,x,z)=>{
   const t=c.trip,r=t.roam,realm=G.road.wildlife;
   const pack=realm?realm.view(c):G.road.visiblePack(c);
-  if(!pack?.m.length){
-    const home=G.road.roamPoints(c).find(p=>p.kind==='quarry');
-    if(Math.hypot(home.x-r.x,home.z-r.z)>10)delete r.withdrew;
-    return;
-  }
   const dx=r.x-x,dz=r.z-z,len=dx*dx+dz*dz;
   if(!len)return;
-  let entry=Infinity;
-  for(const p of G.road.senses(c,pack.m)){
+  let entry=Infinity,site=null,withdrawing=false;
+  function inspect(p,extra){
     const ux=p.x-x,uz=p.z-z;
     const along=(ux*dx+uz*dz)/len;
     const inside=p.radius*p.radius-(ux-along*dx)**2-(uz-along*dz)**2;
-    if(inside<0)continue;
-    const half=Math.sqrt(inside/len);
-    if(along+half>=0 && along-half<=1)entry=Math.min(entry,Math.max(0,along-half));
+    if(inside<0)return;
+    const half=Math.sqrt(inside/len),hit=Math.max(0,along-half);
+    if(along+half<0 || hit>1)return;
+    if((extra?.id||'primary')===r.withdrew){withdrawing=true;return;}
+    if(hit<entry){entry=hit;site=extra;}
   }
-  if(entry===Infinity){delete r.withdrew;return;}
-  // After a fight allow the player to leave the pack's reach. Remaining
-  // stationary, switching controls or reloading cannot chain pulls.
-  if(r.withdrew)return;
-  if(realm)realm.claim(c,pack.spawn);
+  for(const p of G.road.senses(c,pack?.m||[]))inspect(p,null);
+  for(const p of G.road.residents(c,12)){
+    if(t.respawns?.[p.id]>c.t || realm?.status(c,p.id))continue;
+    inspect(p,p);
+  }
+  if(!withdrawing)delete r.withdrew;
+  if(entry===Infinity)return;
+  if(site){
+    t.fieldPack=t.ahead;
+    if(realm)realm.engage(c,site);
+    else t.ahead={m:[G.newMob(site.n,site.type,site.lvl)]};
+  }else if(realm)realm.claim(c,pack.spawn);
   // Combat starts at the first contact, even on a delayed movement sample.
   r.x=x+dx*entry;r.z=z+dz*entry;
-  r.withdrew=true;
+  r.withdrew=site?.id||'primary';
   closeField(t);
-  t.enterField=1;
-  G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z});
+  t.go=t.at;t.pin=1;t.enterField=1;
+  G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z,...site&&{spawn:site.id}},site);
 };
 G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
@@ -994,7 +1056,7 @@ const armed = (c, m) => { const r = G.myRate(c), mine = c.lvl < 10 ? 1 : Math.sq
 G.road.wanderer = c => { const w = armed(c, plain(c, G.ZONE[L[c.trip.at].z])); if (c.trip.pull) (c.trip.pull.came ||= []).push(w); return w; };
 // The creature behind a fighter, as this file knows it. A server's fight only gives name, level and kind back
 const known = (P, [type, o], i) => (P.mobs[i] || [...(P.came || []), ...(P.help || [])].find(([, x]) => x.n === o.n && x.level === o.level) || [, o])[1].src || G.newMob(o.n || 'Something', type === 'undead' ? 'Undead' : /beast|venom/.test(type) ? 'Beast' : 'Humanoid', o.level || 1);
-G.road.attack = (c, chapter, field) => {
+G.road.attack = (c, chapter, field, site) => {
   if (chapter !== c.trip?.party?.chapter) return 'The party has already moved on.';
   if (c.trip?.party) return partyAttack(c);
   const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
@@ -1003,7 +1065,7 @@ G.road.attack = (c, chapter, field) => {
     // Combat uses yards relative to the hero. Keep the direction, distance
     // and positions of every pack member from the actual point of contact.
     pack.field=field;
-    G.road.senses(c,t.ahead.m).forEach(({x,z},i)=>{
+    (site?[site]:G.road.senses(c,t.ahead.m)).forEach(({x,z},i)=>{
       Object.assign(pack.mobs[i][1],{x:(x-field.x)/.9144,z:(z-field.z)/.9144});
     });
   }
@@ -1020,7 +1082,7 @@ G.road.settlePull = (c, r) => {
   if(field && field.at===t.at && t.fieldPos){
     if(!G.road.wildlife && r.kills?.includes(0)){
       for(const id in t.respawns)if(t.respawns[id]<=c.t)delete t.respawns[id];
-      (t.respawns||={})[t.at]=c.t+30;
+      (t.respawns||={})[field.spawn||t.at]=c.t+30;
     }
     const o=origins[t.at],x=field.x+r.ground?.x*.9144,z=field.z+r.ground?.z*.9144;
     if(Number.isFinite(x)&&Number.isFinite(z)&&G.road.onLand(t.at,o.x+x,o.z+z))
