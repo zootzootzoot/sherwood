@@ -56,6 +56,7 @@ const here = spec => {
   }
   const [a] = G.fights.units({...spec, foe:spec.me, first:'none'}, true); a.ctl = 'live'; a.touched = 0; a.manualOnly = spec.me.manualOnly; a.stealth = false; a.hp = Math.max(1, Math.round(a.max * Math.min(1, (spec.me.hp || spec.me.maxHp) / spec.me.maxHp))); if (spec.me.res != null) { if (a.C.shapes) a.mana = spec.me.res; if (a.resName === 'Mana') a.res = spec.me.res; } a.slots = a.slots.map(k => k && K.A[k].item && !a.bag[k] ? null : k);
   const mob = m => K.mob(m.type, m), F = K.hunt(a, spec.mobs.map(mob), spec.seed, {adds:(spec.adds || []).map(x => ({...x, mob:mob(x.mob)})), cues:spec.cues || [], help:(spec.help || []).map(mob)}); let n = 0;
+  if(spec.field&&spec.opening)K.openHunt(F,spec.opening);
   return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, next() { if(spec.field&&!F.over)G.road.soloContacts(G.ui.c,F,K); K.step(F); return true; }, view:s => K.view(F, s, {lean:true}), log() { const l = F.log.slice(n); n = F.log.length; return l; },
     press:(k, id) => K.press(F, 'a', k, id), target:id => K.target(F, 'a', id), face:id => { if (K.face) K.face(F, 'a', id); }, move:(x, z) => K.move(F, 'a', x, z), flee:() => K.flee(F, 'a')};
 };
@@ -144,7 +145,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
 
   // ---------- camera: offsets are from you, turned by `view` (the line from the enemy to you) ----------
   const C = {p:V(), l:V(), f:50, tp:V(), tl:V(), tf:50, k:3}, shot = (p, l, f, k = 3, cut) => { C.tp.set(...p); C.tl.set(...l); C.tf = f; C.k = k; if (cut) { C.p.copy(C.tp); C.l.copy(C.tl); C.f = f; } };
-  let level = Math.min(2, LEVELS.length - 1); const size = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, S.resolution || LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); W.size(w * pr, h * pr); cam.aspect = w / h; FX.m.uniforms.h.value = h * pr * .9; };
+  let level = Math.min(2, LEVELS.length - 1); const size = () => { const w = innerWidth, h = innerHeight, pr = SceneScale(w,h,devicePixelRatio,LEVELS[level],S.resolution); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); W.size(w * pr, h * pr); cam.aspect = w / h; FX.m.uniforms.h.value = h * pr * .9; };
   on(window, 'resize', size); if (M.onclose) M.onclose(() => close());
 
   // ---------- words and numbers ----------

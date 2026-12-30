@@ -19,9 +19,15 @@
     node.connect(to);
     return node;
   }
+  function playback(hidden=document.hidden){
+    if(!ctx||ctx.state==='closed')return;
+    if(hidden||muted||!levels.master)ctx.suspend().catch(()=>{});
+    else if(ctx.state!=='running')ctx.resume().catch(()=>{});
+  }
   function mix(values){
     Object.assign(levels,values);
     if(!ctx)return;
+    playback();
     master.gain.setTargetAtTime(muted?0:levels.master/100,now(),.018);
     for(const [name,bus] of Object.entries(channels))bus.gain.setTargetAtTime(levels[name]/100,now(),.025);
     refresh();
@@ -67,7 +73,8 @@
     return job;
   }
   function start(){
-    if(ctx){if(ctx.state!=='running')ctx.resume().catch(()=>{});return}
+    if(muted||!levels.master||document.hidden)return;
+    if(ctx)return playback();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
     ctx=new Audio();
@@ -258,7 +265,7 @@
     state:()=>ctx?.state||'idle',on:()=>!!ctx,muted:()=>muted,
     title:()=>musicTitles[beds.music?.voice?.name]||'',
     mute(value){muted=value;if(value){previewId++;stop(previewVoice);for(const v of voices)stop(v)}mix({})},
-    sleep(hidden){if(ctx)(hidden?ctx.suspend():ctx.resume()).catch(()=>{})},
+    sleep:playback,
     muffle(on){if(ctx)filter.frequency.setTargetAtTime(on?520:20000,now(),on ? .035 : .2)},
     heat(value){duel=value>0;refresh()},
     tick(dt,low){if(ctx)heartbeat(low)}

@@ -242,3 +242,8 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
   #duel.party:not(.cine) #d-call{right:112px;padding:0 7px;font-size:22px}
   #duel.party #d-call small{font-size:15px}
 }
+/* The current opponent already has a health and cast bar. A redundant
+   single-target button covered its body in short portrait viewports. */
+#duel.pack:not(.party) #d-pack:has(>.chip.on:only-child:not(.barred)){display:none}
+#duel.pack:not(.party) #d-pack{pointer-events:none}
+#duel.pack:not(.party):not(.cine) #d-pack .chip:not(.dead):not(.barred){pointer-events:auto}

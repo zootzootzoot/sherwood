@@ -374,11 +374,12 @@
       for (const c of chunks) for (const m of c.children) if (m.userData.strip !== undefined) { const f = seen(0, c.position.z + m.userData.strip, 8); m.visible = has.grass && f !== -99 && f < 19; } };
     // the wet road mirrors sky, trees and fighters, drawn once more from below at low resolution
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-    let field=null, exploring=false;
+    let field=null, exploring=false, fieldX=0;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
       explore(context) {
         if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn);
+          fieldX=context.pose.x;
           field.update(context,has,wind.value);
         }
         if (exploring === !!context) return;
@@ -406,7 +407,7 @@
         const b = Math.floor(-cz / CH); if (b !== seenB) { seenB = b; clear(b); } chunks.forEach((c, i) => { c.position.z = -(b + i - 1) * CH; });
         const along = -cz - b * CH; chunks[0].visible = behind || along < 7; chunks[3].visible = along > 7; for (let i = 0; i < 4; i++) for (const m of chunks[i].children) if (m.count) m.visible = !m.userData.off && !(i === 3 && m.count > 60); cull(cam, b); // skip what is off screen or lost in fog
         }
-        const cx=exploring ? cam.position.x : 0;
+        const cx=exploring ? fieldX : 0;
         moon.target.position.set(cx, 0, cz - 2); moon.position.set(cx+2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
         for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
       } };
@@ -613,7 +614,7 @@
       if(key!==previous){
         previous=key;
         const live=new Set();
-        for(let a=i-2;a<=i+2;a++)for(let b=j-3;b<=j+1;b++){
+        for(let a=i-2;a<=i+2;a++)for(let b=j-2;b<=j+2;b++){
           const k=[o.world,a,b].join('/');
           live.add(k);
           if(!tiles.has(k))tiles.set(k,tile(a,b,id,land));
@@ -630,21 +631,22 @@
         for(const s of land.sites)if(Math.abs(s.x-x)<150&&Math.abs(s.z-z)<150)
           objects.set(s.id,landmark(s));
       }
+      // Measure obstruction along the actual view segment at every bearing.
+      const vx=eye.x-pose.x,vz=eye.z-pose.z,len=Math.hypot(vx,vz)||1;
       for(const g of objects.values()){
         const dx=g.position.x-x,dz=g.position.z-z;
-        g.visible=!!g.jewel||Math.abs(dx)>4||dz<-.5||dz>14;
+        const along=(vx*dx+vz*dz)/len,across=(vx*dz-vz*dx)/len;
+        g.visible=!!g.jewel||Math.abs(across)>4||along<-.5||along>len+3;
         if(!g.jewel)continue;
         g.jewel.rotation.y=t*.64;
         g.jewel.position.y=1.84+.11*Math.sin(t*2);
       }
       low[0].visible=low[1].visible=has.grass;
-      // Cut away scenery along the camera-to-actor segment. The actor can
-      // be north of the player, including just inside a detection radius.
+      // Cut away scenery between the lens and each visible actor.
       const obscures=p=>{
         const tx=p.x-o.x,tz=p.z-o.z;
         const radius=has.leaves?1+4.4*p.scale:1+2.2*p.scale;
         for(const f of focus){
-          if(tz<f.z-1.5 || tz>eye.z+1)continue;
           const vx=eye.x-f.x,vz=eye.z-f.z,dx=tx-f.x,dz=tz-f.z;
           const u=Math.max(0,Math.min(1,(vx*dx+vz*dz)/(vx*vx+vz*vz||1)));
           if(u*eye.y<12*p.scale && (dx-vx*u)**2+(dz-vz*u)**2<radius*radius)return true;
@@ -654,7 +656,7 @@
       for(const pair of trees)for(const m of pair)m.count=0;
       for(const tile of tiles.values())for(const p of tile.trees){
         const dx=p.x-x,dz=p.z-z;
-        if(dz>11||dx*dx+dz*dz>54**2)continue;
+        if(dx*dx+dz*dz>54**2||dx*vx+dz*vz>(len+5)*len)continue;
         if(obscures(p))continue;
         scatter(p,true);
       }
@@ -1131,7 +1133,12 @@
     const pass = (m, to) => { q.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); };
     const mv = new T.Vector3();
     return { U, main, impact,
-      size(w, h) { main.setSize(w, h); painting.setSize(w,h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
+      size(w, h) {
+        // The final edge resolve still runs. Avoid a second, 4x multisample
+        // HDR/depth buffer at desktop sizes in Auto mode.
+        const samples=w*h>2000000&&!globalThis.WI?.stage?.resolution?0:4;
+        if(main.samples!==samples){main.dispose();main.samples=samples;}
+        main.setSize(w, h); painting.setSize(w,h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
       render(scene, camera) {
         U.airScale.value=camera.userData.airScale || 1;
         U.skyRay.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);

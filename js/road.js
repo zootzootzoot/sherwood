@@ -1003,23 +1003,53 @@ const notice=(c,x,z)=>{
   delete r.withdrew;
   if(withdrawing.length)r.evaded=withdrawing;else delete r.evaded;
   if(entry===Infinity)return;
+  r.x=x+dx*entry;r.z=z+dz*entry;
+  beginField(c,site,pack,withdrawing);
+};
+function beginField(c,site,pack,withdrawing,opening,index=0){
+  const t=c.trip,r=t.roam,realm=G.road.wildlife;
   if(site){
     t.fieldPack=t.ahead;
     if(realm)realm.engage(c,site);
     else t.ahead={m:[G.newMob(site.n,site.type,site.lvl)]};
   }else if(realm)realm.claim(c,pack.spawn);
-  // Combat starts at the first contact, even on a delayed movement sample.
-  r.x=x+dx*entry;r.z=z+dz*entry;
   r.evaded=[...withdrawing,site?.id||'primary'];
   closeField(t);
   t.go=t.at;t.pin=1;t.enterField=1;
-  G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z,...site&&{spawn:site.id}},site);
+  return G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z,...site&&{spawn:site.id}},site,opening,index);
+}
+// Only a spawn identifier and a choice of attack cross the wire. Rebuild the
+// target, gear, range and resources from the current expedition at cast time.
+G.road.fieldTarget=(c,id,index=0)=>{
+  const X=G.road,t=c.trip,r=t?.roam,realm=X.wildlife;
+  if(!r||!Number.isSafeInteger(index)||index<0)return;
+  let mob,point,site,pack;
+  if(id==='primary'){
+    pack=realm?realm.view(c):X.visiblePack(c);
+    mob=pack?.m?.[index];
+    if(!mob)return;
+    point=X.senses(c,pack.m)[index];
+  }else{
+    if(!Number.isSafeInteger(id)||id<=1000||index!==0||t.respawns?.[id]>c.t)return;
+    site=X.residents(c,40).find(p=>p.id===id);
+    if(!site||c._residents?.[id]||realm?.status(c,id))return;
+    mob=point=site;
+  }
+  const distance=Math.hypot((point.x-r.x)/.9144,(point.z-r.z)/.9144);
+  if(distance>44)return;
+  const s=G.cur(c),res=s.mana?clamp((c.mp??s.mana)/s.mana,0,1)*100:100;
+  const options=partyCombat().openingOptions(c.cls,c.spec||0,res,G.training(c).tal);
+  const weapon=c.eq.rg&&G.item(c.eq.rg);
+  if(['bow','gun','wand'].includes(weapon?.wt))options.push({ability:'weapon',min:8,max:38});
+  const ready=options.find(a=>distance>=a.min&&distance<=a.max);
+  return {mob,point,pack,site,distance,ready,options,token:pack?.spawn||id};
 };
 // Patrols notice a player who stops beside their route. After combat the
 // player must move again before another idle contact can be triggered.
 G.road.patrolContact=c=>{
   const r=c.trip?.roam;
   if(!r||r.recovering||!freeField(c))return false;
+  if(!G.road.residents(c,7).some(m=>Math.hypot(m.x-r.x,m.z-r.z)<=m.radius))return false;
   notice(c,r.x,r.z);
   return !c.trip?.roam;
 };
@@ -1027,7 +1057,14 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
-  if (Object.keys(a).length !== (op === 'move' ? 3 : op === 'travel' || op === 'inn' ? 2 : 1)) return invalid;
+  if(op==='shoot'){
+    if(Object.keys(a).length!==5||!r||!freeField(c))return invalid;
+    const v=G.road.fieldTarget(c,a.id,a.index);
+    if(!v||a.token!==v.token)return 'That creature is no longer here.';
+    if(!v.ready||v.ready.ability!==a.ability)return 'No clear shot from here.';
+    return beginField(c,v.site,v.pack,r.evaded||[],{ability:v.ready.ability},a.index);
+  }
+  if (Object.keys(a).length !== (op === 'move' ? (Object.hasOwn(a,'yaw')?4:3) : op === 'travel' || op === 'inn' ? 2 : 1)) return invalid;
   if(op==='first'){
     if(!G.road.parked(c)||c.act||c.spoils||c.owed>c.t)return 'Finish your current activity first.';
     const goal=G.road.aim(c);
@@ -1084,11 +1121,13 @@ G.road.roam = (c, a) => {
     // extra metres on every request or storing up speed while offline.
     const distance = Math.hypot(x-r.x,z-r.z);
     const budget = Math.min(5, r.reserve + 5 * Math.max(0,c.t-r.moved));
-    if (!distance) return '';
+    if(Object.hasOwn(a,'yaw')&&(!Number.isFinite(a.yaw)||Math.abs(a.yaw)>Math.PI))return invalid;
+    if (!distance){if(a.yaw!=null)r.yaw=a.yaw;return '';}
     if (distance > budget + 0.00001) return 'You cannot move that far yet.';
     const oldX=r.x,oldZ=r.z,at=t.at;
     const why=crossGround(c,r,x,z);
     if(why)return why;
+    if(a.yaw!=null)r.yaw=a.yaw;
     delete r.recovering;
     Object.assign(r,{moved:c.t,reserve:Math.max(0,budget-distance)});
     if(at!==t.at){
@@ -1189,7 +1228,7 @@ G.road.soloContacts=(c,F,C)=>{
 G.road.wanderer = c => { const w = armed(c, plain(c, G.ZONE[L[c.trip.at].z])); if (c.trip.pull) (c.trip.pull.came ||= []).push(w); return w; };
 // The creature behind a fighter, as this file knows it. A server's fight only gives name, level and kind back
 const known = (P, [type, o], i) => (P.mobs[i] || [...(P.came || []), ...(P.help || [])].find(([, x]) => x.n === o.n && x.level === o.level) || [, o])[1].src || G.newMob(o.n || 'Something', type === 'undead' ? 'Undead' : /beast|venom/.test(type) ? 'Beast' : 'Humanoid', o.level || 1);
-G.road.attack = (c, chapter, field, site) => {
+G.road.attack = (c, chapter, field, site, opening, index=0) => {
   if (chapter !== c.trip?.party?.chapter) return 'The party has already moved on.';
   if (c.trip?.party) return partyAttack(c);
   const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
@@ -1198,10 +1237,12 @@ G.road.attack = (c, chapter, field, site) => {
     // Combat uses yards relative to the hero. Keep the direction, distance
     // and positions of every pack member from the actual point of contact.
     field.time=c.t;pack.field=field;pack.help=[];
+    if(opening)pack.opening=opening;
     (site?[site]:G.road.senses(c,t.ahead.m)).forEach(({x,z},i)=>{
       Object.assign(pack.mobs[i][1],{x:(x-field.x)/.9144,z:(z-field.z)/.9144});
     });
   }
+  if(opening&&index){pack.mobs.unshift(pack.mobs.splice(index,1)[0]);pack.primaryIndex=1;}
   pack.streak = t.streak || 0; t.pull = pack; if (G.road.pull(c, pack)) { t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null; return ''; }
   t.pull = null; t.pick = 1; c.ph = {k:'travel', end:c.t + 1, tot:1}; return '';
 };
@@ -1219,7 +1260,7 @@ G.road.settlePull = (c, r) => {
     t.fieldPos.evaded=[...evaded];t.fieldPos.recovering=1;
     if(!G.road.wildlife && r.kills?.length){
       for(const id in t.respawns)if(t.respawns[id]<=c.t)delete t.respawns[id];
-      for(const [id,index] of [[field.spawn||t.at,0],...contacts])
+      for(const [id,index] of [[field.spawn||t.at,t.pull.primaryIndex||0],...contacts])
         if(r.kills.includes(index))(t.respawns||={})[id]=c.t+30;
     }
     const o=origins[t.at],x=field.x+r.ground?.x*.9144,z=field.z+r.ground?.z*.9144;

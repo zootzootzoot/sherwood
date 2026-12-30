@@ -758,7 +758,7 @@ const step = F => {
     }
     const sf = soft(e), ready = !hard(f) && !f.stealth && !f.flee && !e.stealth && !sf && !flag(f, 'frozen'), hst = mul(f, 'haste') * (f.R.haste || 1);
     if (ready && dist(f, e) <= REACH && F.t >= f.swing && !f.cast && !f.wind && !(f.form && ['travel'].includes(f.form)) && !flag(f, 'noswing') && facing(f, e, 1.3)) { const w = f.C.shapes ? f.form === 'cat' ? [1, 58] : f.form === 'bear' ? [2.4, 105] : [2.5, 45] : f.C.swing, dis = has(f, 'disarm') && !f.C.shapes; f.swing = F.t + w[0] / hst; let r = hurt(F, f, e, w[1] * (dis ? .4 : 1), 'swing', {swing:1}); if (r >= 0 && (f.C.rage || f.form === 'bear')) f.res = Math.min(100, f.res + (f.C.rage || 13)); if (r >= 0) onHit(F, f, e, w[1]); }
-    if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) { f.shot = F.t + f.C.shot[0] / hst; say(F, f, 'use', {ab:'shot'}); hurt(F, f, e, f.C.shot[1], 'shot', {shot:1, swing:1}); }
+    if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) weaponShot(F, f, e, hst);
     if (f.petKind && f.petOff <= F.t && !e.stealth && !f.stealth && !f.flee && F.t >= f.pet && !sf) { f.pet = F.t + f.C.pet[0]; hurt(F, f, e, f.C.pet[1] * (f.T.petdmg || 1) * (f.R.petdmg || 1) * mul(f, 'pet') * ({wolf:1, cat:1.25, bear:.75, spellhound:.9, succubus:1.2, voidguard:.7, imp:1}[f.petKind] || 1), 'pet', {direct:false, school:f.petKind === 'imp' ? 'fire' : 'physical'}); }
     if (F.foes && (f.petKind === 'wolf' || f.petKind === 'bear' || f.petKind === 'voidguard') && f.petOff <= F.t && !f.stealth && F.t >= (f.growlAt || 0)) growl(F, f);
     walk(F, f, e);
@@ -792,6 +792,52 @@ const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the
   }
   if (!F.ally && o.party) F.chapter = 'road';
   list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if(F.b.spot)a.yaw=wrap(atan2(F.b.x-a.x,F.b.z-a.z)); if (F.ally) F.ally.focus = F.b.side; return F;
+};
+// The road selects one legal pull, never a consumable, charge, or conditional
+// finisher. Prefer reliable single-target attacks over breaking nearby control.
+const OPENERS = {
+  paladin:['sacredjolt','swiftverdict'],
+  hunter:['arcane','longshot','steadyshot','snakebitearrow','dazingshot'],
+  priest:['mindspike','smite','pain'],
+  shaman:['whirlpoolbolt','frost','bolt','flame'],
+  mage:['arcanesurge','fireball','icebolt','greatfireball','fireburst','iciclespear'],
+  warlock:['burnash','shadow','setablaze','creepingrot'],
+  druid:['moonbeam','fallingstar','natureanger']
+};
+const openingOptions = (cls, spec = 0, resources = 100, tal) => {
+  if (!own(OPENERS, cls) || !Number.isInteger(spec) || !CLASS[cls].specs[spec]) return [];
+  const known = abilities(cls,spec);
+  // Each specialization should lead with its signature school when possible.
+  const preferred = cls === 'mage' && ['arcanesurge','fireball','icebolt'][spec];
+  const order = preferred ? [preferred,...OPENERS[cls].filter(k => k !== preferred)] : OPENERS[cls];
+  return order.filter(k => known.includes(k) && A[k].cost <= Math.round(resources ?? 100))
+    .map(ability => ({ability,min:A[ability].range[0],max:reachOf({tal},A[ability])}));
+};
+const weaponShot = (F, f, e, haste) => {
+  const [speed, damage] = f.C.shot || CLASS.hunter.shot;
+  f.shot = F.t + speed / haste;
+  say(F, f, 'use', {ab:'shot'});
+  hurt(F, f, e, damage, 'shot', {shot:1, swing:1});
+};
+// Applied once from the authorized hunt specification, before either side
+// advances. No second input or separate damage roll is needed for a replay.
+const openHunt = (F, opening) => {
+  const f = F.a, e = F.b, k = opening?.ability;
+  if (!k || F.t !== 0 || F.opening || F.over || F.ally || !F.foes || !e.mob || !e.spot ||
+      e.hp <= 0 || f.hp <= 0 || f.flee || f.gcd > 0 || f.cast || f.wind) return false;
+  if (k === 'weapon') {
+    // Gear is checked by the road. This one shot does not grant a hunter's
+    // repeating attack to anyone who happened to equip a ranged weapon.
+    if (f.shot > 0 || hard(f) || flag(f,'frozen') || has(f,'disarm') || e.stealth ||
+        !facing(f,e,1.5) || dist(f,e) < 8 || dist(f,e) > 38) return false;
+    reveal(F,f);
+    f.gcd = f.gcdLen;
+    say(F,f,'gcd',{ab:'shot',sec:f.gcdLen});
+    weaponShot(F,f,e,mul(f,'haste') * (f.R.haste || 1));
+  } else if (!OPENERS[f.cls]?.includes(k) || !fire(F,f,k,e)) return false;
+  F.opening = k;
+  f.touched = 0;
+  return true;
 };
 const put = (F, m, d, dir) => { const player = !m.mob; m.i = F.n++; if (F.ally) { m.aim = 'a'; m.threat = {a:120, p:0}; } m.side = player ? 'b' : 'b' + (m.i + 1); m.x = F.a.x + sin(dir) * d; m.z = F.a.z + cos(dir) * d; m.ox = m.x; m.oz = m.z; m.yaw = wrap(dir + PI); m.gcd = player ? 0 : F.t + .5 + rnd(F) * 1.5; m.thinkAt = F.t; F.foes.push(m); return m; };
 // A cue: a sound and a shape at the edge of the clearing, `sec` before something may come. It says nothing about what is coming and never touches the dice,
@@ -1148,6 +1194,6 @@ const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the
     cast:f.cast && {ab:f.cast.k, ...(F.ally && {on:f.cast.on}), left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? (f === F.ally ? f.focus : F.b.side) : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, ...(m.spawnId && {spawnId:m.spawnId}), n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, ...(F.ally && {on:m.cast.on}), left:l(m.cast.end), of:m.cast.end - m.cast.from, chan:!!m.cast.chan}, target:m === (f === F.ally ? e : F.b), ...(F.ally && {aim:m.aim}), ...(F.chapter && {call:m.hp > 0 ? l(m.call) : 0}), dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
 };
 const run = (F, act) => { while (!F.over) { if (act) act(F); step(F); } return F; };
-root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, select, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, cue, join, contact, face, target, result, save, load, actor, at, isAway, peek, view, companionView, moveSpeed, can, why, worth, dist, behind, facing, test, think};
+root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, select, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, openingOptions, openHunt, cue, join, contact, face, target, result, save, load, actor, at, isAway, peek, view, companionView, moveSpeed, can, why, worth, dist, behind, facing, test, think};
 if (typeof module !== 'undefined') module.exports = root.Combat;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

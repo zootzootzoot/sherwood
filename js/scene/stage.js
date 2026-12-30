@@ -61,7 +61,7 @@ const shot = (n, cut) => { if (shotName === n && !cut) return; shotName = n; con
 // ---------- quality: as sharp as stays smooth ----------
 const LEVELS = [1, 1.3, 1.6, 2, 2.5]; let level = 2, w = 1, h = 1;
 const pace = Pace(LEVELS, level, l => { level = l; size(); });
-const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = Math.min(devicePixelRatio || 1, S.resolution || LEVELS[level]); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
+const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = SceneScale(w,h,devicePixelRatio,LEVELS[level],S.resolution); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
 const frame = () => { const {x, y} = S.cover; cam.aspect = w / h; cam.setViewOffset(w, h, w * x / 2, h * y / 2, w, h); }; // slides the picture out from under the panel
 S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < .004) return; S.cover = {x, y}; frame(); };
 
@@ -333,7 +333,7 @@ const ray=new T.Raycaster(), plane=new T.Plane(V(0,1,0),0), hit=V();
 S.groundPoint = (x,y) => {
   if(!inField || S.busy) return null;
   ray.setFromCamera({x:2*x/w-1,y:1-2*y/h},cam);
-  if(!ray.ray.intersectPlane(plane,hit)) return null;
+  if(!ray.ray.intersectPlane(plane,hit) || markPoint.copy(hit).project(cam).z>1) return null;
   return {x:hit.x,z:hit.z};
 };
 S.fieldScreen = (x,z) => {
@@ -392,6 +392,26 @@ function hpLabel(tag,person,ally){
 // Keep one pool for the primary quarry, its companions and surrounding
 // wildlife. The same physical spawn can change from idle to observed combat.
 const inhabitants=new Map();
+// Project the rendered torso, not a ground marker. Only unclaimed bodies
+// on this frame are valid, even while an observer's battle is in view.
+S.fieldTargets=()=>{
+  if(!inField||S.busy)return [];
+  const targets=[],focal=h*cam.projectionMatrix.elements[5]/2;
+  for(const [key,{actor,tag}] of inhabitants){
+    if(tag||!actor.root.visible||actor.dis>.75)continue;
+    hit.copy(actor.root.position);
+    hit.y+=actor.h*.54;
+    hit.applyMatrix4(cam.matrixWorldInverse);
+    const depth=-hit.z;
+    if(depth<cam.near||depth>cam.far)continue;
+    hit.applyMatrix4(cam.projectionMatrix);
+    if(Math.abs(hit.x)>1||Math.abs(hit.y)>1)continue;
+    const target=key.startsWith('primary:')?{id:'primary',index:Number(key.slice(8))}:{id:Number(key)};
+    targets.push({...target,x:(1+hit.x)*w/2,y:(1-hit.y)*h/2,
+      radius:Math.max(22,.56*actor.h*focal/depth),depth});
+  }
+  return targets.sort((a,b)=>a.depth-b.depth);
+};
 function detachBody(key){
   const {actor,tag}=inhabitants.get(key);
   if(tag)releaseTag(tag);
@@ -514,9 +534,11 @@ function drawTravellers(c,dt,battles,lens){
   }
   for(const id of travellers.keys())if(!seen.has(id))releaseTraveller(id);
 }
-// Keep the view facing north in both modes. Ease toward the midpoint as
-// combat starts, allowing room for a moving target on narrow displays.
-S.atlasCamera=(lens,pose,foe=null,blend=0)=>{
+// Orbit a point just ahead of the player. Yaw is measured clockwise from
+// north, independent of the direction the character is currently walking.
+// Combat retains the existing north-up framing and screen-relative input.
+let orbit=null;
+S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0)=>{
   const aspect=w/h, portrait=Math.min(1,Math.max(0,(1.22-aspect)/.68));
   const dx=foe?foe.x-pose.x:0, dz=foe?foe.z-pose.z:0;
   const u=blend*blend*(3-2*blend), x=pose.x+dx*u*.48, z=pose.z+dz*u*.48;
@@ -524,8 +546,25 @@ S.atlasCamera=(lens,pose,foe=null,blend=0)=>{
   lens.clearViewOffset();
   lens.aspect=aspect;
   lens.fov=54+17*portrait;
-  lens.position.set(x,(7.1+1.45*portrait)*scale,z+(9.1+2.8*portrait)*scale);
-  lens.lookAt(x,.58,z-.62+u*(1.1+portrait*1.1));
+  const height=7.1+1.45*portrait, back=9.1+2.8*portrait;
+  if(foe){
+    lens.position.set(x,height*scale,z+back*scale);
+    lens.lookAt(x,.58,z-.62+u*(1.1+portrait*1.1));
+  }else{
+    const yaw=Number.isFinite(pose.cameraYaw)?pose.cameraYaw:0;
+    const pitch=Number.isFinite(pose.cameraPitch)?Math.max(.13,Math.min(1.35,pose.cameraPitch))
+      :Math.atan2(height-.58,back+.62);
+    if(!orbit||orbit.id!==pose.id||!dt||S.calm||S.manual)orbit={id:pose.id,yaw,pitch};
+    else{
+      const a=1-Math.exp(-25*dt),turn=yaw-orbit.yaw;
+      orbit.yaw+=a*Math.atan2(Math.sin(turn),Math.cos(turn));
+      orbit.pitch+=a*(pitch-orbit.pitch);
+    }
+    const sx=Math.sin(orbit.yaw),sz=-Math.cos(orbit.yaw);
+    const dist=Math.hypot(height-.58,back+.62),offset=.62-dist*Math.cos(orbit.pitch);
+    lens.position.set(x+offset*sx,.58+dist*Math.sin(orbit.pitch),z+offset*sz);
+    lens.lookAt(x+.62*sx,.58,z+.62*sz);
+  }
   lens.updateProjectionMatrix();
   lens.updateMatrixWorld();
 };
@@ -574,13 +613,14 @@ function clearAtlas(){
   W.explore(null);
 }
 const fieldCamera = (pose,c,dt) => {
-  S.atlasCamera(cam,pose);
+  S.atlasCamera(cam,pose,null,0,dt);
   S.atlasView(c,pose,cam,dt);
 };
 const leaveField = field => {
   if (!inField) return;
   inField=false;
   fieldSite=null;
+  orbit=null;
   // A field fight claims the actual walking rigs before the next atlas
   // pass releases any unclaimed bodies.
   if(!field)clearAtlas();
@@ -707,11 +747,27 @@ const draw = dt => {
   placeMark();
   numbers.draw(dt);
 };
-let then = 0, batch = [], touched = performance.now(), skip = 0; addEventListener('pointerdown', () => { touched = performance.now(); pace.forget(); }, {passive:true});
+// Keep input and simulation independent of the number of pictures painted.
+// At rest there is no reason to redraw a full postprocessed scene at 120 Hz.
+let then=0,batch=[],touched=performance.now(),nextFrame=0;
+const wake=()=>{touched=performance.now();nextFrame=0;};
+addEventListener('pointerdown',()=>{wake();pace.forget();},{passive:true});
+addEventListener('pointermove',e=>{if(e.buttons)wake();},{passive:true});
+addEventListener('keydown',wake);
+addEventListener('visibilitychange',wake);
 const loop = t => {
-  requestAnimationFrame(loop); if (S.paused || document.hidden || !cur || S.manual) { then = t; batch = []; return; }
-  const rest = t - touched > 45000; if (rest && (skip = !skip)) return; // half the frames once nobody has touched it for a while: kinder to a battery
-  const ms = t - then; then = t; draw(Math.min(.05, ms / 1000)); if (rest || ms > 250) { batch = []; return; } batch.push(ms); if (batch.length >= 50) { batch.sort((a, b) => a - b); pace.judge(batch[25], true); batch = []; }
+  requestAnimationFrame(loop);
+  if(S.paused||document.hidden||!cur||S.manual){then=t;batch=[];nextFrame=0;return;}
+  const calm=t-touched>4000&&!moving&&!G.explore?.view(cur)?.moving&&
+    !cur.trip?.pull&&!cur.F?.m?.cast&&cur.ph?.k!=='fight';
+  const step=1000/(calm?24:60);
+  if(t+.8<nextFrame)return;
+  nextFrame=nextFrame&&t-nextFrame<step?nextFrame+step:t+step;
+  const ms=t-then;then=t;
+  draw(Math.min(.05,ms/1000));
+  if(calm||ms>250){batch=[];return;}
+  batch.push(ms);
+  if(batch.length>=50){batch.sort((a,b)=>a-b);pace.judge(batch[25],true);batch=[];}
 };
 // A separate, lit turntable keeps looking at equipment from interfering with combat.
 const studio = new T.Scene(), lens = new T.PerspectiveCamera(32,1,.05,20);

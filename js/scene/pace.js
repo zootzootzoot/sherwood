@@ -1,6 +1,9 @@
 // Picks the sharpest picture that stays smooth. A phone may cap frames for its own reasons (Low Power Mode, or a page
 // nobody has touched yet), so if a softer picture isn't any faster, the picture wasn't the problem and the sharp one comes back.
 (function (root) {
+  // Limit fill cost on large Retina displays. Manual resolution always wins.
+  root.SceneScale = (w,h,dpr,auto,manual) => Math.min(dpr||1,
+    manual||Math.min(auto,Math.sqrt(3200000/Math.max(1,w*h))));
   root.Pace = function (levels, start, apply) { // levels: pixels per point, low to high
     let level = start, tried = null, good = 0, ceiling = levels.length - 1, floor = 0;
     const set = l => { level = l; apply(l); };

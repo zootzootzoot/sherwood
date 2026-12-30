@@ -6,7 +6,7 @@ const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const keys=new Set();
-let handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
+let mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
 const stick=document.createElement('div'), flag=document.createElement('div');
 stick.id='fieldStick';stick.append(document.createElement('i'));flag.id='fieldGoal';
 stick.hidden=flag.hidden=true;
@@ -17,8 +17,8 @@ const free=c=>open(c)&&!acting&&!U.sheet&&!document.hidden&&!c.trip.cue&&!c.trip
   !document.querySelector('dialog[open],#kit.open');
 const same=(s,c)=>s && c?.id===s.id && c.trip?.at===s.at && c.trip.since===s.since && c.trip.roam;
 function cancel(){
-  keys.clear();pointer=goal=null;stick.hidden=flag.hidden=true;
-  if(state) state.moving=false;
+  keys.clear();mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
+  if(state){state.moving=false;state.target=null;}
 }
 function view(c){
   if(!open(c)){
@@ -29,6 +29,7 @@ function view(c){
     const a=G.road.origin(state.at),b=G.road.origin(c.trip.at);
     const dx=a.x-b.x,dz=a.z-b.z;
     if(a.world===b.world && Math.hypot(state.x+dx-c.trip.roam.x,state.z+dz-c.trip.roam.z)<5){
+      if(state.target?.id==='primary')state.target=null;
       state.at=c.trip.at;state.x+=dx;state.z+=dz;
       if(goal){goal.x+=dx;goal.z+=dz;}
     }
@@ -36,7 +37,7 @@ function view(c){
   if(!same(state,c)){
     cancel();
     const {x,z}=c.trip.roam;
-    state={id:c.id,at:c.trip.at,since:c.trip.since,x,z,yaw:c.trip.roam.yaw??Math.PI,moving:false,
+    state={cameraYaw:0,cameraPitch:.56,id:c.id,at:c.trip.at,since:c.trip.since,x,z,yaw:c.trip.roam.yaw??Math.PI,moving:false,
       last:performance.now(),sent:0,dirty:false,pending:null};
   }
   return state;
@@ -47,8 +48,8 @@ function send(s){
   if(s.pending)return s.pending;
   if(!s.dirty||!same(s,U.c))return;
   s.sent=performance.now();s.dirty=false;
-  const {x,z}=s;
-  s.pending=U.road('roam',{op:'move',x,z}).then(error=>{
+  const {x,z}=s,yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw));
+  s.pending=U.road('roam',{op:'move',x,z,yaw}).then(error=>{
     if(!error){
       if(U.c?.trip?.phase==='fight'){
         if(state===s){cancel();state=null;}
@@ -106,6 +107,7 @@ function sync(c){
   if(!s)return watch(c);
   if(!free(c)&&!handoff)stop();
   U.updateExplore?.(c,s);
+  displayTarget(s,c);
   if(!frameId)frameId=requestAnimationFrame(frame);
 }
 function frame(now){
@@ -126,21 +128,80 @@ function frame(now){
   }else if(pointer?.drag){
     dx=pointer.dx;dz=pointer.dz;
     distance*=Math.min(1,Math.hypot(dx,dz)/36);
-  }else for(const key of keys){dx+=directions[key][0];dz+=directions[key][1];}
+  }else if(mouse?.buttons===3){
+    dx=Math.sin(s.cameraYaw);dz=-Math.cos(s.cameraYaw);
+  }else{
+    for(const key of keys){dx+=directions[key][0];dz+=directions[key][1];}
+    const a=mouse?.buttons===1?mouse.heading:s.cameraYaw;
+    [dx,dz]=[dx*Math.cos(a)-dz*Math.sin(a),dx*Math.sin(a)+dz*Math.cos(a)];
+  }
   const length=Math.hypot(dx,dz),wasMoving=s.moving;
   s.moving=false;
   if(length>.001 && distance>0){
     const x=s.x+distance*dx/length,z=s.z+distance*dz/length;
-    s.yaw=Math.atan2(dx,dz);
+    s.yaw=mouse?.buttons&2?Math.PI-s.cameraYaw:Math.atan2(dx,dz);
     if((x!==s.x||z!==s.z) && Math.hypot(x-c.trip.roam.x,z-c.trip.roam.z)<4.9){
       s.x=x;s.z=z;s.dirty=s.moving=true;
     }
   }
-  if(s.dirty && (!s.moving || now-s.sent>=200))send(s);
+  if(s.dirty && (!s.moving&&!mouse || now-s.sent>=200))send(s);
   if(wasMoving&&!s.moving&&!G.online)U.save?.();
-  U.updateExplore?.(c,s);
+  if(s.moving||now-(s.instruments||0)>=80){
+    U.updateExplore?.(c,s);
+    s.instruments=now;
+  }
+  if(s.target||s.lastTarget){displayTarget(s,c);s.lastTarget=!!s.target;}
   frameId=requestAnimationFrame(frame);
 }
+const targets=()=>G.stage.fieldTargets?.()||[];
+const sameMob=(a,b)=>a&&b&&a.id===b.id&&(a.index||0)===(b.index||0);
+function selectTarget(hit){
+  const s=view(U.c);
+  if(!s)return;
+  goal=null;flag.hidden=true;
+  const v=hit&&G.road.fieldTarget(U.c,hit.id,hit.index);
+  s.target=v?{id:hit.id,index:hit.index||0,token:v.token}:null;
+  displayTarget(s,U.c);
+}
+function displayTarget(s,c){
+  const box=document.getElementById('fieldTarget');
+  if(!box)return;
+  const aim=s.target;
+  if(!aim){box.hidden=true;return;}
+  const hit=targets().find(p=>sameMob(p,aim));
+  const v=hit&&G.road.fieldTarget(c,aim.id,aim.index);
+  if(!v||v.token!==aim.token){s.target=null;box.hidden=true;return;}
+  const button=box.querySelector('[data-a=fireField]'),name=box.querySelector('b');
+  const ability=v.ready?.ability;
+  const action=ability==='weapon'?'Shoot':ability?Slots.name(ability):
+    v.options.length?'Out of range':'Approach';
+  const label=G.t(v.mob.n)+' · '+Math.ceil(v.distance*.9144)+'m';
+  if(name.textContent!==label)name.textContent=label;
+  if(button.textContent!==action)button.textContent=action;
+  button.disabled=!ability&&!!v.options.length;
+  button.dataset.v=ability||'';
+  box.hidden=false;
+  const mark=box.querySelector('i'),bounds=box.getBoundingClientRect();
+  mark.style.transform='translate('+(hit.x-bounds.left)+'px,'+(hit.y-hit.radius-bounds.top-12)+'px)';
+}
+U.acts.clearField=()=>selectTarget(null);
+U.acts.fireField=async (ability,c)=>{
+  const s=state,target=s?.target;
+  if(!target||!free(c))return;
+  const v=G.road.fieldTarget(c,target.id,target.index);
+  if(!v||target.token!==v.token)return selectTarget(null);
+  if(!ability&&!v.options.length){
+    goal={x:v.point.x,z:v.point.z};return;
+  }
+  if(!ability||v.ready?.ability!==ability)return;
+  acting=true;
+  try{
+    cancel();await flush();
+    if(!same(s,U.c)||!open(U.c))return;
+    await U.order('roam',{op:'shoot',...target,ability});
+    U.stage();
+  }finally{acting=false;}
+};
 U.acts.roam=async (value,c)=>{
   if(acting)return;
   const [op,id]=value.split(':');
@@ -179,6 +240,20 @@ window.addEventListener('keydown',e=>{
     }
     return;
   }
+  if(e.code==='Tab'&&!e.target.closest?.('button,a')){
+    const list=targets();
+    if(!list.length)return;
+    e.preventDefault();
+    const i=list.findIndex(p=>sameMob(p,state?.target));
+    selectTarget(list[(i<0?(e.shiftKey?list.length-1:0):(i+(e.shiftKey?-1:1)+list.length)%list.length)]);
+    return;
+  }
+  if(state?.target&&e.code==='Escape'){e.preventDefault();selectTarget(null);return;}
+  if(state?.target&&['KeyJ','Space'].includes(e.code)&&!e.target.closest?.('button')){
+    e.preventDefault();
+    if(!e.repeat)document.querySelector('#fieldTarget [data-a=fireField]')?.click();
+    return;
+  }
   if(Object.hasOwn(directions,e.code)){
     e.preventDefault();keys.add(e.code);goal=null;flag.hidden=true;
   }else if((e.code==='KeyE'||e.code==='Space'&&!e.target.closest?.('button'))&&U.shortcuts){
@@ -187,8 +262,58 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 window.addEventListener('keyup',e=>{keys.delete(e.code);handoff?.keys.delete(e.code);});
+// A mouse chord produces a single pointerdown/up pair. Read the buttons
+// bitmask on every change so releasing either button stops forward travel.
+function mouseButtons(e){
+  const m=mouse;
+  if(!m||!state)return;
+  const buttons=e.buttons&3;
+  if(buttons===m.buttons)return;
+  if(buttons)m.drag=true;
+  if(buttons===1)m.heading=state.cameraYaw;
+  m.buttons=buttons;
+  if(buttons&2){state.yaw=Math.PI-state.cameraYaw;state.dirty=true;}
+}
+window.addEventListener('mousedown',mouseButtons,true);
+window.addEventListener('mouseup',mouseButtons,true);
+window.addEventListener('contextmenu',e=>{
+  if(mouse||e.target.closest?.('#fieldPad,#roadPad,#fieldHUD'))e.preventDefault();
+},true);
+function look(e){
+  const m=mouse,s=state;
+  if(!m||!s||m.id!==e.pointerId)return;
+  mouseButtons(e);
+  if(!m.buttons)return;
+  const dx=e.clientX-m.x,dy=e.clientY-m.y;
+  if(!m.drag&&Math.hypot(dx,dy)<3)return;
+  goal=null;flag.hidden=true;
+  m.drag=true;m.x=e.clientX;m.y=e.clientY;
+  s.cameraYaw+=dx*.006;
+  s.cameraPitch=clamp(s.cameraPitch+dy*.004,.13,1.35);
+  if(m.buttons&2){s.yaw=Math.PI-s.cameraYaw;s.dirty=true;}
+}
+function groundClick(e){
+  const mob=targets().find(p=>Math.hypot(e.clientX-p.x,e.clientY-p.y)<=p.radius);
+  if(mob){
+    if(sameMob(state?.target,mob))document.querySelector('#fieldTarget [data-a=fireField]')?.click();
+    else selectTarget(mob);
+    return;
+  }
+  if(state?.target)selectTarget(null);
+  const hit=G.stage.groundPoint?.(e.clientX,e.clientY);
+  if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))goal={x:hit.x,z:hit.z};
+}
 document.addEventListener('pointerdown',e=>{
-  if(pointer||handoff||e.button!==0)return;
+  if(pointer||mouse||handoff)return;
+  if(e.pointerType==='mouse'&&free(U.c)&&e.target.closest?.('#fieldPad')&&[0,2].includes(e.button)){
+    const s=view(U.c);
+    mouse={id:e.pointerId,buttons:0,heading:s.cameraYaw,x:e.clientX,y:e.clientY,button:e.button,drag:false};
+    mouse.buttons=e.buttons&3;
+    if(e.button===2){s.yaw=Math.PI-s.cameraYaw;s.dirty=true;goal=null;flag.hidden=true;}
+    document.body.setPointerCapture(e.pointerId);
+    return;
+  }
+  if(e.button!==0)return;
   const auto=e.target.closest?.('#roadPad')&&steerable();
   if(!auto&&(!free(U.c)||!e.target.closest?.('#fieldPad')))return;
   e.preventDefault();cancel();
@@ -199,6 +324,7 @@ document.addEventListener('pointerdown',e=>{
   document.body.setPointerCapture(e.pointerId);
 });
 window.addEventListener('pointermove',e=>{
+  if(mouse)return look(e);
   const p=pointer||handoff?.pointer;
   if(!p||e.pointerId!==p.id)return;
   p.dx=e.clientX-p.x;p.dz=e.clientY-p.y;
@@ -213,6 +339,12 @@ window.addEventListener('pointermove',e=>{
   if(len<7)p.dx=p.dz=0;
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
+  if(mouse?.id===e.pointerId){
+    const m=mouse;mouse=null;
+    if(name==='pointerup'&&!m.drag&&!m.button&&free(U.c))groundClick(e);
+    if(m.drag&&state?.dirty)send(state);
+    return;
+  }
   if(handoff?.pointer?.id===e.pointerId){
     handoff.pointer=null;
     if(!handoff.sent)handoff=null;
@@ -220,9 +352,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addE
   }
   if(!pointer||e.pointerId!==pointer.id)return;
   if(name==='pointerup'&&!pointer.drag&&free(U.c)){
-    const hit=G.stage.groundPoint?.(e.clientX,e.clientY);
-    if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))
-      goal={x:hit.x,z:hit.z};
+    groundClick(e);
   }
   pointer=null;stick.hidden=true;
 });

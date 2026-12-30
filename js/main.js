@@ -64,7 +64,7 @@ X.pull = (c, pack) => {
   }
   if(!pack.field)for (let s = 1; s < 90; s++) { const p = s < K.joinFrom ? (K.joinPull + K.noise * (t.streak || 0)) / K.joinFrom : K.joinSec; if (adds.length < 2 && Math.random() < p) adds.push({at:s, mob:flat(X.wanderer(c))}); else if (Math.random() < p) cues.push({at:s}); }
   U.cancelLook?.(); U.fighting = 1; U.close(); const known = pack.mobs.map(flat), more = [...adds.map(a => a.mob), ...pack.help.map(flat)];
-  G.fights.pack({field:pack.field, seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, manualOnly:pack.me.manualOnly, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {
+  G.fights.pack({field:pack.field, opening:pack.opening, seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, manualOnly:pack.me.manualOnly, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {
     U.fighting = 0; if (c.trip !== t || !t.pull) return; const s = G.cur(c), F = r.F, all = known.slice(); if(pack.field)all.push(...(pack.came||[]).map(flat)); else for (const f of (F ? F.foes : []).slice(all.length)) all.push(more.find(m => m.n === f.n && m.level === f.level) || more[0]);
     X.settlePull(c, {ground:F && {x:F.a.x,z:F.a.z},win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
   }).catch(x => { console.error(x); U.fighting = 0; X.dropPull(c); U.paint(1); }); return true;

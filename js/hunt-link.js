@@ -49,9 +49,12 @@ const mark = F => {
 };
 const begin = (C, spec) => {
   const a = C.make(spec.me.cls, spec.me), mobs = l => l.map(x => creature(C, x));
-  return spec.mobs ? C.hunt(a, mobs(spec.mobs), spec.seed, {
+  if (!spec.mobs) return C.start(a, C.make(spec.foe.cls, spec.foe), spec.seed);
+  const F = C.hunt(a, mobs(spec.mobs), spec.seed, {
     help:mobs(spec.help || []), party:spec.party, ally:spec.ally && C.make(spec.ally.cls, spec.ally)
-  }) : C.start(a, C.make(spec.foe.cls, spec.foe), spec.seed);
+  });
+  if (spec.field && spec.opening) C.openHunt(F, spec.opening);
+  return F;
 };
 // The realm syncs right after physical contact. Keep just that step's visible
 // arrivals so the page can announce a new threat without replaying old hits.

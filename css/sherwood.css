@@ -548,3 +548,13 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 @media(min-width:1140px){
  #app[data-field] #loot[data-foot]{left:20px;transform:none;bottom:calc(var(--b) + 32px);width:min(310px,50vw - 290px)}
 }
+
+/* A selected creature has one action. Only the buttons capture input. */
+#fieldTarget:not([hidden]){
+ display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;
+ background:#0b181bf5;border-bottom:1px solid var(--rule);position:relative
+}
+#fieldTarget i{position:absolute;top:0;left:-7px;color:#ffd881;text-shadow:0 1px 4px black;font:18px/1 var(--body)}
+#fieldTarget b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--parchment)}
+#fieldTarget .btn{font-size:16px;min-height:44px;padding:4px 12px}
+#fieldTarget [data-a=clearField]{width:40px;min-height:44px;color:var(--parchment);font-size:24px}

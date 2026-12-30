@@ -452,7 +452,7 @@ function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
   risk.hidden=gap>26;
   if (risk.hidden) return;
   risk.classList.toggle('safe',safe);
-  fieldText(risk,safe?'Move clear to fight again':c.st.kills?'Hostile':'Approach to start a fight');
+  fieldText(risk,safe?'Move clear to fight again':c.st.kills?'Hostile':G.road.fieldTarget(c,'primary')?.options.length?'Select a creature to attack':'Approach to start a fight');
 }
 U.exploreHUD = c => {
   const t=c.trip, p=at(t.at), points=X.roamPoints(c);
@@ -467,6 +467,11 @@ U.exploreHUD = c => {
       </header>
       ${roamMini(points)}
       <div class="fieldDock">
+        <div id="fieldTarget" hidden>
+          <i aria-hidden="true">▼</i><b></b>
+          <button type="button" class="btn cta" data-a="fireField"></button>
+          <button type="button" data-a="clearField" aria-label="Clear target">×</button>
+        </div>
         <div class="fieldKey">${points.map(({kind})=>`<span class="field-${kind}"><svg viewBox="-9 -9 18 18" aria-hidden="true">${fieldSymbols[kind]}</svg>
           <span>${names[kind]}</span><b data-range="${kind}"></b></span>`).join('')}</div>
         <div class="fieldBar">
