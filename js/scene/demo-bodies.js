@@ -5,11 +5,14 @@
   const T=THREE;
   // Source artwork width, height, crown, soles, eye line and base complexion.
   const paint={
+    troll:[1254,1254,59,1159,195,0x597588],
+    "troll-female":[1254,1254,7,1224,76,0x64839d],
+    horned:[1254,1254,14,1208,99,0x663c2c],
     'gnome-female':[1254,1254,11,4712,591,0xd68757],
     'gnome':[1254,1254,40,1186,211,0xc4794e],
     'elf-female':[1254,1254,18,1224,95,0x98687c],
     'elf':[1254,1254,22,1215,84,0x916c7f],
-    'dwarf-female':[1254,1254,60,1177,152,0xd6814a],
+    'dwarf-female':[1254,1254,60,1177,152,0xca8258],
     'human-female':[1254,1254,17,1225,114,0xbd7139],
     'orc-female':[1254,1254,81,1144,145,0xa28b39],
     orc:[1402,1122,64,1062,115,0xa28b39],
@@ -17,6 +20,9 @@
     human:[1536,1024,13,1006,75,0xa76436]
   };
   const irisRegion={
+    troll:[.023,.008,6],
+    "troll-female":[.016,.007,5],
+    horned:[.027,.008,5],
     'gnome-female':[.151,.062,44],
     'gnome':[.044,.016,10],
     'elf-female':[.021,.011,6],
@@ -29,6 +35,9 @@
     human:[.0146,.008,5.2]
   };
   const profiles={
+    troll:[.893,.722,.747,.434,.249,.136,.259,.421,.112,2.03,-.088,.029],
+    "troll-female":[1,.875,.797,.493,.284,.106,.242,.391,.13,2.01,-.012,.009],
+    horned:[1,.833,.785,.466,.278,.155,.268,.395,.114,1.97,-.03,.012],
     'gnome-female':[.932,.708,.642,.392,.235,.128,.212,.355,.132,1.77,-.018,.002],
     'gnome':[.924,.655,.588,.363,.19,.136,.219,.333,.148,1.71,-.045,-.008],
     'elf-female':[.941,.815,.734,.477,.242,.104,.222,.382,.089,2.18,-.026,-.011],
@@ -44,7 +53,7 @@
   const sources=new Map(),requests=new Map();
   const {smoothstep,lerp}=T.MathUtils;
   async function load(key){
-    const file='art/'+key+'-h25-demo.glb?v=uv2';
+    const file='art/'+key+'-h25-demo.glb?v=uv3';
     const response=await fetch(file);
     if(!response.ok) throw Error('Demo model HTTP '+response.status);
     const bytes=await response.arrayBuffer(), header=new DataView(bytes);
@@ -97,6 +106,7 @@
     const {B,L}=f,look=WI.look(c), {position:p,uv,index,map,normalMap,roughnessMap}=source;
     const [width,rows,top,sole,eyes,base]=paint[key];
     const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
+    const natural=c.race==='horned'||c.race==='troll';
     const moustache=key==='dwarf' && look.detail===0;
     const hair=new T.Color(WI.palette(c).hair[look.hair]);
     const landmarks=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
@@ -120,7 +130,7 @@
       const s=p.getX(i)<0?-1:1,x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),side=sides[s];
       const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046)*
         (1-smoothstep(y,jaw-.01,jaw+.015)*(1-smoothstep(x,neck,neck*1.55)));
-      const skull=smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
+      const skull=(key==='troll'?smoothstep(z,-.104,-.046):1)*smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
       const leg=1-smoothstep(y,hip-.065,hip+.02);
       let X=x*L.sx/sx,Y=(y-hip)*L.sy/(sy-hip),Z=(z-depth)*scale*.79;
       let b=hips,d=chest,w=smoothstep(y,hip,hip+.078);
@@ -194,19 +204,35 @@
         const surface=.104-.000018*(u-39)**2;
         Z=lerp(Z,Math.min(Z,surface),lid);
       }
-      // Relax the hard ridges the scan added along the painted lips,
-      // eyelids and smile lines. Keep the outline, ears and jaw intact.
-      if(skull && c.body==='female' && key!=='gnome-female'){
+      // Match the painted features in a 260 mm head space. The source
+      // sculpts carry extra ridges underneath the nostrils and lower lip.
+      if(skull && c.body==='female' && !natural && key!=='gnome-female'){
         const mm=260/(height-jaw), u=x*mm, v=(y-jaw)*mm;
-        const stout=key==='dwarf-female', orc=key==='orc-female';
         const bell=(a,b)=>Math.exp(-a*a-b*b);
-        const blend=smoothstep(z-faceZ,.020,.05)*(1-smoothstep(u,56,89))*
-          smoothstep(v,12,47)*(1-smoothstep(v,143,194));
-        const surface=(stout?90:110)-.004*u*u-.0014*(v-103)**2+
-          (stout?32:19)*bell(u/(stout?26:17),(v-88)/17)+8*bell(u/13,(v-113)/28)
-          +9*bell((u-48)/27,(v-86)/23)-6*bell((u-42)/26,(v-120)/15)
-          +4*bell(u/34,(v-54)/11);
-        Z=lerp(Z,f.demoLean+L.head*.001*surface,blend*(orc?.44:stout?.66:.57));
+        let blend=smoothstep((z-faceZ)*mm,24,57)*(1-smoothstep(u,56,89));
+        let surface;
+        if(key==='dwarf-female'){
+          // Retain the original smile and brow. Only round the nose tip.
+          blend*=smoothstep(v,72,91)*(1-smoothstep(v,128,153))*(1-smoothstep(u,24,52));
+          surface=103-.006*u*u+27*bell(u/27,(v-105)/21)+9*bell(u/14,(v-126)/24);
+        }else if(key==='orc-female'){
+          blend*=smoothstep(v,-15,13)*(1-smoothstep(v,130,158));
+          surface=87-.0054*u*u+12*bell((u-46)/27,(v-90)/21)
+            -9*bell((u-41)/23,(v-115)/15)+24*bell(u/25,(v-85)/17)
+            +8*bell(u/15,(v-114)/25)+13*bell(u/36,(v-61)/13)+10*bell(u/36,(v-27)/22);
+          X*=1-.10*bell((u-52)/33,(v-20)/29);
+        }else if(key==='elf-female'){
+          blend*=smoothstep(v,-9,15)*(1-smoothstep(v,135,174));
+          surface=122-.005*u*u-.0012*(v-93)**2+19*bell(u/15,(v-83)/16)
+            +5*bell(u/12,(v-108)/27)+5*bell((u-44)/25,(v-87)/22)
+            -6*bell((u-41)/25,(v-115)/14)+5*bell(u/33,(v-53)/10);
+        }else{
+          blend=smoothstep(z-faceZ,.020,.05)*(1-smoothstep(u,56,89))*
+            smoothstep(v,12,47)*(1-smoothstep(v,143,194))*.57;
+          surface=110-.004*u*u-.0014*(v-103)**2+19*bell(u/17,(v-88)/17)+8*bell(u/13,(v-113)/28)
+            +9*bell((u-48)/27,(v-86)/23)-6*bell((u-42)/26,(v-120)/15)+4*bell(u/34,(v-54)/11);
+        }
+        Z=lerp(Z,f.demoLean+L.head*.001*surface,blend*skull);
       }
       if(key==='gnome-female' && skull){
         // Round the hollow cheeks and relax the scan's heavy orbital ridges.
@@ -218,7 +244,11 @@
         const shape=orb+20*bell(u/18,(v-86)/16)+6*bell(u/13,(v-111)/29)
           +9*bell((u-54)/33,(v-82)/26)-5*bell((u-42)/25,(v-127)/14)
           +4*bell(u/30,(v-55)/10);
-        Z=lerp(Z,f.demoLean+L.head*shape*.001,field*.95);
+        const lower=1-smoothstep(v,28,63);
+        const chin=114-.004*u*u+5*bell(u/35,(v-55)/12)+2*bell(u/29,(v-26)/18);
+        const weight=lerp(field*.95,smoothstep(z,.034,.075)*(1-smoothstep(u,52,84))*skull,lower);
+        Z=lerp(Z,f.demoLean+L.head*lerp(shape,chin,lower)*.001,weight);
+        X*=1-.09*bell((u-51)/24,(v-23)/24);
         X*=1+.045*bell((u-68)/45,(v-77)/44);
         // Follow the baked cheek falloff with the complexion controls.
         dx*=1-.21*smoothstep(u,50,100)-.21*(1-smoothstep(v,15,65));
@@ -245,9 +275,19 @@
         Z+=L.head*.001*socket*(5*bulge-6*(1-smoothstep(Math.abs(h-90),3,12)));
         Y+=L.head*.001*socket*bulge;
       }
-      if(key==='orc-female' && skull){
-        const ghost=1-smoothstep(Math.hypot(x-.028,y-.851),.006,.013);
-        front*=1-ghost; Z-=ghost*.009*smoothstep(z,.017,.035);
+      // Preserve painted fur, horn and tusk boundaries all around the skull.
+      if(natural)front=skull;
+      // Compress the stretched tip from the single-view reconstruction.
+      if(key==="troll" && skull && x<.029 && z>.094){
+        Z-=(z-.094)*L.head*.92*(1-smoothstep(x,.012,.029));
+      }
+      if(key==="troll-female" && skull){
+        const u=x*2080,v=(y-jaw)*2080;
+        const bell=(a,b)=>Math.exp(-a*a-b*b);
+        const surface=107-.004*u*u-.0008*(v-90)**2+20*bell(u/16,(v-85)/17)
+          +7*bell(u/14,(v-107)/27)+4*bell(u/29,(v-52)/11)-5*bell((u-42)/22,(v-130)/16);
+        const field=smoothstep(z,.022,.042)*(1-smoothstep(u,54,86))*smoothstep(v,8,49)*(1-smoothstep(v,144,178));
+        Z=lerp(Z,f.demoLean+L.head*surface*.001,field);
       }
       landmarks.setXYZW(i,.5+dx/width,1-(top+dy)/rows,front,dy+top-eyes);
       a.setXYZ(i,s*X,Y,Z);
@@ -263,7 +303,7 @@
     g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
     g.computeVertexNormals();
     const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,
-      vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(c.body==='female'?.04:.36)});
+      vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(c.body==='female' && key!=='dwarf-female'?.04:.36)});
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,f.u,{
         base:{value:ref},iris:{value:iris},

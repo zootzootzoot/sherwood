@@ -143,7 +143,7 @@
       ring(bronze,[s*(x+5),y-len*.75,z+15],base*.67,4,[pi*.5,0,0]);
     }
     const paleFur=mix(skin,ivory,f?.56:.32);
-    if(bull) {
+    if(bull && !ctx.fitted) {
       const width=[1,1.075,.913,1.03][face]*(f?.918:1), nose=face===1?14:face===2?-10:0;
       const pale=paleFur, muzzle=mix(ink,skin,.28);
       sculpt(skin,[
@@ -209,7 +209,7 @@
         ring(bronze,[s*141,58,93],20,4,[pi/2,0,0]);
       }
       if(face===3) for(const s of sides) mirrored(s)(ivory,[[38,129,178,9],[46,107,204,8],[67,90,213,1]]);
-    } else {
+    } else if(!bull) {
       const width=(f?.909:1)*[1,1.07,.924,1.017][face], jaw=(troll?69:104)*width*(f?.84:1);
       // A long, narrow profile and hooked bridge for the highland clans.
       // The lowland profile has a deep mandible and projecting lower lip.
@@ -257,6 +257,7 @@
         if(!ctx.fitted)oval(skin,[x*s,84,z],[15,12,17]);
         if(!ctx.fitted)oval(black,[x*s,79,z+13],[8,4,5],[0,0,s*.34]);
         if(ctx.fitted){
+          if(troll)continue; // Both tusks are part of the scan.
           if(f){
             const u=s*24*width;
             horn([[u,51,77,4],[u,55,90,5],[u,61,98,4],[u,69,102,2.7],[u,detail===2?85:74,102,.1]],bone);
@@ -292,7 +293,7 @@
       if(!helm) {
         const hairStart=h.p.length;
         const crest=troll ? style!==2 : style===1, braid=style===2 || f;
-        if(ctx.fitted && style===0){
+        if(ctx.fitted && !troll && style===0){
           if(f){
             const crown=new T.SphereGeometry(1,40,16,0,pi*2,0,1.48);
             h.add(crown,hair,0,[0,.114,-.022],[-.57,0,0],[.113,.132,.127]);
