@@ -89,6 +89,135 @@ const placeFor = (z, s, c) => {
 G.road.questPlace = (c, z) => { const q = G.nextQuest(c, G.ZONE[z]); return q ? {q, p:placeFor(z, q.s, c)} : null; };
 const nodesAt = (c, p, k) => { const s = c.prof[k]; return s && p.lv ? G.NODES.filter(n => n.p === k && n.s <= s.s && n.lv <= p.lv + 5).pop() : null; };
 G.road.nodeAt = nodesAt;
+G.road.isGather = goal => goal === 'Mining' || goal === 'Herbalism' || goal === 'Fishing';
+// Stable local coordinates in yards. A field has multiple approaches, not
+// a sequence of stops. Each tier has its own deposits in the same terrain.
+const fields = new Map();
+G.road.respawn = 30;
+G.road.gatherSeconds = 22;
+G.road.field = (place,resource) => {
+  const key = place + '/' + resource;
+  if (!fields.has(key)) {
+    let seed = place*7919 + G.NODES.findIndex(n => n.n === resource)*104729;
+    const jitter = () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0) % 13)-6;
+    const sites = Array.from({length:24}, (_,i) => ({
+      x:(i%6)*34-85+jitter(), y:Math.floor(i/6)*32-48+jitter()
+    }));
+    fields.set(key,{key,sites});
+  }
+  return fields.get(key);
+};
+G.road.gatherPosition = c => {
+  const t = c.trip, g = t?.gather;
+  if (!g || g.place !== t.at || g.goal !== c.duty?.goal || t.phase === 'walk') return null;
+  const {sites} = G.road.field(g.place,g.resource), a = sites[g.index];
+  if (g.next == null) return a;
+  const b = sites[g.next], f = g.progress || 0;
+  return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f};
+};
+const localDeposits = {
+  occupied(c,key,at) {
+    const used = c.depleted ||= {};
+    for (const k in used) if (used[k] <= at) delete used[k];
+    return Object.fromEntries(Object.entries(used).filter(([k])=>k.startsWith(key+'/')).map(([k,v])=>[k.slice(key.length+1),v]));
+  },
+  start(c,key,i,at) { return !(c.depleted?.[key+'/'+i] > at); },
+  finish(c,key,i,at) {
+    if (!this.start(c,key,i,at)) return false;
+    (c.depleted ||= {})[key+'/'+i] = at + G.road.respawn;
+    return true;
+  }
+};
+// Route scoring is deterministic across a reload and independent of loot RNG.
+// Favour short legs, fresh ground and a personal heading. On a missed node
+// break away from the crowded patch rather than trailing the last harvester.
+const travelTime = (cycle,yards) => cycle/5 * Math.max(1,yards/45);
+const chooseSite = (g,sites,blocked,missed,at,cycle) => {
+  const a = sites[g.index];
+  let best = null, low = Infinity;
+  for (let i=0; i<sites.length; i++) {
+    if (i === g.index) continue;
+    const dx = sites[i].x-a.x, dy = sites[i].y-a.y, distance = Math.hypot(dx,dy);
+    if (blocked[i] > at + travelTime(cycle,distance)) continue;
+    const turn = Math.cos(Math.atan2(dy,dx)-g.heading);
+    const recent = g.history.includes(i) ? 55 : 0;
+    const preference = g.pin == null ? 0 : Math.hypot(sites[i].x-sites[g.pin].x,sites[i].y-sites[g.pin].y)*4;
+    const cost = (missed ? Math.abs(distance-80) : distance) + recent + preference - turn*14;
+    if (cost < low) { best=i; low=cost; }
+  }
+  return best;
+};
+const gatherStep = (c,node,lim) => {
+  const t = c.trip, {key,sites} = G.road.field(t.at,node.n);
+  const store = G.road.deposits || localDeposits;
+  const cycle = G.road.gatherSeconds / (1 + G.cur(c).speed / 250);
+  let g = t.gather;
+  if (!g || g.place !== t.at || g.resource !== node.n) {
+    const seed = [...c.id].reduce((v,ch) => (v*31+ch.charCodeAt(0))>>>0,t.at);
+    g = t.gather = {place:t.at,goal:node.p,resource:node.n,index:seed%sites.length,heading:(seed%360)*Math.PI/180,history:[]};
+    if (c.ph?.k === 'scout' || c.ph?.k === 'gather') c.ph = null;
+  }
+  const leave = (at,missed) => {
+    if (missed) t.skipped = (t.skipped || 0)+1;
+    const blocked = store.occupied(c,key,at);
+    g.unavailable = Object.keys(blocked).map(Number); // Last survey only. No worker identities or future timer.
+    const i = chooseSite(g,sites,blocked,missed,at,cycle);
+    if (i == null) {
+      // No wasted laps through a stripped field. Check again shortly, with
+      // normal danger, orders and recall still running.
+      const tot = Math.max(.1,Math.min(10,Math.min(...Object.values(blocked))-at));
+      c.ph = {k:'scout',waiting:true,tot,end:at+tot};
+      return;
+    }
+    const a = sites[g.index], b = sites[i];
+    g.next = i;
+    g.progress = 0;
+    g.heading = Math.atan2(b.y-a.y,b.x-a.x) + 1.9;
+    delete g.pin;
+    const yards = Math.hypot(b.x-a.x,b.y-a.y);
+    g.travel = travelTime(cycle,yards);
+    c.ph = {k:'scout',tot:g.travel,end:at+g.travel};
+  };
+  const begin = (at,tot) => {
+    if (!store.start(c,key,g.index,at,at+tot)) return leave(at,true);
+    c.ph = {k:'gather',end:at+tot,tot,n:node.n};
+  };
+  if (g.next != null && c.ph?.k !== 'scout') {
+    c.ph = {k:'scout',tot:g.travel,end:c.t+g.travel*(1-g.progress)};
+  }
+  if (c.ph?.k !== 'scout' && c.ph?.k !== 'gather') begin(c.t,cycle);
+  const ph = c.ph, u = Math.min(lim, Math.max(.001,ph.end-c.t));
+  if (ph.k === 'scout') {
+    if (!ph.waiting && !g.alerted && roadDanger(c,u)) { g.alerted=true; return 0; }
+    if (t.cue?.mob) { ph.end += lim; return lim; }
+    G.sim.recover(c,u);
+    if (!ph.waiting) g.progress = clamp(1-(ph.end-c.t-u)/ph.tot,0,1);
+    if (ph.end <= c.t+u) {
+      if (ph.waiting) leave(c.t+u,false);
+      else {
+        g.index = g.next;
+        delete g.next; delete g.progress; delete g.alerted;
+        begin(c.t+u,cycle*4/5);
+      }
+    }
+    return u;
+  }
+  if (ph.end > c.t+u) return u;
+  const at = c.t+u;
+  const won = store.finish(c,key,g.index,at);
+  if (won) {
+    c.t += u;
+    const y = G.sim.nodeYield(c,node);
+    if (c.ses) c.ses.kills++;
+    if (G.live) c.got = y;
+    c.t -= u;
+    t.harvested = (t.harvested || 0)+1;
+    g.history = [...g.history.slice(-5),g.index];
+  }
+  leave(at,!won);
+  return u;
+};
+
 // Where the standing orders want this character to be
 G.road.aim = c => {
   const o = duty(c); if (o.place != null && o.goal !== 'quests') return L[o.place];
@@ -184,6 +313,14 @@ const loseRelics = t => {
 };
 G.road.order = (c, o) => {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return 'Those orders are not valid.';
+  if (Object.hasOwn(o,'gatherSpot')) {
+    const t = c.trip, g = t?.gather, i = o.gatherSpot;
+    if (!g || t.phase !== 'work' || g.goal !== c.duty.goal || g.place !== t.at ||
+        (i !== null && (!Number.isInteger(i) || !G.road.field(g.place,g.resource).sites[i])) ||
+        o.resource !== g.resource || o.place !== g.place || Object.keys(o).length !== 3) return 'That gathering route has changed.';
+    g.pin = i;
+    return '';
+  }
   if(Object.hasOwn(o,'commission')){
     const h=G.road.patrol(c);
     if(!h||o.zone!==h.z.n||o.commission!==h.index||![0,1,null].includes(o.pick)||Object.keys(o).length!==3)
@@ -199,11 +336,15 @@ G.road.order = (c, o) => {
     returnOn:v => !!readyKey(v) || ['', 'upgrade', 'rare', 'relic', 'cloth10', 'cloth25', 'meat10', 'meat25'].includes(v),
     goal:v => ['quests', 'hunt', 'Mining', 'Herbalism', 'Fishing'].includes(v), foe:v => ['hunt', 'fight', 'even', 'avoid'].includes(v), pace:v => typeof v === 'string' && Object.hasOwn(K.flee, v), hours:v => Number.isInteger(v) && v >= 1 && v <= 12, again:v => v === 0 || v === 1, place:v => v === null || (Number.isInteger(v) && !!L[v])};
   for (const k in o) if (!Object.hasOwn(ok, k) || !ok[k](o[k])) return 'Those orders are not valid.';
-  if (/Mining|Herbalism|Fishing/.test(o.goal) && !c.prof[o.goal]) return `You have not learned ${o.goal}.`;
+  if (G.road.isGather(o.goal) && !c.prof[o.goal]) return `You have not learned ${o.goal}.`;
   if (Object.hasOwn(o,'relic') && (c.trip || c.fly)) return 'Change relics at an inn.';
   const place = Object.hasOwn(o, 'place') ? o.place : d.place;
   if (o.quarry != null && ((o.goal || d.goal) !== 'hunt' || !G.road.prey(c, L[place]).some(m => m[0] === o.quarry))) return 'That creature cannot be hunted here.';
   if (o.goal || place !== d.place) d.quarry = null;
+  if (c.trip && o.goal && o.goal !== d.goal) {
+    delete c.trip.gather;
+    if (c.ph?.k === 'scout' || c.ph?.k === 'gather') c.ph = null;
+  }
   Object.assign(d, o); if (c.trip) c.trip.ahead = null; if (c.trip && o.goal === 'quests') c.trip.go = null; return '';
 };
 // Walk to a place. Passing an inn on the way banks the haul there.
@@ -214,7 +355,7 @@ G.road.go = (c, i) => {
   const r = route(c, t.at, i, 1); if (!r) return `There is no way to ${p.n} on foot from here.`;
   t.go = i; t.home1 = 0; if (p.k === 'wild') duty(c).place = i; if (r.legs.length) leg(c, r.legs[0]); else if (t.to !== i) { const back = c.t - t.from; t.to = i; t.from = c.t; t.end = c.t + back; } return '';
 };
-const leg = (c, l) => { const t = c.trip; if (t.phase === 'walk' && t.to === l.to) return; const back = t.phase === 'walk' ? c.t - t.from : 0; t.phase = 'walk'; t.to = l.to; t.from = c.t; t.end = c.t + l.sec + back; G.forfeitTrial(c); c.ph = c.F = t.ahead = null; t.pick = 0; }; // turning round costs the way already walked
+const leg = (c, l) => { const t = c.trip; if (t.phase === 'walk' && t.to === l.to) return; const back = t.phase === 'walk' ? c.t - t.from : 0; delete t.gather; t.phase = 'walk'; t.to = l.to; t.from = c.t; t.end = c.t + l.sec + back; G.forfeitTrial(c); c.ph = c.F = t.ahead = null; t.pick = 0; }; // turning round costs the way already walked
 G.road.bank = (c, how) => {
   const t = c.trip; if (!t) return 'You are already at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.';
   if (how === 'hearth') {
@@ -248,7 +389,7 @@ const arrive = (c, i, how) => { // safe inside an inn: everything carried is now
     if (!c.duty.relic) c.duty.relic = k;
     say(c, G.RELICS[k].n + ' reached rank ' + ranks[k] + '.', 'ding');
   }
-  c.last = {detour:t.detour, relicResults:t.relicResults, relics:t.relicResults?.filter(r => r.outcome === 'banked').map(r => r.k), finds:t.finds, t:c.t, at:i, how, sec:c.t - t.since, wild, gold:h.gold, items:h.items, worth:h.worth, kills:t.kills, xp:t.xp || 0, won:t.won || 0, life:now > was ? now : 0}; c.st.trips = (c.st.trips || 0) + 1; if (h.worth > (c.st.best || 0)) c.st.best = Math.round(h.worth);
+  c.last = {harvested:t.harvested, skipped:t.skipped, detour:t.detour, relicResults:t.relicResults, relics:t.relicResults?.filter(r => r.outcome === 'banked').map(r => r.k), finds:t.finds, t:c.t, at:i, how, sec:c.t - t.since, wild, gold:h.gold, items:h.items, worth:h.worth, kills:t.kills, xp:t.xp || 0, won:t.won || 0, life:now > was ? now : 0}; c.st.trips = (c.st.trips || 0) + 1; if (h.worth > (c.st.best || 0)) c.st.best = Math.round(h.worth);
   c.st.banked = (c.st.banked || 0) + Math.round(h.worth);
   c.losses = 0; say(c, `Safe at ${L[i].n}. You banked a haul worth`, 'good', Math.round(h.worth)); if (now > was) say(c, `Your one life now adds ${now}% to everything you bring home.`, 'good');
   G.setAct(c, duty(c).again ? {t:'road'} : null); c.wake = c.t + K.rest;
@@ -344,11 +485,11 @@ G.road.fall = (c, {by, mob} = {}) => {
   if (one) { for (const p of open) { const id = c.eq[p]; delete c.eq[p]; delete c.ench[p]; if (R() < K.breaks) broke.push(id); else drop.worn.push(id); } c.life = {on:0, sec:c.life.sec, end:{by:name, foe:by ? 1 : 0, at:t.at, t:c.t, lvl:c.lvl}}; }
   else if (by) drop.pick = open.map(p => c.eq[p]).filter(id => G.item(id).q >= 1).sort(() => R() - .5).slice(0, 3);
   loseRelics(t);
-  c.st.deaths++; c.last = {detour:t.detour, relicResults:t.relicResults, t:c.t, at:t.at, how:'death', by:name, foe:by ? 1 : 0, one, sec:c.t - t.since, wild:t.wild, gold:h.gold, items:h.items, worth:h.worth, worn:[...drop.worn], broke, kills:t.kills, xp:t.xp || 0};
+  c.st.deaths++; c.last = {harvested:t.harvested, skipped:t.skipped, detour:t.detour, relicResults:t.relicResults, t:c.t, at:t.at, how:'death', by:name, foe:by ? 1 : 0, one, sec:c.t - t.since, wild:t.wild, gold:h.gold, items:h.items, worth:h.worth, worn:[...drop.worn], broke, kills:t.kills, xp:t.xp || 0};
   // Only the gatherer's own loss can inform a repeat. Never query who is nearby.
   const orders = duty(c);
   if (by && orders.again && orders.foe === 'avoid' && orders.place === t.at &&
-      !t.home1 && t.to == null && G.PROFS[orders.goal] === 'gather' && nodesAt(c,L[t.at],orders.goal)) {
+      !t.home1 && t.to == null && G.road.isGather(orders.goal) && nodesAt(c,L[t.at],orders.goal)) {
     c.last.avoidGoal = orders.goal;
   }
   c.bag = t.home.bag; c.gold = t.home.gold; if (soul) c.bag[c.soul] = (c.bag[c.soul] || 0) + 1; c.at = t.base; c.trip = null; c.ph = c.F = c.E = c.run = c.pt = null; c.only = null; c.safe = c.t + K.protect; c.grief = c.t + 120; c._d = 1; c.hp = c.mp = null; c.buff = {};
@@ -580,44 +721,13 @@ G.sim.RUN.road = (c, a, max) => {
   // ---------- work: fight or gather here ----------
   const p = L[t.at]; if (p.k !== 'wild') { t.phase = 'camp'; return .01; }
   const calm = !c.ph || c.ph.k !== 'fight'; if (calm && (t.look == null || t.look <= c.t)) { t.look = c.t + 30; if (o.goal === 'quests' && t.go === t.at && !t.pin) { const w = G.road.aim(c); if (w && w.i !== t.at && G.nextQuest(c, G.ZONE[w.z])) t.go = null; } if (decide(c)) return .01; if (!c.trip) return 0; }
-  const node = /Mining|Herbalism|Fishing/.test(o.goal) ? nodesAt(c, p, o.goal) : null;
+  const node = G.road.isGather(o.goal) ? nodesAt(c, p, o.goal) : null;
   if (c.grave && c.grave.at === t.at && calm && !(c.F && c.F.grave && busy(c))) { const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl)); c.ph = {k:'fight'}; c.F = G.startFight(G.cur(c), m, c); c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1; G.road.begin(c, c.F); }
   const target = o.goal === 'hunt' && o.place === p.i && o.quarry != null && p.m.find(m => !m[5] && m[0] === o.quarry);
   c.only = target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
   if (!node && !busy(c) && !t.ahead) lookAhead(c, G.ZONE[p.z]);
   rested(c); const used = earn(c, p, () => {
-    if (node && !busy(c)) {
-      // The first deposit is at the destination. Split later cycles between
-      // walking the local trail and working, keeping the same quiet yield rate.
-      const cycle = () => 22 / (1 + G.cur(c).speed / 250);
-      if (c.ph?.k === 'scout') {
-        const walk = c.ph, u = Math.min(lim, Math.max(0, walk.end - c.t));
-        if (roadDanger(c, u)) return 0;
-        if (t.cue?.mob) return lim;
-        G.sim.recover(c, u);
-        if (walk.end <= c.t + u) {
-          const tot = walk.tot * 4;
-          c.ph = {k:'gather', end:c.t + u + tot, tot, n:node.n};
-        }
-        return u;
-      }
-      if (c.ph?.k !== 'gather') {
-        const tot = cycle();
-        c.ph = {k:'gather', end:c.t + tot, tot, n:node.n};
-      }
-      const left = c.ph.end - c.t;
-      if (left > lim) return lim;
-      const u = Math.max(.01, left);
-      c.t += u;
-      c.ph = null;
-      const y = G.sim.nodeYield(c, node);
-      if (c.ses) c.ses.kills++;
-      if (G.live) c.got = y;
-      const tot = cycle() / 5;
-      c.ph = {k:'scout', end:c.t + tot, tot};
-      c.t -= u;
-      return u;
-    }
+    if (node && !busy(c)) return gatherStep(c,node,lim);
     const u = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim); if (target && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true; return u;
   }, node);
   if (!c.trip || c.trip !== t) return used; step(c, used); if (t.sent) { t.sent = 0; return used; }

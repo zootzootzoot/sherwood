@@ -19,10 +19,10 @@ const TYPES = {beast:'Beast', undead:'Undead', venom:'Beast', brute:'Humanoid', 
 const body = (side, actor, scene) => { const kind = HEAVY.test(actor.cls) ? 'hero' : 'foe', key = side + kind; const f = made[key] || (made[key] = new Fighter(kind, scene)); f.dress(actor); if (side === 'me') f.u.uR.value.set(.34, .56, .66); else f.u.uR.value.set(.62, .3, .26); f.root.visible = true; f.stop(); f.stun = f.guarding = f.free = f.held = false; f.charm = null; f.mode = 'guard'; f.cape.first = true; f.u.uE.value.set(.42, .07, .5); return f; };
 
 const HTML = `<div id="d-nums" aria-hidden="true"></div><div id="d-bars"><i></i><i></i></div>
-<section id="d-foe" aria-label="Enemy"><div class="nm"><b><bdi id="d-name"></bdi></b><span id="d-lvl"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="auras" id="d-aurasB"></div><p id="d-cast"><b></b><i></i></p></section>
+<section id="d-foe" aria-label="Enemy"><div class="nm"><b><bdi id="d-name"></bdi></b><span id="d-lvl"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="auras" id="d-aurasB"></div><p id="d-cast"><b></b><small></small><i></i></p></section>
 <button type="button" id="d-cue" class="cue" aria-label="Something moved. Turn to face it">${S.CUE}</button><div id="d-pack" role="group" aria-label="Choose a target"></div><p id="d-cc" role="status"><b></b><i></i></p><button type="button" id="d-run">Drop the bag and run</button><p id="d-call" role="status"></p><div id="d-stick" aria-hidden="true"><i></i></div>
 <main id="d-pad" aria-label="Fight controls"><div id="d-row"></div><p id="d-thumb" aria-hidden="true">Drag to move</p>
-<div id="d-ring"><button type="button" id="d-attack"><svg viewBox="0 0 24 24"><path></path></svg><span></span><em id="d-flow"></em></button></div>
+<div id="d-ring"><button type="button" id="d-attack" aria-label="Attack. Hold to repeat" aria-keyshortcuts="Space J"><svg viewBox="0 0 24 24"><path></path></svg><span></span><em id="d-flow"></em><kbd aria-hidden="true">Space</kbd></button></div>
 <p id="d-why" role="status"></p><p id="d-own"><b></b><i></i></p><div class="auras" id="d-aurasA"></div><div id="d-mine"><div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="bar rage"><i class="fill"></i></div></div><b id="d-hp"></b></div></main>
 <button type="button" id="d-snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="w" d="M15.5 8.500a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
 
@@ -104,7 +104,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const hidden = () => !!B0.stealth, first = {a:A0.stealth, b:B0.stealth}, scale = {a:spec.me.maxHp / A0.max, b:pack ? spec.me.maxHp / A0.max : spec.foe.maxHp / B0.max}, amt = (n, side) => Math.max(1, Math.round(n * scale[side])), potion = M.slots.find(k => k && K.A[k].potion) || null;
   const BLANK = {auras:[], cc:null, form:null}; syncPet(wearA, A0);
   const far = K.CLASS[spec.me.cls].ranged || (K.CLASS[spec.me.cls].specs[spec.me.spec || 0] || [])[2] && K.CLASS[spec.me.cls].specs[spec.me.spec || 0][2].ranged; let pressed = -9, tipAt = 0, soaked = 0, mode = 'cine', acc = 0, seenLog = 0, slow = 1, slowTo = 1, stop = 0, trauma = 0, clock = 0, step = 0, q = [], stunFx = 0, zoomFx = 0, abFx = 0, dark = 1, darkTo = 0, eyesT = 0, over = false, bolt = 0, boltIn = 5, view = 0, viewTo = 0, swing = 0, hidT = 0, fly = null, tip = '', hands = false, walking = false, ended = 0, glide = null, dead = false;
-  const pm = {x:0, z:0, yaw:0, px:0, pz:0, py:0}, show = {a:A0.hp / A0.max, get b() { return aimed.show; }, set b(v) { aimed.show = v; }}, spot = roadZ, mp = V(0, 0, roadZ), last = [V()]; for (const r of recs) r.at.set(0, 0, roadZ - 2.7); const lead = {a:0, b:0};
+  const pm = {x:0, z:0, yaw:0, px:0, pz:0, py:0}, show = {a:A0.hp / A0.max, get b() { return aimed.show; }, set b(v) { aimed.show = v; }}, spot = roadZ, mp = V(0, 0, roadZ), last = [V()]; for (const r of recs) r.at.set(0, 0, roadZ - 2.7);
   const later = (t, f) => q.push({t, f}); // runs on game time, so slow motion stretches it
   const cine = v => { mode = v ? 'cine' : 'fight'; root.classList.toggle('cine', v); };
   const flashV = V(), flash = (r, g, b) => { if (!calm) flashV.set(r, g, b); }, hit = (tr, st) => { trauma = Math.min(1, trauma + tr); if (st > .06) stop = Math.max(stop, st); }, holdTime = (s, t) => { slow = slowTo = s; later(t * s, () => { slowTo = 1; }); };
@@ -120,6 +120,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const call0 = (t, sub, hold) => { const c = $('call'); c.className = ''; c.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } void c.offsetWidth; c.className = hold ? 'hold' : 'on'; }, uncall = () => { if ($('call').className === 'hold') $('call').className = ''; };
   const call = call0, mine = $('mine'), bars = () => { for (const [el, v] of [[mine.querySelector('.bar'), show.a], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(show.a * spec.me.maxHp); mine.classList.toggle('low', show.a < .35); };
   const btns = Slots.build($('ring'), $('row'), wire), el = k => k === 'attack' ? $('attack') : btns.find(b => b.dataset.k === k); Slots.fill(btns, M.slots);
+  const shortcuts = '1234567890-=';
+  btns.forEach((button, i) => {
+    const key = document.createElement('kbd');
+    key.textContent = shortcuts[i];
+    key.setAttribute('aria-hidden','true');
+    button.setAttribute('aria-keyshortcuts', shortcuts[i]);
+    // Slots.fill updates the first and last children when the kit changes.
+    button.lastChild.before(key);
+  });
   // One thing at a time, the first time it matters, in slow motion
   const told = new Set(), teach = (id, title, sub, btn) => { if (know[id] || tip || told.has(id)) return; told.add(id); tip = id; tipAt = clock; call(title, sub, true); if (btn && el(btn)) el(btn).classList.add('hint'); if (!M.shared) slowTo = .3; }, unhint = () => { for (const b of root.querySelectorAll('.hint')) b.classList.remove('hint'); };
   const drop = () => { tip = ''; slowTo = 1; uncall(); unhint(); }, taught = id => { if (tip !== id) return; know[id] = 1; keep('sherwood.taught', know); tip = ''; slowTo = 1; uncall(); unhint(); };
@@ -162,19 +171,72 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const beam = (f, D, k) => { const what = sky(k); if (what) return pour(what, D.root.position); const a = info(k), c = glow(k), from = f.at('wR', [0, .12, 0]), to = a.me ? f.at('chest', [0, .2, 0]) : mid(D), back = a.leech || a.burn; if (a.me) { if (Math.random() < .5) pillar(f.root.position, c, 3); return; } for (let i = 0; i < 5; i++) { const u = Math.random(), w = Math.sin(clock * 9 + u * 9) * .09; FX.add(from.x + (to.x - from.x) * u + w, from.y + (to.y - from.y) * u + w * .7, from.z + (to.z - from.z) * u, (from.x - to.x) * (back ? .9 : -.9), 0, (from.z - to.z) * (back ? .9 : -.9), {l:rnd(.12, .3), c, s:rnd(.05, .13), glow:2}); } };
   const spells = dt => { for (const [f, D] of [[me, foe], ...recs.map(r => [r.f, me])]) if (f.charm && f.dis < .6) { const p = f.at('wR', [rnd(-.12, .12), rnd(0, .25), rnd(-.12, .12)]); FX.add(p.x, p.y, p.z, rnd(-.3, .3), rnd(.1, .8), rnd(-.3, .3), {l:rnd(.2, .45), c:f.charm, s:rnd(.04, .1), glow:1.8}); if (Math.random() < .2) burst(p, new T.Color(...f.charm), 9); if (f.beam) beam(f, D, f.beam); }
     for (let i = props.length; i--;) { const o = props[i]; if (M.t > o.end) { unprop(i); continue; } if (Math.random() < dt * 9) FX.add(o.g.position.x + rnd(-.3, .3), rnd(.05, info(o.k).arm ? .2 : 1), o.g.position.z + rnd(-.3, .3), 0, rnd(.1, .5), 0, {l:.8, c:o.c, s:.05, glow:1.3}); o.g.scale.y = Math.min(1, (clock - o.born) * 6); }
-    for (let i = flying.length; i--;) { const f = flying[i], b = mid(f.D); f.t += dt / .16; const u = Math.min(1, f.t); if (f.arrow) { for (let j = 0; j < 5; j++) { const v = Math.max(0, u - j * .03); FX.add(f.a.x + (b.x - f.a.x) * v, f.a.y + (b.y - f.a.y) * v + Math.sin(v * Math.PI) * .12, f.a.z + (b.z - f.a.z) * v, 0, 0, 0, {l:.09, c:f.c, s:.045, glow:1.6}); } if (f.t >= 1) flying.splice(i, 1); continue; }
+    for (let i = flying.length; i--;) { const f = flying[i], b = mid(f.D); f.t += dt / .16; const u = Math.min(1, f.t);
+      if (u === 1 && f.contacts) for (const deliver of f.contacts) deliver();
+      if (f.arrow) { for (let j = 0; j < 5; j++) { const v = Math.max(0, u - j * .03); FX.add(f.a.x + (b.x - f.a.x) * v, f.a.y + (b.y - f.a.y) * v + Math.sin(v * Math.PI) * .12, f.a.z + (b.z - f.a.z) * v, 0, 0, 0, {l:.09, c:f.c, s:.045, glow:1.6}); } if (f.t >= 1) flying.splice(i, 1); continue; }
       for (let j = 0; j < (f.bolt ? 9 : 4); j++) { const v = f.bolt ? Math.random() * u : Math.max(0, u - j * .05), z = f.bolt ? .16 : .04; FX.add(f.a.x + (b.x - f.a.x) * v + rnd(-z, z), f.a.y + (b.y - f.a.y) * v + (f.bolt ? rnd(-z, z) : Math.sin(v * Math.PI) * .25), f.a.z + (b.z - f.a.z) * v + rnd(-z, z), 0, 0, 0, {l:rnd(.12, .34), c:f.c, s:rnd(.08, .17) * f.fat, glow:2.4}); } if (f.t >= 1) { sparks(b, 14, f.c, 4); burst(b, new T.Color(...f.c), 20); flying.splice(i, 1); } } };
-  let warnT = 0, warnD = 1, warnC = false; const warn0 = (name, t, chan) => { $('cast').firstChild.textContent = name; $('cast').className = 'on'; warnT = 0; warnD = t; warnC = !!chan; }, unwarn0 = () => { $('cast').className = ''; if (tip === 'kck') { tip = ''; slowTo = 1; uncall(); unhint(); } };
-  const warn = warn0, unwarn = unwarn0, unstun = () => { me.stun = false; root.classList.remove('stun'); Sound.muffle(false); stunFx = 0; if (tip === 'ins') { tip = ''; slowTo = 1; unhint(); } uncall(); }, used = id => { const b = el(id); if (b) { b.classList.add('used'); b.classList.remove('hint'); } };
+  // Drive the bar from the selected enemy's simulation snapshot. Switching
+  // targets or catching up after a delayed frame must preserve cast progress.
+  const castBar = $('cast'), castTime = castBar.querySelector('small');
+  let thrown = null;
+  const warn0 = (name, t) => { thrown = {name, end:M.t + t, of:t}; };
+  const unwarn0 = () => {
+    thrown = null;
+    castBar.className = '';
+    if (tip === 'kck') { tip = ''; slowTo = 1; uncall(); unhint(); }
+  };
+  const crushing = v => v.hp > 0 && v.cast?.ab === 'mcrush';
+  const crushRange = K.A.mcrush.range[1] + K.CAST_LEEWAY;
+  const castHud = left => {
+    // Some remote pack views send thrown windups as events only.
+    const c = B0.cast || B0.windup || (thrown && {...thrown, left:thrown.end-M.t});
+    if (hidden() || !c || c.left <= 0 || B0.hp <= 0) {
+      if (castBar.className) unwarn0();
+      return;
+    }
+    const remaining = Math.max(0, c.left - Math.min(left,M.dt));
+    const fraction = Math.min(1, remaining / Math.max(.001,c.of));
+    const crush = crushing(B0), outside = crush && K.dist(A0,B0) > crushRange;
+    const name = c.name || Slots.name(c.ab);
+    const label = crush ? (outside ? 'Out of reach' : 'Move beyond ' + crushRange + ' yd') : name;
+    if (castBar.firstChild.textContent !== label) castBar.firstChild.textContent = label;
+    const seconds = (Math.max(1,Math.ceil(remaining*10))/10).toFixed(1) + 's';
+    if (castTime.textContent !== seconds) castTime.textContent = seconds;
+    castBar.classList.add('on');
+    castBar.classList.toggle('clear',outside);
+    castBar.classList.toggle('urgent',!outside && remaining <= .7);
+    castBar.lastChild.style.transform = `scaleX(${c.chan ? fraction : 1-fraction})`;
+  };
+  const unwarn = unwarn0, unstun = () => { me.stun = false; root.classList.remove('stun'); Sound.muffle(false); stunFx = 0; if (tip === 'ins') { tip = ''; slowTo = 1; unhint(); } uncall(); }, used = id => { const b = el(id); if (b) { b.classList.add('used'); b.classList.remove('hint'); } };
 
   // What to say when the enemy does something that changes your plan
   const note = k => { const a = info(k), b = a.buff || {}; return b.immAll ? 'Nothing works on them until it fades' : b.immPhys ? 'Weapons can’t hurt them' : b.dodge >= .25 ? 'They’re dodging. Hold your big hits' : b.inp < .5 ? 'They’re shrugging off damage' : b.thorns > 100 ? 'Every hit hurts you back' : b.refl ? `The next ${b.refl} spell comes back at you` : b.ground ? 'It swallows your next spell' : b.out > 1 || b.outPhys > 1.15 || b.outMagic > 1.1 || b.crit > .3 || b.haste > 1.25 ? 'Their burst is coming' : (a.next || {}).instant ? 'Their next spell is instant' : ''; };
   const breaks = kind => { const s = A0.slots.filter(x => x && x.can && (info(x.id).frees || []).includes(kind) && !(info(x.id).use && !info(x.id).use.includes(kind) && !info(x.id).brk)); return (s.find(x => x.id !== 'warmedallion') || s[0] || {}).id; };
+  // Events from every creature share side b. Match a hit to the actor and
+  // action that launched it, never to a previous swing or another creature.
+  const contacts = new Map();
+  const atContact = (e, actor, fn) => {
+    const action = contacts.get(actor);
+    if (!action || action.time !== e.t || (e.ab && action.ab !== e.ab)) return fn();
+    if (action.flight) {
+      // A player can change targets during a cast. The first confirmed hit
+      // identifies the original victim even if the castEnd has no target.
+      if (e.k === 'hit' && e.on != null && !action.aimed) {
+        action.flight.D = byId(e.on).f;
+        action.aimed = true;
+      }
+      (action.flight.contacts ||= []).push(fn);
+    }
+    else if (action.delay > 0) later(action.delay, fn);
+    else fn();
+  };
   const event = e => {
+    const firstFlight = flying.length;
+    let delay = 0;
     const mineE = e.who === 'a', R1 = pack ? byId(mineE ? e.on == null ? A0.target : e.on : e.id) : aimed, foe = R1.f, A = mineE ? me : foe, D = e.victim ? byId(e.victim).f : mineE ? foe : me, name = Slots.name(e.ab), a = info(e.ab), own = mineE ? A0 : R1.V, main = R1 === aimed, warn = main ? warn0 : () => {}, unwarn = main ? unwarn0 : () => {}, call = mineE || main || /^(join|run|help)$/.test(e.k) ? call0 : () => {};
     switch (e.k) {
       case 'use': {
-        if (shoot(e.ab)) { if (!A.act || e.ab !== 'shot') motion(A, 'throw', .1, {after:1.6}); snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:e.ab === 'shot' ? [1, .95, .8] : glow(e.ab), arrow:1}); lead[e.who] = .14; break; }
+        if (shoot(e.ab)) { if (!A.act || e.ab !== 'shot') motion(A, 'throw', .1, {after:1.6}); snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:e.ab === 'shot' ? [1, .95, .8] : glow(e.ab), arrow:1}); break; }
         if (a.disappearx || a.sneak || a.shift) break;
         if (e.ab === 'pet' || a.pet || a.petOnly) { wear(A).snap(); snd('roar'); if (!a.me && a.dmg == null) flying.push({t:0, a:V(...(wear(A).petAt || A.root.position).toArray()).add(V(0, .9, 0)), D, c:glow(e.ab), fat:1}); if (!mineE && a.cc) call(name); break; }
         if (a.arm) { play(A, 'kneel', 0, {speed:1.6}); later(.35, () => A.stop()); const p = A.root.position; for (let i = props.length; i--;) if (props[i].mineE === mineE && info(props[i].k).arm) unprop(i); prop(e.ab, {x:p.x, z:p.z}, M.t + 20, mineE); snd('guard'); break; }
@@ -182,30 +244,30 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
         let [n, t] = MOVES[e.ab] || gesture(e.ab, A); if (e.ab === 'wickedstrike' && (swing ^= 1)) { n = 'sin2'; t = .09; } if ((e.ab === 'lowblow' || e.ab === 'ambush' || e.ab === 'pounce') && M.t < 3) { n = 'leap'; t = .05; }
         const direct=mineE && t>0 && !a.me && !spell(e.ab) && !a.cast && !a.thrown && !a.leap && n!=='leap' && n!=='leapchop';
         if(direct)t=A.strikeLead(has(A,n)?n:ALT[A.kind][n]||'slice',t);
-        if (spell(e.ab)) cast(e.ab, A, D); motion(A, n, t, {after:1.1,direct}); lead[e.who] = t || 0; if (!spell(e.ab) && !a.me) { A.trR.on = .36; if (!A.hero) A.trL.on = .36; }
+        if (spell(e.ab)) cast(e.ab, A, D); motion(A, n, t, {after:1.1,direct}); delay = t; if (!spell(e.ab) && !a.me) { A.trR.on = .36; if (!A.hero) A.trL.on = .36; }
         if (t && !spell(e.ab)) snd(/^(spinningblades|cleave|swipe|leapchop)$/.test(e.ab) ? 'sweep' : /^(kick|shieldbutt|charge|pommelstrike|cutoff|leap|dbash|shieldcrush|skullrattle)$/.test(e.ab) ? 'kick' : 'whoosh', A.hero ? rnd(.85, 1.15) : rnd(1.4, 1.8));
         if (a.leap) { zoomFx = .1; kickup(A.root.position, 20, 1.6); if (mineE) call(name); } if (!a.spell && a.near) { snd('roar'); ringOut(A.root.position, a.cc ? [.6, .2, .9] : [1, .75, .4], a.near * .9); } if (/^(spinningblades|cleave|swipe)$/.test(e.ab)) ringOut(A.root.position, [1, .85, .6], 2, 30, 1);
         if (e.ab === 'shortjump' || e.ab === 'leapback' || e.ab === 'glide') { const p = A.root.position; sparks(V(p.x, 1, p.z), 40, glow(e.ab), 5); zoomFx = mineE ? .12 : 0; for (const q of [.12, .26]) later(q, () => sparks(mid(A), 18, glow(e.ab), 3)); }
         if (a.brk || a.frees && A.stun) { snd('warmedallion'); const p = A.at('wR', [0, .5, 0]), c = e.ab === 'warmedallion' ? [.5, .82, 1] : glow(e.ab); burst(p, new T.Color(...c), 46); flash(.12, .2, .28); for (let i = 0; i < 40; i++) { const q = i / 40 * 6.283; FX.add(A.root.position.x, 1, A.root.position.z, Math.cos(q) * 5, rnd(-.2, .4), Math.sin(q) * 5, {l:rnd(.4, .7), c, s:.07, glow:1.6, dr:3}); } if (mineE) { if (tip === 'ins') taught('ins'); call('Free'); } else call(name, 'They break free'); }
         else if (!mineE && note(e.ab)) { snd('warnBlock'); call(name, note(e.ab)); } else if (mineE && (a.buff || a.next) && !a.spell && (a.cd || 0) >= 60) { snd('roar'); A.flash.set(.5, .2, .06); call(name); }
         break; }
-      case 'cast': { const t = e.end - M.t; if (e.ab === 'mcrush') { call0(name, 'Interrupt it, stun it or step away', false); snd('warnDodge', t); snd('roar'); A.flash.set(.7, .1, .03); ringOut(A.root.position, [1.5, .25, .08], 3.4, 40); if (R1.chip) buzz([20, 40, 20]); } motion(A, a.me && !a.spell ? 'drink' : 'throw', e.chan ? .3 : t, {after:e.chan ? .02 : 1}); A.charm = glow(e.ab); A.beam = e.chan ? e.ab : null; snd(e.chan && a.dmg ? 'dread' : 'disappearx'); if (!mineE) { snd('warnBlock'); warn(name, t, e.chan); const s = A0.slots.find(x => x && x.can && x.lit && (info(x.id).kick || info(x.id).cc && !info(x.id).cast)); if (s && t > .8 && a.spell) teach('kck', `They’re casting ${name}`, `${Slots.name(s.id)} stops it`, s.id); } break; }
-      case 'castEnd': { const was = A.beam; A.charm = A.beam = null; if (!mineE) unwarn(); if (was) { A.stop(); break; } if (info(e.ab).shot) { snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:[1, .8, .4], arrow:1}); lead[e.who] = .14; break; } lead[e.who] = .16; cast(e.ab, A, D); if (a.pet) wear(A).snap(); break; }
+      case 'cast': { const t = e.end - M.t; if (e.ab === 'mcrush') { call0(name, 'Interrupt it, stun it or step away', false); snd('warnDodge', t); snd('roar'); A.flash.set(.7, .1, .03); ringOut(A.root.position, [1.5, .25, .08], 3.4, 40); if (R1.chip) buzz([20, 40, 20]); } motion(A, a.me && !a.spell ? 'drink' : 'throw', e.chan ? .3 : t, {after:e.chan ? .02 : 1}); A.charm = glow(e.ab); A.beam = e.chan ? e.ab : null; snd(e.chan && a.dmg ? 'dread' : 'disappearx'); if (!mineE) { snd('warnBlock'); const s = A0.slots.find(x => x && x.can && x.lit && (info(x.id).kick || info(x.id).cc && !info(x.id).cast)); if (main && s && t > .8 && a.spell) teach('kck', `They’re casting ${name}`, `${Slots.name(s.id)} stops it`, s.id); } break; }
+      case 'castEnd': { const was = A.beam; A.charm = A.beam = null; if (!mineE) unwarn(); if (was) { A.stop(); break; } if (info(e.ab).shot) { snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:[1, .8, .4], arrow:1}); break; } cast(e.ab, A, D); if (a.pet) wear(A).snap(); break; }
       case 'windup': {
         const t = e.end - M.t; if (a.thrown) { motion(A, 'throw', .26); later(.24, () => { const to = own.raw && own.raw.wind ? own.raw.wind.spot : {x:mineE ? pf.x : pm.x, z:mineE ? pf.z : pm.z}; fly = {t:0, d:Math.max(.1, t - .24), a:A.at('fR', [0, -.3, 0]), b:V(to.x * YD, .1, spot + (to.z + 1.5) * YD)}; nade.visible = true; }); if (mineE) { taught('hid'); } else warn(name, t); }
         break; }
       case 'windStop': case 'castStop': A.charm = A.beam = null; A.stop(); if (a.thrown) { nade.visible = false; fly = null; } if (!mineE) unwarn(); else if (e.why === 'moved') num('Cancelled', up(A), '#cfd8d2', 22); break;
       case 'hit': if (e.ab === 'pet') wear(A).snap(); // fall through
-      case 'miss': case 'block': later(lead[e.k === 'block' ? (mineE ? 'b' : 'a') : e.who], () => land(e, mineE, A, D)); break;
+      case 'miss': case 'block': atContact(e, e.k === 'block' ? D : A, () => land(e, mineE, A, D)); break;
       case 'item': if (mineE) { if (a.potion) taught('pot'); if (M.slots.includes(e.ab)) used(e.ab); } else if (a.potion) call(name, 'They drink'); break;
-      case 'cc': later(lead[mineE ? 'b' : 'a'], () => { if (over) return; const kind = e.kind; if (K.HARD.includes(kind)) { A.stop(); A.stun = kind === 'stun' || kind === 'blind' || kind === 'sleep' || kind === 'incap'; snd(kind === 'turnsheep' ? 'sheep' : kind === 'fear' ? 'dread' : kind === 'charm' ? 'holy' : e.ab === 'trap' ? 'chill' : 'thud');
+      case 'cc': atContact(e, D, () => { if (over) return; const kind = e.kind; if (K.HARD.includes(kind)) { A.stop(); A.stun = kind === 'stun' || kind === 'blind' || kind === 'sleep' || kind === 'incap'; snd(kind === 'turnsheep' ? 'sheep' : kind === 'fear' ? 'dread' : kind === 'charm' ? 'holy' : e.ab === 'trap' ? 'chill' : 'thud');
           if (mineE) { root.classList.add('stun'); if (kind !== 'turnsheep') Sound.muffle(true); if (!stunFx) { zoomFx = .06; abFx = .012; } stunFx = kind === 'turnsheep' ? .45 : 1; const b = breaks(kind); if (e.sec > 1.6 && b) teach('ins', '', `${Slots.name(b)} breaks it${b === 'warmedallion' ? '. You only get one' : ''}`, b); } else call(Slots.KIND[kind]); }
         else { num(Slots.KIND[kind] || kind, up(A, .3), kind === 'root' ? '#9fd0ff' : '#d9b3ff', 26); snd(kind === 'root' ? /ringfrost|bittercold/.test(e.ab) ? 'chill' : 'roots' : 'snuff'); } }); break;
       case 'stun': break;
       case 'stunEnd': A.stun = false; if (mineE) unstun(); break;
       case 'resist': num(e.why === 'dr' ? 'Immune' : 'Resisted', up(A), '#cfd8d2', 24); break;
       case 'locked': num('Interrupted', up(A), '#ffd873', 30); snd('parry'); sparks(A.at('wR', [0, .1, 0]), 26, [1, .8, .35], 5); break;
-      case 'slow': later(lead[mineE ? 'b' : 'a'], () => num('Slowed', up(A, .3), '#9fd0ff', 20)); break;
+      case 'slow': atContact(e, D, () => num('Slowed', up(A, .3), '#9fd0ff', 20)); break;
       case 'form': { const f = e.form; if (A.act && !A.act.hold) A.stop(); if (f && !/battle|defensive|berserker/.test(f)) { snd(f === 'shadow' ? 'dread' : 'roar'); if (!mineE) call(T0(CombatNames.form[f])); } else if (f && !mineE) num(T0(CombatNames.form[f]), up(A, .5), '#cfd8d2', 18); break; }
       case 'unravelenemy': num('Dispelled', up(A), '#fff0b8', 24); snd('unravelenemy'); sparks(mid(A), 20, [1.1, 1, .7], 4); break;
       case 'auraEnd': if (TOTEM[e.ab]) for (let i = props.length; i--;) if (props[i].mineE === mineE && props[i].k === e.ab) unprop(i); break;
@@ -229,6 +291,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'death': if (pack && !mineE) { fell(R1); break; } // fall through
       case 'escaped': over = true; finish(); break;
     }
+    if (e.k === 'use' || e.k === 'castEnd') {
+      contacts.set(A, {ab:e.ab, time:e.t, delay, flight:flying[firstFlight]});
+    }
   }, T0 = G.t;
   let fallen = 0;
   // Something moved. A sound and a shape on the side it came from, the same whatever it turns out to be. Tapping that side turns you to it.
@@ -243,7 +308,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // Who is in the fight now, and who you are aiming at
   const muster = () => { const visible = M.foes(); for (const v of visible) { let r = recs.find(r => r.id === v.id); if (!r) { r = record(v.id, v, bodyOf(v)); r.f.dis = 1; r.f.disTo = 0; chipFor(r); } r.V = v; syncPet(r.wear, v); if (v.hp <= 0) fell(r); }
     for (let i = recs.length; i--;) { const r = recs[i]; if (r.wear.petKind && !visible.some(v => v.id === r.id)) syncPet(r.wear, null); if (r.dead && r.dead > 2.4 && r !== aimed) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); else r.f.root.visible = false; if (r.chip) { r.chip.remove(); r.tag.remove(); } recs.splice(i, 1); } }
-    const t = recs.find(r => r.id === A0.target); if (t && t !== aimed) { aim(t); title(t); unwarn(); const c = t.V.cast || t.V.windup; if (c) warn(Slots.name(c.ab), c.left, c.chan); bars(); } };
+    const t = recs.find(r => r.id === A0.target); if (t && t !== aimed) { aim(t); title(t); unwarn(); bars(); } };
   const land = (e, mineE, A, D) => {
     const p = mid(D), d = dirTo(A.root.position, D.root.position), hurtSide = D === me ? 'a' : 'b';
     if (e.k === 'miss') { num({range:'Out of reach', dodge:'Dodged', parry:'Parried', miss:'Missed', immune:'Immune', grounded:'Grounded', reflected:'Reflected'}[e.why] || 'Missed', p.add(V(0, .35, 0)), mineE ? '#cfd8d2' : '#bfe9ff', mineE ? 24 : 32); if (e.why === 'parry') { sparks(D.at('wR', [0, .5, 0]), 20, [1, .78, .4], 6); snd('parry'); play(D, 'guard', 0, {speed:1.6}); } else if (e.why === 'dodge') play(D, 'dodgeB', 0, {speed:1.2}); else if (e.why === 'reflected' || e.why === 'grounded') { snd('unravelenemy'); sparks(p, 24, [.6, .9, 1.2], 6); } return; }
@@ -304,12 +369,37 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // ---------- touch and keys ----------
   const stick = {x:0, y:0, id:null, ox:0, oy:0}, live = () => mode === 'fight' && !over;
   const press = k => { if (!live()) return; pressed = clock; M.press(k); if (tip === 'atk') taught('atk'); }, buzz = n => { if (navigator.vibrate) navigator.vibrate(n); };
+  // Repeat ordinary presses on the fight clock, never on a browser timer.
+  // Leave the entire input buffer to a manually selected ability.
+  const attacks = new Set(), attackButton = $('attack');
+  let retryAt = 0;
+  const releaseAttack = source => {
+    if (source == null) attacks.clear(); else attacks.delete(source);
+    attackButton.classList.toggle('sustained', attacks.size > 0);
+  };
+  const startAttack = source => {
+    if (!live() || fled) return;
+    if (!attacks.size) use('attack');
+    attacks.add(source);
+    attackButton.classList.add('sustained');
+  };
+  const repeatAttack = () => {
+    if (!attacks.size || fled || M.t < retryAt || !A0.next || K.HARD.includes(A0.cc?.kind) || A0.busy || A0.gcd > .15) return;
+    press('attack');
+    retryAt = M.t + K.QUEUE;
+  };
   // A refused press says why, unless it is about to be ready and the engine will keep it waiting
-  const use = k => { if (!k || !live()) return; const bt = el(k); if (bt) { bt.classList.add('dn'); setTimeout(() => bt.classList.remove('dn'), 110); } buzz(10); if (k === 'attack') return press(k); const v = A0, s = v.slots.find(x => x && x.id === k), alt = second(k); if (alt) { pressed = clock; return M.press(k, alt.id); } if (tip === 'kck') taught('kck'); if (s && s.why && !(s.why === 'cd' && s.cd < .4)) { const w = $('why'); w.textContent = Slots.why(s.why, v.cc, info(k).fin && v.cp < info(k).fin ? 'combo points' : v.resName); w.className = ''; void w.offsetWidth; w.className = 'on'; } press(k); };
+  const use = k => { if (!k || !live()) return; retryAt = M.t + K.QUEUE + K.STEP; const bt = el(k); if (bt) { bt.classList.add('dn'); setTimeout(() => bt.classList.remove('dn'), 110); } buzz(10); if (k === 'attack') return press(k); const v = A0, s = v.slots.find(x => x && x.id === k), alt = second(k); if (alt) { pressed = clock; return M.press(k, alt.id); } if (tip === 'kck') taught('kck'); if (s && s.why && !(s.why === 'cd' && s.cd <= K.QUEUE)) { const w = $('why'); w.textContent = Slots.why(s.why, v.cc, info(k).fin && v.cp < info(k).fin ? 'combo points' : v.resName); w.className = ''; void w.offsetWidth; w.className = 'on'; } press(k); };
   function wire(b) { const key = () => b.id === 'd-attack' ? 'attack' : b.dataset.k === 'null' ? null : b.dataset.k;
-    b.type = 'button'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); use(key()); }); b.addEventListener('click', e => { if (e.detail === 0) use(key()); }); }
+    b.type = 'button'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
+      if (key() !== 'attack') return use(key());
+      if (e.button !== 0 || !live()) return;
+      if (e.isTrusted) b.setPointerCapture(e.pointerId);
+      startAttack(e.pointerId); }); b.addEventListener('click', e => { if (e.detail === 0) use(key()); }); }
   cueEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); buzz(10); face(); }); cueEl.addEventListener('click', e => { if (e.detail === 0) face(); });
-  wire($('attack')); if (pack) $('run').textContent = 'Run for it'; $('run').addEventListener('click', () => { if (live()) { M.flee(); $('run').classList.remove('show'); } });
+  for (const name of ['pointerup','pointercancel','lostpointercapture'])
+    on(window, name, e => releaseAttack(e.pointerId), true);
+  wire($('attack')); if (pack) $('run').textContent = 'Run for it'; $('run').addEventListener('click', () => { if (live()) { releaseAttack(); M.flee(); $('run').classList.remove('show'); } });
   $('snd').classList.toggle('off', !S.sound); $('snd').onclick = () => { G.ui.acts.sound(!S.sound); if (S.sound) heat(live() ? 1 : 0); else Sound.heat(0); $('snd').classList.toggle('off', !S.sound); };
   const knob = $('stick'), pick = r => { if (!live() || r.dead || r === aimed || barred(r)) return; buzz(10); M.aim(r.id); A0 = M.view('a'); muster(); B0 = M.view('b'); snd('ready'); };
   // The pack: a button for each of them, always in the same place, and a small bar over every head
@@ -321,12 +411,19 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     mark.visible = live() && !aimed.dead; if (mark.visible) { mark.position.set(aimed.at.x, foe.root.position.y + .05, aimed.at.z); mark.scale.setScalar((.5 + Math.min(.4, foe.h * .13)) * (1 + .04 * Math.sin(clock * 5))); mark.rotation.y = clock * .7; } };
   if (pack) for (const r of recs) chipFor(r);
   const growled = v => v.auras && v.auras.find(a => a.id === 'growl' && a.left > 0);
-  const packHud = () => { const to = {}; for (const x of A0.slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); const em = k ? Slots.name(k.ab) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
+  const packHud = () => { const to = {}; for (const x of A0.slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); const em = k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
   on(root, 'pointerdown', e => { if (!live() || stick.id !== null || e.target.closest('button')) return; stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
   on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; });
   for (const n of ['pointerup', 'pointercancel']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && n === 'pointerup' && clock - stick.at < .3 && !stick.far) { const r = recs.filter(r => !r.dead && r.sx > 0).map(r => [Math.hypot(r.sx - e.clientX, r.sy + 50 - e.clientY), r]).sort((a, b) => a[0] - b[0])[0]; if (r && r[0] < 80) pick(r[1]); } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; });
   const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } };
-  on(window, 'keydown', e => { if (e.repeat || !live()) return; const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { if (held.delete(e.code)) { stick.up = clock; steer(); } });
+  on(window, 'keydown', e => { if (e.repeat || !live()) return; const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
+  const resetInput = () => {
+    releaseAttack(); held.clear(); stick.id = null; stick.up = clock;
+    stick.x = stick.y = 0; knob.className = ''; pressed = -9;
+    if (live()) M.move(0, 0);
+  };
+  on(window, 'blur', resetInput);
+  on(document, 'visibilitychange', () => { if (document.hidden) resetInput(); });
   on(document, 'gesturestart', e => e.preventDefault());
 
   // ---------- the buttons and bars ----------
@@ -343,18 +440,19 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     const pool = (v.resName || 'Mana').toLowerCase(); if (mine.dataset.res !== pool) { mine.dataset.res = pool; mine.querySelector('.rage .fill').style.background = `linear-gradient(${POOL[pool] || POOL.mana})`; } mine.querySelector('.rage .fill').style.transform = `scaleX(${Math.min(1, v.res / 100)})`;
     const combo = spec.me.cls === 'rogue' || v.form === 'cat' || spec.me.cls === 'druid' && v.form === 'stealth'; if (cps.children.length !== (combo ? 5 : 0)) cps.innerHTML = combo ? '<i></i>'.repeat(5) : ''; if (combo) for (let i = 0; i < 5; i++) cps.children[i].className = i < v.cp ? 'on' : ''; if (v.cp > cpWas && v.cp === 5) snd('flow', 5); cpWas = v.cp;
     { const c = v.cast || v.windup, b = $('own'); b.className = c ? 'on' : ''; if (c) { b.firstChild.textContent = Slots.name(c.ab); const u = Math.min(1, Math.max(0, (c.left - left) / c.of)); b.lastChild.style.transform = `scaleX(${c.chan ? u : 1 - u})`; } }
-    warnT += real * slow; { const u = Math.min(1, warnT / warnD); $('cast').lastChild.style.transform = `scaleX(${warnC ? 1 - u : u})`; }
-    if (!know.atk && !tip && ready && M.t > 1) teach('atk', 'Tap Attack', 'Each tap fires your next ability. Keep the rhythm', 'attack');
+    castHud(left);
+    if (!know.atk && !tip && ready && M.t > 1) teach('atk', 'Tap or hold Attack', 'Tap once for one move. Hold to repeat your rotation.', 'attack');
     if (v.away && !tip && M.t > 3.2) { if (!$('call').className) call('Fighting by your plan', 'Tap Attack to take over', true); } else if ($('call').textContent.startsWith('Fighting by')) uncall();
   };
   let ofF = M.F; // when a server corrects the fight, everybody glides to the right place instead of jumping
   const take = (o, v, fix) => { if (v.x !== undefined) { if (fix) { o.sx = (o.sx || 0) + o.x - v.x; o.sz = (o.sz || 0) + o.z - v.z; o.px = v.x; o.pz = v.z; } o.x = v.x; o.z = v.z; o.yaw = v.yaw; } };
   // Without a finger on the stick your feet do the obvious thing: keep up with them, or stay in casting range. Only while you are playing.
-  const feet = () => { if (hands && stick.id === null && !held.size && clock - stick.up > .8) hands = false; if (hands) return M.move(-stick.x, -stick.y); const v = A0, d = B0.stealth || B0.x === undefined ? 0 : Math.hypot(v.x - B0.x, v.z - B0.z); M.move(0, v.away || v.busy || fled || clock - pressed > 3 || (B0.cc && /turnsheep|incap|blind|sleep/.test(B0.cc.kind) && far) ? 0 : d > (far ? 26 : 2.4) ? 1 : 0); };
+  const feet = () => { if (hands && stick.id === null && !held.size && clock - stick.up > .8) hands = false; if (hands) return M.move(-stick.x, -stick.y); const v = A0, d = B0.stealth || B0.x === undefined ? 0 : Math.hypot(v.x - B0.x, v.z - B0.z); M.move(0, v.away || v.busy || fled || clock - pressed > 3 || (pack && recs.some(r => !r.dead && crushing(r.V))) || (B0.cc && /turnsheep|incap|blind|sleep/.test(B0.cc.kind) && far) ? 0 : d > (far ? 26 : 2.4) ? 1 : 0); };
   const rules = dt => {
     acc += dt; while (acc >= M.dt && !M.over) { feet(); if (!M.next()) { acc = M.dt; break; } acc -= M.dt; for (const o of [pm, ...recs.map(r => r.p)]) { o.px = o.x; o.pz = o.z; o.py = o.yaw; } A0 = M.view('a'); syncPet(wearA, A0); if (pack) muster(); B0 = M.view('b'); if (!pack) syncPet(wearB, B0); const fix = pack && M.F !== ofF; ofF = M.F; take(pm, A0, fix); if (pack) { for (const r of recs) if (!r.dead) take(r.p, r.V, fix); } else take(pf, B0);
-      for (const e of M.log()) { if (e.k === 'flee' && e.who === 'a') fled = true; if (e.who === 'a' && (e.k === 'hit') && info(e.ab).range && info(e.ab).range[1] > 9) lastShot = e.ab; event(e); } }
-    if (M.over) { over = true; return finish(); } follow(Math.min(1, acc / M.dt), dt); follows(); };
+      contacts.clear();
+      for (const e of M.log()) { if (e.k === 'flee' && e.who === 'a') { releaseAttack(); fled = true; } if (e.who === 'a' && (e.k === 'hit') && info(e.ab).range && info(e.ab).range[1] > 9) lastShot = e.ab; event(e); } }
+    if (M.over) { releaseAttack(); over = true; return finish(); } repeatAttack(); follow(Math.min(1, acc / M.dt), dt); follows(); };
   let lastShot = null;
 
   // ---------- every frame ----------

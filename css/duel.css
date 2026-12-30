@@ -20,7 +20,12 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #duel .ghost{background:#f8e7c0;transition:transform .55s .22s ease-out}
 #duel .fill{background:linear-gradient(#e4402f,#8f1414);transition:transform .08s}
 #d-cast{height:26px;margin-top:9px;opacity:0;transition:opacity .15s;position:relative;font:400 19px/26px Spectral,serif;color:#ffd9cf}
-#d-cast.on{opacity:1}
+#d-cast.on{opacity:1;display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,#1d1010dd,#100d0bbb);padding:0 6px;border-radius:3px}
+#d-cast.on b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+#d-cast small{margin-left:auto;font:700 15px/1 "Source Sans 3",sans-serif;font-variant-numeric:tabular-nums}
+#d-cast.urgent{color:#fff0d0;background:#762c1ef2}
+#d-cast.clear{color:#acffdc;background:#113b34ed}
+#d-cast.clear i{background:#71f5bd;box-shadow:none}
 #d-cast b{font-weight:400;position:relative;z-index:1}
 #d-cast i{position:absolute;left:0;bottom:-2px;height:2px;width:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);box-shadow:0 0 10px var(--red)}
 #d-call{top:17%;text-align:center;font:400 40px/1.05 Spectral,serif;pointer-events:none;opacity:0;padding:0 20px}
@@ -62,7 +67,15 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #d-pad button span{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;line-height:1.1;white-space:nowrap;z-index:2}
 #d-pad button::after{content:"";position:absolute;inset:4px;border-radius:50%;background:conic-gradient(#0000 calc((1 - var(--cd,0))*360deg),#040a0cd0 0)}
 #d-pad button::before{content:"";position:absolute;inset:-4px;border-radius:50%;opacity:0;box-shadow:0 0 0 2px var(--gold),0 0 26px 4px #f0c05a99;transition:opacity .12s}
+#d-pad kbd{display:none}
+@media (hover:hover) and (pointer:fine){
+  #d-pad kbd{display:block;position:absolute;z-index:4;top:-2px;right:0;min-width:17px;padding:1px 3px;border:1px solid #a59671;border-radius:4px;background:#10191b;color:#fff1cb;font:700 12px/1.1 "Source Sans 3",sans-serif;pointer-events:none}
+  #d-attack kbd{top:-6px;right:50%;transform:translateX(50%)}
+}
 #d-attack.ready::before{opacity:1}
+#d-attack.sustained::before{opacity:1;box-shadow:0 0 0 2px #84e6db,0 0 15px #4ddac680}
+#d-attack.sustained.ready::before{box-shadow:0 0 0 2px #84e6db,0 0 0 5px #102322,0 0 0 7px var(--gold)}
+#d-attack.sustained::after{border:2px dashed #84e6dba8}
 #d-attack.lit svg{color:var(--gold)}
 #d-pad .on{filter:brightness(1.5)}
 #d-pad button.dn{transform:scale(.92)}

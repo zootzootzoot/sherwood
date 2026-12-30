@@ -19,7 +19,7 @@ const doing = c => {
   if (a && a.t === 'inst') { const d = G.INST[a.n], b = c.run ? c.run.b : 0; return p.k === 'fight' && c.E ? c.E.boss ? `Boss ${b + 1} of ${d.bosses.length}: ${e(c.E.n)}` : 'Clearing the way' : p.k === 'ghost' ? 'Getting back up after a wipe' : `On the way to ${e((d.bosses[b] || {}).n || 'the exit')}`; }
   if (t.phase === 'camp' && !t.stay && t.relics?.some(k => c.duty.returnOn === 'ready:' + k)) return 'Camping until the relic can be banked';
   if (t.phase === 'camp') return t.stay ? 'Sitting by the fire' : 'Catching your breath';
-  if (p.k === 'scout') return 'Next gathering spot';
+  if (p.k === 'scout') return p.waiting ? 'Scouting' : 'Next gathering spot';
   if (p.k === 'gather') return `Gathering ${e(p.n)}`;
   return 'Following the trail';
 };
@@ -156,6 +156,44 @@ const patrol=(c,z,q)=>{
       '<span>'+gear+'<small>'+(offer.pick==null?'Choose gear or roll':e(G.item(offer.ids[offer.pick]).n))+' ›</small></span></button>':
       gear?'<strong class="q'+(next%12===0?3:2)+'">'+gear+'</strong>':'')+'</div>';
 };
+const gatherSummary = t => (t.harvested || t.skipped) ?
+  `<p class="lead">Gathering · ${n(t.harvested || 0)} harvested${t.skipped ? ' · '+n(t.skipped)+' unavailable' : ''}</p>` : '';
+const localTrail = c => {
+  const t = c.trip, g = t.gather;
+  if (!g || t.phase !== 'work' || g.goal !== c.duty.goal) return '';
+  const status = g.pin != null ? 'Heading toward '+(g.pin+1) : c.ph?.waiting ? 'Looking for an opening' :
+    g.next != null ? 'Walking to '+(g.next+1) : 'Spot '+(g.index+1);
+  return `<button class="roadBag" data-a="sheet" data-v="haul"><span>${e(g.resource)} · ${status}</span><b class="gold">Route ›</b></button>`;
+};
+const fieldMap = c => {
+  const t = c.trip, g = t.gather, pos = X.gatherPosition(c);
+  if (!pos || t.phase !== 'work') return '';
+  const {sites} = X.field(g.place,g.resource);
+  const point = p => (p.x+107)+','+(p.y+69);
+  const path = g.history.map(i=>point(sites[i])).concat(point(pos));
+  const aim = g.next == null ? pos : sites[g.next];
+  return `<section class="gatherMap">
+    <h3>${pn(at(g.place))} · ${e(g.resource)}</h3>
+    <div class="gatherField">
+      <svg aria-hidden="true" viewBox="0 0 214 138">
+        <polyline points="${path.join(' ')}" fill="none" stroke="#80b5a0" stroke-width="1.5"/>
+        <polyline points="${[pos,aim,...(g.pin==null?[]:[sites[g.pin]])].map(point).join(' ')}" fill="none" stroke="#ffd77a" stroke-dasharray="3 2" stroke-width="1.8"/>
+        <circle cx="${pos.x+107}" cy="${pos.y+69}" r="6" fill="none" stroke="#fff3ce" stroke-width="2"/>
+      </svg>
+      ${sites.map((site,i)=>`<button data-a="gatherSpot" data-v="${i}" aria-label="Favor spot ${i+1}" aria-pressed="${g.pin===i}"
+        class="${g.next===i?'destination':g.index===i&&g.next==null?'current':g.history.includes(i)?'visited':g.unavailable?.includes(i)?'empty':''}"
+        style="left:${100*(site.x+107)/214}%;top:${100*(site.y+69)/138}%">${i+1}</button>`).join('')}
+    </div>
+    <p class="lead">${c.ph?.waiting?'The field is busy. Checking for an opening.':g.next!=null?'Walking to spot '+(g.next+1)+'.':'At spot '+(g.index+1)+'.'}
+    ${g.pin!=null?'Next search near '+(g.pin+1)+'. Tap again for automatic.':'Tap a spot to steer the next search. Your hero skips busy spots automatically.'}</p>
+    <small>Gold shows the planned route. Green marks recent stops. Dim spots were busy at the last search. Sites refill after ${U.dur(X.respawn)}.</small>
+  </section>`;
+};
+U.acts.gatherSpot = (v,c) => {
+  const g = c.trip?.gather;
+  if (!g) return;
+  return U.order('order',{orders:{gatherSpot:g.pin===+v?null:+v,place:g.place,resource:g.resource}});
+};
 const detourNote = d => d ? `<p class="note">After the defeat at ${pn(at(d.from))}, your Run order sent you to ${pn(at(d.to))} for this trip only.</p>` : '';
 const out = c => {
   const t = c.trip, P = at(t.at), h = X.haul(c), m = X.mult(c), risky = G.risky(c, P.z), home = X.nearestInn(c, t.at), inst = c.act?.t === 'inst', walk = t.phase === 'walk', hunt = X.contract(c);
@@ -179,7 +217,7 @@ const out = c => {
     <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
     ${U.compass(P)}
     <div class="missions">
-      ${detourNote(t.detour)}
+      ${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
       ${ahead(c)}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
@@ -196,7 +234,7 @@ const out = c => {
   return `<header class="roadHead"><div><small>${zone(P.z)}${risky ? ' · '+U.deep(X.depth(c,P)) : ''}</small><h2>${inst ? e(c.act.n) : pn(P)}</h2></div><button data-a="sheet" data-v="orders">Orders ›</button></header>
   ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
   ${ahead(c)}
-  ${detourNote(t.detour)}
+  ${detourNote(t.detour)}${localTrail(c)}
   ${walk ? way('way', `To ${pn(at(t.to))}`) : combat || inst ? duel(c) : `<p>${doing(c)}</p>`}
   ${hunt ? bounty(c,hunt) : q && !q.s.leader ? patrol(c,G.ZONE[P.z],q) : inst ? '<p>'+doing(c)+'</p>' : ''}
   ${c.lvl<=2 && c.st.kills<3 ? `<div class="bootTrack">Innkeeper’s boots <b>${c.st.kills} / 3 kills</b></div>` : ''}
@@ -225,7 +263,7 @@ const nodePlace = U.nodePlace = (c, k, nd) => { let b = null; for (const p of G.
 const plan = c => { const o = U.f.o || (U.f.o = {...c.duty}); return o; };
 const target = (c, o) => { if (o.place != null) return at(o.place); if (o.goal === 'quests') { const d = c.duty; c.duty = {...d, ...o}; const p = X.aim(c); c.duty = d; return p; } const nd = o.goal !== 'hunt' && G.NODES.filter(x => x.p === o.goal && x.s <= c.prof[o.goal].s).pop(); return nd ? nodePlace(c, o.goal, nd) : (c.grave && at(c.grave.at)) || X.questPlace(c, G.bestZone(c).n)?.p || null; };
 const under = (c, o, f) => { const d = c.duty; c.duty = {...d, ...o}; try { return f(); } finally { c.duty = d; } };
-const ordersOf = (c, o, a) => `${G.PROFS[o.goal] === 'gather' ? `<p class="lead">Creatures can attack between gathering spots. Your combat orders apply while you’re away.${o.foe==='avoid' && o.again ? ' If another player kills you there, you’ll try a nearby source of the same resource for one trip when possible.' : ''}</p>` : ''}<details class="planDetails" ${a==='ord'||U.open.planOrders?'open':''}><summary ${a==='pl'?'data-o="planOrders"':''}>Orders · ${o.hours}h · ${PACE[o.pace][0]}</summary><h3>Enemy players</h3>${chips(a, 'foe:' + o.foe, Object.entries(FOE).map(([k, v]) => ['foe:' + k, v[0]]), 0)}<p class="lead">${FOE[o.foe][1]}</p>
+const ordersOf = (c, o, a) => `${X.isGather(o.goal) ? `<p class="lead">Your hero chooses nearby deposits and skips busy ones. Creatures can attack on the way. Your combat orders apply while you’re away.${o.foe==='avoid' && o.again ? ' If another player kills you there, you’ll try a nearby source of the same resource for one trip when possible.' : ''}</p>` : ''}<details class="planDetails" ${a==='ord'||U.open.planOrders?'open':''}><summary ${a==='pl'?'data-o="planOrders"':''}>Orders · ${o.hours}h · ${PACE[o.pace][0]}</summary><h3>Enemy players</h3>${chips(a, 'foe:' + o.foe, Object.entries(FOE).map(([k, v]) => ['foe:' + k, v[0]]), 0)}<p class="lead">${FOE[o.foe][1]}</p>
   <h3>In a fight</h3>${chips(a, 'pace:' + o.pace, Object.entries(PACE).map(([k, v]) => ['pace:' + k, v[0]]))}<p class="lead">${PACE[o.pace][1]}</p>
   <h3>Be home within</h3>${chips(a, 'hours:' + o.hours, [1, 2, 4, 8, 12].map(h => ['hours:' + h, `${h}h`]))}
   </details><label class="tog"><input type="checkbox" data-c="${a}again" ${o.again ? 'checked' : ''}>Repeat after banking</label>`;
@@ -261,11 +299,11 @@ Object.assign(U.acts, {
 // ---------- what you carry, the report, your one life ----------
 const loot = items => { const l = Object.keys(items).filter(id => G.item(id)).sort((a, b) => G.item(b).q - G.item(a).q || G.item(b).v * items[b] - G.item(a).v * items[a]); return l.length ? `<div class="bags">${l.slice(0, 48).map(id => U.ico(id, items[id])).join('')}</div>` : ''; };
 U.sheets.haul = c => { const t = c.trip, h = X.haul(c); if (!h) return U.head('Nothing yet') + '<p>You are at an inn. Everything you own is safe.</p>'; const P = at(t.at), L = [['How far out you are', X.pay(c, P)], ['Warmed up by staying out', 1 + X.warmth(c)], ['Your one life', 1 + X.lifePct(c) / 100], [`Pace: ${PACE[c.duty.pace][0].toLowerCase()}`, K.yield[c.duty.pace]], ...(t.sup > 0 ? [] : [['Out of supplies', K.dry]])];
-  return U.head('What you are carrying', 'Yours once you reach an inn') + `<p class="lead">Supplies left for ${U.dur(t.sup)} · ${t.home1 ? 'Heading home' : 'Due home in '+U.dur(c.duty.hours*H-(c.t-t.since))}</p><div class="big"><div><b>${U.money(h.worth)}</b>in all</div><div><b>${U.money(h.gold)}</b>in coin</div><div><b>${n(t.kills)}</b>kills</div></div>${U.finds(t)}${loot(h.items)}<h3>Why you earn ${times(X.mult(c))}</h3><div class="stats">${L.map(([a, b]) => `<div><span>${a}</span><b class="${b > 1 ? 'good' : b < 1 ? 'bad' : ''}">${times(b)}</b></div>`).join('')}</div><p class="lead">Coin, materials and the chance of finding gear all go up with it. Each hour out adds 5%, and banking starts that again.</p>`; };
+  return U.head('What you are carrying', 'Yours once you reach an inn') + `<p class="lead">Supplies left for ${U.dur(t.sup)} · ${t.home1 ? 'Heading home' : 'Due home in '+U.dur(c.duty.hours*H-(c.t-t.since))}</p><div class="big"><div><b>${U.money(h.worth)}</b>in all</div><div><b>${U.money(h.gold)}</b>in coin</div><div><b>${n(t.kills)}</b>kills</div></div>${fieldMap(c)}${gatherSummary(t)}${U.finds(t)}${loot(h.items)}<h3>Why you earn ${times(X.mult(c))}</h3><div class="stats">${L.map(([a, b]) => `<div><span>${a}</span><b class="${b > 1 ? 'good' : b < 1 ? 'bad' : ''}">${times(b)}</b></div>`).join('')}</div><p class="lead">Coin, materials and the chance of finding gear all go up with it. Each hour out adds 5%, and banking starts that again.</p>`; };
 U.sheets.report = c => { const L = c.last; if (!L) return U.head('No trips yet'); const died = L.how === 'death';
   return (died ? `<div class="fallen"><h2>${L.one ? 'Your one life is over' : 'You fell'}</h2><p>${L.foe ? U.nm(L.by) : e(L.by)}, ${pn(at(L.at))}</p><p class="quip">${G.quip('deaths', Math.floor(L.t))}</p></div>` : U.head(L.how === 'hearth' ? 'Home in a blink' : L.how === 'orders' ? 'Home, as ordered' : 'Safe at the inn', `${pn(at(L.at))}, after ${U.dur(L.sec)}`)) +
   `<div class="big"><div><b class="${died ? 'bad' : ''}">${U.money(L.worth)}</b>${died ? 'lost' : 'banked'}</div><div><b>${n(L.kills)}</b>kills</div>${L.xp ? `<div><b>${n(L.xp)}</b>XP</div>` : ''}${L.won ? `<div><b>${L.won}</b>player${L.won > 1 ? 's' : ''} beaten</div>` : ''}${L.life ? `<div><b>+${L.life}%</b>your one life pays now</div>` : ''}</div>
-  ${detourNote(L.detour)}
+  ${detourNote(L.detour)}${gatherSummary(L)}
   ${died && L.worn && L.worn.length ? `<h3>Taken from your body</h3><div class="bags">${L.worn.map(id => U.ico(id)).join('')}</div>` : ''}${died && L.broke && L.broke.length ? `<h3>Broken for good</h3><div class="bags">${L.broke.map(id => U.ico(id)).join('')}</div>` : ''}
   ${died && L.one ? '<p>From here on you play on without the one life: no bonus, but a death costs you only the haul and one thing you wear. The innkeeper has lent you some old gear.</p>' : ''}${died && c.grave ? `<p class="note">${e(c.grave.by)} is standing on your things. They stay there for ${U.dur(c.grave.until - c.t)}.</p>` : ''}
   ${!c.trip && c.act?.t==='road' && c.duty.again ? U.btn('stay','','Stay at the inn<small>Leaving in '+U.dur(X.departAt(c)-c.t)+'</small>','alt') : ''}
