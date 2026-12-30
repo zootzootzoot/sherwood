@@ -460,7 +460,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   };
   const repeatAttack = () => {
     const hero = active();
-    if (!attacks.size || fled || !controls() || M.t < retryAt || !hero.next || K.HARD.includes(hero.cc?.kind) || hero.busy || hero.gcd > .15) return;
+    if (!attacks.size || fled || !controls() || M.t < retryAt || !hero.next || K.HARD.includes(hero.cc?.kind) || hero.gcd > K.QUEUE || (hero.cast || hero.windup)?.left > K.QUEUE) return;
     press('attack');
     retryAt = M.t + K.QUEUE;
   };
@@ -568,8 +568,16 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
         !recs.some(r => !r.dead && r.V.call > 0)) {
       $('call').className = ''; $('call').textContent = '';
     }
-    if (ally) partyHud(); const v = active(), at = $('attack'), n = v.next || nextWas || M.loop[0].do, ready = v.gcd <= 0 && !!v.next && !v.busy && !v.stun, left = Math.max(0, acc); const rest = !v.next && !v.busy && B0.cc && /turnsheep|incap|blind|sleep|charm/.test(B0.cc.kind); if (rest !== restWas) { restWas = rest; nextWas = ''; if (rest) at.querySelector('span').textContent = 'Let it last'; }
-    if (!rest && n !== nextWas) { nextWas = n; at.querySelector('svg').outerHTML = Slots.svg(n); at.querySelector('span').textContent = Slots.name(n); at.classList.toggle('lit', info(n).dmg > 290 || !!info(n).fin); }
+    if (ally) partyHud();
+    const v=active(), at=$('attack'), n=v.next || 'attack', left=Math.max(0,acc);
+    const ready=!!v.next && !v.nextWait && v.gcd<=0 && !v.busy && !v.stun;
+    const rest=!v.next && !v.busy && B0.cc && /turnsheep|incap|blind|sleep|charm/.test(B0.cc.kind);
+    if (rest!==restWas || n!==nextWas) {
+      restWas=rest; nextWas=n;
+      at.querySelector('svg').outerHTML=Slots.svg(v.next || 'swing');
+      at.querySelector('span').textContent=rest ? 'Let it last' : v.next ? Slots.name(n) : 'Attack';
+      at.classList.toggle('lit',!!v.next && (info(n).dmg>290 || !!info(n).fin));
+    }
     if (ready !== readyWas) { readyWas = ready; at.classList.toggle('ready', ready); if (ready) snd('ready'); } at.classList.toggle('off', !v.next); at.style.setProperty('--cd', Math.max(0, (v.gcd - left) / v.gcdLen).toFixed(3)); let lit = 0;
     v.slots.forEach((x, i) => { if (!x) return; const b = btns[i], off = K.A[x.id] && !K.A[x.id].off && v.gcd > 0, wait = Math.max(x.cd, off ? v.gcd : 0), of = x.cd >= wait ? x.of || v.gcdLen : v.gcdLen; b.style.setProperty('--cd', Math.min(1, wait / of).toFixed(3));
       const t = x.cd > Math.max(1, v.gcd + .06) && x.of > 1 ? x.cd > 99 ? Math.ceil(x.cd / 60) + 'm' : Math.ceil(x.cd) + '' : '', on = !!x.lit && !v.away && x.can && lit++ < 3; if (b.children[1].textContent !== t) b.children[1].textContent = t; b.classList.toggle('off', !x.can && x.why !== 'cd' && !!x.why); b.classList.toggle('hint', tip ? b.classList.contains('hint') : on); });

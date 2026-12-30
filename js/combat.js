@@ -343,7 +343,11 @@ const reachOf = (f,a) => {
   if (a.school === 'arcane') return base + 3 * rankOf(f,'n_5265');
   return base;
 };
-const why = (F, f, k, soon, on) => { // null if it can be pressed now, or the reason it can't
+// Use exactly the same passive income for a preview and a simulation step.
+// Rage from a future hit, procs and incoming heals are never guaranteed.
+const income = f => (f.C.shapes ? {Mana:1.2, Energy:11, Rage:0}[f.resName] : f.C.regen)
+  * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') : 1);
+const why = (F, f, k, soon, on, horizon = null) => { // horizon is only used for Attack planning
   const a = own(A, k) && A[k]; if (!a || !f.kit.includes(k)) return 'unknown';
   if (on != null && (actor(F, on.side) !== on || on.hp <= 0 || !accepts(F, f, a, on))) return 'target';
   if (support(F, f, a)) {
@@ -353,16 +357,36 @@ const why = (F, f, k, soon, on) => { // null if it can be pressed now, or the re
   }
   const e = on && !a.me ? on : other(F, f);
   if (a.item && !(f.bag[k] > 0) || a.once && f.used1) return 'none';
-  if ((f.cd[a.group || k] || 0) > F.t + (soon ? QUEUE : 0) || a.potion && (f.cd.potion || 0) > F.t || a.bomb && (f.cd.bomb || 0) > F.t || (f.cd[k] || 0) > F.t + (soon ? QUEUE : 0)) return 'cd';
+  // Eight 50 ms ticks can sum to 0.39999999999999997. Use the same
+  // tolerance for preview and payment on the last legal input tick.
+  const until=F.t+(horizon ?? 0)+1e-8;
+  const deadline=soon ? F.t+QUEUE : until;
+  if (f.cd[a.group || k] > deadline || f.cd[k] > deadline ||
+      a.potion && f.cd.potion > until || a.bomb && f.cd.bomb > until) return 'cd';
   for (const i in f.au) { const c = f.au[i].cc; if (c && HARD.includes(c) && !(a.use || []).includes(c)) return 'cc'; } if (flag(f, 'frozen')) return 'cc';
   if (a.spell && !a.brk && (has(f, 'silence') || f.lock[a.school] > F.t)) return 'locked'; if (!a.spell && !a.me && !a.item && !a.trinket && !a.race && !a.shot && has(f, 'disarm') && !f.C.shapes && a.dmg) return 'locked';
   if ((a.pet || a.petOnly) && (!f.petKind || f.petOff > F.t || a.pet && f.petKind !== a.pet)) return 'pet';
   if (a.shield && f.shieldEquipped === false) return 'shield';
   if ((k === 'ambush' || k === 'backthrust') && f.weapon != null && f.weapon !== 'dagger') return 'weapon';
-  if (a.tag === 'forbear' && f.forbear > F.t) return 'cd';
-  if (!soon && !a.off && f.gcd > F.t + 1e-6) return 'gcd'; if ((f.cast || f.wind) && !a.off) return 'busy';
-  const c = cost(f, a); if (f.C.shapes && a.form && f.form !== a.form) { if (f.mana < 10 * shiftCost(f) && f.resName !== 'Mana' || f.resName === 'Mana' && f.res < 10 * shiftCost(f)) return 'res'; return a.need === 'calm' && !needs.calm(F, f) ? 'form' : null; }
-  const r = (a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana' ? f.mana : f.C.stances && a.form && a.form !== f.form ? Math.min(f.res, f.keepRage || 25) : f.res; if (a.need && !needs[a.need](F, f, e, a)) return a.need.startsWith('stealth') || a.need === 'calm' || a.need === 'knockout' ? 'stealth' : 'target'; if (r < c || a.tap && f.hp / f.max < a.tap[0] + .05 || a.fin && f.cp < a.fin) return 'res';
+  if (a.tag === 'forbear' && f.forbear > until) return 'cd';
+  if (!soon && !a.off && f.gcd > deadline+1e-6) return 'gcd';
+  if (!a.off && (f.cast || f.wind) && (!horizon || (f.cast || f.wind).end > deadline)) return 'busy';
+  // A direct button can request just the form change from any distance.
+  // Attack first checks whether the intended follow-up makes sense here.
+  const shift=f.C.shapes && a.form && f.form !== a.form;
+  if (shift && horizon===null) {
+    if ((f.resName==='Mana' ? f.res : f.mana)+1e-8<10*shiftCost(f)) return 'res';
+    return a.need==='calm' && !needs.calm(F,f) ? 'form' : null;
+  }
+  if (a.need && !needs[a.need](F, f, e, a))
+    return a.need.startsWith('stealth') || a.need === 'calm' || a.need === 'knockout' ? 'stealth' : 'target';
+  const reserve=(shift || a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana';
+  const price=shift ? 10 * shiftCost(f) : cost(f,a);
+  let available=reserve ? f.mana : f.res;
+  if (horizon && available < price)
+    available=Math.min(100,available+horizon*(reserve ? mul(f,'mregen') : income(f)));
+  if (f.C.stances && a.form && a.form !== f.form) available=Math.min(available,f.keepRage || 25);
+  if (available+1e-8 < price || a.tap && f.hp / f.max < a.tap[0]+.05 || a.fin && f.cp < a.fin) return 'res';
   if (a.brk) { const hit = ccs(f).some(x => a.frees.includes(x.cc)) || a.frees.includes('slow') && slowed(f); if (!hit) return 'target'; }
   if (a.me) { return a.sneak && Object.values(f.au).some(x => x.dot && x.bad) && !a.disappearx ? 'stealth' : null; } if (a.cp && a.need === 'stealth' && !a.dmg) return null;
   if (e.stealth) return a.thrown || a.sees ? null : 'target'; if (F.foes && a.near && f === F.a) return foesNear(F, f, a.near).length ? null : 'range'; const d = dist(f, e), g = a.range || [0, REACH]; if (d < g[0] || d > reachOf(f,a)) return 'range'; return a.near || facing(f, e, 1.5) ? null : 'range';
@@ -466,12 +490,12 @@ const blockedKind = (e, a) => Object.values(e.au).some(x => x.m && x.m.immK && (
 const fire = (F, f, k, on) => {
   if (!can(F, f, k, false, on)) return false; const a = A[k], e = on || other(F, f);
   const recipient = support(F, f, a) ? on || weakest(F) : f;
-  if (f.C.shapes) { if (a.form && f.form !== a.form) { const s = {cat:'catform', bear:'bearform'}[a.form]; bank(f); f.mana -= 10 * shiftCost(f); if (f.resName === 'Mana') f.res = f.mana; say(F, f, 'use', {ab:s}); f.gcd = F.t + 1.5; helpMe(F, f, s); return 'shift'; } // one press shifts, the next one uses it
+  if (f.C.shapes) { if (a.form && f.form !== a.form) { const s = {cat:'catform', bear:'bearform'}[a.form]; bank(f); f.mana = Math.max(0,f.mana - 10 * shiftCost(f)); if (f.resName === 'Mana') f.res = f.mana; say(F, f, 'use', {ab:s}); f.gcd = F.t + 1.5; helpMe(F, f, s); return 'shift'; } // one press shifts, the next one uses it
     if ((a.caster || a.spell && !a.off && !a.shift && k !== 'fairylight') && f.form && !(f.form === 'owlform' && !(a.heal || a.hot))) { bank(f); f.form = null; pool(f); f.res = f.mana; delete f.au.stagform; reveal(F, f); say(F, f, 'form', {form:null}); } }
   else if (f.C.stances && a.form && a.form !== f.form) { f.form = a.form; f.res = Math.min(f.res, f.keepRage || 25); say(F, f, 'form', {form:f.form}); } else if (f.form === 'shadow' && a.school === 'holy' && !['wordwarding', 'unravelenemy', 'unravelmagic', 'purgedisease', 'wardfear', 'clearmind'].includes(k)) { f.form = null; say(F, f, 'form', {form:null}); }
   if (f.shieldEquipped == null && a.shield && !f.T.board) { f.boardTo = F.t + 5; f.board = true; }
   if (a.item) { f.bag[k]--; const u = F.used[hero(F, f) ? 'a' : 'b']; u[k] = (u[k] || 0) + 1; say(F, f, 'item', {ab:k}); }
-  const c = cost(f, a); if ((a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana') f.mana -= c; else f.res -= c; if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
+  const c = cost(f, a); if ((a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana') f.mana = Math.max(0,f.mana-c); else f.res = Math.max(0,f.res-c); if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
   if (a.potion) f.cd.potion = F.t + 120; if (a.bomb) f.cd.bomb = F.t + 60; if (a.cd) f.cd[a.group || k] = F.t + recovery(f,k,a);
   if (!a.off) { const g = f.gcdLen; f.gcd = F.t + g; say(F, f, 'gcd', {ab:k, sec:g}); } if (f.au.wolf && k !== 'wolf' && !a.off) lose(F, f, 'wolf', 'cancel');
   const inst = f.next && f.next.instant && a.spell && a.cast && !a.chan; if (inst) { const by = f.next.by; f.next = null; lose(F, f, by, 'used'); }
@@ -489,17 +513,48 @@ const chanOne = (F, f, e, k) => { const a = A[k], n = a.chan; if (a.me) { if (a.
   if (e.stealth || flag(e, 'immAll')) return stopCast(F, f, 'lost'); if (a.dmg) { const r = hurt(F, f, e, a.dmg / n, k, {sure:1, school:a.school}); if (a.leech && r > 0) mend(F, f, r, k); } if (a.burn && e.resName === 'Mana') { const m = Math.min(e.res, a.burn / n); e.res -= m; if (a.gainburn) f.res = Math.min(100, f.res + m); } if (a.slow && !immune(e, a, 'slow')) aura(F, e, k, {dur:a.slow[1] / 2 + (k === 'icestorm' ? 2 * rankOf(f,'n_5295') / 3 : 0), bad:1, by:f.side, slow:a.slow[0], kind:'magic'}); };
 
 // ---------------------------------------------------------------- the rotation
-// The step the next press will fire: the opener first, then the loop from the pointer, skipping what can't be used or would be wasted.
-const ok = (F, f, e, s, soon) => test(F, f, e, s) && can(F, f, s.do, soon) && worth(F, f, s.do);
-const next = (F, f, soon) => {
-  const e = other(F, f); let o = f.open;
-  while (o < f.opener.length) { const s = f.opener[o]; if (ok(F, f, e, s, soon)) return {do:s.do, open:o + 1}; if (F.t < 2 && s.wait) return null; o++; }
-  for (let i = 0; i < f.loop.length; i++) { const j = (f.ptr + i) % f.loop.length, s = f.loop[j]; if (ok(F, f, e, s, soon)) return {do:s.do, at:j, open:o}; if (s.wait && test(F, f, e, s) && worth(F, f, s.do) && why(F, f, s.do, soon) === 'res' && !(A[s.do].fin > f.cp)) return null; }
+// A press has one fixed deadline. Recheck eligibility each tick so a target
+// change, lost proc or broken stealth can release the queue immediately.
+// Previewing never consumes a step, and a failed cast never advances it.
+const next = (F, f, end, orders=false, preview=false) => {
+  if (!orders && (f.gcd>end+1e-6 || f.cast?.end>end+1e-6 || f.wind?.end>end+1e-6)) return null;
+  const e=other(F,f);
+  const left=Math.max(0,Math.min(QUEUE,end-F.t));
+  const eligible=s=>{
+    const a=A[s.do];
+    if (!a || !test(F,f,e,s)) return false;
+    if (orders) return can(F,f,s.do,preview) && worth(F,f,s.do);
+    // Do not start a stationary cast that walk() will immediately cancel.
+    // Away fighters plan their movement around the cast they are considering.
+    if (a.cast && !a.moving && !(f.next?.instant && a.spell && !a.chan) &&
+        (f.mx || f.mz) && !isAway(F,f) && moveSpeed(f)>0) return false;
+    // Don't spend an Attack on refreshing a long bleed or burn, or burn
+    // an interrupt into a cast that will finish before our lockout ends.
+    if (a.dot && !a.cc && e.au[s.do]?.end > F.t+(a.cast||0)+1.5) return false;
+    if (a.kick && !a.leap && !a.dmg && e.cast?.end <= Math.max(f.gcd, F.t+STEP)) return false;
+    if (a.leap && has(f,'root')) return false;
+    return !why(F,f,s.do,false,undefined,left) && worth(F,f,s.do);
+  };
+  let open=f.open;
+  for (;open<f.opener.length;open++) {
+    const s=f.opener[open];
+    if (eligible(s)) return {do:s.do, open:open+1};
+    if (orders && F.t<2 && s.wait) return null;
+  }
+  for (let i=0;i<f.loop.length;i++) {
+    const at=(f.ptr+i)%f.loop.length, s=f.loop[at];
+    if (eligible(s)) return {do:s.do,at,open};
+    // Away plans can deliberately pool for a signature move. A player tap
+    // only waits for income guaranteed inside its own queue window.
+    if (orders && s.wait && test(F,f,e,s) && worth(F,f,s.do) &&
+        why(F,f,s.do,preview)==='res' && !(A[s.do].fin>f.cp)) return null;
+  }
   return null;
 };
+const ordersPeek = (F,f) => next(F,f,F.t,true,true)?.do;
 const doPress = (F, f, k, on) => {
   if (f.flee && k === 'attack') return false; if (k !== 'attack') return fire(F, f, k, on);
-  if (f.gcd > F.t + 1e-6 || f.cast || f.wind || hard(f)) return false; const n = next(F, f); if (!n) return false;
+  if (f.gcd > F.t + 1e-6 || f.cast || f.wind || hard(f)) return false; const n = next(F, f, f.want.end, !f.want.manual); if (!n) return false;
   const r = fire(F, f, n.do); if (!r) return false; f.open = r === 'shift' ? f.open : n.open; if (n.at !== undefined && r !== 'shift') f.ptr = (n.at + 1) % f.loop.length; return true;
 };
 // Inputs. side is 'a' or 'b'. Anything the player does keeps them in control; three seconds of nothing hands over to the away fighter.
@@ -526,7 +581,7 @@ const press = (F, side, k = 'attack', on) => {
     if (!target || target.hp <= 0 || !own(A, k) || !accepts(F, f, A[k], target)) return;
   }
   live(F, side);
-  f.want = {k, end:F.t + QUEUE + 1e-6, ...(on != null ? {on} : {})};
+  f.want = {k, end:F.t + QUEUE + 1e-6, ...(k === 'attack' && {manual:true}), ...(on != null ? {on} : {})};
 };
 const move = (F, side, mx, mz) => { const f = mx || mz ? live(F, side) : control(F, side); if (!f) return; const l = Math.max(1, hypot(mx, mz)); f.mx = mx / l; f.mz = mz / l; };
 const hold = (F, side, on) => { const f = live(F, side); if (f) f.hold = !!on; }; // no longer does anything. Kept so older pages and recorded inputs still run
@@ -539,7 +594,12 @@ const flee = (F, side) => {
   }
   say(F, f, 'flee', {});
 };
-const peek = (F, side) => { const f = at(F, side), n = f && next(F, f, true); return n && n.do; }; // looking must never change the fight
+// Looking at the next step never advances the rotation or extends the buffer.
+const peek = (F,side) => {
+  const f=at(F,side);
+  if (!f || f.flee || hard(f)) return null;
+  return next(F,f,f.want?.manual ? f.want.end : F.t+QUEUE)?.do ?? null;
+};
 const isAway = (F, f) => !!F.ally && hero(F, f) && F.selected !== f.side || f.ctl === 'away' || F.t - f.touched > HANDS_OFF;
 
 // ---------------------------------------------------------------- one step of time
@@ -660,7 +720,9 @@ const step = F => {
   for (const f of Q) {
     if (F.foes && f.hp <= 0) continue;
     if (F.ally && f.mob) chooseThreat(F, f);
-    const e = other(F, f), rg = f.C.shapes ? {Mana:1.2, Energy:11, Rage:0}[f.resName] : f.C.regen; f.res = Math.min(100, f.res + rg * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') : 1) * STEP); if (f.C.shapes) { bank(f); if (f.resName !== 'Mana') f.mana = Math.min(100, f.mana + 1 * mul(f, 'mregen') * STEP); if (f.resName !== 'Energy') f.energy = Math.min(100, f.energy + 11 * STEP); }
+    const e = other(F, f);
+    f.res = Math.min(100, f.res + income(f) * STEP);
+    if (f.C.shapes) { bank(f); if (f.resName !== 'Mana') f.mana = Math.min(100, f.mana + 1 * mul(f, 'mregen') * STEP); if (f.resName !== 'Energy') f.energy = Math.min(100, f.energy + 11 * STEP); }
     const dr = add(f, 'drain'); if (dr && f.resName === 'Mana') f.res = Math.max(0, f.res - dr * STEP); if (f.boardTo && f.boardTo < F.t && !f.T.board) { f.board = false; f.boardTo = 0; }
     if (f.au.markedgrave && F.t >= f.au.markedgrave.end) {
       const mark = f.au.markedgrave;
@@ -878,6 +940,7 @@ const onHit = (F, f, e, w) => { const s = add(f, 'onhit'), p = add(f, 'proc'), j
 const KICKS = {warrior:['pommelstrike', 'shieldbutt'], rogue:['kick'], mage:['counter'], shaman:['earth'], priest:['silence'], warlock:['sealmagic'], druid:['leap']};
 const cast = e => e.cast && A[e.cast.k];
 const IF = {
+  piloted:{t:'I am controlling the fight', f:(F,f)=>!isAway(F,f)},
   always:{t:'any time', f:() => true}, pack:{t:'enemies against me, at least', f:(F, f, e, v) => (F.foes ? up(F).length : 1) >= v}, runner:{t:'someone is running for help', f:F => !!F.foes && F.foes.some(m => m.running && m.hp > 0)}, rival:{t:'an enemy player has joined', f:F => !!F.foes && !!at(F, 'b') && at(F, 'b').hp > 0 && !at(F, 'b').stealth}, early:{t:'the fight just started', f:F => F.t < 3},
   meLow:{t:'my health is under', u:'%', f:(F, f, e, v) => f.hp / f.max * 100 < v}, meHigh:{t:'my health is over', u:'%', f:(F, f, e, v) => f.hp / f.max * 100 > v}, foeLow:{t:'enemy health is under', u:'%', f:(F, f, e, v) => e.hp / e.max * 100 < v}, foeHigh:{t:'enemy health is over', u:'%', f:(F, f, e, v) => e.hp / e.max * 100 > v},
   stunned:{t:"I'm stunned", f:(F, f) => !!has(f, 'stun')}, longStun:{t:"I'm stunned for longer than", u:'s', f:(F, f, e, v) => { const h = has(f, 'stun'); return !!h && h.end - F.t > v; }}, feared:{t:"I'm feared, charmed or asleep", f:(F, f) => !!(has(f, 'fear') || has(f, 'charm') || has(f, 'sleep'))}, sheeped:{t:"I'm polymorphed, sapped, trapped or blinded", f:(F, f) => !!(has(f, 'turnsheep') || has(f, 'incap') || has(f, 'blind'))}, longCC:{t:"I can't act for longer than", u:'s', f:(F, f, e, v) => { const h = hard(f); return !!h && h.end - F.t > v; }},
@@ -1004,21 +1067,21 @@ const think = (F, side, b, L, rng) => {
   }
   if (go) { if (!f.want || f.want.k === 'attack') f.want = {k:go.do, end:t + .3}; wait = true; }
   // walking
-  let mx = 0, mz = 0, room = false; const held = has(e, 'root') || slowed(e) >= .3, off = hard(e), hunts = !!f.C.shot, melee = !f.ranged, nx = f.want ? f.want.k === 'attack' ? peek(F, side) : f.want.k : null, longCast = k => k && own(A, k) && A[k].cast && !A[k].moving && !(f.next && f.next.instant);
+  let mx = 0, mz = 0, room = false; const held = has(e, 'root') || slowed(e) >= .3, off = hard(e), hunts = !!f.C.shot, melee = !f.ranged, nx = f.want ? f.want.k === 'attack' ? ordersPeek(F,f) : f.want.k : null, longCast = k => k && own(A, k) && A[k].cast && !A[k].moving && !(f.next && f.next.instant);
   if (f.flee) mz = -1; else if (e.stealth || h) mz = 0; else if (melee) { mz = d > 2.4 ? 1 : 0; if (f.C.sneak && f.form !== 'bear' && (off || f.stealth) && !behind(f, e) && L.wit > .3) { mx = 1; mz = d > 3 ? .6 : 0; } if (f.stealth && d > 2.4) mz = 1; }
   else { const far = hunts ? 34 : 28, tight = hunts ? 9 : 7; if (d > far) mz = 1; else if (!e.ranged && L.wit > .2 && !f.cast) { if (flag(e, 'immAll') || (held || off) && d < (hunts ? 12 : 11)) { mz = -1; room = d < tight; } else if (hunts && d < 8.5) mz = -1; } else if (hunts && d < 8.5 && !f.cast) mz = -1; }
   if (F.foes && f === F.a && b.dodge) { const c = up(F).find(m => m.side === b.dodge); if (c && c.cast && c.cast.k === 'mcrush') { if (c.cast.end - t < 1.7 && !h) { mz = -1; mx = 0; if (f.cast && !A[f.cast.k].moving) stopCast(F, f, 'cancel'); f.mx = 0; f.mz = -1; return; } } else b.dodge = null; }
   if (!f.cast && longCast(nx)) { if (room && !off) f.want = null; else mx = mz = 0; } if (!f.T.bear && f.form === 'bear' && f.hp / f.max < .5 && d < 7) wait = true;
   if (f.cast && !A[f.cast.k].moving) { mx = mz = 0; if (L.fake && !b.bluff && A[f.cast.k].spell && !f.cast.chan && t - f.cast.from > .45 && d < 9 && IF.foeKick.f(F, f, e) && !hard(e) && rng() < L.fake) { b.bluff = t + 7; mx = 1; } } if (b.bluff < t) b.bluff = 0;
   const l = hypot(mx, mz) || 1; f.mx = mx / l; f.mz = mz / l;
-  if (!wait && !f.want && f.gcd <= t && !f.cast && !f.wind && !h && peek(F, side) && !(room && !off && longCast(peek(F, side)))) { if (!b.p) b.p = t + L.press[0] + rng() * (L.press[1] - L.press[0]); if (t >= b.p) { f.want = {k:'attack', end:t + .3}; b.p = 0; } }
+  if (!wait && !f.want && f.gcd <= t && !f.cast && !f.wind && !h && ordersPeek(F,f) && !(room && !off && longCast(ordersPeek(F,f)))) { if (!b.p) b.p = t + L.press[0] + rng() * (L.press[1] - L.press[0]); if (t >= b.p) { f.want = {k:'attack', end:t + .3}; b.p = 0; } }
 };
 
 // ---------------------------------------------------------------- loadouts
-const S1 = x => x.endsWith('*') ? {do:x.slice(0, -1), wait:true} : x.includes('@') ? {do:x.split('@')[0], if:'cp', n:+x.split('@')[1]} : x; // * hold for it, @n with n combo points
-const D = (o, l, s) => ({o:o.split(' ').filter(Boolean), l:l.split(' ').map(S1), s:s.split(' ')});
+const S1 = x => x.endsWith('!') ? {do:x.slice(0,-1), if:'piloted'} : x.endsWith('*') ? {do:x.slice(0, -1), wait:true} : x.includes('@') ? {do:x.split('@')[0], if:'cp', n:+x.split('@')[1]} : x; // ! manual, * pool on orders, @n with n combo points
+const D = (o, l, s) => ({o:o.split(' ').filter(Boolean).map(S1), l:l.split(' ').map(S1), s:s.split(' ')});
 const KITS = { // opener | what Attack cycles through | eight buttons, most used first
-  warrior:[D('warcry charge', 'finishoff grievousstrike* overwhelm impalingthrust gash heavyblow valiantblow', 'pommelstrike cutoff hamstring berserkfury charge overwhelm disarm shout'), D('warcry charge', 'finishoff bloodluststrike* overwhelm spinningblades gash valiantblow', 'pommelstrike cutoff cripplinghowl berserkfury deathoath charge hamstring shout'), D('warcry charge', 'payback shieldcrush* finishoff gash breakarmor valiantblow', 'shieldbutt cutoff skullrattle berserkfury raiseshield hamstring disarm ironbulwark')],
+  warrior:[D('charge cutoff! warcry', 'cutoff! finishoff grievousstrike* overwhelm impalingthrust gash heavyblow valiantblow', 'pommelstrike cutoff hamstring berserkfury charge overwhelm disarm shout'), D('charge cutoff! warcry', 'cutoff! finishoff bloodluststrike* overwhelm spinningblades gash valiantblow', 'pommelstrike cutoff cripplinghowl berserkfury deathoath charge hamstring shout'), D('charge cutoff! warcry', 'cutoff! payback shieldcrush* finishoff gash breakarmor valiantblow', 'shieldbutt cutoff skullrattle berserkfury raiseshield hamstring disarm ironbulwark')],
   paladin:[D('sigilvirtue', 'judge sacredjolt sacredstrike hammerreckoning hallowedground sigilvirtue', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark sacredjolt'), D('sigilvirtue', 'sacredshield swiftverdict judge sacredstrike hallowedground hammerreckoning sigilvirtue', 'hammer gleamlight sacredlight freedom purify bubble knightbulwark wardingblessing'), D('sigilauthority', 'hammerreckoning swiftverdict judge sacredstrike hallowedground sigilauthority', 'hammer atonement freedom purify gleamlight sacredlight bubble wardingblessing')],
   hunter:[D('mark snakebitearrow', 'hawk steadyshot arcane multi talonstrike wing', 'dazingshot menace trap wing leapback playdead flare beastfury'), D('mark snakebitearrow', 'steadyshot longshot arcane multi talonstrike wing', 'disorientingshot dazingshot trap wing leapback playdead flare quickdraw'), D('mark snakebitearrow', 'arcane steadyshot multi runningkick talonstrike weaselbite wing', 'disorientingshot dazingshot trap wing answeringblow parryingstance playdead flare')],
   rogue:[D('sneak lowblow', 'disembowel@4 slice@2 shiv maim* backthrust wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint iceveins'), D('sneak lowblow', 'disembowel@4 slice@2 shiv wickedstrike', 'kick gutpunch eyejab blind disappearx sidestep sprint racingpulse'), D('sneak plannedkill lowblow', 'markedgrave disembowel@4 shiv backthrust openvein', 'kick gutpunch eyejab blind disappearx sidestep sprint forethought')],
@@ -1030,7 +1093,7 @@ const KITS = { // opener | what Attack cycles through | eight buttons, most used
 };
 const BEAR = D('enrage leap', 'feralbite raggedwound maul', 'leap dbash enrage swipe bark furioushealing naturehaste mendingtouch');
 const PET = ['spellhound', 'spellhound', 'succubus'], LIMIT = {poisons:['quick', 'deadly', 'wound', 'hobbling'], opener:3, loop:[3, 8], react:20, slots:12, pack:FULL, bag:{potions:1, bombs:1, total:4}, pets:['spellhound', 'succubus', 'voidguard', 'imp'], beasts:['wolf', 'cat', 'bear']};
-const defaults = (cls, spec, race, feral) => { const h = HOME[cls]; if (spec === undefined) spec = h[1]; if (!race) race = h[0]; const wild = cls === 'druid' && spec === 1, k = wild && feral === 'bear' ? BEAR : KITS[cls][spec], o = {v:2, cls, spec, race, opener:k.o.slice(), loop:k.l.map(x => typeof x === 'string' ? x : {...x}), react:[], slots:[...k.s, 'ironbomb', 'warmedallion', RACE[race].act[0], 'heal'], bag:{heal:1, ironbomb:1}, trinket:null}; if (CLASS[cls].demon) o.pet = PET[spec]; if (cls === 'hunter') o.pet = 'wolf'; if (wild) o.feral = k === BEAR ? 'bear' : 'cat'; return o; };
+const defaults = (cls, spec, race, feral) => { const h = HOME[cls]; if (spec === undefined) spec = h[1]; if (!race) race = h[0]; const wild = cls === 'druid' && spec === 1, k = wild && feral === 'bear' ? BEAR : KITS[cls][spec], o = {v:2, cls, spec, race, opener:k.o.map(x => typeof x === 'string' ? x : {...x}), loop:k.l.map(x => typeof x === 'string' ? x : {...x}), react:[], slots:[...k.s, 'ironbomb', 'warmedallion', RACE[race].act[0], 'heal'], bag:{heal:1, ironbomb:1}, trinket:null}; if (CLASS[cls].demon) o.pet = PET[spec]; if (cls === 'hunter') o.pet = 'wolf'; if (wild) o.feral = k === BEAR ? 'bear' : 'cat'; return o; };
 const upgrade = r => { // v1 rotations keep what still exists
   if (r.v === 2) return r; const o = defaults(r.cls), all = options(o.cls, o.spec, o.race), keep = l => (l || []).filter(s => all.includes(norm(s).do) && !A[norm(s).do].item); const l = keep(r.loop); if (l.length >= 3) o.loop = l; o.opener = keep(r.opener).slice(0, 3);
   o.react = (r.react || []).filter(x => all.includes(x.do) && own(IF, x.if) && (!x.and || own(IF, x.and))).slice(0, 20); o.bag = Object.fromEntries(Object.entries(r.bag || {}).filter(([k, v]) => v && own(A, k) && A[k].item)); o.slots = o.slots.map(k => k && A[k].item && !o.bag[k] ? null : k); return o;
@@ -1060,10 +1123,11 @@ const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the
   const lit = new Set(); for (const r of rules(f)) if (r.do !== 'run' && f.slots.includes(r.do) && !lit.has(r.do) && !((f.cd[r.do] || 0) > F.t + QUEUE) && fits(F, f, e, r) && can(F, f, r.do, true) && worth(F, f, r.do)) lit.add(r.do);
   const slot = k => { if (!k) return null; const alternate = k === 'mindcontrol' && F.foes && f === F.a && F.foes.find(m => m !== e && m.hp > 0 && !hard(m) && can(F, f, k, false, m));
     const w = alternate ? null : why(F, f, k); return {id:k, ...(support(F, f, A[k]) && {on:weakest(F).side}), cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
+  const upcoming=peek(F,side);
   return {...companionView(F, f), ...(F.ally && {
     id:f.side, cls:f.cls, n:f.n, allyId:f === F.a ? 'p' : 'a', selected:F.selected, fixed:F.fixed,
     intent:isAway(F, f) ? f.intent || 'orders' : 'manual'
-  }), hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:peek(F, side), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
+  }), hp:Math.ceil(f.hp), max:f.max, res:f.res, resName:f.resName, cp:f.cp, x:f.x, z:f.z, yaw:f.yaw, gcd:l(f.gcd), gcdLen:f.gcdLen, next:upcoming, nextWait:!!upcoming && !can(F,f,upcoming), flow:0, block:100, guard:false, stealth:f.stealth, stun:l(f.stun), slow:l(f.slow), root:l(f.root), shield:Math.round(f.shield), form:f.stealth ? 'stealth' : f.form, spec:f.spec, race:f.race,
     cc:h ? {kind:h.cc, id:h.id, left:l(h.end), of:h.of} : null, auras:Object.values(f.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), slots:f.slots.map(slot), trap:!!f.arm,
     cast:f.cast && {ab:f.cast.k, ...(F.ally && {on:f.cast.on}), left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? (f === F.ally ? f.focus : F.b.side) : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, ...(F.ally && {on:m.cast.on}), left:l(m.cast.end), of:m.cast.end - m.cast.from, chan:!!m.cast.chan}, target:m === (f === F.ally ? e : F.b), ...(F.ally && {aim:m.aim}), ...(F.chapter && {call:m.hp > 0 ? l(m.call) : 0}), dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
 };
