@@ -3,12 +3,18 @@
 //
 // open(C, start, send) -> the object a fight screen plays with: {F, t, over, how, next(), log(), view(side), result(), press(ability, id?), target(id?), face(cue), move, flee, receive(m)}
 {
-// Every arrival starts as the same cue: {id, dir, sec}. What it was comes later, or never: {cue, dir, mob:[type, options]} or {cue, dir,
+// Hidden arrivals start as the same cue: {id, dir, sec}. What it was comes later, or never: {cue, dir, mob:[type, options]} or {cue, dir,
 // player:options for make()}, with salt, which changes the dice so that nothing worked out before still holds. A cue lasts a moment longer
 // than the wait for what comes, so an arrival always finds it, and a false alarm just fades.
 const SPARE = .5, cue = (C, F, q) => C.cue(F, {...q, sec:q.sec + SPARE});
 const creature = (C, x) => Object.assign(C.mob(...x), {from:x}); // what it was made from, so the road knows what to pay for it
 const bring = (C, F, j) => {
+  // Contact comes from the realm at the actual field coordinates. Never
+  // fall back to a directional cue if this arrival is invalid or the pack is full.
+  if (j.contact === true) {
+    if (!Array.isArray(j.mob) || !Object.hasOwn(C.MOB, j.mob[0]) || !j.mob[1]) return false;
+    return C.contact(F, creature(C, j.mob));
+  }
   const m = j.mob ? creature(C, j.mob) : C.make(j.player.cls, j.player);
   if (!C.join(F, m, {cue:j.cue, tell:0, salt:j.salt})) return C.join(F, m, {dir:j.dir, tell:0, salt:j.salt}); // the cue is long gone: a bad connection
   if (m.stealth) { m.x = m.ox = F.a.x - Math.round(Math.sin(F.a.yaw) * 250) / 100; m.z = m.oz = F.a.z - Math.round(Math.cos(F.a.yaw) * 250) / 100; m.yaw = F.a.yaw; } // nobody looked: they are already at your back
@@ -47,7 +53,10 @@ const begin = (C, spec) => {
     help:mobs(spec.help || []), party:spec.party, ally:spec.ally && C.make(spec.ally.cls, spec.ally)
   }) : C.start(a, C.make(spec.foe.cls, spec.foe), spec.seed);
 };
-const pack = (C, F) => C.save({...F, log:[]});
+// The realm syncs right after physical contact. Keep just that step's visible
+// arrivals so the page can announce a new threat without replaying old hits.
+const pack = (C, F) => C.save({...F, log:F.log.filter(e =>
+  e.k === 'join' && !e.cue && e.type !== 'player' && e.t >= F.t - C.STEP - 1e-6)});
 const open = (C, start, send) => {
   let F = begin(C, start.spec), n = 0, seq = 0, seen = 0, ended = null, lost = 0; const mine = [], due = []; F.a.ctl = 'live'; const every = Math.round(1 / C.STEP);
   const did = (x, m) => { apply(C, F, x); send({n:++seq, at:n, e:lost, ...m}); mine.push([seq, x]); }, put = x => {
@@ -81,8 +90,11 @@ const open = (C, start, send) => {
       if (m.k === 'start') { seq = lost = 0; mine.length = due.length = 0; } // connected again: a sync follows
       if (m.k === 'cue' || m.k === 'join') due.push(m);
       else if (m.k === 'sync') { // the server's copy differs or has gone on without us: start again from it, with what it has not seen yet, and take the lead again
-        const lead = Math.max(n, m.n + m.lead), old = F.log; lost++; F = C.load(m.F); old.length = Math.min(old.length, 4000); F.log = old; n = m.n; // what it knows of and has not reached yet, then what is still on its way there
-        const again = [...m.q, ...mine.filter(x => x[0] > m.seen).map(x => x[1])].sort((a, b) => a[0] - b[0]); let i = 0; while (n < lead && !F.over) { while (i < again.length && again[i][0] <= n) apply(C, F, again[i++]); C.step(F); n++; } seen = Math.min(seen, F.log.length);
+        const lead = Math.max(n, m.n + m.lead), old = F.log; lost++; F = C.load(m.F); old.length = Math.min(old.length, 4000);
+        n = m.n; // what it knows of and has not reached yet, then what is still on its way there
+        const again = [...m.q, ...mine.filter(x => x[0] > m.seen).map(x => x[1])].sort((a, b) => a[0] - b[0]); let i = 0; while (n < lead && !F.over) { while (i < again.length && again[i][0] <= n) apply(C, F, again[i++]); C.step(F); n++; }
+        for (const e of F.log) if (e.k !== 'join' || !old.some(x => x.k === 'join' && x.id === e.id)) old.push(e);
+        F.log = old; seen = Math.min(seen, F.log.length);
       } else if (m.k === 'end') ended = m;
     },
   };

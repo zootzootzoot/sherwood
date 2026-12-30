@@ -305,7 +305,7 @@ const rangeText = d => d<.01 ? '0m' : d>=1000 ? (d/1000).toFixed(1)+'km' : Math.
 const bearing = (x,z) => '↑↗→↘↓↙←↖'[(Math.round(Math.atan2(x,-z)*4/Math.PI)+8)%8];
 // Wildlife competes with the local pack for one threat readout. Select by
 // distance to contact, not by distance to the wilderness stop or pack leader.
-const withdrawing = (c,s) => c.trip.roam?.withdrew===(s.id??'primary');
+const withdrawing = (c,s) => c.trip.roam?.withdrew===(s.id??'primary')||c.trip.roam?.evaded?.includes(s.id??'primary')||false;
 function fieldSight(c,pos) {
   const pack=X.visiblePack(c), senses=X.senses(c,pack.m), battles=pack.battle?[pack.battle]:[];
   for (const animal of X.neighbors(c,pos)) {
@@ -374,15 +374,9 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
       ctx.lineTo(u+5,v-2);ctx.lineTo(u+5,v+4);ctx.fill();
     } else { ctx.fillStyle='#ebe2c4';ctx.fillRect(u-2,v-2,4,4); }
   }
-  // Use the exact pack geometry from movement validation. A character
-  // withdrawing from combat cannot draw another pull until clear.
-  ctx.lineWidth=1.4;ctx.strokeStyle='#ff6856';
+  // Dots mark sightings. The distance at which a creature attacks is hidden.
   for (const m of senses) {
     const u=(m.x-pos.x)*k, v=(m.z-pos.z)*k;
-    if (!withdrawing(c,m)) {
-      ctx.beginPath();ctx.arc(u,v,m.radius*k,0,Math.PI*2);
-      ctx.fillStyle='#ff453731';ctx.fill();ctx.stroke();
-    }
     if (m!==focus) {
       ctx.fillStyle='#ff9379';ctx.beginPath();ctx.arc(u,v,2,0,Math.PI*2);ctx.fill();
     }
@@ -458,7 +452,7 @@ function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
   risk.hidden=gap>26;
   if (risk.hidden) return;
   risk.classList.toggle('safe',safe);
-  fieldText(risk,safe?'Move clear to fight again':'Red ring · Combat within '+threat.radius+'m');
+  fieldText(risk,safe?'Move clear to fight again':c.st.kills?'Hostile':'Approach to start a fight');
 }
 U.exploreHUD = c => {
   const t=c.trip, p=at(t.at), points=X.roamPoints(c);
@@ -708,7 +702,8 @@ Object.assign(U.acts, {
     U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now';
   },
   firstHunt:async () => {
-    await U.order('start',{});
+    if(G.stage?.on && X.firstRide(U.c,X.aim(U.c)))await U.order('roam',{op:'first'});
+    else await U.order('start',{});
     U.f = {}; U.close(); U.tab='adv'; U.sub.adv='now';
   },
   pl:(v, c) => { Object.assign(plan(c), cast(v)); if (v.startsWith('goal:')) { plan(c).place = null; plan(c).quarry = null; } }, plagain:(v, c) => { plan(c).again = v ? 1 : 0; }, ord:v => U.order('order', {orders:cast(v)}), ordagain:v => U.order('order', {orders:{again:v ? 1 : 0}}).catch(x => U.toast(x.message)),

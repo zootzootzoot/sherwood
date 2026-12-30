@@ -1127,7 +1127,7 @@ const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or be
 };
 // What happens when a creature fight is over, however it was fought. False when the trip ended with it.
 const endFight = (c, z, F) => {
-  const s = F.s, T = c.trip, all = [F.m, ...F.adds, ...F.dead]; if (F.over === 'win' && !F.dead.includes(F.m)) F.dead.push(F.m);
+  const s = F.s, T = c.trip, all = [F.m, ...F.adds, ...F.dead]; if (F.over === 'win' && !F.resolvedKills && !F.dead.includes(F.m)) F.dead.push(F.m);
   if (F.over !== 'win' && all.some(m => m.challenge && m.hp > 0)) G.forfeitTrial(c);
   if (F.over === 'win' || F.over === 'fled' || F.over === 'foe') {
     const extra = spoil(c, z, F, F.dead), tr = F.over === 'fled' ? G.road.fleeSec(c) : 10 * (1 - .1 * G.attuned(c, 'eye')) / (1 + s.speed / 100) + extra;

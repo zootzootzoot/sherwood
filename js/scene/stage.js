@@ -392,15 +392,18 @@ function hpLabel(tag,person,ally){
 // Keep one pool for the primary quarry, its companions and surrounding
 // wildlife. The same physical spawn can change from idle to observed combat.
 const inhabitants=new Map();
-function releaseBody(key){
+function detachBody(key){
   const {actor,tag}=inhabitants.get(key);
   if(tag)releaseTag(tag);
   actor.root.name='';
-  Beast.give(actor);
   inhabitants.delete(key);
+  return actor;
 }
+function releaseBody(key){Beast.give(detachBody(key));}
+// A resident crossing into a fight keeps the very same rig and animation.
+S.claimResident=id=>inhabitants.has(String(id))?detachBody(String(id)):null;
 const mobLabel=V(), allyLabel=V();
-function drawInhabitant(key,p,dt,battle,pose,lens){
+function drawInhabitant(key,p,dt,battle,lens){
   const hero=battle && travellers.get(battle.hero.id);
   if(battle&&!hero){if(inhabitants.has(key))releaseBody(key);return;}
   let entry=inhabitants.get(key);
@@ -420,19 +423,26 @@ function drawInhabitant(key,p,dt,battle,pose,lens){
   if(!hero){
     if(entry.tag){releaseTag(entry.tag);entry.tag=null;}
     entry.heroHp=entry.mobHp=undefined;
-    // Never wander away from the position used by the detection test.
-    // Resting animals look around and turn to watch a close approach.
-    const dx=pose.x-p.x,dz=pose.z-p.z,phase=(p.id%360)*2.39996;
-    const yaw=dx*dx+dz*dz<(p.radius+3)**2 ? Math.atan2(dx,dz)
-      : phase+.32*Math.sin(actor.c.t*.73+phase);
+    // Follow the simulation's samples. Blend short walking steps only,
+    // never extrapolate a path past a stop or across a site change.
+    const phase=(p.id%360)*2.39996;
+    const speed=p.moving && p.speed>0?p.speed:0;
+    const gap=Math.hypot(p.x-pos.x,p.z-pos.z);
+    const continuous=entry.ready && gap<1.5;
+    // Use the patrol pace between 100 ms world ticks. Catch up after a
+    // delayed packet, but never let a stalled sample walk in place.
+    const u=continuous&&speed&&gap>0?Math.min(1,dt*Math.max(speed/gap,8)):1;
+    entry.still=gap>0||!continuous?0:entry.still+dt;
+    pos.set(pos.x+(p.x-pos.x)*u,0,pos.z+(p.z-pos.z)*u);
+    const yaw=Number.isFinite(p.yaw)?p.yaw:phase+.32*Math.sin(actor.c.t*.73+phase);
     const turn=yaw-actor.root.rotation.y;
-    actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(entry.ready?Math.min(1,dt*6):1);
+    actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(continuous?1-Math.exp(-dt*10):1);
     entry.ready=true;
-    actor.vel.set(0,0,0);
-    pos.set(p.x,0,p.z);
+    actor.vel.set(0,0,speed&&entry.still<.18?Math.max(.51,speed):0);
     actor.update(dt);
     return;
   }
+  entry.ready=false;
   if(!entry.tag)entry.tag=nameplate({name:G.t(p.n)},false);
   const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz);
   const u=d>9||d<.025?1:Math.min(1,dt*9/d);
@@ -504,19 +514,6 @@ function drawTravellers(c,dt,battles,lens){
   }
   for(const id of travellers.keys())if(!seen.has(id))releaseTraveller(id);
 }
-const dangerRings=[];
-function showReach(senses){
-  for(const ring of dangerRings)ring.visible=false;
-  senses.forEach(({x,z,radius},i)=>{
-    let ring=dangerRings[i];
-    if(!ring){
-      ring=i?dangerRings[0].clone():new T.Mesh(new T.RingGeometry(.981,1,96).rotateX(-Math.PI/2),
-        new T.MeshBasicMaterial({color:0xff482f,transparent:true,opacity:.7,depthWrite:false}));
-      scene.add(ring);dangerRings.push(ring);
-    }
-    ring.visible=true;ring.scale.setScalar(radius);ring.position.set(x,.034,z);
-  });
-}
 // Keep the view facing north in both modes. Ease toward the midpoint as
 // combat starts, allowing room for a moving target on narrow displays.
 S.atlasCamera=(lens,pose,foe=null,blend=0)=>{
@@ -533,16 +530,15 @@ S.atlasCamera=(lens,pose,foe=null,blend=0)=>{
   lens.updateMatrixWorld();
 };
 // Both exploration and combat see the same site and the same neighbours.
-// Cull by distance, then by the actual camera, allowing room for rings
-// extending in from offscreen. Hidden server entries never get a body.
+// Cull by distance and camera. Hidden server entries never get a body.
 const frustum=new T.Frustum(), clip=new T.Matrix4(), bounds=new T.Sphere();
-S.atlasView=(c,pose,lens,dt,field,combatants=[])=>{
+S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
+  const time=field?(field.time??c.t)+elapsed:c.t;
   const at=field?field.at:c.trip.at;
   const site=c?.trip?.at===at;
   const pack=site && (!field||field.spawn>1000) ? G.road.visiblePack(c) : null;
   const primary=pack?.m||[], senses=site?G.road.senses(c,primary):[];
-  const seen=new Set(), rings=[], battles=[], visible=[];
-  const withdrew=(c?.trip?.roam||c?.trip?.fieldPos)?.withdrew;
+  const seen=new Set(), battles=[], visible=[];
   frustum.setFromProjectionMatrix(clip.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
   const visit=(key,p,battle)=>{
     if(battle)p=battle.mob;
@@ -550,9 +546,6 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[])=>{
     const d=(pose.x-p.x)**2+(pose.z-p.z)**2;
     if(d>35**2)return;
     bounds.center.set(p.x,1,p.z);
-    bounds.radius=battle?4:p.radius+1;
-    if(!frustum.intersectsSphere(bounds))return;
-    if(!battle && (key.startsWith('primary:')?'primary':p.id)!==withdrew) rings.push(p);
     bounds.radius=inhabitants.has(key)?5:3;
     if(!frustum.intersectsSphere(bounds))return;
     seen.add(key);
@@ -561,23 +554,21 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[])=>{
   };
   if(pack?.battle)visit('primary:0',null,pack.battle);
   else senses.forEach((sense,i)=>visit('primary:'+i,{...primary[i],...sense,id:at*5+i}));
-  if(site)for(const p of G.road.neighbors(c,pose)){
-    if(p.id!==field?.spawn)visit(String(p.id),p,p.battle);
+  if(site)for(const p of G.road.neighbors(c,pose,time)){
+    if(p.id!==field?.spawn&&!engaged?.has(p.id))visit(String(p.id),p,p.battle);
   }
-  showReach(rings);
   let released=false;
   for(const key of inhabitants.keys())if(!seen.has(key)){releaseBody(key);released=true;}
   if(site)drawTravellers(c,dt,battles,lens);
   else for(const id of travellers.keys())releaseTraveller(id);
-  for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,pose,lens);
+  for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,lens);
   const focus=[pose,...combatants];
   for(const {actor} of inhabitants.values())focus.push(actor.root.position);
   for(const {actor} of travellers.values())focus.push(actor.root.position);
-  W.explore(senses.length?G.road.roamPoints(c):[],{id:at,pose,eye:lens.position,focus});
+  W.explore({id:at,pose,eye:lens.position,focus});
   if(released)Beast.trim();
 };
 function clearAtlas(){
-  showReach([]);
   for(const key of inhabitants.keys())releaseBody(key);
   for(const id of travellers.keys())releaseTraveller(id);
   W.explore(null);
@@ -590,10 +581,9 @@ const leaveField = field => {
   if (!inField) return;
   inField=false;
   fieldSite=null;
+  // A field fight claims the actual walking rigs before the next atlas
+  // pass releases any unclaimed bodies.
   if(!field)clearAtlas();
-  else for(const key of inhabitants.keys()){
-    if(field.spawn>1000 ? key===String(field.spawn) : key.startsWith('primary:'))releaseBody(key);
-  }
   frame();
   me.root.position.x=0;
   me.root.position.z=z;

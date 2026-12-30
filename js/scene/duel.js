@@ -56,7 +56,7 @@ const here = spec => {
   }
   const [a] = G.fights.units({...spec, foe:spec.me, first:'none'}, true); a.ctl = 'live'; a.touched = 0; a.manualOnly = spec.me.manualOnly; a.stealth = false; a.hp = Math.max(1, Math.round(a.max * Math.min(1, (spec.me.hp || spec.me.maxHp) / spec.me.maxHp))); if (spec.me.res != null) { if (a.C.shapes) a.mana = spec.me.res; if (a.resName === 'Mana') a.res = spec.me.res; } a.slots = a.slots.map(k => k && K.A[k].item && !a.bag[k] ? null : k);
   const mob = m => K.mob(m.type, m), F = K.hunt(a, spec.mobs.map(mob), spec.seed, {adds:(spec.adds || []).map(x => ({...x, mob:mob(x.mob)})), cues:spec.cues || [], help:(spec.help || []).map(mob)}); let n = 0;
-  return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, next() { K.step(F); return true; }, view:s => K.view(F, s, {lean:true}), log() { const l = F.log.slice(n); n = F.log.length; return l; },
+  return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, next() { if(spec.field&&!F.over)G.road.soloContacts(G.ui.c,F,K); K.step(F); return true; }, view:s => K.view(F, s, {lean:true}), log() { const l = F.log.slice(n); n = F.log.length; return l; },
     press:(k, id) => K.press(F, 'a', k, id), target:id => K.target(F, 'a', id), face:id => { if (K.face) K.face(F, 'a', id); }, move:(x, z) => K.move(F, 'a', x, z), flee:() => K.flee(F, 'a')};
 };
 // What the screen sees of it. view('b') is whoever you are aiming at, foes() is everybody you can see. swap() lets a server take over halfway, when an enemy player joins.
@@ -87,14 +87,29 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
-  let foe, wearB, pf, fp; const recs = [], wears = made.wears || (made.wears = []), lookOf = v => v.look || G.monsterLook(v.n, TYPES[v.type]), bodyOf = v => { if (v.type !== 'player') { const L = lookOf(v); return Beast.take(v.leader ? {...L, size:(L.size || 1) * 1.32} : L, scene); } const f = body('foe', {race:'human', gear:{}, ...spec.rival, cls:v.cls}, scene); f.h = 1.9; f.dye(G.CLASSES[v.cls].col, spec.me.cls === v.cls); return f; };
+  // Keep claimed residents excluded after their death animation is
+  // retired. The world resumes ownership when this fight settles.
+  const engaged=new Set(), arriving=new WeakMap();
+  const resident=v=>field && v.spawnId>1000;
+  let foe, wearB, pf, fp; const recs = [], wears = made.wears || (made.wears = []), lookOf = v => v.look || G.monsterLook(v.n, TYPES[v.type]), bodyOf = (v,i) => {
+    if(field){
+      const spawn=resident(v)?v.spawnId:i===0&&field.spawn>1000?field.spawn:null;
+      if(spawn)engaged.add(spawn);
+      const key=spawn??(!field.spawn && i<spec.mobs.length?'primary:'+i:null);
+      const existing=key!=null && S.claimResident(key);
+      if(existing){
+        arriving.set(existing,0);
+        return existing;
+      }
+    }
+    if (v.type !== 'player') { const L = lookOf(v); return Beast.take(v.leader ? {...L, size:(L.size || 1) * 1.32} : L, scene); } const f = body('foe', {race:'human', gear:{}, ...spec.rival, cls:v.cls}, scene); f.h = 1.9; f.dye(G.CLASSES[v.cls].col, spec.me.cls === v.cls); return f; };
   // Always bind companions to the fighter record, even if a creature is targeted.
   const syncPet = (wear, v) => {
     const kind = v && !v.stealth && v.pet && v.demon || null;
     if (wear.petKind !== kind) { wear.bite = 0; wear.pet(kind); }
   };
   const record = (id, v, f) => { let i = 0; while (recs.some(r => r.slot === i)) i++; const r = {id, slot:i, f, wear:wears[i] || (wears[i] = new Wear(scene)), p:{x:v.x || 0, z:v.z || 0, yaw:v.yaw || 0, px:v.x || 0, pz:v.z || 0, py:v.yaw || 0}, at:V(), last:V(), V:v, show:v.hp / v.max, dead:0, chip:null}; r.wear.clear(); syncPet(r.wear, v); recs.push(r); return r; }, aim = r => { foe = r.f; wearB = r.wear; pf = r.p; fp = r.at; aimed = r; }; let aimed = null;
-  if (pack) { const vs = M.foes(); for (const v of vs) record(v.id, v, bodyOf(v)); aim(recs.find(r => r.id === M.view('b')?.id) || recs[0]); } else { aim(record('b', M.view('b'), body('foe', spec.foe, scene))); foe.dis = foe.disTo = 1; foe.dye(G.CLASSES[spec.foe.cls].col, spec.me.cls === spec.foe.cls); }
+  if (pack) { const vs = M.foes(); for (const [i,v] of vs.entries()) record(v.id, v, bodyOf(v,i)); aim(recs.find(r => r.id === M.view('b')?.id) || recs[0]); } else { aim(record('b', M.view('b'), body('foe', spec.foe, scene))); foe.dis = foe.disTo = 1; foe.dye(G.CLASSES[spec.foe.cls].col, spec.me.cls === spec.foe.cls); }
   const wet = !field && /forest|night|jungle|swamp|gloom/.test(spec.look) && spec.seed % 5 < 2, day = () => W.day; W.setLook(spec.look, S.hour == null ? spec.hour : S.hour, true, field ? G.PLACE[field.at].z : null); W.settle(roadZ, null); W.storm(wet ? 1 : 0); W.update(0, roadZ, cam, true);
   const site = W.amb; let wagon = false;
 
@@ -315,7 +330,21 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'cueEnd': if (cue && cue.id === e.id) { if (cue.faced) call('Nothing there'); uncue(); } break;
       case 'faced': break;
       case 'ambush': uncue(); call0('Ambush', e.n || ''); snd('ambush'); zoomFx = .1; hit(.6, .05); break;
-      case 'join': { const saw = cue && cue.faced; uncue(); if (R1.id !== e.id) break; const p = R1.V.type === 'player'; call(e.denied ? 'You caught them creeping' : saw ? 'You saw it coming' : p ? 'Ambush' : 'Another one', p ? R1.V.n || '' : G.t(R1.V.n || '')); } snd('dread'); hit(.3, 0); burst(mid(foe), 0xff5a3a, 20); break;
+      case 'join': {
+        if (R1.id !== e.id) break;
+        // An already visible resident has its own health plate. Give it
+        // a brief local accent and leave unrelated ambush warnings alone.
+        if (resident(R1.V)) {
+          snd('dread');
+          if(!calm)burst(mid(foe),0xff7438,10);
+          break;
+        }
+        const saw=cue && cue.faced, p=R1.V.type==='player';
+        uncue();
+        call(e.denied ? 'You caught them creeping' : saw ? 'You saw it coming' : p ? 'Ambush' : 'Another one', p ? R1.V.n || '' : G.t(R1.V.n || ''));
+        snd('dread'); hit(.3, 0); burst(mid(foe), 0xff5a3a, 20);
+        break;
+      }
       case 'call': call0('Calling for help', 'Stun or finish the ' + G.t(R1.V.n || 'runner')); snd('warnBlock'); break;
       case 'run': R1.runs = true; call('Going for help', `Slow, stun or finish the ${G.t(R1.V.n || 'runner')}`); snd('warnBlock'); break;
       case 'help': R1.runs = false; call('It brought help', '', false); snd('dread'); break;
@@ -338,7 +367,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // One of a pack goes down. The body lies there for a moment, then fades.
   const fell = r => { if (r.dead) return; fallen++; r.dead = .001; r.show = 0; r.f.charm = r.f.beam = null; r.f.stun = r.f.held = false; r.f.vel.set(0, 0, 0); play(r.f, 'die'); snd('finish'); gore(mid(r.f), 22, dirTo(mp, r.at)); later(.35, () => { snd('thud'); kickup(r.at, 16, 1.4); }); if (r.chip) r.chip.classList.add('dead'); hit(.35, .06); };
   // Who is in the fight now, and who you are aiming at
-  const muster = () => { const visible = M.foes(); for (const v of visible) { let r = recs.find(r => r.id === v.id); if (!r) { r = record(v.id, v, bodyOf(v)); r.f.dis = 1; r.f.disTo = 0; chipFor(r); } r.V = v; syncPet(r.wear, v); if (v.hp <= 0) fell(r); }
+  const muster = () => { const visible = M.foes(); for (const v of visible) { let r = recs.find(r => r.id === v.id); if (!r) { r = record(v.id, v, bodyOf(v));
+      if(resident(v)){
+        r.at.set(ox+v.x*YD,0,spot+(v.z+1.5)*YD);
+        r.last.copy(r.at);
+        r.f.root.position.copy(r.at);
+        if(!arriving.has(r.f))r.f.root.rotation.y=v.yaw;
+        r.f.dis=0;
+      } else r.f.dis=1;
+      r.f.disTo=0; chipFor(r); } r.V = v; syncPet(r.wear, v); if (v.hp <= 0) fell(r); }
     for (let i = recs.length; i--;) { const r = recs[i]; if (r.wear.petKind && !visible.some(v => v.id === r.id)) syncPet(r.wear, null); if (r.dead && r.dead > 2.4 && r !== aimed) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); else r.f.root.visible = false; if (r.chip) { r.chip.remove(); r.tag.remove(); } recs.splice(i, 1); } }
     const t = recs.find(r => r.id === active().target); if (t && t !== aimed) { aim(t); title(t); unwarn(); bars(); } };
   const land = (e, mineE, A, D) => {
@@ -362,7 +399,16 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     const pos = dt && M.predict && M.predict();
     for (const [o, v, was, f] of [[pm, mp, last[0], me], ...(ally ? [[ally.p, ally.at, ally.last, ally.f]] : []), ...recs.map(r => [r.p, r.at, r.last, r.f])]) {
       if (o === pm && pos) v.set(ox + pos.x * YD, 0, spot + (pos.z + 1.5) * YD);
-      else v.set(ox + (o.px + (o.x - o.px) * k + (o.sx || 0)) * YD, 0, spot + (o.pz + (o.z - o.pz) * k + 1.5 + (o.sz || 0)) * YD); if (o.sx || o.sz) { const f = Math.exp(-dt * 9); o.sx = Math.abs(o.sx) < .02 ? 0 : o.sx * f; o.sz = Math.abs(o.sz) < .02 ? 0 : o.sz * f; } f.root.rotation.y = lerpA(o.py, o.yaw, k); if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
+      else v.set(ox + (o.px + (o.x - o.px) * k + (o.sx || 0)) * YD, 0, spot + (o.pz + (o.z - o.pz) * k + 1.5 + (o.sz || 0)) * YD); if (o.sx || o.sz) { const f = Math.exp(-dt * 9); o.sx = Math.abs(o.sx) < .02 ? 0 : o.sx * f; o.sz = Math.abs(o.sz) < .02 ? 0 : o.sz * f; }
+      // Blend only the initial turn off patrol, then follow combat yaw directly.
+      const yaw=lerpA(o.py,o.yaw,k);
+      if(arriving.has(f)){
+        const left=.16-arriving.get(f);
+        f.root.rotation.y=lerpA(f.root.rotation.y,yaw,Math.min(1,dt/left));
+        if(dt>=left)arriving.delete(f);
+        else arriving.set(f,arriving.get(f)+dt);
+      }else f.root.rotation.y=yaw;
+      if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
     if (field || ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
     // With several, look at the one you aim at but lean towards the others who are close
     let x = 0, z = 0; for (const r of recs) { if (r.dead) continue; const dx = r.at.x - mp.x, dz = r.at.z - mp.z, l = Math.hypot(dx, dz) || 1, w = (r === aimed ? 2.2 : l < 14 ? 1 : .2) / l; x += dx * w; z += dz * w; } if (Math.hypot(x, z) > .3) viewTo = Math.atan2(-x, -z); };
@@ -392,7 +438,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   bars();
   const fieldTerrain=(dt=0)=>{
     S.atlasCamera(cam,mp,fp,calm?0:Math.min(1,clock*2.6));
-    S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at));
+    S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at),engaged,M.t||0);
   };
   if(field){
     dark=0;

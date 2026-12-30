@@ -376,13 +376,13 @@
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
     let field=null, exploring=false;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
-      explore(points,context) {
-        if (points) {
+      explore(context) {
+        if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn);
-          field.update(points,context,has,wind.value);
+          field.update(context,has,wind.value);
         }
-        if (exploring === !!points) return;
-        exploring=!!points;
+        if (exploring === !!context) return;
+        exploring=!!context;
         field.group.visible=exploring;
         for(const chunk of chunks)chunk.visible=!exploring;
         if(exploring)for(const w of woods)for(const mesh of [w.plain,w.full,w.echo,w.leaves])mesh.visible=false;
@@ -576,8 +576,6 @@
     crystal.scale.y=1.65;
     crystal.castShadow=false;
     shrine.add(ruin.done(solid),crystal);
-    const ring=new T.Mesh(new T.RingGeometry(1.03,1.09,36).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffba70}));
-    group.add(ring);
     scene.add(group);
     seed=saved;
     // Keep real architecture anchored to its own atlas position even across
@@ -607,7 +605,7 @@
       return g;
     }
     let previous='';
-    return {group,update(points,{id,pose,eye,focus},has,t){
+    return {group,update({id,pose,eye,focus},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
@@ -664,9 +662,6 @@
         pair[1].visible=has.leaves;
         for(const m of pair)m.instanceMatrix.needsUpdate=true;
       }
-      const q=points.find(p=>p.kind==='quarry');
-      ring.visible=!!q;
-      if(q)ring.position.set(o.x+q.x,.035,o.z+q.z);
     }};
   }
 

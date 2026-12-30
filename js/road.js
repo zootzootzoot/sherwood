@@ -902,6 +902,10 @@ const resident=(land,world,i,j)=>{
       if(d<dist){nearest=p.id;dist=d;}
     }
     if(nearest!=null && G.road.onLand(nearest,x,z)){
+      // Keep the entire stride inside this cell, dry ground and outside
+      // inn courtyards, landmarks and the clear centerline of roads.
+      let reach=Math.min(4.6,640-Math.sqrt(dist));
+      for(const p of land.sites)reach=Math.min(reach,Math.hypot(x-p.x,z-p.z)-(G.isInn(L[p.id])?25:23));
       const p=L[nearest],pool=p.m.filter(m=>!m[5]);
       const [,n,type,lo,hi]=pool[Math.floor(roll()*pool.length)];
       const lvl=lo+Math.floor(roll()*(hi-lo+1)),radius=detection({type});
@@ -910,27 +914,41 @@ const resident=(land,world,i,j)=>{
       if(!land.roads.some(r=>{
         const dx=r.bx-r.x,dz=r.bz-r.z;
         const u=clamp(((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1),0,1);
-        return (x-r.x-u*dx)**2+(z-r.z-u*dz)**2<(radius+1)**2;
-      }))result={id,x,z,n,type,lvl,radius};
+        const gap=Math.hypot(x-r.x-u*dx,z-r.z-u*dz)-radius-1;
+        reach=Math.min(reach,gap);
+        return gap<0;
+      }))result={id,x,z,n,type,lvl,radius,reach:Math.max(0,reach-.01),angle:roll()*Math.PI*2,phase:roll()};
     }
   }
   if(cells.size>=8192)cells.delete(cells.keys().next().value);
   cells.set(id,result);
   return result;
 };
-G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos)=>{
+// Sample a deterministic walk, pause, turn and return. No global tick,
+// per-creature writes, random draws or dependence on who loaded the area.
+function patrol(p,time){
+  const {reach,angle,phase,...site}=p;
+  const r=reach<.65?0:reach,walk=2*r/1.25,half=walk+2.5+phase*2;
+  const t=((time||0)+phase*2*half)%(2*half),back=t>=half,u=back?t-half:t;
+  const moving=u<walk,offset=(back?-1:1)*(moving?1.25*u-r:r);
+  return {...site,x:p.x+offset*Math.sin(angle),z:p.z+offset*Math.cos(angle),
+    yaw:angle+(back?Math.PI:0),moving,speed:moving?1.25:0};
+}
+G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos,time=c.t)=>{
   if(!pose||!c.trip)return [];
   const o=origins[c.trip.at],land=G.road.land(c.trip.at),wx=o.x+pose.x,wz=o.z+pose.z,out=[];
   for(let i=Math.floor((wx-range)/spacing);i<=Math.floor((wx+range)/spacing);i++)
     for(let j=Math.floor((wz-range)/spacing);j<=Math.floor((wz+range)/spacing);j++){
-      const p=resident(land,o.world,i,j);
+      const home=resident(land,o.world,i,j);
+      if(!home||(wx-home.x)**2+(wz-home.z)**2>(range+5)**2)continue;
+      const p=patrol(home,time);
       if(p && (wx-p.x)**2+(wz-p.z)**2<=range*range)out.push({...p,x:p.x-o.x,z:p.z-o.z});
     }
   return out;
 };
-G.road.neighbors=(c,pose)=>{
+G.road.neighbors=(c,pose,time=c.t)=>{
   const t=c.trip,out=[];
-  for(const site of G.road.residents(c,65,pose)){
+  for(const site of G.road.residents(c,65,pose,time)){
     if(t.respawns?.[site.id]>c.t || t.pull?.field?.spawn===site.id)continue;
     const status=c._residents?.[site.id];
     if(!status)out.push(site);
@@ -953,31 +971,37 @@ G.road.senses=(c,pack=G.road.visiblePack(c).m)=>{
     radius:detection(m)
   }));
 };
+// Parameter of the first intersection with a detection circle. A move can
+// cross both sides of it within one sample (especially a charge).
+const firstContact=(p,x,z,dx,dz)=>{
+  const ux=p.x-x,uz=p.z-z,len=dx*dx+dz*dz;
+  if(!len)return ux*ux+uz*uz<=p.radius*p.radius?0:Infinity;
+  const along=(ux*dx+uz*dz)/len;
+  const inside=p.radius*p.radius-(ux-along*dx)**2-(uz-along*dz)**2;
+  if(inside<0)return Infinity;
+  const half=Math.sqrt(inside/len),hit=Math.max(0,along-half);
+  return along+half<0||hit>1?Infinity:hit;
+};
 const notice=(c,x,z)=>{
   const t=c.trip,r=t.roam,realm=G.road.wildlife;
   const pack=realm?realm.view(c):G.road.visiblePack(c);
-  const dx=r.x-x,dz=r.z-z,len=dx*dx+dz*dz;
-  let entry=Infinity,site=null,withdrawing=false;
+  const dx=r.x-x,dz=r.z-z;
+  let entry=Infinity,site=null;
+  const withdrawing=[];
   function inspect(p,extra){
-    const ux=p.x-x,uz=p.z-z;
-    if(!len){
-      if(ux*ux+uz*uz<=p.radius*p.radius&&entry>0){entry=0;site=extra;}
-      return;
-    }
-    const along=(ux*dx+uz*dz)/len;
-    const inside=p.radius*p.radius-(ux-along*dx)**2-(uz-along*dz)**2;
-    if(inside<0)return;
-    const half=Math.sqrt(inside/len),hit=Math.max(0,along-half);
-    if(along+half<0 || hit>1)return;
-    if((extra?.id||'primary')===r.withdrew){withdrawing=true;return;}
+    const hit=firstContact(p,x,z,dx,dz);
+    if(hit===Infinity)return;
+    const id=extra?.id||'primary';
+    if(id===r.withdrew||r.evaded?.includes(id)){withdrawing.push(id);return;}
     if(hit<entry){entry=hit;site=extra;}
   }
   for(const p of G.road.senses(c,pack?.m||[]))inspect(p,null);
   for(const p of G.road.residents(c,12)){
-    if(t.respawns?.[p.id]>c.t || realm?.status(c,p.id))continue;
+    if(t.respawns?.[p.id]>c.t || realm&&firstContact(p,x,z,dx,dz)!==Infinity&&realm.status(c,p.id))continue;
     inspect(p,p);
   }
-  if(!withdrawing)delete r.withdrew;
+  delete r.withdrew;
+  if(withdrawing.length)r.evaded=withdrawing;else delete r.evaded;
   if(entry===Infinity)return;
   if(site){
     t.fieldPack=t.ahead;
@@ -986,16 +1010,32 @@ const notice=(c,x,z)=>{
   }else if(realm)realm.claim(c,pack.spawn);
   // Combat starts at the first contact, even on a delayed movement sample.
   r.x=x+dx*entry;r.z=z+dz*entry;
-  r.withdrew=site?.id||'primary';
+  r.evaded=[...withdrawing,site?.id||'primary'];
   closeField(t);
   t.go=t.at;t.pin=1;t.enterField=1;
   G.road.attack(c,undefined,{at:t.at,x:r.x,z:r.z,...site&&{spawn:site.id}},site);
+};
+// Patrols notice a player who stops beside their route. After combat the
+// player must move again before another idle contact can be triggered.
+G.road.patrolContact=c=>{
+  const r=c.trip?.roam;
+  if(!r||r.recovering||!freeField(c))return false;
+  notice(c,r.x,r.z);
+  return !c.trip?.roam;
 };
 G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
   if (Object.keys(a).length !== (op === 'move' ? 3 : op === 'travel' || op === 'inn' ? 2 : 1)) return invalid;
+  if(op==='first'){
+    if(!G.road.parked(c)||c.act||c.spoils||c.owed>c.t)return 'Finish your current activity first.';
+    const goal=G.road.aim(c);
+    if(!G.road.firstRide(c,goal))return 'Choose your next expedition at the inn.';
+    const why=G.road.start(c,{to:goal.i});
+    if(!why)c.trip.enterField=1;
+    return why;
+  }
   if(op==='steer'){
     if(!G.road.canSteer(c))return 'Wait for a quiet stretch of road.';
     const {at,x,z,yaw}=G.road.walkPose(c),o=origins[at];
@@ -1049,8 +1089,12 @@ G.road.roam = (c, a) => {
     const oldX=r.x,oldZ=r.z,at=t.at;
     const why=crossGround(c,r,x,z);
     if(why)return why;
+    delete r.recovering;
     Object.assign(r,{moved:c.t,reserve:Math.max(0,budget-distance)});
-    if(at!==t.at)delete r.withdrew;
+    if(at!==t.at){
+      delete r.withdrew;
+      if(r.evaded)r.evaded=r.evaded.filter(id=>id!=='primary');
+    }
     notice(c,oldX+origins[at].x-origins[t.at].x,oldZ+origins[at].z-origins[t.at].z);
     return '';
   }
@@ -1106,6 +1150,42 @@ G.road.pull = () => false;
 const FIGHTS = m => (G.LOOKS[m.n] || [])[6], KIND = m => FIGHTS(m) === 'v' ? 'venom' : m.type === 'Beast' ? 'beast' : m.type === 'Undead' ? 'undead' : m.type === 'Humanoid' ? FIGHTS(m) === 'h' ? 'healer' : FIGHTS(m) === 'c' ? 'caster' : 'brute' : 'beast';
 const half = x => clamp(Math.sqrt(x), .8, 1.25);
 const armed = (c, m) => { const r = G.myRate(c), mine = c.lvl < 10 ? 1 : Math.sqrt(half(G.road.power(r) / G.ref('dps', c.lvl)) * half(r.ehp / G.ref('ehp', c.lvl))), {ms, ...src} = m; return [KIND(m), {n:m.n, level:m.lvl, power:Math.round(.82 * 1.06 ** (m.lvl - c.lvl) / mine * Math.min(1, .7 + c.lvl * .03) * (m.trait ? (m.challenge ? [1.2, 1.4, 1.6] : [.85, 1, 1.2])[m.hunt < 2 ? 0 : m.hunt < 5 ? 1 : 2] : 1) * 1000) / 1000, ...(m.trait ? {leader:true} : m.elite ? {elite:1} : {}), kind:m.type.toLowerCase(), model:m.model || m.n, src}]; };
+// Reuse the exact same circles during combat. Each fight has its own
+// previous sample. Neither the path nor a requested target comes from a client.
+const lastGround=new WeakMap();
+G.road.fieldContacts=(c,F)=>{
+  const t=c.trip,P=t?.pull,f=P?.field;
+  if(!f||F.over||F.a.hp<=0||Object.keys(P.contacts||{}).length>=2)return [];
+  const to={x:f.x+F.a.x*.9144,z:f.z+F.a.z*.9144},from=lastGround.get(F)||f;
+  lastGround.set(F,to);
+  const dx=to.x-from.x,dz=to.z-from.z;
+  const time=(f.time??c.t)+(F.t||0);
+  if(!dx&&!dz&&from.time!=null&&time-from.time<.15){lastGround.set(F,from);return [];}
+  to.time=time;
+  const hits=[];
+  for(const p of G.road.residents(c,7+Math.hypot(dx,dz),to,time)){
+    if(p.id===f.spawn||P.contacts?.[p.id]!=null||t.respawns?.[p.id]>c.t)continue;
+    const hit=firstContact(p,from.x,from.z,dx,dz);
+    if(hit!==Infinity)hits.push({p,hit});
+  }
+  return hits.sort((a,b)=>a.hit-b.hit||a.p.id-b.p.id).map(h=>h.p);
+};
+G.road.fieldMob=(c,site)=>{
+  const f=c.trip.pull.field,pair=armed(c,G.newMob(site.n,site.type,site.lvl));
+  Object.assign(pair[1],{spawnId:site.id,x:(site.x-f.x)/.9144,z:(site.z-f.z)/.9144});
+  return pair;
+};
+G.road.soloContacts=(c,F,C)=>{
+  const P=c.trip?.pull;
+  if(!P?.field)return;
+  for(const site of G.road.fieldContacts(c,F)){
+    const mob=G.road.fieldMob(c,site);
+    if(!C.contact(F,C.mob(...mob)))break;
+    (P.contacts||={})[site.id]=F.foes.length-1;
+    (P.came||=[]).push(mob);
+    if(P.came.length>=2)break;
+  }
+};
 G.road.wanderer = c => { const w = armed(c, plain(c, G.ZONE[L[c.trip.at].z])); if (c.trip.pull) (c.trip.pull.came ||= []).push(w); return w; };
 // The creature behind a fighter, as this file knows it. A server's fight only gives name, level and kind back
 const known = (P, [type, o], i) => (P.mobs[i] || [...(P.came || []), ...(P.help || [])].find(([, x]) => x.n === o.n && x.level === o.level) || [, o])[1].src || G.newMob(o.n || 'Something', type === 'undead' ? 'Undead' : /beast|venom/.test(type) ? 'Beast' : 'Humanoid', o.level || 1);
@@ -1117,7 +1197,7 @@ G.road.attack = (c, chapter, field, site) => {
   if(field){
     // Combat uses yards relative to the hero. Keep the direction, distance
     // and positions of every pack member from the actual point of contact.
-    pack.field=field;
+    field.time=c.t;pack.field=field;pack.help=[];
     (site?[site]:G.road.senses(c,t.ahead.m)).forEach(({x,z},i)=>{
       Object.assign(pack.mobs[i][1],{x:(x-field.x)/.9144,z:(z-field.z)/.9144});
     });
@@ -1130,12 +1210,17 @@ G.road.dropPull = c => { const t = c.trip; if (!t || !t.pull) return; if (t.part
 // The end of a fight somebody played. r: Combat.result, with mobs (everyone who was there, in order) and played
 G.road.settlePull = (c, r) => {
   if (c.trip?.party) return partySettle(c, r);
-  const t = c.trip; if (!t || !t.pull) return null; if (r.hp == null) { t.pull = null; t.phase = 'work'; c.ph = null; return {n:0, streak:t.streak || 0}; } const s = G.cur(c), p = L[t.at], all = (r.mobs || t.pull.mobs).map((m, i) => { if (!m) return null; const x = known(t.pull, m, i); return {...x, hp:x.max}; }), dead = (r.kills || []).map(i => all[i]).filter(Boolean); for (const m of dead) m.hp = 0;
+  const t = c.trip; if (!t || !t.pull) return null; if (r.hp == null) { if(t.pull.field&&t.fieldPos)t.fieldPos.recovering=1; t.pull = null; t.phase = 'work'; c.ph = null; return {n:0, streak:t.streak || 0}; } const s = G.cur(c), p = L[t.at], all = (r.mobs || t.pull.mobs).map((m, i) => { if (!m) return null; const x = known(t.pull, m, i); return {...x, hp:x.max}; }), dead = (r.kills || []).map(i => all[i]).filter(Boolean); for (const m of dead) m.hp = 0;
   const field=t.pull.field;
   if(field && field.at===t.at && t.fieldPos){
-    if(!G.road.wildlife && r.kills?.includes(0)){
+    const contacts=Object.entries(t.pull.contacts||{});
+    const evaded=new Set(t.fieldPos.evaded||[]);
+    for(const [id,index] of contacts)if(!r.kills?.includes(index))evaded.add(+id);
+    t.fieldPos.evaded=[...evaded];t.fieldPos.recovering=1;
+    if(!G.road.wildlife && r.kills?.length){
       for(const id in t.respawns)if(t.respawns[id]<=c.t)delete t.respawns[id];
-      (t.respawns||={})[field.spawn||t.at]=c.t+30;
+      for(const [id,index] of [[field.spawn||t.at,0],...contacts])
+        if(r.kills.includes(index))(t.respawns||={})[id]=c.t+30;
     }
     const o=origins[t.at],x=field.x+r.ground?.x*.9144,z=field.z+r.ground?.z*.9144;
     if(Number.isFinite(x)&&Number.isFinite(z)&&G.road.onLand(t.at,o.x+x,o.z+z))
@@ -1143,7 +1228,7 @@ G.road.settlePull = (c, r) => {
   }
   t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.mana && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
   for (const k in r.used || {}) { const mana = k === 'manapot', id = c.bag[k] > 0 ? k : /pot/.test(k) ? Object.keys(c.bag).find(id => G.CONS[id]?.kind === 'potion' && (G.CONS[id].t === 'mp') === mana) : null; if (id && r.used[k]) G.take(c, id, 1); }
-  const left = all.filter(m => m && m.hp > 0), F = c.F = {s, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};
+  const left = all.filter(m => m && m.hp > 0), F = c.F = {s, resolvedKills:true, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};
   if (!F.m) return null; const n = dead.length; earn(c, p, () => { G.endFight(c, G.ZONE[p.z], F); return 0; }); return {n, streak:c.trip ? c.trip.streak : 0};
 };
 

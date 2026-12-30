@@ -62,10 +62,10 @@ X.pull = (c, pack) => {
     });
     return true;
   }
-  for (let s = 1; s < 90; s++) { const p = s < K.joinFrom ? (K.joinPull + K.noise * (t.streak || 0)) / K.joinFrom : K.joinSec; if (adds.length < 2 && Math.random() < p) adds.push({at:s, mob:flat(X.wanderer(c))}); else if (Math.random() < p) cues.push({at:s}); }
+  if(!pack.field)for (let s = 1; s < 90; s++) { const p = s < K.joinFrom ? (K.joinPull + K.noise * (t.streak || 0)) / K.joinFrom : K.joinSec; if (adds.length < 2 && Math.random() < p) adds.push({at:s, mob:flat(X.wanderer(c))}); else if (Math.random() < p) cues.push({at:s}); }
   U.cancelLook?.(); U.fighting = 1; U.close(); const known = pack.mobs.map(flat), more = [...adds.map(a => a.mob), ...pack.help.map(flat)];
   G.fights.pack({field:pack.field, seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, manualOnly:pack.me.manualOnly, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {
-    U.fighting = 0; if (c.trip !== t || !t.pull) return; const s = G.cur(c), F = r.F, all = known.slice(); for (const f of (F ? F.foes : []).slice(all.length)) all.push(more.find(m => m.n === f.n && m.level === f.level) || more[0]);
+    U.fighting = 0; if (c.trip !== t || !t.pull) return; const s = G.cur(c), F = r.F, all = known.slice(); if(pack.field)all.push(...(pack.came||[]).map(flat)); else for (const f of (F ? F.foes : []).slice(all.length)) all.push(more.find(m => m.n === f.n && m.level === f.level) || more[0]);
     X.settlePull(c, {ground:F && {x:F.a.x,z:F.a.z},win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
   }).catch(x => { console.error(x); U.fighting = 0; X.dropPull(c); U.paint(1); }); return true;
 };
@@ -74,7 +74,9 @@ let lastPaint = 0;
 const tick = () => {
   const c = U.c; if (!c || paused || G.online || $('app').hidden) return; const gap = now() - c.t - (c.carry || 0);
   if (gap > 30 && !U.fighting) return catchUp(); if (gap > 0) { G.live = document.hidden ? 0 : 1; G.advance(c, gap); }
-  if (document.hidden) return; U.stage(); if (Date.now() - lastPaint > 1000) { lastPaint = Date.now(); chores(c); news(c); U.paint(); }
+  if (document.hidden) return;
+  if(c.trip?.roam&&!U.fighting&&G.live&&X.patrolContact(c))U.paint(1);
+  U.stage(); if (Date.now() - lastPaint > 1000) { lastPaint = Date.now(); chores(c); news(c); U.paint(); }
 };
 setInterval(tick, 100);
 setInterval(() => { if (!G.acct || !U.c || paused) return; U.save(); const k = G.acct.chars.map(c => [c.lvl, c.spec, JSON.stringify(c.eq), c.st.dung].join()).join('|'); if (synced && N.state === 'online' && (k !== pubKey ? Date.now() - lastPub > 6e4 : Date.now() - lastPub > 9e5)) { pubKey = k; lastPub = Date.now(); N.publish(G.acct.chars).catch(x => console.warn('armory', x)); } }, 15000);
@@ -230,14 +232,14 @@ U.sheets.welcome = c => {
     return `<div class="firstLight">
       <small>Welcome to ${e(U.at(c.at).n)}</small>
       <h2>${e(q.n)}</h2>
-      <p>Track ${e(q.s.aim[0][1])} to find <b>${e(q.s.leader)}</b>.</p>
-      ${U.btn('firstHunt','','Tap to adventure','cta')}
+      <p>Hunt <b>${e(q.s.aim[0][1])}</b> to draw out ${e(q.s.leader)}.</p>
+      ${U.btn('firstHunt','','Begin the hunt','cta')}
       <div>${U.btn('close','','Explore the inn','alt')}${U.btn('sheet','out','Plan a trip','alt')}</div>
     </div>`;
   }
   return U.head(`Welcome to ${e(U.at(c.at).n)}`) +
     (q?.s?.leader ? `<div class="contract"><h3>${e(q.n)}</h3><p>Follow the tracks of <b>${e(q.s.aim[0][1])}</b> to draw out <b>${e(q.s.leader)}</b>. Choose your reward during the hunt.</p><div class="rewardPreview">${G.huntRewards(c,q).map(id=>U.ico(id)).join('<span>or</span>')}</div></div>` : '') +
-    `<p>${c.patrols ? 'Tap Attack to engage, then hold Attack to fight. ' + (X.mastery(c,p?.z)?.need === 3 ? 'Defeat the first three leaders to unlock automatic patrols here.' : 'Finish the first local quest to unlock automatic patrols here.') : 'Fights continue while you’re away.'} Bring your haul to an inn to keep it safe.</p>${q?.s?.leader ? U.btn('firstHunt','','Begin the hunt','cta') : ''}<div class="btns fill">${U.btn('sheet', 'out', 'Plan a trip', q?.s?.leader?'alt':'')}${U.btn('close', '', 'Explore the inn', 'alt')}</div>`;
+    `<p>${c.patrols ? 'Approach a creature to engage. Hold Attack to fight. ' + (X.mastery(c,p?.z)?.need === 3 ? 'Defeat the first three leaders to unlock automatic patrols here.' : 'Finish the first local quest to unlock automatic patrols here.') : 'Fights continue while you’re away.'} Bring your haul to an inn to keep it safe.</p>${q?.s?.leader ? U.btn('firstHunt','','Begin the hunt','cta') : ''}<div class="btns fill">${U.btn('sheet', 'out', 'Plan a trip', q?.s?.leader?'alt':'')}${U.btn('close', '', 'Explore the inn', 'alt')}</div>`;
 };
 if (!G.online) { const menu = U.sheets.menu; U.sheets.menu = c => menu(c).replace('<h3>Your save</h3>', G.online ? '$&' : `<h3>Only in this preview</h3><p class="lead">Skips real waiting so you can see what a longer trip does.</p><div class="btns">${U.btn('skipTime', 3600, 'Skip 1 hour', 'alt')}${U.btn('skipTime', 28800, 'Skip 8 hours', 'alt')}</div>$&`); }
 
