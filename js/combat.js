@@ -181,7 +181,7 @@ const make = (cls, o = {}) => {
   const C = CLASS[cls], L = upgrade(o.rotation && o.rotation.v ? o.rotation : defaults(cls, o.spec, o.race)); const spec = L.spec, race = RACE[L.race], T = {...C.specs[spec][2]}, U = TUNE[cls][spec], p = o.power || 1;
   const max = Math.round(o.max || C.hp * U[0] * (race.hp || 1) * (1 + (p - 1) * .8)), bag = {...(o.bag || L.bag)}, kit = [...new Set([...abilities(cls, spec), ...race.act, 'warmedallion', ...(L.trinket ? [L.trinket] : []), ...Object.keys(bag).filter(k => own(A, k) && A[k].item)])];
   const f = {cls, spec, tal:o.tal || {}, shieldEquipped:o.shield, weapon:o.weapon, race:L.race, R:race, T, U, n:o.n || cls, level:o.level || 41, C, p, max, hp:Math.round(max * (o.hp || 1)), res:o.res === undefined ? C.start : Math.round(100 * o.res), mana:o.res === undefined || !C.shapes ? 100 : Math.round(100 * o.res), energy:100, rage:0, resName:C.res, cp:0, kit, bag, slots:L.slots.slice(), petKind:C.demon ? L.pet || PET[spec] : C.pet && !o.tal?.n_5104 ? L.pet || 'wolf' : null, petOff:0,
-    opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
+    opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, manualOnly:!!o.manualOnly, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
     x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
     stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null};
   if (o.cd) for (const [k, value] of Object.entries(o.cd))
@@ -600,7 +600,7 @@ const peek = (F,side) => {
   if (!f || f.flee || hard(f)) return null;
   return next(F,f,f.want?.manual ? f.want.end : F.t+QUEUE)?.do ?? null;
 };
-const isAway = (F, f) => !!F.ally && hero(F, f) && F.selected !== f.side || f.ctl === 'away' || F.t - f.touched > HANDS_OFF;
+const isAway = (F, f) => !!F.ally && hero(F, f) && F.selected !== f.side || f.ctl === 'away' || !f.manualOnly && F.t - f.touched > HANDS_OFF;
 
 // ---------------------------------------------------------------- one step of time
 // A charm follows the priest's focus. With no other foe, send the victim away to make room to heal.

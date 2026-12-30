@@ -393,6 +393,20 @@ G.road.first = c => { // the inn a new character starts from
   const z = G.bestZone(c).n, w = G.placesIn(z).filter(p => p.k === 'wild').sort((a, b) => a.lo - b.lo)[0]; const inn = L.filter(p => p.k !== 'city' && G.welcome(c, p) && G.CONT[p.z] === G.CONT[z]).sort((a, b) => far(a, w) - far(b, w))[0];
   c.at = inn.i; c.qzone = z; c.life = {on:1, sec:0, began:0}; duty(c); return inn;
 };
+// Existing saves and boosted previews keep their standing orders.
+G.road.debut = c => {
+  const inn = G.road.first(c);
+  if (c.lvl === 1) { c.patrols = {}; c.duty.again = 0; }
+  return inn;
+};
+G.road.mastery = (c, zone = L[c.trip?.at]?.z) => {
+  const quests = G.ZONE[zone]?.qs[c.f];
+  if (!c.patrols || !quests) return null;
+  // The opening hunts teach fury, guard and drain. Elsewhere learn the local quarry.
+  const need = quests[2]?.leader ? 3 : 1, done = Math.min(need, c.zones[zone] || 0);
+  return {zone, need, done, on:done === need && !!c.patrols[zone]};
+};
+const manual = c => G.road.mastery(c)?.on === false;
 const PACK = /^(food|potion|elixir|flask|bandage|fire|camp)$/;
 G.road.packable = (c, id) => { const it = G.item(id); return !!(it && it.cons && PACK.test(it.cons.kind)); };
 // pack: {id:n} of consumables. Without one, the character takes what their settings use.
@@ -486,6 +500,15 @@ const loseRelics = t => {
 G.road.order = (c, o) => {
   if (c.trip?.party) return 'Return to the inn to change the route.';
   if (!o || typeof o !== 'object' || Array.isArray(o)) return 'Those orders are not valid.';
+  if (Object.hasOwn(o,'patrol')) {
+    const state = G.road.mastery(c);
+    if (!state || state.zone !== o.zone || c.trip?.phase !== 'work' || !c.trip.ahead ||
+        ![0,1].includes(o.patrol) || Object.keys(o).length !== 2 || state.done < state.need)
+      return 'Finish the local hunts before assigning a patrol.';
+    c.patrols[state.zone] = o.patrol;
+    say(c, o.patrol ? 'Patrolling the area under orders.' : 'Choose your next fight.', 'quest');
+    return '';
+  }
   if (Object.hasOwn(o,'gatherSpot')) {
     const t = c.trip, g = t?.gather, i = o.gatherSpot;
     if (!g || t.phase !== 'work' || g.goal !== c.duty.goal || g.place !== t.at ||
@@ -763,7 +786,7 @@ G.road.attack = (c, chapter) => {
   if (chapter !== c.trip?.party?.chapter) return 'The party has already moved on.';
   if (c.trip?.party) return partyAttack(c);
   const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
-  const pack = {seed:Math.floor(R() * 2 ** 31), me:{cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
+  const pack = {seed:Math.floor(R() * 2 ** 31), me:{manualOnly:manual(c), cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
   pack.streak = t.streak || 0; t.pull = pack; if (G.road.pull(c, pack)) { t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null; return ''; }
   t.pull = null; t.pick = 1; c.ph = {k:'travel', end:c.t + 1, tot:1}; return '';
 };
@@ -925,6 +948,12 @@ G.sim.RUN.road = (c, a, max) => {
   const target = o.goal === 'hunt' && o.place === p.i && o.quarry != null && p.m.find(m => !m[5] && m[0] === o.quarry);
   c.only = target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
   if (!node && !busy(c) && !t.ahead) lookAhead(c, G.ZONE[p.z]);
+  if (!node && !busy(c) && !t.pick && manual(c)) {
+    // No new voluntary pull, treasure roll or order handoff while choosing a fight.
+    rested(c);
+    if (c.ph && c.ph.end <= c.t) c.ph = null;
+    G.sim.recover(c, lim); step(c, lim); return lim;
+  }
   rested(c); const used = earn(c, p, () => {
     if (node && !busy(c)) return gatherStep(c,node,lim);
     const u = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim); if (target && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true; return u;

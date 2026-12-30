@@ -54,7 +54,7 @@ const here = spec => {
       target:id => side() && K.target(F,side(),id), move:(x,z) => side() && K.move(F,side(),x,z),
       face:id => K.face(F,'a',id), flee:() => K.flee(F,'a')};
   }
-  const [a] = G.fights.units({...spec, foe:spec.me, first:'none'}, true); a.ctl = 'live'; a.touched = 0; a.stealth = false; a.hp = Math.max(1, Math.round(a.max * Math.min(1, (spec.me.hp || spec.me.maxHp) / spec.me.maxHp))); if (spec.me.res != null) { if (a.C.shapes) a.mana = spec.me.res; if (a.resName === 'Mana') a.res = spec.me.res; } a.slots = a.slots.map(k => k && K.A[k].item && !a.bag[k] ? null : k);
+  const [a] = G.fights.units({...spec, foe:spec.me, first:'none'}, true); a.ctl = 'live'; a.touched = 0; a.manualOnly = spec.me.manualOnly; a.stealth = false; a.hp = Math.max(1, Math.round(a.max * Math.min(1, (spec.me.hp || spec.me.maxHp) / spec.me.maxHp))); if (spec.me.res != null) { if (a.C.shapes) a.mana = spec.me.res; if (a.resName === 'Mana') a.res = spec.me.res; } a.slots = a.slots.map(k => k && K.A[k].item && !a.bag[k] ? null : k);
   const mob = m => K.mob(m.type, m), F = K.hunt(a, spec.mobs.map(mob), spec.seed, {adds:(spec.adds || []).map(x => ({...x, mob:mob(x.mob)})), cues:spec.cues || [], help:(spec.help || []).map(mob)}); let n = 0;
   return {F, dt:K.STEP, get t() { return F.t; }, get over() { return F.over; }, get how() { return F.how; }, next() { K.step(F); return true; }, view:s => K.view(F, s, {lean:true}), log() { const l = F.log.slice(n); n = F.log.length; return l; },
     press:(k, id) => K.press(F, 'a', k, id), target:id => K.target(F, 'a', id), face:id => { if (K.face) K.face(F, 'a', id); }, move:(x, z) => K.move(F, 'a', x, z), flee:() => K.flee(F, 'a')};

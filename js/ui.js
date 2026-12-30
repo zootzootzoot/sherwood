@@ -244,8 +244,10 @@ U.live = () => {
     const tag=state && (globalThis.CombatNames?.pet?.[state] || ({owlform:'Moonfeather',n_4874:'Virtue',n_4875:'Authority'})[state] || state);
     setText('classState',tag ? tag[0].toUpperCase()+tag.slice(1) : (c.lvl<60?Math.floor(100*c.xp/G.XP[c.lvl]):100)+'%');
     setText('ability',on ? G.t(F.cast?.a?.n || F.lastAb || 'Auto attack') : '');
-    setText('enemyHP',on ? n(Math.max(0, Math.ceil(F.m.hp)))+' / '+n(F.m.max)+(F.adds?.length ? ' · '+F.adds.length+' more' : '') : wait>0 ? U.dur(wait) : '');
-    setBar('nextMob',wait>0 && c.ph.tot ? 1-wait/c.ph.tot : 0);
+    const patrol = !on && t?.ahead && !t.party && G.road.mastery(c);
+    const learning = patrol && !patrol.on;
+    setText('enemyHP',learning ? (patrol.done === patrol.need ? 'Patrol unlocked' : 'Patrol · '+patrol.done+'/'+patrol.need+(patrol.need===3?' leaders':' quest')) : on ? n(Math.max(0, Math.ceil(F.m.hp)))+' / '+n(F.m.max)+(F.adds?.length ? ' · '+F.adds.length+' more' : '') : wait>0 ? U.dur(wait) : '');
+    setBar('nextMob',learning ? patrol.done/patrol.need : wait>0 && c.ph.tot ? 1-wait/c.ph.tot : 0);
     setBar('mehp', hp / s.hp); setBar('meres', on && F.cast ? (F.t - F.cast.start) / (F.cast.end - F.cast.start) : s.res === 'mana' ? (on ? F.r : c.mp == null ? s.mana : c.mp) / s.mana : on ? F.r / 100 : s.res === 'energy' ? 1 : 0); if (F) setBar('foehp', F.m.hp / F.m.max); }
   { const q = t && !G.stage?.on && !U.fighting && !U.sheet && (on ? F.cue : t.cue), k = q ? q.side < 0 ? 'left' : 'right' : ''; if (k !== cueWas) { cueWas = k; cueEl.className = k && 'on ' + k; if (k) { cueEl.disabled = false; if (G.stage?.sound) Sound.play('rustle', q.side); try { navigator.vibrate?.(18); } catch {} } } }
   if (t && t.hunted) setText('hclock', U.clock(t.hunted.until - c.t)); if (t && t.phase === 'walk') { setBar('way', (c.t - t.from) / (t.end - t.from)); setText('wayt', U.dur(t.end - c.t)); } if (c.fly) { setBar('way', (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)); setText('wayt', U.dur(c.fly.end - c.t)); } if (t && t.find) setBar('fbar', (c.t - t.find.t0) / (t.find.end - t.find.t0));
