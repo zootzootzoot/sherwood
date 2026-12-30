@@ -70,7 +70,7 @@
       h.c[i]*=.58+u*.54+shine*.38; h.c[i+1]*=.58+u*.39+shine*.51; h.c[i+2]*=.68+u*.22+shine*.79;
     }
   }
-  function sky(K,{r,f,helm,skin,hair,eye,face,style,detail,trim}) {
+  function sky(K,{fitted,r,f,helm,skin,hair,eye,face,style,detail,trim}) {
     const h=new K(), owl=r==='skyhigh', shadow=tone(hair,.45), beak=owl?bronze:gold;
     const feather=(col,a,b,c,w)=>sweep(h,col,[[...a,.004],[...b,w],[...c,.0005]],.42);
     h.ell(skin,0,[0,.143,-.025],[.134,.149,.137]);
@@ -107,6 +107,7 @@
     }
     sweep(h,shadow,[[0,.095,.109,.041],[0,.068,.157,.035],[0,.074,.178,.003]],.9);
     sweep(h,beak,[[0,.19,.097,.008],[0,.143,.125,.039],[0,.114,.165,.047],[0,.098,.178*length,.029],[0,.049,.173*length,.001]],.91);
+    if(fitted)for(const values of [h.p,h.n,h.k,h.c,h.t,h.m])values.length=0;
     if(helm)h.ring(trim,.9,.128,.012,[0,.219,-.012],null,[1,1.07,1]);
     return h;
   }
@@ -341,7 +342,7 @@
         h.ell(hair,0,[0,.236,-.182],[.065,.071,.062]);
         h.ring(gold,.77,.054,.007,[0,.203,-.162]);
       }
-    } else if(!scalp) {
+    } else if(!scalp && !(fitted&&dead&&style===0)) {
       // A continuous scalp panel follows the hairline down behind the ear.
       const verts=[],inds=[],cols=[],buzz=style===3;
       for(let j=0;j<=10;j++) for(let i=0;i<=48;i++){

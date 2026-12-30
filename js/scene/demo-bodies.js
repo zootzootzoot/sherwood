@@ -5,6 +5,11 @@
   const T=THREE;
   // Source artwork width, height, crown, soles, eye line and base complexion.
   const paint={
+    'skyhigh-female':[1254,1254,66,1156,144,0xd5ba89],
+    'skyhigh':[1254,1254,16,1222,87,0xc49e75],
+    'horned-female':[1254,1254,19,1197,101,0x70402a],
+    'undead-female':[1254,1254,10,1220,74,0x97898d],
+    'undead':[1254,1254,6,1206,94,0x97898d],
     troll:[1254,1254,59,1159,195,0x597588],
     "troll-female":[1254,1254,7,1224,76,0x64839d],
     horned:[1254,1254,14,1208,99,0x663c2c],
@@ -20,6 +25,11 @@
     human:[1536,1024,13,1006,75,0xa76436]
   };
   const irisRegion={
+    'skyhigh-female':[.025,.011,11],
+    'skyhigh':[.029,.012,12],
+    'horned-female':[.03,.01,7],
+    'undead-female':[.021,.008,6],
+    'undead':[.021,.008,6],
     troll:[.023,.008,6],
     "troll-female":[.016,.007,5],
     horned:[.027,.008,5],
@@ -35,6 +45,11 @@
     human:[.0146,.008,5.2]
   };
   const profiles={
+    'skyhigh-female':[.961,.821,.752,.47,.25,.125,.255,.395,.09,1.92,.023,.031],
+    'skyhigh':[.996,.857,.781,.454,.263,.134,.259,.395,.099,1.91,-.008,.005],
+    'horned-female':[1,.835,.742,.458,.261,.143,.256,.389,.119,1.88,-.03,.001],
+    'undead-female':[.974,.852,.810,.484,.273,.108,.252,.394,.068,1.99,-.017,.012],
+    'undead':[.975,.818,.817,.474,.258,.131,.269,.401,.078,1.97,-.029,.102],
     troll:[.893,.722,.747,.434,.249,.136,.259,.421,.112,2.03,-.088,.029],
     "troll-female":[1,.875,.797,.493,.284,.106,.242,.391,.13,2.01,-.012,.009],
     horned:[1,.833,.785,.466,.278,.155,.268,.395,.114,1.97,-.03,.012],
@@ -106,7 +121,7 @@
     const {B,L}=f,look=WI.look(c), {position:p,uv,index,map,normalMap,roughnessMap}=source;
     const [width,rows,top,sole,eyes,base]=paint[key];
     const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
-    const natural=c.race==='horned'||c.race==='troll';
+    const natural=['horned','troll','skyhigh','undead'].includes(c.race);
     const moustache=key==='dwarf' && look.detail===0;
     const hair=new T.Color(WI.palette(c).hair[look.hair]);
     const landmarks=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
@@ -130,7 +145,7 @@
       const s=p.getX(i)<0?-1:1,x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i),side=sides[s];
       const arm=smoothstep(x,sx*.73,sx*1.23)*smoothstep(y,sy-.107,sy-.046)*
         (1-smoothstep(y,jaw-.01,jaw+.015)*(1-smoothstep(x,neck,neck*1.55)));
-      const skull=(key==='troll'?smoothstep(z,-.104,-.046):1)*smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
+      const skull=(key==='troll'?smoothstep(z,-.104,-.046):key==='undead'?smoothstep(z,.008,.069)*(1-smoothstep(x,.061,.083)):1)*smoothstep(y,jaw-.032,jaw+.003)*(1-smoothstep(x,neck,neck*1.38));
       const leg=1-smoothstep(y,hip-.065,hip+.02);
       let X=x*L.sx/sx,Y=(y-hip)*L.sy/(sy-hip),Z=(z-depth)*scale*.79;
       let b=hips,d=chest,w=smoothstep(y,hip,hip+.078);
@@ -146,7 +161,7 @@
         const U=x<elbow?(x-sx)*L.ua/(elbow-sx):L.ua+(x-elbow)*L.fa/(wrist-elbow);
         X=lerp(X,L.sx+U,arm);
         Y=lerp(Y,L.sy+(y-sy)*scale,arm);
-        Z=lerp(Z,(z-depth-.032*smoothstep(x,elbow,wrist))*scale,arm);
+        Z=lerp(Z,(z-(key==='undead'?.063:depth)-.032*smoothstep(x,elbow,wrist))*scale,arm);
         b=chest;d=side.upper;w=arm;
         if(x>elbow-.04){b=side.upper;d=side.fore;w=smoothstep(x,elbow-.035,elbow+.035);}
       } else if(skull){
@@ -190,6 +205,22 @@
         Z*=k;
       }
       // Hands close around game weapons. Boots cover the feet.
+      // The hunched back rises behind the skull in the source pose.
+      // Shoulder blades belong to the torso even at ear height.
+      if(key==='undead' && y>sy-.06 && x<elbow){
+        const shoulder=(1-skull)*(1-smoothstep(x,sx,elbow));
+        Y=lerp(Y,L.sy+(y-sy)*.83,shoulder);
+        if(clad && x<sx*1.46 && (skull<.52 || (y<.89 && z<.091)))regions[i]=1;
+      }
+      if(key==='undead-female'){
+        // The exported skull looks upward. Pivot the brow toward the road.
+        if(skull && !arm){
+          const h=Y-L.hy, d=Z-f.demoLean, t=.22*skull;
+          Y=L.hy+h*Math.cos(t)-d*Math.sin(t);
+          Z=f.demoLean+h*Math.sin(t)+d*Math.cos(t);
+        }
+        if(x<sx*1.44 && y<jaw+.004 && y>sy-.085)regions[i]=1;
+      }
       const covered=clad && y>hip-.01 && (y<jaw-.018 || (x>neck*.84 && y<jaw+.03)) && x<elbow-.018;
       if(covered||(arm && x>wrist-.009)||y<knee*.6)regions[i]=1;
       const dye=y<hip+.012?pants:skin;
@@ -277,6 +308,18 @@
       }
       // Preserve painted fur, horn and tusk boundaries all around the skull.
       if(natural)front=skull;
+      if(c.race==='skyhigh' && skull){
+        // The export gave the lower mandible a second projecting hook.
+        // Tuck it under the upper beak while preserving the feather disk.
+        const mm=260/(height-jaw), u=x*mm, v=(y-jaw)*mm;
+        const tip=key==='skyhigh'?76:64;
+        const depthMM=(z-faceZ)*mm;
+        const mask=smoothstep(depthMM,70,112)*(1-smoothstep(u,18,47))*
+          smoothstep(v,13,38)*(1-smoothstep(v,121,160));
+        const hook=110+58*Math.exp(-((v-tip)**2)/1400)-.023*u*u;
+        Z=lerp(Z,f.demoLean+L.head*.001*hook,mask);
+        if(key==='skyhigh')Z-=Math.max(0,depthMM-98)*L.head*.00092*(1-smoothstep(v,29,48))*(1-smoothstep(u,22,50));
+      }
       // Compress the stretched tip from the single-view reconstruction.
       if(key==="troll" && skull && x<.029 && z>.094){
         Z-=(z-.094)*L.head*.92*(1-smoothstep(x,.012,.029));
