@@ -226,3 +226,63 @@ input[type=checkbox],input[type=range]{accent-color:var(--brass)}
  #intro.mk .crest h1{font-size:clamp(17px,4.8vw,30px)}
  #intro #creation .classes .picks button{gap:7px}
 }
+
+/* Mobile Road keeps the encounter outside the scrolling quest list. */
+.roadTools{display:none}
+#roadQuests{display:contents}
+@media(max-width:899px){
+ #app[data-field] .missions.roadDeck{
+   bottom:calc(104px + var(--b));max-height:calc(100dvh - var(--t) - var(--b) - 186px);
+   display:flex;flex-direction:column;gap:5px;padding:0 12px 6px;border-top:1px solid var(--rule);
+   background:linear-gradient(#091819dc,#0b191bf7)
+ }
+ .roadDeck,.roadDeck + #roadTravel{z-index:4}
+ .roadDeck>*{flex:none}
+ .roadDeck::before{display:none}
+ .roadDeck .ahead{padding:0;gap:2px}
+ .roadDeck .ahead>div:first-child{align-items:center;gap:6px;flex-wrap:wrap}
+ .roadDeck .mood,.roadDeck .streak{font-size:14px}
+ .roadTools{display:flex;margin-left:auto;gap:4px}
+ .roadTools button{
+   display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;
+   padding:0 9px;font-size:15px;font-weight:600;color:var(--parchment)
+ }
+ .roadTools button::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(2px) rotate(-45deg)}
+ .roadTools [aria-expanded=true]{background:#31463f;color:#ffedb8}
+ .roadTools [aria-expanded=true]::after{transform:translateY(-2px) rotate(135deg)}
+ #app .roadDeck .ahead .btn,#app #roadTravel .roadActions .btn{min-height:44px}
+ #app .roadDeck .ahead .btn{white-space:normal}
+ .roadDeck:not([data-drawer=Travel]) + #roadTravel,.roadDeck:not([data-drawer=Quests]) #roadQuests{display:none}
+ .roadDeck[data-drawer=Quests] #roadQuests{
+   display:grid;order:-1;flex:0 1 auto;min-height:48px;gap:6px;overflow:auto;overscroll-behavior:contain;max-height:32dvh;
+   padding:8px 0;border-bottom:1px solid var(--rule)
+ }
+ .roadDeck[data-drawer=Travel] + #roadTravel{height:104px;grid-template-rows:44px 44px;padding:4px 10px;gap:4px}
+ .roadDeck + #roadTravel :is(.roadBag,.travelLinks button){min-height:44px}
+ .roadDeck + #roadTravel .travelLinks{gap:4px}
+}
+@media(max-width:899px) and (min-height:561px), (max-width:559px){
+ #app[data-field] .missions.roadDeck,.roadDeck + #roadTravel{width:100%}
+ #app[data-field] .missions.roadDeck[data-drawer=Travel]{bottom:calc(210px + var(--b));max-height:max(116px,100dvh - var(--t) - var(--b) - 292px)}
+}
+@media(min-width:560px) and (max-width:899px) and (max-height:560px){
+ #app[data-field] .missions.roadDeck{width:50%}
+ #app[data-field] .roadDeck + #roadTravel{width:50%}
+ .roadDeck + #roadTravel .roadBag{flex-wrap:wrap;align-content:center;gap:0 4px}
+ #app .roadDeck .ahead .btn{font-size:13px;padding:3px 2px}
+ .roadDeck[data-drawer=Quests] #roadQuests{
+   position:fixed;left:0;bottom:calc(104px + var(--b));width:50%;padding:8px 12px;
+   max-height:calc(100dvh - var(--t) - var(--b) - 186px);background:#0b191bf7
+ }
+}
+/* Give Orders and Settings separate touch targets on narrow panels. */
+@media(max-width:365px), (min-width:560px) and (max-width:730px) and (max-height:560px){
+ #app[data-field] .roadDeck[data-drawer=Travel] + #roadTravel{
+   height:134px;grid-template-columns:1fr;grid-template-rows:38px 44px 44px;gap:0;padding:4px 8px
+ }
+ .roadDeck + #roadTravel .roadBag{min-height:38px}
+ .roadDeck + #roadTravel .travelLinks button{flex:1}
+}
+@media(max-width:365px){
+ #app[data-field] .missions.roadDeck[data-drawer=Travel]{bottom:calc(240px + var(--b))}
+}

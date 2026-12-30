@@ -98,12 +98,20 @@ U.sheets.bounty = c => {
 // The word for a place, and nothing more exact than that
 const mood = U.mood = (c, p) => { const m = X.mood(c, p); return m === 'safe' ? '' : `<span class="mood ${m}">${m[0].toUpperCase() + m.slice(1)}</span>`; };
 // What stands in front of you, and what you can do about it
-const ahead = c => {
-  const t = c.trip, F = c.F; if (!t || t.phase === 'camp' || t.phase === 'fight' || c.act?.t !== 'road') return ''; const place = mood(c, at(t.at)), k = t.streak || 0, run = k ? `<span class="streak">${k} in a row <b>+${k * 10}%</b></span>` : '', then = t.then ? `<small>${{bank:'Heading home', go:'Moving on', camp:'Making camp'}[t.then[0]]} when this is over</small>` : '';
-  if (X.busy(c)) return `<div class="ahead fighting"><div>${place}${run}</div><p>${F.adds.length ? `<b class="bad">${F.adds.length + 1} of them.</b> ${F.adds.map(m => e(m.n)).join(', ')} ${F.adds.length > 1 ? 'are' : 'is'} on you too.` : F.m.strikeAt && !F.m.struck ? '<b class="bad">It is winding up a heavy blow!</b>' : F.m.ran && !F.m.told ? `<b class="bad">${e(F.m.n)} is running for help!</b>` : `Fighting ${e(F.m.n)}`}</p>${then}${U.btn('flee', '', 'Run', 'alt')}</div>`;
-  const a = t.phase === 'work' && t.ahead; if (!a) return `<div class="ahead"><div>${place}${run}</div>${then}</div>`;
+// Keep the phone drawers independent of the trip and its per-second redraws.
+let drawer='';
+U.acts.roadDrawer = name => {
+  drawer=drawer===name?'':name;
+};
+const roadTools = () => '<span class="roadTools">'+['Quests','Travel'].map(name=>
+  `<button type="button" data-a="roadDrawer" data-v="${name}" aria-controls="road${name}" aria-expanded="${drawer===name}">${name}</button>`
+).join('')+'</span>';
+const ahead = (c,tools='') => {
+  const t = c.trip, F = c.F; if (!t || t.phase === 'camp' || t.phase === 'fight' || c.act?.t !== 'road') return tools?'<div class="ahead"><div>'+tools+'</div></div>':''; const place = mood(c, at(t.at)), k = t.streak || 0, run = k ? `<span class="streak">${k} in a row <b>+${k * 10}%</b></span>` : '', then = t.then ? `<small>${{bank:'Heading home', go:'Moving on', camp:'Making camp'}[t.then[0]]} when this is over</small>` : '';
+  if (X.busy(c)) return `<div class="ahead fighting"><div>${place}${run}${tools}</div><p>${F.adds.length ? `<b class="bad">${F.adds.length + 1} of them.</b> ${F.adds.map(m => e(m.n)).join(', ')} ${F.adds.length > 1 ? 'are' : 'is'} on you too.` : F.m.strikeAt && !F.m.struck ? '<b class="bad">It is winding up a heavy blow!</b>' : F.m.ran && !F.m.told ? `<b class="bad">${e(F.m.n)} is running for help!</b>` : `Fighting ${e(F.m.n)}`}</p>${then}${U.btn('flee', '', 'Run', 'alt')}</div>`;
+  const a = t.phase === 'work' && t.ahead; if (!a) return `<div class="ahead"><div>${place}${run}${tools}</div>${then}</div>`;
   const m = a.m, names = [...new Set(m.map(x => x.n))].map(x => { const n = m.filter(y => y.n === x).length; return `<b class="${U.con(c, Math.max(...m.filter(y => y.n === x).map(y => y.lvl)))}">${n > 1 ? n + ' × ' : ''}${e(x)}</b> ${m.find(y => y.n === x).lvl}`; }).join(', ');
-  return `<div class="ahead"><div>${place}${run}</div><p>${m[0].trait ? 'The leader is here: ' : 'Ahead: '}${names}</p>${then}<div class="btns fill">${U.btn('pull', '', `Attack<small>${m.length > 1 ? `+${(m.length - 1) * 60}% for the extra` : 'fight it yourself'}</small>`, 'cta')}${m[0].trait ? '' : U.btn('more', '', 'One more', 'alt', m.length >= K.maxFoes)}${U.btn('skip', '', 'Walk round', 'alt')}</div></div>`;
+  return `<div class="ahead"><div>${place}${run}${tools}</div><p>${m[0].trait ? 'The leader is here: ' : 'Ahead: '}${names}</p>${then}<div class="btns fill">${U.btn('pull', '', `Attack<small>${m.length > 1 ? `+${(m.length - 1) * 60}% for the extra` : 'fight it yourself'}</small>`, 'cta')}${m[0].trait ? '' : U.btn('more', '', 'One more', 'alt', m.length >= K.maxFoes)}${U.btn('skip', '', 'Walk round', 'alt')}</div></div>`;
 };
 const duel = c => {
   const s = G.cur(c), g = c.act?.t==='inst' && c.E, F = c.F, foe = F && !F.over && c.ph?.k==='fight' && F.m;
@@ -276,16 +284,17 @@ const out = c => {
     </div>
     <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
     ${U.compass(P)}
-    <div class="missions">
+    <div class="missions${party?'':' roadDeck'}" data-drawer="${drawer}">
       ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
-      ${ahead(c)}
+      ${ahead(c,roadTools())}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
+      <div id="roadQuests">
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}
       ${c.st.kills<3?`<span class="bootTrack">Innkeeper’s boots <b>${c.st.kills} / 3</b></span>`:''}
-      ${U.trail(c)}`}
+      ${U.trail(c)}</div>`}
     </div>
-    <div class="traveller">
+    <div class="traveller" id="roadTravel">
       ${party ? partyControls : `<button class="roadBag" data-a="sheet" data-v="haul">${U.money(h.worth)}<span>· ${G.used(c)}/${G.slots(c)} slots</span><span class="gold">${t.sup>0?times(m):'No supplies'} ›</span></button>
       <div class="roadActions">${t.home1?U.btn('stand','','Stay','alt'):U.btn('bank','walk','Walk home','alt')}${U.btn('bank','hearth',c.hearth>c.t?U.dur(c.hearth-c.t):'n_5821','alt',c.hearth>c.t||!!t.prize)}${walk?'':U.btn('camp','',t.stay?'Resume':'Rest here','alt')}</div>
       <div class="travelLinks"><button data-a="sheet" data-v="orders">Orders</button><button data-a="settings" aria-haspopup="dialog">Settings</button><button data-a="sheet" data-v="life">${c.life?.on?'One life':'Life spent'}</button></div>`}
