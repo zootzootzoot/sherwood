@@ -44,7 +44,7 @@
   const sources=new Map(),requests=new Map();
   const {smoothstep,lerp}=T.MathUtils;
   async function load(key){
-    const file='art/'+key+'-h25-demo.glb';
+    const file='art/'+key+'-h25-demo.glb?v=uv1';
     const response=await fetch(file);
     if(!response.ok) throw Error('Demo model HTTP '+response.status);
     const bytes=await response.arrayBuffer(), header=new DataView(bytes);
@@ -66,13 +66,11 @@
       return tex;
     }
     const mat=doc.materials[prim.material], pbr=mat.pbrMetallicRoughness;
-    const [map,normalMap,roughnessMap,portrait]=await Promise.all([
-      texture(pbr.baseColorTexture,true),texture(mat.normalTexture),texture(pbr.metallicRoughnessTexture),
-      new T.TextureLoader().loadAsync('art/'+key+'-paint.webp')
+    const [map,normalMap,roughnessMap]=await Promise.all([
+      texture(pbr.baseColorTexture,true),texture(mat.normalTexture),texture(pbr.metallicRoughnessTexture)
     ]);
-    portrait.colorSpace=T.SRGBColorSpace;
-    portrait.anisotropy=8;
-    const source={portrait,map,normalMap,roughnessMap,position:attribute(prim.attributes.POSITION,3),
+    map.anisotropy=8;
+    const source={map,normalMap,roughnessMap,position:attribute(prim.attributes.POSITION,3),
       uv:attribute(prim.attributes.TEXCOORD_0,2),index:attribute(prim.indices,1,Uint32Array)};
     source.users=0;
     source.retire=()=>{
@@ -80,7 +78,7 @@
       source.timer=setTimeout(()=>{
         if(source.users)return;
         sources.delete(key);requests.delete(key);
-        for(const tex of [portrait,map,normalMap,roughnessMap]){
+        for(const tex of [map,normalMap,roughnessMap]){
           tex.dispose();tex.image.close?.();
         }
       },5000);
@@ -101,7 +99,7 @@
     const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
     const moustache=key==='dwarf' && look.detail===0;
     const hair=new T.Color(WI.palette(c).hair[look.hair]);
-    const projected=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
+    const landmarks=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
     const bones=[], inverse=[], bind=(key,x,y,z,roll=0)=>{
       const rest=new T.Matrix4().makeRotationZ(roll).setPosition(x,y,z);
       inverse.push(rest.invert());
@@ -208,7 +206,7 @@
           +4*bell(u/30,(v-55)/10);
         Z=lerp(Z,f.demoLean+L.head*shape*.001,field*.95);
         X*=1+.045*bell((u-68)/45,(v-77)/44);
-        // Keep the drawing's ears and grey backdrop out of the jaw.
+        // Follow the baked cheek falloff with the complexion controls.
         dx*=1-.21*smoothstep(u,50,100)-.21*(1-smoothstep(v,15,65));
         front*=1-smoothstep(u,64,104);
         front*=smoothstep(v,4,32);
@@ -237,7 +235,7 @@
         const ghost=1-smoothstep(Math.hypot(x-.028,y-.851),.006,.013);
         front*=1-ghost; Z-=ghost*.009*smoothstep(z,.017,.035);
       }
-      projected.setXYZW(i,.5+dx/width,1-(top+dy)/rows,front,dy+top-eyes);
+      landmarks.setXYZW(i,.5+dx/width,1-(top+dy)/rows,front,dy+top-eyes);
       a.setXYZ(i,s*X,Y,Z);
       colors.setXYZ(i,dye[0],dye[1],dye[2]);
       ids.setXYZW(i,b,d,0,0);weights.setXYZW(i,1-w,w,0,0);
@@ -247,59 +245,59 @@
       const i=index.array;
       if(!(regions[i[j]]||regions[i[j+1]]||regions[i[j+2]]))faces.push(i[j],i[j+1],i[j+2]);
     }
-    g.setIndex(faces);g.setAttribute('projected',projected);g.setAttribute('position',a);g.setAttribute('uv',uv);
+    g.setIndex(faces);g.setAttribute('landmarks',landmarks);g.setAttribute('position',a);g.setAttribute('uv',uv);
     g.setAttribute('color',colors);g.setAttribute('skinIndex',ids);g.setAttribute('skinWeight',weights);
     g.computeVertexNormals();
     const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,
       vertexColors:true,roughness:1,metalness:0,normalScale:new T.Vector2(1,1).multiplyScalar(key==='gnome-female'?.04:.36)});
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,f.u,{
-        art:{value:source.portrait},base:{value:ref},iris:{value:iris},
+        base:{value:ref},iris:{value:iris},
         copper:{value:key==='gnome-female'?1:0},whiskers:{value:moustache?1:0},beardTint:{value:hair},orcMouth:{value:key==='orc'?1:0},
         eyeFit:{value:new T.Vector3(...irisRegion[key])}
       });
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest; attribute vec4 projected; varying vec4 vPortrait;')
-        .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vPortrait=projected;');
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest; attribute vec4 landmarks; varying vec4 vFace;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vFace=landmarks;');
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
-        '#include <common>\nvarying vec3 vRest; varying vec4 vPortrait; uniform sampler2D art; uniform vec3 base,iris,eyeFit; uniform vec3 beardTint; uniform float copper,whiskers,orcMouth,uD,uNight; uniform vec3 uF,uR,uE;')
+        '#include <common>\nvarying vec3 vRest; varying vec4 vFace; uniform vec3 base,iris,eyeFit; uniform vec3 beardTint; uniform float copper,whiskers,orcMouth,uD,uNight; uniform vec3 uF,uR,uE;')
         .replace('#include <color_fragment>',`
           float value=dot(diffuseColor.rgb,vec3(.26,.66,.08));
-          vec3 pigment=texture2D(art,vPortrait.xy).rgb;
-          float mask=vPortrait.z*(1.-smoothstep(.31,.60,min(pigment.r,min(pigment.g,pigment.b))));
+          vec3 pigment=diffuseColor.rgb;
+          float mask=vFace.z;
           vec3 tint=vColor.rgb/max(base,vec3(.025));
           // Preserve painted plane changes across skin choices without tinting the light.
           vec3 painted=pigment*pow(max(tint,vec3(.01)),vec3(.84));
           painted=mix(painted,vec3(dot(painted,vec3(.26,.66,.08))),.085);
           painted=painted/(1.+.36*painted);
-          float dx=abs(vPortrait.x-.5);
+          float dx=abs(vFace.x-.5);
           // Tint existing painted iris pixels only. Never draw a second eye,
           // eyelid, highlight or pupil on the skin.
-          vec2 region=vec2((dx-eyeFit.x)/eyeFit.y,vPortrait.w/eyeFit.z);
+          vec2 region=vec2((dx-eyeFit.x)/eyeFit.y,vFace.w/eyeFit.z);
           float tintArea=1.-smoothstep(.45,1.,dot(region,region));
           float lightness=dot(pigment,vec3(.26,.66,.08));
           float midtones=smoothstep(.012,.045,lightness)*(1.-smoothstep(.18,.36,lightness));
           vec3 dye=iris/max(.05,dot(iris,vec3(.26,.66,.08)));
           painted=mix(painted,pigment*mix(vec3(1.),dye,midtones*.22),tintArea);
           // Preserve the value range of the drawing under the brow.
-          float fill=(1.-smoothstep(.6,1.85,length(region)))*vPortrait.z;
+          float fill=(1.-smoothstep(.6,1.85,length(region)))*vFace.z;
           painted*=1.+.47*fill;
           vec3 coat=vColor.rgb*clamp(.58+value*1.4,.64,1.09);
           coat*=mix(vec3(1.),vec3(.76,.51,.32),copper);
           diffuseColor.rgb=mix(coat,painted,mask);
           if(whiskers>.5){
             float u=dx*1537.;
-            float v=260.-(78.+vPortrait.w)*1.225;
+            float v=260.-(78.+vFace.w)*1.225;
             float h=v-101.+12.*pow(u/62.,2.)+24.*smoothstep(51.,77.,u);
             float thickness=6.+5.*smoothstep(0.,19.,u)-3.*smoothstep(59.,77.,u);
             float coverage=(1.-smoothstep(thickness-1.,thickness+1.,abs(h)))*(1.-smoothstep(70.,79.,u));
             float strand=.77+.13*cos(h*1.4+.18*u)+.11*sin(h*.73);
             vec3 tuft=beardTint*strand*mix(.29,.95,smoothstep(-10.,6.,h));
-            diffuseColor.rgb=mix(diffuseColor.rgb,tuft,coverage*vPortrait.z);
+            diffuseColor.rgb=mix(diffuseColor.rgb,tuft,coverage*vFace.z);
           }
           if(orcMouth>.5){
-            vec2 lip=vec2(dx*1402.,vPortrait.w-53.);
+            vec2 lip=vec2(dx*1402.,vFace.w-53.);
             float groove=lip.y-.00165*lip.x*lip.x+1.35*(1.-smoothstep(1.,12.,abs(lip.x-23.)));
-            float mouth=vPortrait.z*(1.-smoothstep(29.,39.,lip.x))*(1.-smoothstep(12.,23.,abs(groove+5.)));
+            float mouth=vFace.z*(1.-smoothstep(29.,39.,lip.x))*(1.-smoothstep(12.,23.,abs(groove+5.)));
             vec3 skinLip=vColor.rgb*mix(.65,1.04,smoothstep(-3.,5.,groove));
             vec3 seam=mix(vec3(.026,.010,.007),skinLip,smoothstep(.65,2.6,abs(groove)));
             diffuseColor.rgb=mix(diffuseColor.rgb,seam,mouth);
