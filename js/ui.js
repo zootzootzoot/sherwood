@@ -119,7 +119,13 @@ U.paint = force => {
 };
 U.after = {};
 const frame = () => { if (U.fighting) return; // the picture slides out from under the panel, and rests while the panel covers it
-  if (!G.stage) return; const s = $('side').getBoundingClientRect(), dock = U.dock(); if (U.field(U.c)) {
+  if (!G.stage) return;
+  if (U.sheet?.[0] === 'welcome' && $('sheet').querySelector('.firstLight')) {
+    if (innerHeight<=480) G.stage.framing?.(.48,0);
+    else G.stage.framing?.(0,Math.min(.42,$('sheet').offsetHeight / innerHeight));
+    G.stage.pause(false); return;
+  }
+  const s = $('side').getBoundingClientRect(), dock = U.dock(); if (U.field(U.c)) {
     G.stage.framing?.(wide()?.11:0,wide()?.055:.23);
     G.stage.pause(false); return;
   }

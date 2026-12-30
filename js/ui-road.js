@@ -63,6 +63,10 @@ U.acts.bounty = async v => {
   if (choice==='challenge') { U.close(); U.toast('Double bounty accepted. Watch for its heavy blow.'); }
 };
 U.acts.showBait = () => document.querySelector('#sheet .baitOffer')?.scrollIntoView({block:'nearest'});
+U.sheets.firstBoots = c => U.head('Innkeeper’s boots','First hunt · '+Math.min(3,c.st.kills)+' / 3') +
+  '<p>Defeat three creatures to earn boots for your class. Each creature in a group counts.</p>' +
+  '<p>'+(c.set.auto===0 ? 'Open your loot to equip them.' : 'An upgrade equips automatically.')+'</p>' +
+  U.btn('close','','Back to the hunt','cta');
 U.sheets.bounty = c => {
   const h = X.contract(c);
   if (!h) return U.head('Hunt ended') + U.btn('close','','Back to the road');
@@ -114,6 +118,19 @@ const ahead = (c,tools='') => {
   const status = !patrol ? '' : patrol.done < patrol.need
     ? tools ? '' : `<small>Patrol · ${patrol.done}/${patrol.need} ${patrol.need === 3 ? 'leaders defeated' : 'local quest complete'}</small>`
     : U.btn('patrol', patrol.zone, patrol.on ? 'Stop patrol' : 'Start auto patrol', 'alt');
+  const lesson = patrol && patrol.done < patrol.need && c.duty.goal==='quests' && c.st.quests < 3 && X.contract(c);
+  if (lesson && a.m.length===1) {
+    const mob=a.m[0], boss=!!mob.trait, first=!c.st.kills;
+    const {q,progress}=lesson, need=q.s.need;
+    const boots=c.st.kills<3 && c.lvl<=2;
+    const goal=boss ? 'Leader · Watch for Crush' : boots ? 'Innkeeper’s boots · '+c.st.kills+' / 3' : e(q.s.leader)+' · '+progress+' / '+need;
+    const action=boss ? 'Face the leader' : first ? 'Attack' : 'Attack again';
+    return `<div class="ahead firstTrack">
+      <div><button type="button" class="trackGoal" data-a="sheet" data-v="${boots?'firstBoots':'bounty'}" >${goal} ›</button>${tools}</div>
+      <div class="btns fill">${U.btn('pull','',action+'<small>'+e(mob.n)+' · '+mob.lvl+'</small>','cta')}
+      ${boss || first ? '' : U.btn('more','','Pull two<small>+60% extra</small>','alt')}
+      ${first ? '' : U.btn('skip','','Walk round','alt')}</div></div>`;
+  }
   const m = a.m, names = [...new Set(m.map(x => x.n))].map(x => { const n = m.filter(y => y.n === x).length; return `<b class="${U.con(c, Math.max(...m.filter(y => y.n === x).map(y => y.lvl)))}">${n > 1 ? n + ' × ' : ''}${e(x)}</b> ${m.find(y => y.n === x).lvl}`; }).join(', ');
   return `<div class="ahead"><div>${place}${run}${status}${tools}</div><p>${m[0].trait ? 'The leader is here: ' : 'Ahead: '}${names}</p>${then}<div class="btns fill">${U.btn('pull', '', `Attack<small>${m.length > 1 ? `+${(m.length - 1) * 60}% for the extra` : patrol && !patrol.on ? 'hold in combat' : 'fight it yourself'}</small>`, 'cta')}${m[0].trait ? '' : U.btn('more', '', 'One more', 'alt', m.length >= K.maxFoes)}${U.btn('skip', '', 'Walk round', 'alt')}</div></div>`;
 };
@@ -288,6 +305,8 @@ const out = c => {
     </div>
     <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
     ${U.compass(P)}
+    ${!party && !t.hunted && !t.cue && !t.pick && t.phase==='work' && t.ahead?.m.length===1 && !X.busy(c) && X.mastery(c)?.on===false && G.stage?.on
+      ? `<button type="button" id="roadMark" hidden data-a="engage" aria-label="Engage ${e(t.ahead.m[0].n)}"><span>${!c.st.kills ? 'Tap to attack' : e(t.ahead.m[0].n)}</span></button>` : ''}
     <div class="missions${party?'':' roadDeck'}" data-drawer="${drawer}">
       ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
@@ -375,6 +394,10 @@ Object.assign(U.acts, {
   pk:(v, c) => { const i = v.indexOf(':'), id = v.slice(i + 1), P = U.f.pk || (U.f.pk = {}); P[id] = Math.max(0, Math.min(c.bag[id] || 0, (P[id] || 0) + +v.slice(0, i))); }, pickmap:() => { U.close(); U.tab = 'map'; U.sub.map = 'map'; },
   setout:async (v, c) => { const o = plan(c), p = target(c, o), pack = Object.fromEntries(Object.entries(U.f.pk || {}).filter(([id, k]) => k > 0 && c.bag[id] >= k)), {goal, foe, pace, hours, again} = o, keep = goal === 'quests' ? null : p.i; if (c.act && c.act.t === 'road') await U.order('order', {orders:{again:0}}); await U.order('start', {...(goal === 'quests' && o.place == null ? {} : {to:p.i}), pack, orders:{goal, foe, pace, hours, again, place:keep, returnOn:o.returnOn || '', quarry:goal === 'hunt' && X.prey(c,p).some(m=>m[0]===o.quarry) ? o.quarry : null}}); U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; },
   patrol:(zone,c) => U.order('order',{orders:{zone,patrol:X.mastery(c)?.on ? 0 : 1}}),
+  engage:(_,c) => {
+    if (!c.trip?.ahead || c.trip.pick || U.fighting || c.trip.cue || c.trip.hunted) return;
+    return U.order('pull');
+  },
   pull:chapter => U.order('pull',chapter ? {chapter} : {}), more:() => U.order('more'), skip:() => U.order('skip'), flee:() => U.order('flee'), face:sd => U.order('face', {side:sd == null || sd === '' ? undefined : +sd}), bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
   choose:id => U.order('choose', {item:id}).then(() => U.close()), gohere:v => U.order('go', {place:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }), flyto:v => U.order('fly', {to:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }),
   stop:(v, c) => { G.setAct(c, null); U.save(); },

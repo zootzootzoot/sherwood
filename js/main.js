@@ -218,7 +218,7 @@ Object.assign(U.acts, {
   create:() => { const ok = s => s.replace(/[^\p{L}' -]/gu, '').trim(), a = ok(U.f.mkname || ''), b = ok(U.f.mksur || ''); if (a.length < 2) throw Error('Pick a first name of at least two letters.'); if (G.acct && G.acct.chars.length >= X.slots(G.acct)) throw Error('You have no room for another character yet.'); const c = G.newChar(a, b, mk.race, mk.cls); c.spec = mk.spec; c.body=mk.body; c.appearance=G.look(mk); c.t = now(); if (!G.acct) G.acct = {v:1, leg:{}, chars:[], cur:''}; if (U.c && (U.c.trip || U.c.fly)) throw Error('Get your other character back to an inn first.'); if (U.c) park(U.c); G.acct.chars.push(c); G.acct.cur = c.id; if (mk.lvl > 1) boost(c, mk.lvl, shown?.cls === c.cls && shown.lvl === mk.lvl && shown.spec === c.spec ? shown : null); else G.give(c, 'n_4106', 3, 1), c.set.potion = 'n_4106'; const inn = X.debut(c); G.log(c, `Welcome to ${inn.n}.`, 'ding'); mk.lvl = 1; told = 0; U.tab = 'adv'; U.sub.adv = 'now'; U.f = {}; claim = claim || Date.now(); enter(); U.show('welcome'); U.save(1); },
   back:enter, newchar:() => { U.close(); openCreation(); }, swap:(id, c) => { if (c.trip || c.fly) throw Error('Get back to an inn first.'); park(c); told = 0; G.acct.cur = id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); told = x.last ? x.last.t : 0; U.f = {}; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.save(1); },
   slot:() => U.order('slot').then(() => U.toast('There is room for one more')),
-  skip:v => { if (U.fighting) return; skew += +v; U.close(); catchUp(); },
+  skipTime:v => { if (U.fighting) return; skew += +v; U.close(); catchUp(); },
   delchar:(v, c) => { if ((U.f.delname || '').trim().toLowerCase() !== c.name.toLowerCase()) throw Error('The name does not match.'); G.acct.chars = G.acct.chars.filter(x => x !== c); U.close(); U.f = {}; if (G.acct.chars[0]) { G.acct.cur = G.acct.chars[0].id; const x = U.c; G.advance(x, Math.max(0, now() - x.t)); U.save(1); } else { try { localStorage.removeItem(KEY); } catch (x) {} cloud(); openCreation(); } },
   exp:async () => { await navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(pack()))))); U.toast('Backup copied. Paste it somewhere safe.'); },
   impgo:() => { let o; try { o = JSON.parse(decodeURIComponent(escape(atob($('imptext').value.trim())))); } catch (x) {} if (o && o.v === 1) throw Error('That backup is from before the new names, so this version can’t read it.'); if (!good(o) || !o.chars.length) throw Error('That is not a Sherwood Idle backup.'); adopt(o); U.close(); catchUp(); U.save(1); },
@@ -226,11 +226,20 @@ Object.assign(U.acts, {
 const park = c => { G.setAct(c, null); };
 U.sheets.welcome = c => {
   const p = X.aim(c), q = p && G.nextQuest(c,G.ZONE[p.z]);
+  if (c.patrols && !c.st.kills && q?.s?.leader) {
+    return `<div class="firstLight">
+      <small>Welcome to ${e(U.at(c.at).n)}</small>
+      <h2>${e(q.n)}</h2>
+      <p>Track ${e(q.s.aim[0][1])} to find <b>${e(q.s.leader)}</b>.</p>
+      ${U.btn('firstHunt','','Tap to adventure','cta')}
+      <div>${U.btn('close','','Explore the inn','alt')}${U.btn('sheet','out','Plan a trip','alt')}</div>
+    </div>`;
+  }
   return U.head(`Welcome to ${e(U.at(c.at).n)}`) +
     (q?.s?.leader ? `<div class="contract"><h3>${e(q.n)}</h3><p>Follow the tracks of <b>${e(q.s.aim[0][1])}</b> to draw out <b>${e(q.s.leader)}</b>. Choose your reward during the hunt.</p><div class="rewardPreview">${G.huntRewards(c,q).map(id=>U.ico(id)).join('<span>or</span>')}</div></div>` : '') +
     `<p>${c.patrols ? 'Tap Attack to engage, then hold Attack to fight. ' + (X.mastery(c,p?.z)?.need === 3 ? 'Defeat the first three leaders to unlock automatic patrols here.' : 'Finish the first local quest to unlock automatic patrols here.') : 'Fights continue while you’re away.'} Bring your haul to an inn to keep it safe.</p>${q?.s?.leader ? U.btn('firstHunt','','Begin the hunt','cta') : ''}<div class="btns fill">${U.btn('sheet', 'out', 'Plan a trip', q?.s?.leader?'alt':'')}${U.btn('close', '', 'Explore the inn', 'alt')}</div>`;
 };
-if (!G.online) { const menu = U.sheets.menu; U.sheets.menu = c => menu(c).replace('<h3>Your save</h3>', G.online ? '$&' : `<h3>Only in this preview</h3><p class="lead">Skips real waiting so you can see what a longer trip does.</p><div class="btns">${U.btn('skip', 3600, 'Skip 1 hour', 'alt')}${U.btn('skip', 28800, 'Skip 8 hours', 'alt')}</div>$&`); }
+if (!G.online) { const menu = U.sheets.menu; U.sheets.menu = c => menu(c).replace('<h3>Your save</h3>', G.online ? '$&' : `<h3>Only in this preview</h3><p class="lead">Skips real waiting so you can see what a longer trip does.</p><div class="btns">${U.btn('skipTime', 3600, 'Skip 1 hour', 'alt')}${U.btn('skipTime', 28800, 'Skip 8 hours', 'alt')}</div>$&`); }
 
 const start = async d => {
   if (d && d.tab && U.subs[d.tab]) { U.tab = d.tab; Object.assign(U.sub, d.sub); } const L = local(); if (good(L)) { adopt(L); claim = L.claim || 0; }

@@ -273,6 +273,20 @@ S.modelStatus=f=>{
   notice.hidden=false;
 };
 // ---------- the frame ----------
+// Keep the Road target on the visible creature as the camera approaches.
+const markPoint = V();
+const placeMark = () => {
+  const mark = document.getElementById('roadMark');
+  if (!mark) return;
+  const mob = crowd.find(o => !o.out && o.kind==='ahead' && o.i===0)?.b;
+  if (!mob || mob.dis>.75) { mark.hidden=true; return; }
+  markPoint.copy(mob.root.position);
+  markPoint.y += mob.h * .6;
+  markPoint.project(cam);
+  const x = (markPoint.x+1)*w/2, y = (1-markPoint.y)*h/2;
+  mark.hidden = markPoint.z>1 || x<46 || x>w-46 || y<112 || y>h-90;
+  if (!mark.hidden) mark.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
+};
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return; if (moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
   // Keep creation on the loading screen until its first complete frame.
@@ -354,6 +368,7 @@ const draw = dt => {
       R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(fitting,cam);
     } finally { scene.add(me.root); R.outputColorSpace=output; }
   } else post.render(scene, cam);
+  placeMark();
   numbers.draw(dt);
 };
 let then = 0, batch = [], touched = performance.now(), skip = 0; addEventListener('pointerdown', () => { touched = performance.now(); pace.forget(); }, {passive:true});
