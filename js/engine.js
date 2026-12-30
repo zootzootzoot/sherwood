@@ -1026,7 +1026,22 @@ G.RELICS = {
 G.attuned = (c, k) => c.duty?.relic === k ? c.relics?.[k] || 0 : 0;
 G.relicFor = type => Object.keys(G.RELICS).find(k => G.RELICS[k].types.includes(type));
 G.relicLimit = (c,k) => G.RELICS[k].cap * (1 + (c.relics?.[k] || 0));
+// The first Road quest teaches banking. If the haul is lost, a beast or
+// another quest can replace the fang. Never grant a second copy on this trip.
+const firstRelic = c => {
+  const t = c.trip;
+  if (!c.relicLesson || !t || t.relics?.includes('fang')) return;
+  c.relicLesson = 'found';
+  (t.relics ||= []).push('fang');
+  (t.found ||= {}).fang = c.t;
+  c._drop.relic = 'fang';
+  G.log(c, 'Moonfang found. Bring it home to heal after outdoor kills.', 'loot');
+};
 const rollRelic = (c,m) => {
+  if (c.relicLesson) {
+    if (c.relicLesson === 'found' && m.type === 'Beast') firstRelic(c);
+    return;
+  }
   const t = c.trip, k = G.relicFor(m.type);
   if (!t || !k || t.relics?.includes(k) || c.relics?.[k] >= 3) return;
   const progress = c.tracks ||= {}, limit = G.relicLimit(c,k);
@@ -1093,12 +1108,18 @@ const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or be
       tracks(c, m); killLoot(c, m, z, k);
       // A one-time starter bounty, separate from the creature's gear roll.
       if (c.trip && c.st.kills === 3 && c.lvl <= 2) G.loot(c, 'g/fe/' + [...'mlc'].find(a => G.usable(c.cls, c.lvl, {arm:a})) + '/5/' + huntSuffix(c) + '/2', 'Innkeeper’s bounty');
-      rollRelic(c, m); const fang = G.attuned(c, 'fang'); if (fang) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * .01 * fang);
+      rollRelic(c, m);
+      const fang = G.attuned(c, 'fang');
+      if (fang) {
+        const before = c.hp ?? s.hp;
+        c.hp = Math.min(s.hp, before + s.hp * .01 * fang);
+        c._drop.healed = (c._drop.healed || 0) + c.hp - before;
+      }
     }
     const q = F.tracking || bare ? null : G.nextQuest(c, z);
     if (q && (!q.s.leader || m.hunt === q.i)) {
       c.qk = Math.min(q.s.need ?? 14, G.huntProgress(c, z, q) + 1); c.qz = z.n;
-      if (q.s.leader ? m.trait : c.qk >= 14) { c.qk = 0; c._drop.quest = q.n; extra = (q.s.leader ? 5 : 25) / (1 + s.speed / 100); questDone(c, z, q, m); }
+      if (q.s.leader ? m.trait : c.qk >= 14) { c.qk = 0; c._drop.quest = q.n; extra = (q.s.leader ? 5 : 25) / (1 + s.speed / 100); questDone(c, z, q, m); firstRelic(c); }
     }
   });
   if (!bare && G.RACES[c.race].cannibal && c.hp < s.hp * .6 && (c.cann || 0) < c.t && dead.some(m => /Humanoid|Undead/.test(m.type))) { c.cann = c.t + 120; c.hp = Math.min(s.hp, c.hp + s.hp * .35); }

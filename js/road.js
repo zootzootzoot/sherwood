@@ -396,7 +396,7 @@ G.road.first = c => { // the inn a new character starts from
 // Existing saves and boosted previews keep their standing orders.
 G.road.debut = c => {
   const inn = G.road.first(c);
-  if (c.lvl === 1) { c.patrols = {}; c.duty.again = 0; }
+  if (c.lvl === 1) { c.patrols = {}; c.relicLesson = 'locked'; c.duty.again = 0; }
   return inn;
 };
 G.road.mastery = (c, zone = L[c.trip?.at]?.z) => {
@@ -500,6 +500,8 @@ const loseRelics = t => {
 G.road.order = (c, o) => {
   if (c.trip?.party) return 'Return to the inn to change the route.';
   if (!o || typeof o !== 'object' || Array.isArray(o)) return 'Those orders are not valid.';
+  if (c.relicLesson && (o.returnOn === 'relic' || readyKey(o.returnOn) || o.relic != null))
+    return 'Bring your first relic home before planning relic hunts.';
   if (Object.hasOwn(o,'patrol')) {
     const state = G.road.mastery(c);
     if (!state || state.zone !== o.zone || c.trip?.phase !== 'work' || !c.trip.ahead ||
@@ -585,6 +587,7 @@ const arrive = (c, i, how) => { // safe inside an inn: everything carried is now
     result.rank = rank + 1;
     ranks[k] = Math.min(3,(ranks[k] || 0) + 1);
     if (!c.duty.relic) c.duty.relic = k;
+    if (k === 'fang') delete c.relicLesson;
     say(c, G.RELICS[k].n + ' reached rank ' + ranks[k] + '.', 'ding');
   }
   c.last = {harvested:t.harvested, skipped:t.skipped, detour:t.detour, relicResults:t.relicResults, relics:t.relicResults?.filter(r => r.outcome === 'banked').map(r => r.k), finds:t.finds, t:c.t, at:i, how, sec:c.t - t.since, wild, gold:h.gold, items:h.items, worth:h.worth, kills:t.kills, xp:t.xp || 0, won:t.won || 0, life:now > was ? now : 0}; c.st.trips = (c.st.trips || 0) + 1; if (h.worth > (c.st.best || 0)) c.st.best = Math.round(h.worth);
