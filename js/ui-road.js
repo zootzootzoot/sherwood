@@ -291,7 +291,7 @@ const fieldSymbols = {
 };
 // North-up, player-centred. Roads and destinations use world metres while
 // encounter points and visible peers are relative to the current wild stop.
-const roamMini = points => `<button type="button" data-a="fieldAtlas" class="roamMini" aria-label="Open world map to track a place on foot">
+const roamMini = points => `<button type="button" data-a="fieldAtlas" class="roamMini" aria-label="Open world map">
   <canvas width="336" height="336"></canvas>
   <svg viewBox="0 0 112 112" aria-hidden="true">
     ${points.map(({kind})=>`<g data-point="${kind}" class="field-${kind}"><circle r="10" fill="#061416" stroke="currentColor"/>${fieldSymbols[kind]}</g>`).join('')}
@@ -305,7 +305,7 @@ const rangeText = d => d<.01 ? '0m' : d>=1000 ? (d/1000).toFixed(1)+'km' : Math.
 const bearing = (x,z) => '↑↗→↘↓↙←↖'[(Math.round(Math.atan2(x,-z)*4/Math.PI)+8)%8];
 // Wildlife competes with the local pack for one threat readout. Select by
 // distance to contact, not by distance to the wilderness stop or pack leader.
-const withdrawing = (c,s) => c.trip.roam.withdrew===(s.id??'primary');
+const withdrawing = (c,s) => c.trip.roam?.withdrew===(s.id??'primary');
 function fieldSight(c,pos) {
   const pack=X.visiblePack(c), senses=X.senses(c,pack.m), battles=pack.battle?[pack.battle]:[];
   for (const animal of X.neighbors(c,pos)) {
@@ -334,9 +334,9 @@ function fieldSight(c,pos) {
 function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   const id=c.trip.at, o=X.origin(id), land=X.land(id), x=o.x+pos.x, z=o.z+pos.z;
   const canvas=hud.querySelector('canvas'), ctx=canvas.getContext('2d');
-  const pin=U.fieldPin(c), last=canvas.chart, now=performance.now(), target=battle?.hero.id;
+  const walking=!c.trip.roam, pin=walking?c.trip.to:U.fieldPin(c), last=canvas.chart, now=performance.now(), target=battle?.hero.id;
   // Stationary players still see peer movement without repainting every frame.
-  if (last && last.x===x && last.z===z && last.pin===pin && last.target===target && last.senses===senses.length && last.ignored===c.trip.roam.withdrew && now-last.time<100) return last;
+  if (last && last.x===x && last.z===z && last.pin===pin && last.target===target && last.senses===senses.length && last.ignored===c.trip.roam?.withdrew && now-last.time<100) return last;
   let inn, goal, home=Infinity, away=Infinity;
   for (const s of land.sites) {
     const d=Math.hypot(s.x-x,s.z-z), p=at(s.id);
@@ -356,6 +356,14 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   }
   ctx.lineWidth=4;ctx.strokeStyle='#725836';ctx.stroke();
   ctx.lineWidth=2;ctx.strokeStyle='#d6b577';ctx.stroke();
+  const approach=walking && c.trip.approach && c.t<c.trip.from+c.trip.approach.sec;
+  if (walking && goal) {
+    // Follow the same approach to the road as the moving actor.
+    ctx.beginPath();ctx.moveTo(0,0);
+    if (approach) ctx.lineTo(-pos.x*k,(5-pos.z)*k);
+    ctx.lineTo((goal.x-x)*k,(goal.z-z)*k);
+    ctx.strokeStyle='#7ffae7';ctx.lineWidth=2.5;ctx.stroke();
+  }
   for (const s of land.sites) {
     const u=(s.x-x)*k, v=(s.z-z)*k;
     if (Math.max(Math.abs(u),Math.abs(v))>56) continue;
@@ -394,13 +402,15 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   }
   for (const [type,s,d] of [['inn',inn,home],['goal',goal,away]]) {
     const row=hud.querySelector('[data-nav="'+type+'"]');
-    row.hidden=!s || type==='goal' && s===inn;
+    if (walking && type==='inn') continue;
+    row.hidden=!s || !walking && type==='goal' && s===inn;
     if (row.hidden) continue;
-    const dx=s.x-x, dz=s.z-z;
+    const dx=approach?-pos.x:s.x-x, dz=approach?5-pos.z:s.z-z;
+    const metres=approach?Math.hypot(dx,dz)+Math.hypot(s.x-o.x,s.z-o.z-5):d;
     fieldText(row.children[0],bearing(dx,dz));
-    fieldText(row.children[1],(type==='inn'?'Inn · ':pin!=null?'Pin · ':'')+G.t(at(s.id).n));
-    fieldText(row.children[2],rangeText(d));
-    const angle=Math.atan2(dx,-dz), r=Math.min(48,d*k);
+    fieldText(row.children[1],(walking?'':type==='inn'?'Inn · ':pin!=null?'Pin · ':'')+G.t(at(s.id).n));
+    fieldText(row.children[2],rangeText(metres));
+    const angle=Math.atan2(s.x-x,z-s.z), r=Math.min(48,d*k);
     ctx.save();ctx.rotate(angle);ctx.translate(0,-r);
     ctx.fillStyle=type==='inn'?'#ffda88':'#7ffae7';
     if (d*k>48) {
@@ -410,7 +420,7 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
     }
     ctx.restore();
   }
-  canvas.chart={x,z,pin,target,senses:senses.length,ignored:c.trip.roam.withdrew,time:now,k,inn:home<=5?inn:null};
+  canvas.chart={x,z,pin,target,senses:senses.length,ignored:c.trip.roam?.withdrew,time:now,k,inn:home<=5?inn:null};
   return canvas.chart;
 }
 const quarryName = (foe,extra) => G.t(foe.n)+' · '+foe.lvl+(extra?' +'+extra:'');
@@ -514,6 +524,44 @@ U.updateExplore = (c,pos) => {
     b.toggleAttribute('data-field-use',!b.hidden);
   }
 };
+// Automatic walking keeps quest and return controls on the ordinary Road.
+// The destination and clock belong to the same leg as the progress bar.
+const walkHUD = c => {
+  const t=c.trip, via=t.go!=null && t.go!==t.to;
+  return `<div id="roadPad" aria-hidden="true"></div>
+    <div id="fieldHUD" class="autoRoad">
+      <header>
+        <small>${t.home1?'Walking home':'Auto travel'} · <span id="walkZone"></span></small>
+        <div class="fieldNav"><div data-nav="goal"><b></b><span></span><b></b></div></div>
+        <div class="roadTime"><div class="bar way"><i id="way"></i></div><b id="wayt"></b></div>
+        ${via?'<div class="roadFinal">Destination · '+pn(at(t.go))+'</div>':''}
+        <button type="button" data-a="sheet" data-v="menu" aria-label="Character menu" class="walkHero">
+          ${U.nm(c.name)}<span class="fieldLife"><i id="mehp"></i><b id="currentHP"></b></span>
+        </button>
+      </header>
+      ${roamMini([])}
+    </div>`;
+};
+const walkControls = c => `<div class="walkControls">
+  ${X.canSteer(c)?'<button type="button" class="btn cta" data-a="roam" data-v="steer">Take control</button>':''}
+  ${roadTools(c)}
+</div>`;
+U.updateWalk = (c,pose) => {
+  const hud=document.querySelector('#fieldHUD.autoRoad');
+  if (!pose || !hud || c.trip?.phase!=='walk') return;
+  const z=pose.zone || at(c.trip.at).z;
+  fieldText(hud.querySelector('#walkZone'),zone(z)+(G.risky(c,z)?' · Contested':''));
+  hud.querySelector('#fieldHero').setAttribute('transform',`translate(56 56) rotate(${-pose.yaw*180/Math.PI})`);
+  fieldChart(c,pose,hud,fieldSight(c,pose));
+};
+
+// Populate a freshly mounted instrument immediately, even when rendering is
+// stepped for screenshots or paused between server snapshots.
+U.after.now = c => {
+  if (c.trip?.phase!=='walk') return;
+  const canvas=document.querySelector('.autoRoad .roamMini canvas');
+  if (canvas && (!canvas.chart || G.stage?.manual)) U.updateWalk(c,X.walkPose(c));
+};
 const fieldGone = () => U.head('The trail has changed')+U.btn('close','','Continue');
 U.sheets.waypost = c => {
   if (!c.trip?.roam) return fieldGone();
@@ -560,7 +608,8 @@ const out = c => {
   if(U.field(c)) {
     const s=G.cur(c), enemy=c.ph?.k==='fight'&&!c.F?.over&&c.F?.m;
     const xp=c.lvl<60?Math.floor(100*c.xp/G.XP[c.lvl]):100;
-    return `<div class="unitPair">
+    const auto=walk && X.watchRoad(c);
+    const instruments=auto ? walkHUD(c) : `<div class="unitPair">
       <button class="unit player" data-a="sheet" data-v="menu" aria-label="Character menu">
         <span class="cameo" style="--progress:${xp}%"><canvas id="unitFace" width="144" height="144"></canvas><b>${c.lvl}</b></span>
         <span class="unitName">${U.nm(c.name)}<em id="classState">${xp}%</em></span>
@@ -574,13 +623,14 @@ const out = c => {
       </div>
     </div>
     <header class="location"><small>${zone(P.z)}${risky?' · '+U.deep(X.depth(c,P)):''}</small><h2>${pn(P)}</h2>${mood(c,P)}</header>
-    ${U.compass(P)}
+    ${U.compass(P)}`;
+    return `${instruments}
     ${!party && !t.hunted && !t.cue && !t.pick && t.phase==='work' && t.ahead?.m.length===1 && !X.busy(c) && X.mastery(c)?.on===false && G.stage?.on
       ? `<button type="button" id="roadMark" hidden data-a="engage" aria-label="Engage ${e(t.ahead.m[0].n)}"><span>${!c.st.kills ? 'Tap to attack' : e(t.ahead.m[0].n)}</span></button>` : ''}
     <div class="missions${party?'':' roadDeck'}" data-drawer="${drawer}">
       ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
-      ${ahead(c,roadTools(c))}
+      ${auto?walkControls(c):ahead(c,roadTools(c))}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
       <div id="roadQuests">
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}

@@ -11,7 +11,7 @@ const sx = p => (-p.y - V.x) * V.k + W / 2, sy = p => (-p.x - V.y) * V.k + H / 2
 // Atlas axes are in yards. Reconstruct the world position across wild-site
 // rebases, including the five metres between a stop and its field origin.
 const traveler = c => {
-  const t=c.trip, pos=t?.roam || t?.fieldPos;
+  const t=c.trip, pos=t?.phase==='walk' && X.watchRoad(c) ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
   const o=X.origin(t.at);
   return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
@@ -68,7 +68,7 @@ const draw = () => {
     const p=at(target);
     g.strokeStyle='#7ffae7'; g.lineWidth=2; g.beginPath(); g.arc(sx(p),sy(p),12,0,Math.PI*2); g.stroke();
   }
-  { const p = c.fly ? at(here) : traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = c.fly ? [at(c.fly.from), at(c.fly.to), (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)] : t && t.phase === 'walk' ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
+  { const p = c.fly ? at(here) : traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = c.fly ? [at(c.fly.from), at(c.fly.to), (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)] : t && t.phase === 'walk' && !X.watchRoad(c) ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
   if (k >= .045) for (const p of seen.sort((a, b) => rank(a) - rank(b))) { if (k < .062 && rank(p) > 2) continue; const s = G.t(p.n), x = sx(p), y = sy(p) + 22; g.font = '700 14px "Source Sans 3",sans-serif'; if (room(x, y, g.measureText(s).width + 4, 15)) label(s, x, y, 14, G.isInn(p) ? G.welcome(c, p) ? '#ffe0a0' : '#e08a7a' : '#e3ebe4'); }
 };
 const home = c => { const p = traveler(c); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };

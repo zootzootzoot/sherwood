@@ -75,7 +75,35 @@ const num=numbers.show, pv=V();
 // ---------- what is going on, from the character ----------
 let z = 0, now = '', cur = null, last = {}, swingAt = 0, moving = false, step = 0, clock = 0, shake = 0, look = '', hourOf = -1, tense = 0, tenseTo = 0;
 const placeOf = c => G.PLACE[c.trip ? c.trip.phase === 'walk' && c.trip.to != null && (c.t - c.trip.from) > (c.trip.end - c.trip.from) / 2 ? c.trip.to : c.trip.at : c.at == null ? 0 : c.at];
-S.lookOf = c => { if (c.act && c.act.t === 'inst') return G.INST[c.act.n].look; if (c.fly) return 'sky'; const p = placeOf(c); return p ? (G.ZONE[p.z] || {}).look || 'forest' : 'forest'; };
+// A travel leg is already timed by the simulation. Sample that same path
+// between updates, including its turn onto the road. The short limit keeps
+// a stalled connection from showing a journey that never happened.
+const automatic=c=>!c.preview&&!c.fly&&c.trip?.phase==='walk'&&G.road.watchRoad(c);
+let legClock=null;
+function roadPose(c){
+  if(!automatic(c)){legClock=null;return null;}
+  if(S.manual)return G.road.walkPose(c);
+  const t=c.trip,now=performance.now()/1000;
+  if(!legClock||legClock.hero!==c.id||legClock.from!==t.from||
+      legClock.at!==t.at||legClock.to!==t.to||Math.abs(c.t-legClock.sample)>.4){
+    legClock={hero:c.id,from:t.from,at:t.at,to:t.to,sample:c.t,stamp:now,time:c.t};
+  }else if(c.t!==legClock.sample){
+    // Damp small server clock corrections without blending positions
+    // across two unrelated segments or cutting a corner at a junction.
+    const drift=legClock.time+now-legClock.stamp-c.t;
+    legClock.time=c.t+Math.min(.04,Math.max(-.04,drift))*.65;
+    legClock.stamp=now;
+    legClock.sample=c.t;
+  }
+  const time=Math.min(t.end,c.t+.16,legClock.time+now-legClock.stamp);
+  return G.road.walkPose(c,Math.max(t.from,time));
+}
+const zoneOf=c=>automatic(c)?G.road.walkPose(c).zone:placeOf(c)?.z;
+S.lookOf = (c,zone=zoneOf(c)) => {
+  if (c.act?.t==='inst')return G.INST[c.act.n].look;
+  if(c.fly)return 'sky';
+  return G.ZONE[zone]?.look||'forest';
+};
 // Reuse one set of minted discs. A short ballistic arc, a bounce, then a
 // staggered pickup at the character's belt. No simulation state lives here.
 const die = new T.CylinderGeometry(.065,.065,.016,16);
@@ -191,9 +219,9 @@ S.look = c => {
   if (S.busy) return;
   if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();mobKey="";attire?.clear();}
   if (cur?.preview && !c.preview && me) { me.root.rotation.y=Math.PI; me.cape.first=true; last.id=''; }
-  cur = c; hero(c); const mode = S.modeOf(c), t = c.trip, lk = S.lookOf(c), hr = new Date().getHours() + new Date().getMinutes() / 60;
-  const zone=c.act?.t==='inst'||c.fly ? null : placeOf(c)?.z;
-  const where = c.id + lk + !!c.preview + zone; if (where !== look || Math.abs(hr - hourOf) > .2) { const jump = look && where !== look; if (jump) cut(); W.setLook(lk, c.preview ? 18.9 : S.hour == null ? hr : S.hour, !look || jump, zone); look = where; hourOf = hr; }
+  const zone=c.act?.t==='inst'||c.fly ? null : zoneOf(c);
+  cur = c; hero(c); const mode = S.modeOf(c), t = c.trip, lk = S.lookOf(c,zone), hr = new Date().getHours() + new Date().getMinutes() / 60;
+  const where = c.id + lk + !!c.preview + zone; if (where !== look || Math.abs(hr - hourOf) > .2) { const continuous=inField && last.id===c.id && !c.preview && (t?.roam||automatic(c)); const jump = look && where !== look && !continuous; if (jump) cut(); W.setLook(lk, c.preview ? 18.9 : S.hour == null ? hr : S.hour, !look || jump, zone); look = where; hourOf = hr; }
   const site = mode === 'inn' ? 'inn' : mode === 'camp' ? 'camp' : t && t.find && mode !== 'walk' ? 'find' : c.grave && t && c.grave.at === t.at && mode !== 'walk' ? 'grave' : null;
   if (resite || site !== W.site.kind) { if (!resite && (site === 'inn' || (now === 'inn' && !site))) cut(); resite = false; W.settle(z, site); if (site === 'inn' || !last.id) shotName = ''; }
   const drop = c.drops?.log.at(-1);
@@ -231,7 +259,7 @@ function takeCreature(m){
 const drop1 = o => { if (o.b.c.dead < 0) o.b.disTo = 1; o.out = 1; }, others = (c, mode) => {
   if (!globalThis.Beast) return;
   const t=c.trip;
-  if(t?.roam || t?.enterField && t.fieldPos && t.phase==='work'){
+  if(automatic(c) || t?.roam || t?.enterField && t.fieldPos && t.phase==='work'){
     for(const o of crowd)Beast.give(o.b);
     crowd=[]; crowdKey='';
     return;
@@ -514,7 +542,7 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[])=>{
   const pack=site && (!field||field.spawn>1000) ? G.road.visiblePack(c) : null;
   const primary=pack?.m||[], senses=site?G.road.senses(c,primary):[];
   const seen=new Set(), rings=[], battles=[], visible=[];
-  const withdrew=c?.trip?.roam?.withdrew;
+  const withdrew=(c?.trip?.roam||c?.trip?.fieldPos)?.withdrew;
   frustum.setFromProjectionMatrix(clip.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
   const visit=(key,p,battle)=>{
     if(battle)p=battle.mob;
@@ -583,7 +611,7 @@ const draw = dt => {
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&
     !G.road.busy(c) && G.ui.dock() && c.ph?.k!=='ghost';
-  const pose=G.explore?.view(c) || (recovering?{...t.fieldPos,yaw:me.root.rotation.y,moving:false}:null);
+  const pose=roadPose(c) || G.explore?.view(c) || (recovering?{...t.fieldPos,yaw:me.root.rotation.y,moving:false}:null);
   if(pose) {
     if(!inField||fieldSite!==c.trip.at){
       fieldSite=c.trip.at;
@@ -592,7 +620,7 @@ const draw = dt => {
       inField=true;
     }
     moving=pose.moving;
-    me.vel.set(0,0,moving?5:0);
+    me.vel.set(0,0,moving?(pose.speed??5):0);
     if(moving) {
       const foot=Math.floor(me.walk/Math.PI);
       if(step!==foot){step=foot; dust(V(pose.x,0,pose.z),2); if(S.sound)Sound.play('step');}

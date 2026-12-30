@@ -6,7 +6,7 @@ const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const keys=new Set();
-let state=null, pointer=null, goal=null, frameId=0, acting=false;
+let handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
 const stick=document.createElement('div'), flag=document.createElement('div');
 stick.id='fieldStick';stick.append(document.createElement('i'));flag.id='fieldGoal';
 stick.hidden=flag.hidden=true;
@@ -36,7 +36,7 @@ function view(c){
   if(!same(state,c)){
     cancel();
     const {x,z}=c.trip.roam;
-    state={id:c.id,at:c.trip.at,since:c.trip.since,x,z,yaw:Math.PI,moving:false,
+    state={id:c.id,at:c.trip.at,since:c.trip.since,x,z,yaw:c.trip.roam.yaw??Math.PI,moving:false,
       last:performance.now(),sent:0,dirty:false,pending:null};
   }
   return state;
@@ -70,23 +70,51 @@ async function flush(){
   if(s.dirty)await send(s);
 }
 function stop(){
+  handoff=null;
   cancel();
   if(state?.dirty && !state.pending)send(state);
 }
+function watch(c){
+  if(!G.road.watchRoad(c)||!U.dock()||U.fighting||U.tailor||document.hidden||
+      document.getElementById('app').hidden)return;
+  U.updateWalk?.(c,G.road.walkPose(c));
+  if(!frameId)frameId=requestAnimationFrame(frame);
+}
+const steerable=()=>!acting&&!U.sheet&&!document.hidden&&!U.tailor&&!U.fighting&&U.dock()&&
+  document.getElementById('roadPad')&&!document.querySelector('dialog[open],#kit.open')&&
+  G.road.canSteer(U.c);
+// Hold only the gesture, never a destination. If a key or thumb is lifted
+// before the realm confirms the handoff, the hero stays where they stopped.
+async function takeOver(h){
+  if(!steerable()||h.sent)return;
+  h.sent=acting=true;
+  const {id,trip:{since}}=U.c;
+  try{
+    await U.order('roam',{op:'steer'});
+    if(id!==U.c?.id||since!==U.c.trip?.since)return;
+    U.stage();U.paint(1);
+    const s=view(U.c);
+    if(handoff===h&&s&&!U.sheet&&!document.hidden){
+      pointer=h.pointer;
+      for(const k of h.keys)keys.add(k);
+    }
+  }catch(err){U.toast(err.message);}
+  finally{acting=false;if(handoff===h)handoff=null;}
+}
 function sync(c){
   const s=view(c);
-  if(!s){cancel();state=null;return;}
-  if(!free(c))stop();
+  if(!s)return watch(c);
+  if(!free(c)&&!handoff)stop();
   U.updateExplore?.(c,s);
   if(!frameId)frameId=requestAnimationFrame(frame);
 }
 function frame(now){
   frameId=0;
   const c=U.c,s=view(c);
-  if(!s){cancel();state=null;return;}
+  if(!s)return watch(c);
   const dt=clamp((now-s.last)/1000,0,.2);
   s.last=now;
-  if(!free(c))stop();
+  if(!free(c)&&!handoff)stop();
   let dx=0,dz=0,distance=5*dt;
   if(goal){
     dx=goal.x-s.x;dz=goal.z-s.z;
@@ -141,8 +169,16 @@ function exits(c,physical=false){
 }
 G.explore={view,sync,exits,peers:c=>c._nearby||[]};
 window.addEventListener('keydown',e=>{
-  if(!free(U.c)||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||
+  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||
       e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(!free(U.c)){
+    if(Object.hasOwn(directions,e.code)&&(handoff||!e.repeat&&steerable())){
+      e.preventDefault();
+      const h=handoff??={keys:new Set(),pointer:null};
+      h.keys.add(e.code);takeOver(h);
+    }
+    return;
+  }
   if(Object.hasOwn(directions,e.code)){
     e.preventDefault();keys.add(e.code);goal=null;flag.hidden=true;
   }else if((e.code==='KeyE'||e.code==='Space'&&!e.target.closest?.('button'))&&U.shortcuts){
@@ -150,22 +186,26 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat)document.querySelector('[data-field-use]:not([disabled]):not([hidden])')?.click();
   }
 },true);
-window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('keyup',e=>{keys.delete(e.code);handoff?.keys.delete(e.code);});
 document.addEventListener('pointerdown',e=>{
-  if(pointer||e.button!==0||!free(U.c)||!e.target.closest?.('#fieldPad'))return;
+  if(pointer||handoff||e.button!==0)return;
+  const auto=e.target.closest?.('#roadPad')&&steerable();
+  if(!auto&&(!free(U.c)||!e.target.closest?.('#fieldPad')))return;
   e.preventDefault();cancel();
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0,drag:false};
+  if(auto){handoff={keys:new Set(),pointer};pointer=null;}
   // The panel is repainted when the expedition changes. Capture on a stable
   // ancestor so the thumb can cross a control without triggering it.
   document.body.setPointerCapture(e.pointerId);
 });
 window.addEventListener('pointermove',e=>{
-  const p=pointer;
+  const p=pointer||handoff?.pointer;
   if(!p||e.pointerId!==p.id)return;
   p.dx=e.clientX-p.x;p.dz=e.clientY-p.y;
   const len=Math.hypot(p.dx,p.dz);
   if(len>9)p.drag=true;
   if(!p.drag)return;
+  if(handoff){takeOver(handoff);return;}
   stick.hidden=false;
   stick.style.transform='translate('+p.x+'px,'+p.y+'px)';
   const scale=Math.min(1,32/Math.max(1,len));
@@ -173,6 +213,11 @@ window.addEventListener('pointermove',e=>{
   if(len<7)p.dx=p.dz=0;
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
+  if(handoff?.pointer?.id===e.pointerId){
+    handoff.pointer=null;
+    if(!handoff.sent)handoff=null;
+    return;
+  }
   if(!pointer||e.pointerId!==pointer.id)return;
   if(name==='pointerup'&&!pointer.drag&&free(U.c)){
     const hit=G.stage.groundPoint?.(e.clientX,e.clientY);
