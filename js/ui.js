@@ -204,7 +204,7 @@ document.addEventListener('change', ev => { const a = ev.target.dataset.c; if (a
 document.addEventListener('submit', ev => { ev.preventDefault(); const b = ev.target.querySelector('.btn'); if (b && !b.disabled) run(b); });
 
 // ---------- pictures used on sheets and where there is no 3D ----------
-const heroOf = c => { const m = c.eq.mh && G.item(c.eq.mh), o = c.eq.oh && G.item(c.eq.oh), r = c.eq.rg && G.item(c.eq.rg), rg = G.spec(c).auto === 'ranged' && r; return G.hero(c.race, c.cls, rg ? r.wt : m ? m.wt : '', {shield:o && o.slot === 'sd', oh:o && o.mel ? o.wt : ''}); };
+const heroOf = c => { const m = c.eq.mh && G.item(c.eq.mh), o = c.eq.oh && G.item(c.eq.oh), r = c.eq.rg && G.item(c.eq.rg), rg = G.spec(c).auto === 'ranged' && r; return G.hero(c.race, c.cls, rg ? r.wt : m ? m.wt : '', {eq:c.eq, body:c.body, shield:o && o.slot === 'sd', oh:o && o.mel ? o.wt : ''}); };
 U.heroOf = heroOf;
 const lookOf = U.lookOf = c => c.act && c.act.t === 'inst' ? G.INST[c.act.n].look : G.ZONE[G.PLACE[c.trip ? c.trip.at : c.at || 0].z].look;
 

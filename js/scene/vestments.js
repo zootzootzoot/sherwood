@@ -179,7 +179,7 @@
     for(const side of sides)for(const [x,y] of [[.019,-.042],[.033,-.011],[.032,.029]])
       cord(pin(0,y-.022,.021),pin(x*side,y,.021-x*.15),.0022,shine,.8);
   }
-  window.vestments = (K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal,lock}) => {
+  window.vestments = (K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal}) => {
     const B={}, {ch,le,wa,wr,ha,fe,ne,sh,rg}=slots, f=c.body==='female';
     const robe=ch?.arm==='c', heavy=metal(ch)>.5, rich=ch?.q>=3;
     const cloth=pigment(ch), thread=ch?.q>=2 ? trim(ch) : [.43,.33,.19];
@@ -196,8 +196,9 @@
       [.432,.239,.166],[.476,.184,.138],[.516,.107,.102],[.532,.077,.076]
     ];
     const above=(rows,amount)=>rows.map(([y,x,z=x,d])=>[y,x+amount,z+amount,d]);
-    if(f||robe||(ch&&c.race!=='orc'))panel(chest,cloth,metal(ch),bodice);
-    const r=c.race, bull=r==='horned', galesinger=r==='skywild', cloudborn=r==='skyhigh'||galesinger;
+    const coversTorso=ch && (f||robe||c.race!=='orc');
+    if(coversTorso)panel(chest,cloth,metal(ch),bodice);
+    const r=c.race, bull=r==='horned', galesinger=r==='skywild';
     const guard=r==='human' && c.cls==='warrior' && ch?.id==='g/ch/m/3/6/1' && !sh;
     const dye=new T.Color(({
       human:0x245ac8,dwarf:0x067b67,elf:0x8149bd,gnome:0xb62d61,skyhigh:0x287ea7,
@@ -205,26 +206,11 @@
     })[r]||0x47547a).toArray();
     const ivory=[.97,.76,.45], gold=[1,.57,.125], silver=[.6,.81,.99];
     const edge=r==='elf'||r==='undead'||galesinger?silver:gold;
-    const neckStart=chest.k.length;
-    panel(chest,skin,0,[[.466,.091,.082],[.514,.072,.067,lean*.34],[.552,.061,.059,lean*.77],[.628,.061,.057,lean]]);
-    chest.k.fill(4,neckStart);
-    const furStart=chest.k.length;
-    if(bull) {
-      const mane=[.109,.042,.019];
-      ball(chest,mane,0,[0,.43,-.133],[.233,.248,.222],[-.51,0,0]);
-      // Lay tapered tufts down the arc of the back. Their roots enter
-      // the hump and the tips extend clear of its surface.
-      for(const side of sides)for(let j=0;j<5;j++){
-        const x=.033+j*.036;
-        lock(chest,tint(mane,.76+.13*j),[
-          [side*x,.57-.012*j,-.171,.042],
-          [side*x,.55-.014*j,-.316+j*j*.005,.052],
-          [side*x,.425-.018*j,-.354+j*j*.005,.048],
-          [side*(x+.016),.297-.011*j,-.39+j*j*.005,.001]
-        ]);
-      }
+    if(coversTorso && !bull){
+      const neckStart=chest.k.length;
+      panel(chest,skin,0,[[.466,.091,.082],[.514,.072,.067,lean*.34],[.552,.061,.059,lean*.77],[.628,.061,.057,lean]]);
+      chest.k.fill(4,neckStart);
     }
-    chest.k.fill(4,furStart);
     // Lapped steel at the abdomen, a laced jerkin for leather, or a high
     // pleated mantle for casters. Only decorated pieces get gilded facets.
     if(heavy && (r==='human'||r==='dwarf')) {
@@ -272,19 +258,21 @@
       panel(chest,lining,.05,[[.442,.216,.179],[.524,.174,.149],[rich?.658:.573,.225,.184]],hood);
       const h=rich?.658:.573;
       panel(chest,thread,.7,[[h-.015,.222,.185],[h,.23,.188]],hood);
-    } else if(!heavy && (f||r!=='orc')) {
+    } else if(coversTorso && !heavy) {
       for(const a of [0,pi]) panel(chest,lining,.08,above(bodice,.004),{start:a-.105,arc:.21,slices:4});
-      if (ch) for(let i=0;i<5;i++) {
+      for(let i=0;i<5;i++) {
         const [y,x,z,d=0]=bodice[i+2];
         chest.box(thread,.65,[x*.31,.008,.008],[0,y,z+d+.006],[0,0,i%2?.26:-.26]);
       }
     }
     // An angled gorget follows the spine forward. The inner roll closes the
     // top of the collar against the neck, including in profile on long necks.
-    const reach=lean*.49;
-    panel(chest,lining,.56,[[.465,.19,.154],[.493,.158,.138,reach*.39],[.518,.115,.105,reach*.85],[.532,.098,.091,reach]]);
-    panel(chest,thread,.82,[[.521,.115,.105,reach*.85],[.526,.118,.107,reach*.9],[.535,.109,.101,reach],[.539,.094,.088,reach]]);
-    panel(chest,tint(lining,.64),.52,[[.535,.099,.095,reach],[.54,.084,.078,reach*1.14],[.541,.052,.052,reach*1.23]]);
+    if(ch){
+      const reach=lean*.49;
+      panel(chest,lining,.56,[[.465,.19,.154],[.493,.158,.138,reach*.39],[.518,.115,.105,reach*.85],[.532,.098,.091,reach]]);
+      panel(chest,thread,.82,[[.521,.115,.105,reach*.85],[.526,.118,.107,reach*.9],[.535,.109,.101,reach],[.539,.094,.088,reach]]);
+      panel(chest,tint(lining,.64),.52,[[.535,.099,.095,reach],[.54,.084,.078,reach*1.14],[.541,.052,.052,reach*1.23]]);
+    }
     if(ch && r==='dwarf'){
       // Stand the padded collar up behind the neck, clear of the beard.
       const back={start:1.1,arc:pi*2-2.2,fall:.031,slices:36};
@@ -323,15 +311,15 @@
           chest.cone(ivory,.1,.024,.119,[j*.052,.211+Math.abs(j)*.022,.237-j*j*.004],[pi,0,j*.115]);
       }
     }
-    if(ne || rich) {
+    if(ne) {
       const h=robe?.355:.383, z=robe?.211:.243;
-      cabochon(chest,trim(ne||ch),[0,h,z],[.056,.074,.023]);
-      cabochon(chest,ne ? jewel : light,[0,h,z+.019],[.033,.051,.022]);
+      cabochon(chest,trim(ne),[0,h,z],[.056,.074,.023]);
+      cabochon(chest,jewel,[0,h,z+.019],[.033,.051,.022]);
     }
     fit('chest',chest,width);
 
     const pelvis=new K(), belt=wa ? pigment(wa) : hide, buckle=wa ? trim(wa) : brass;
-    panel(pelvis,pants,metal(le),[[-.135,.206,.152],[-.046,.218,.171],[.061,.196,.157]]);
+    if(le)panel(pelvis,pants,metal(le),[[-.135,.206,.152],[-.046,.218,.171],[.061,.196,.157]]);
     if(robe) {
       const fold={pleats:.061,slices:48};
       panel(pelvis,cloth,.025,[[-.766,.343,.316],[-.636,.317,.299],[-.354,.306,.279],[-.169,.263,.217],[.006,.217,.184]],fold);
@@ -373,7 +361,7 @@
       panel(pelvis,hide,.11,[[-.102,.026,.026,.028],[-.078,.03,.03,.02]],bell);
       panel(pelvis,brass,.88,[[.11,.064,.064,.013],[.148,.08,.08,.026],[.156,.078,.078,.026],[.157,.063,.063,.026]],bell);
       panel(pelvis,ink,.03,[[.156,.065,.065,.026],[.127,.044,.044,.021],[.119,0,0,.021]],bell);
-    } else {
+    } else if(ch) {
       // Overlapping faulds hang from the belt to cover the hip joints.
       for(const s of sides) for(let j=0;j<(heavy?3:1);j++) {
         const y=-.078-j*.052, r=.239+j*.011;
@@ -383,11 +371,13 @@
       }
     }
     const breadth=Math.max(.231,.207*width/hips);
-    panel(pelvis,belt,metal(wa),[[-.052,breadth+.016,.231],[-.011,breadth+.01,.23],[.057,breadth,.201]]);
-    for(const y of [-.043,.048]) panel(pelvis,buckle,.81,[[y,breadth+.016,y>0?.212:.234],[y+.009,breadth+.016,y>0?.212:.234]]);
-    pelvis.box(buckle,.94,[.094,.094,.023],[0,.003,.23],[0,0,pi/4]);
-    pelvis.box(ink,.22,[.066,.066,.03],[0,.003,.233],[0,0,pi/4]);
-    cabochon(pelvis,wa?.q>=3 ? jewel : buckle,[0,.003,.249],[.031,.035,.012]);
+    if(wa){
+      panel(pelvis,belt,metal(wa),[[-.052,breadth+.016,.231],[-.011,breadth+.01,.23],[.057,breadth,.201]]);
+      for(const y of [-.043,.048]) panel(pelvis,buckle,.81,[[y,breadth+.016,y>0?.212:.234],[y+.009,breadth+.016,y>0?.212:.234]]);
+      pelvis.box(buckle,.94,[.094,.094,.023],[0,.003,.23],[0,0,pi/4]);
+      pelvis.box(ink,.22,[.066,.066,.03],[0,.003,.233],[0,0,pi/4]);
+      cabochon(pelvis,wa?.q>=3 ? jewel : buckle,[0,.003,.249],[.031,.035,.012]);
+    }
     if(rg?.slot==='wa2') {
       pelvis.lathe(hide,.08,[[.016,-.26],[.026,-.087],[.032,-.012]],[breadth+.006,0,-.023],[.4,0,.21],undefined,10);
       pelvis.lathe(brass,.85,[[.018,-.068],[.018,.075]],[breadth+.006,0,-.023],[.4,0,.21],undefined,10);
@@ -398,61 +388,15 @@
     for(const s of sides) {
       const side=s===1?'L':'R', upper=new K(), fore=new K(), thigh=new K(), shin=new K(), foot=new K();
       const limb={slices:14};
-      if(f || robe || (ch && r!=='orc')){
-      ball(upper,cloth,metal(ch),[0,0,0],[.096,.093,.104]);
-      panel(upper,cloth,metal(ch),[[-.317,.064],[-.234,.074],[-.122,.086],[-.032,.091]],limb);
-      panel(upper,lining,.08,[[-.289,.072],[-.218,.083]],limb);
-      panel(upper,thread,.75,[[-.234,.085],[-.224,.085]],limb);
+      if(coversTorso){
+        ball(upper,cloth,metal(ch),[0,0,0],[.096,.093,.104]);
+        panel(upper,cloth,metal(ch),[[-.317,.064],[-.234,.074],[-.122,.086],[-.032,.091]],limb);
+        panel(upper,lining,.08,[[-.289,.072],[-.218,.083]],limb);
+        panel(upper,thread,.75,[[-.234,.085],[-.224,.085]],limb);
       }
       if(ch && !f && !robe && r==='orc'){
         panel(upper,hide,.1,[[-.206,.092],[-.148,.103],[-.115,.105]],limb);
         panel(upper,brass,.84,[[-.205,.095],[-.191,.097]],limb);
-      }
-      if(guard) {
-        panel(upper,hide,.2,[[-.163,.089],[-.153,.099],[-.097,.104],[-.082,.093]],limb);
-      } else if(!sh && ch) {
-        // Construction of the starter sleeves varies by origin. Equipping
-        // shoulders replaces the entire cap, leaving the underlying sleeve.
-        const o={pos:[s*.022,.009,0],rot:[0,0,s*.195],slices:24};
-        // A quilted inner sleeve seats each shell against the arm, and the
-        // rolled hems turn back into it rather than exposing a hollow lip.
-        const seat=(y,b)=>panel(upper,lining,.53,[[y-.031,.06],[y-.028,.096],[y-.016,b-.018],[y-.007,b],[y+.035,b-.019]],o);
-        if(bull || r==='elf'||cloudborn) {
-          const leaf=bull?[.25,.091,.036]:cloudborn?cloth:[.025,.334,.205];
-          const b=bull?.152:.143, flute={...o,pleats:.025,slices:48};
-          seat(-.086,b);
-          panel(upper,leaf,.55,[[-.073,b-.003],[-.012,b],[.041,b-.006],[.085,.108],[.11,.065],[.12,0]],flute);
-          panel(upper,edge,.87,[[-.098,b-.019],[-.091,b+.002],[-.084,b+.008],[-.073,b+.007]],o);
-          panel(upper,dye,.58,[[-.075,b+.006],[-.028,b+.007]],o);
-          panel(upper,edge,.86,[[-.031,b+.007],[-.025,b+.008],[-.02,b+.001]],o);
-          // Raised ridge of the central leaf, with the same curvature as the cap.
-          for(const a of [0,pi]) {
-            panel(upper,edge,.87,[[-.022,b+.007],[.041,b+.001],[.086,.114],[.113,.069],[.123,0]],{...o,start:a-.046,arc:.092,slices:3});
-            const z=Math.cos(a);
-            cabochon(upper,edge,[s*.019,.028,z*(b+.002)],[.043,.063,.014],[0,0,s*.195]);
-            cabochon(upper,bull?dye:cloudborn?lining:dye,[s*.019,.028,z*(b+.015)],[.025,.043,.009],[0,0,s*.195]);
-          }
-        } else if(r==='human'||r==='gnome'||r==='dwarf'||(r==='orc'?s===1:s===-1)) {
-          const spike=['orc','troll','undead'].includes(r), dwarf=r==='dwarf';
-          const color=spike?hide:r==='gnome'?brass:dwarf?cloth:dye;
-          const radius=dwarf||spike?.149:.136;
-          for(let j=0;j<(dwarf?3:1);j++) {
-            const y=-j*.052,b=radius-j*.012;
-            if(!dwarf||j===2)seat(y-.068,b);
-            panel(upper,color,.55,[[y-.061,b],[y+.008,b],[y+.072,b*.78],[y+.114,b*.473],[y+.124,0]],o);
-            panel(upper,j===1?dye:edge,.75,[[y-.076,b-.011],[y-.072,b],[y-.064,b+.009],[y-.041,b+.006],[y-.038,b]],o);
-          }
-          if(spike)for(let j=-1;j<=1;j++) {
-            const turn=[j*.43,0,-s*(.76-j*.22)], len=j===0?.146:.109;
-            const p=[s*(.091-j*.021),.091-j*j*.018+j*.012,j*.062];
-            upper.lathe(edge,.87,[[.044,-.028],[.044,.008],[.039,.015],[.031,.016]],p,turn,undefined,12);
-            const horn=upper.k.length;
-            upper.lathe(ivory,.15,[[.037,.002],[.033,.033],[.019,len*.64],[0,len]],p,turn,undefined,12);
-            upper.k.fill(4,horn);
-          }
-          cabochon(upper,edge,[s*.022,.012,radius],[.044,.051,.013]);
-          cabochon(upper,r==='gnome'?jewel:lining,[s*.022,.012,radius+.012],[.025,.028,.009]);
-        }
       }
       if(sh) {
         const pad=pigment(sh), rim=trim(sh), silk=sh.arm==='c', high=sh.q>=3;
@@ -478,75 +422,40 @@
           }
         }
       }
-      const cuff=wr||ha, sleeve=robe||heavy, glove=ha ? pigment(ha) : skin;
-      panel(fore,hide,.1,[[-.285,.046],[-.24,.057],[-.175,.071]],limb);
-      if(cuff||sleeve) {
-        const fabric=cuff ? pigment(cuff) : cloth, rim=cuff ? trim(cuff) : thread;
-        const bottom=robe?.089:.062;
-        panel(fore,fabric,metal(cuff||ch),[[-.25,bottom],[-.193,bottom*.96],[-.112,.081],[-.058,.078]],limb);
-        for(const [y,r] of [[-.25,bottom],[-.079,.079]]) panel(fore,rim,.83,[[y,r+.003],[y+.012,r+.004]],limb);
-        panel(fore,lining,.13,[[-.25,bottom],[-.246,.047]],limb);
+      const glove=ha ? pigment(ha) : skin;
+      // A robe owns its sleeve. Only an equipped wrist item adds a bracer.
+      if(robe && !wr)panel(fore,cloth,metal(ch),[[-.24,.086],[-.15,.079],[-.04,.075],[0,.069]],limb);
+      if(wr) {
+        const fabric=pigment(wr), rim=trim(wr);
+        panel(fore,fabric,metal(wr),[[-.25,.062],[-.193,.061],[-.112,.081],[-.058,.078]],limb);
+        for(const [y,r] of [[-.25,.062],[-.079,.079]])panel(fore,rim,.83,[[y,r+.003],[y+.012,r+.004]],limb);
+        panel(fore,tint(fabric,.38),.13,[[-.25,.062],[-.246,.043]],limb);
       }
       // Fingers curve around the hilt. The thumb overlaps the first two.
+      const handStart=fore.k.length;
       ball(fore,glove,metal(ha),[0,-.293,-.009],[.052,.059,.046]);
       for(let j=0;j<4;j++) {
         const x=(j-1.5)*.023;
         ball(fore,tint(glove,.96-j*.046),metal(ha),[x,-.316+Math.abs(x)*.31,.022],[.013,.034,.031],[.58,0,x*2]);
       }
       ball(fore,glove,metal(ha),[-s*.035,-.282,.026],[.021,.037,.023],[-.68,0,-s*.68]);
-      if (ha) panel(fore,glove,metal(ha),[[-.286,.049],[-.268,.061],[-.237,.061]],limb);
+      if(!ha){
+        panel(fore,skin,0,[[-.29,.038],[-.265,.042],[-.236,.036]],limb);
+        fore.k.fill(4,handStart);
+      } else panel(fore,glove,metal(ha),[[-.286,.049],[-.268,.061],[-.237,.061]],limb);
 
 
-      panel(thigh,hide,.12,[[-.306,.096],[-.273,.099]],limb);
-      if(metal(le)>.5) panel(thigh,light,.85,[[-.388,.091],[-.251,.107],[-.156,.115]],{start:-1.14,arc:2.28,slices:10,fall:.025});
-      const boot=fe?pigment(fe):hide, sole=tint(boot,.27), hoof=c.race==='horned';
-      ball(shin,pants,metal(le),[0,0,.011],[.079,.083,.084]);
-      panel(shin,pants,metal(le),[[-.465,.057],[-.254,.071],[-.139,.084],[-.034,.07]],limb);
-      const h=fe?-.112:-.29;
-      panel(shin,boot,metal(fe),[[-.48,.073],[-.422,.07],[-.39,.079],[h,.092]],limb);
-      panel(shin,sole,.1,[[h-.047,.092],[h-.019,.10],[h,.096]],limb);
-      panel(shin,fe?trim(fe):hide,.76,[[h-.038,.1],[h-.028,.104]],limb);
-      if(fe&&metal(fe)>.5) cabochon(shin,trim(fe),[0,-.048,.074],[.089,.114,.046]);
-      panel(shin,fe ? trim(fe) : sole,.5,[[-.43,.076],[-.407,.079]],limb);
-      // The wrapping ends where real greaves take over. Keep the spare
-      // silhouette of bare talons and the troll's two long toes on the road.
-      if(!fe && !robe) {
-        if(cloudborn||r==='troll'||r==='undead'){
-          const wrap=cloudborn?edge:r==='undead'?[.35,.29,.19]:hide;
-          for(let j=0;j<4;j++) {
-            const y=-.244-j*.053, a=.093-j*.004;
-            panel(shin,tint(wrap,.69+.09*j),cloudborn?.44:.04,[[y-.055,a],[y-.047,a+.003],[y,a+.005]],{slices:16,fall:.026,start:j%2?-pi:0});
-          }
-        } else if(r==='dwarf'||r==='human'||r==='gnome') {
-          const a=r==='dwarf'?.117:.095;
-          // Riveted half-greaves. The top edge cups the kneecap.
-          const o={start:-1.3,arc:2.6,fall:-.068,slices:14};
-          panel(shin,r==='gnome'?brass:cloth,.68,[[-.361,.081],[-.24,a],[-.117,a+.008]],o);
-          panel(shin,edge,.79,[[-.14,a+.009],[-.116,a+.011]],o);
-          cabochon(shin,dye,[0,-.158,a+.011],[.034,.051,.017]);
-        } else {
-          const a=r==='elf'?.095:.111;
-          panel(shin,dye,.03,[[-.32,.092],[-.235,a],[-.136,a+.006]],{...limb,pleats:.027});
-          panel(shin,edge,.69,[[-.156,a+.01],[-.14,a+.012]],limb);
-          if(bull||r==='orc')for(let j=0;j<3;j++)
-            shin.cone(ivory,.04,.018,.092,[s*.092,-.138,j*.046-.047],[0,0,-s*.4]);
-        }
+      if(le){
+        panel(thigh,hide,.12,[[-.306,.096],[-.273,.099]],limb);
+        if(metal(le)>.5)panel(thigh,pants,.85,[[-.388,.091],[-.251,.107],[-.156,.115]],{start:-1.14,arc:2.28,slices:10,fall:.025});
       }
-      if(hoof) {
-        panel(foot,hide,.09,[[-.036,.094,.133,.041],[.041,.093,.118,.023],[.12,.07,.082]],limb);
-        for(const x of [-.049,.049]) {
-          panel(foot,[.068,.042,.036],.24,[[-.055,0,0,.1],[-.052,.046,.137,.098],[-.025,.048,.14,.098],[.068,.039,.088,.059],[.092,0,0,.054]],{pos:[x,0,0],slices:9});
-        }
-      } else if(!fe&&r==='troll') {
-        const toes=2, hue=skin, start=foot.k.length;
-        ball(foot,hue,0,[0,.029,.021],[.079,.082,.099]);
-        for(let i=0;i<toes;i++){
-          const x=(i-(toes-1)*.5)*.083;
-          ball(foot,hue,0,[x,.001,.112],[.042,.047,.104],[.13,x*2,0]);
-          ball(foot,ivory,.24,[x*1.17,-.013,.196],[.024,.031,.045],[.36,x*2,0]);
-        }
-        foot.k.fill(4,start);
-      } else {
+      if(fe){
+        const boot=pigment(fe),sole=tint(boot,.27);
+        panel(shin,boot,metal(fe),[[-.48,.073],[-.422,.07],[-.39,.079],[-.112,.092]],limb);
+        panel(shin,sole,.1,[[-.159,.092],[-.131,.10],[-.112,.096]],limb);
+        panel(shin,trim(fe),.76,[[-.15,.1],[-.14,.104]],limb);
+        if(metal(fe)>.5)cabochon(shin,trim(fe),[0,-.048,.074],[.089,.114,.046]);
+        panel(shin,trim(fe),.5,[[-.43,.076],[-.407,.079]],limb);
         ball(foot,boot,metal(fe),[0,.027,.018],[.078,.092,.096]);
         ball(foot,boot,metal(fe),[0,.033,.069],[.073,.058,.104],[.47,0,0]);
         ball(foot,boot,metal(fe),[0,.005,.103],[.079,.051,.113],[-.13,0,0]);

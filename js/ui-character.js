@@ -21,7 +21,7 @@ U.views.gear = c => {
 U.setLook = (c,body,appearance) => { c.body=body; c.appearance=appearance; U.save(1); };
 U.acts.body = (v,c) => { c.body=v; U.save(1); };
 U.after.gear = c => {
-  const f = $('me3'), key = [c.id,c.body,...Object.values(G.look(c))].join('|');
+  const f = $('me3'), key = [c.id,c.race,c.body,c.cls,c.spec,...Object.values(G.look(c)),...G.POS.map(p=>c.eq[p])].join('|');
   if (f && f.dataset.on !== key && G.stage.portrait) { f.dataset.on = key; G.stage.look(U.c); G.stage.portrait(f);
   f.style.touchAction='pan-y'; f.style.cursor='grab'; f.title='Drag to turn';
   let x;

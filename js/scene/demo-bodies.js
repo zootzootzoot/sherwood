@@ -148,14 +148,33 @@
     }
   }
 
+  // Locate joints in the source stance once. Several casts stand with
+  // ankles farther apart than knees and much farther forward than hips.
+  function legSection(p,y){
+    let left=Infinity,right=0,front=-Infinity,back=Infinity;
+    for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getY(i)-y)>.008)continue;
+      const x=Math.abs(p.getX(i)),z=p.getZ(i);
+      left=Math.min(left,x);right=Math.max(right,x);
+      front=Math.max(front,z);back=Math.min(back,z);
+    }
+    return {x:(left+right)/2,z:(back+front)/2,extent:right};
+  }
+
   // Rest space follows the existing fighter's IK pivots. Keep the same reach,
   // shoulder separation, planted feet and hit frames as the procedural fighter.
   function fit(f,c,skin,pants){
     const key=id(c),source=sources.get(key);
     const [height,jaw,sy,hip,knee,sx,elbow,wrist,neck,scale,depth,faceZ]=profiles[key];
-    const eq=c.eq||c.gear||{}, clad=c.body==='female'||eq.ch && (key!=='orc'||WI.item(eq.ch)?.arm==='c');
+    const eq=c.eq||c.gear||{};
+    const clad=eq.ch && (key!=='orc'||WI.item(eq.ch)?.arm==='c');
     const {B,L}=f,look=WI.look(c), {position:p,uv,index,map,normalMap,roughnessMap}=source;
     const [width,rows,top,sole,eyes,base]=paint[key];
+    const ankle=knee*.27,soleY=-.04-L.th-L.sh;
+    const shinAxis=source.shinAxis??=legSection(p,knee*.4);
+    const kneeAxis=source.kneeAxis??=legSection(p,knee);
+    const hipAxis=source.hipAxis??=legSection(p,hip);
+    const linen=[.082,.057,.052];
     const ref=new T.Color(base), iris=new T.Color(WI.palette(c).eye[look.eye]);
     const natural=['horned','troll','undead'].includes(c.race);
     const moustache=key==='dwarf' && look.detail===0;
@@ -171,7 +190,8 @@
     for(const s of [-1,1]){
       const k=s===1?'L':'R',roll=s*Math.PI/2;
       sides[s]={upper:bind('u'+k,s*L.sx,L.sy,0,roll),fore:bind('f'+k,s*(L.sx+L.ua),L.sy,0,roll),
-        thigh:bind('t'+k,s*.1,-.04,0),shin:bind('s'+k,s*.1,-.04-L.th,0)};
+        thigh:bind('t'+k,s*.1,-.04,0),shin:bind('s'+k,s*.1,-.04-L.th,0),
+        foot:bind('o'+k,s*.1,soleY,0)};
     }
     const g=new T.BufferGeometry(), a=p.clone(), ids=new T.Uint8BufferAttribute(new Uint8Array(4*p.count),4);
     const weights=new T.Float32BufferAttribute(new Float32Array(4*p.count),4);
@@ -196,11 +216,23 @@
       let b=hips,d=chest,w=smoothstep(y,hip,hip+.078);
       if(leg){
         const t=1-leg;
-        const axis=key==='dwarf'?.155-y*.13:.102-y*.136;
-        X=lerp(.1+(x-axis)*scale*.82,X,t);
-        Y=lerp(-.04+(y-hip)*L.th/(hip-knee),Y,t);
-        Z=lerp((z-depth)*scale*.68,Z,t);
+        const shin=Math.min(1,Math.max(0,(knee-y)/(knee-ankle)));
+        const thigh=Math.max(0,(y-knee)/(hip-knee));
+        const ax=lerp(lerp(kneeAxis.x,shinAxis.x,shin),.055,thigh);
+        const az=lerp(lerp(kneeAxis.z,shinAxis.z,shin),depth,thigh);
+        const foot=1-smoothstep(y,ankle*.7,ankle*1.4);
+        const legY=y<ankle?soleY-.05*(1-y/ankle):-.04-L.th+thigh*L.th-shin*L.sh;
+        X=lerp(.1+(x-ax)*scale*.82,X,t);
+        Y=lerp(legY,Y,t);
+        Z=lerp((z-az)*scale*lerp(.76,.92,foot),Z,t);
         b=side.shin;d=side.thigh;w=smoothstep(y,knee-.03,knee+.03);
+        if(foot){d=side.foot;w=foot;}
+        if(eq.fe && shin>.08){
+          const k=Math.min(1,.06/(Math.hypot(X-.1,Z)||1));
+          const tuck=lerp(1,k,smoothstep(shin,.08,.32));
+          X=.1+(X-.1)*tuck;Z*=tuck;
+          if(shin>.54)regions[i]=1;
+        }
         if(y>hip-.08){b=side.thigh;d=hips;w=t;}
       } else if(arm){
         const U=x<elbow?(x-sx)*L.ua/(elbow-sx):L.ua+(x-elbow)*L.fa/(wrist-elbow);
@@ -217,10 +249,11 @@
         Z=lerp(Z,f.demoLean+(z-faceZ)*size,skull);
         b=chest;d=head;w=skull;
       }
-      // Pull the wrist inside the bracer. A single welded surface can
-      // otherwise flare out into the base of the thumb before the cut.
+      // Blend the forearm into the closed grip. Match the wrist ring
+      // independently of the presence of gloves or a bracer.
       if(arm && x>elbow){
-        const r=lerp(clad?.061:.113,.043,smoothstep(x,elbow,wrist-.01));
+        const end=smoothstep(x,wrist-.048,wrist-.003);
+        const r=lerp(eq.wr?.057:clad?.07:.105,.039,end);
         const k=Math.min(1,r/(Math.hypot(Y-L.sy,Z)||1));
         Y=L.sy+(Y-L.sy)*k;
         Z*=k;
@@ -232,6 +265,13 @@
           const k=lerp(1,1/radius,smoothstep(Y,-.12,-.04));
           X*=k;Z*=k;
         }
+      }
+      // Align the two thighs with the continuous hip surface before
+      // blending back into the narrower waist of the combat rig.
+      if(y>knee && y<hip+.12){
+        const blend=smoothstep(y,knee+(hip-knee)*.22,hip-.005)*(1-smoothstep(y,hip+.016,hip+.12));
+        X=lerp(X,x*(.2/hipAxis.extent),blend);
+        Z=lerp(Z,(z-hipAxis.z)*scale*.76,blend);
       }
       // Hide covered skin under the fitted cuirass, and pull the shoulder
       // into the socket so the cloak and shoulder pads can move freely.
@@ -264,7 +304,7 @@
           Y=L.hy+h*Math.cos(t)-d*Math.sin(t);
           Z=f.demoLean+h*Math.sin(t)+d*Math.cos(t);
         }
-        if(x<sx*1.44 && y<jaw+.004 && y>sy-.085){
+        if(clad && x<sx*1.44 && y<jaw+.004 && y>sy-.085){
           if(z<faceZ+.026 || y<jaw-.008)regions[i]=1;
           else {
             const under=1-smoothstep(y,jaw-.008,jaw+.004);
@@ -280,8 +320,12 @@
         Z=lerp(Z,f.demoLean-.062,taper);
       }
       const covered=clad && y>hip-.01 && (y<jaw-.018 || (x>neck*.84 && y<jaw+.03)) && x<elbow-.018;
-      if(covered||(arm && x>wrist-.009)||y<knee*.6)regions[i]=1;
-      const dye=y<hip+.012?pants:skin;
+      if(covered||(arm && x>wrist-.002))regions[i]=1;
+      // The opaque base layers follow the skinned surface. Only actual
+      // leg gear changes the leg color and only boots occlude the feet.
+      const briefs=y<hip+.018 && y>hip-.4*(hip-knee);
+      const band=c.body==='female' && arm<.48 && !skull && y>hip+.39*(sy-hip) && y<hip+.92*(sy-hip);
+      const dye=eq.le && y<hip+.018 && y>ankle*1.21?pants:briefs||band?linen:skin;
       const dy=(height-y)*(sole-top)/height;
       let dx=p.getX(i)*(sole-top)/height;
       let front=smoothstep(z-faceZ,.01,.039)*skull;

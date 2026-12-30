@@ -253,7 +253,7 @@
     const metal=it=>({p:.92,m:.65,l:.09,c:0})[it?.arm]||0;
     const trim=it=>it?.q>=3?gold:it?.q>=2?bronze:iron;
     const L={...base,head,ua:base.ua*arms,fa:base.fa*arms,th:base.th*legs,sh:base.sh*legs,sx:.235*width,sy:.422,hy:.545};
-    const B=window.vestments(K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal,lock});
+    const B=window.vestments(K,mat,c,slots,{skin,width,girth,hips,hip,lean,pigment,trim,metal});
     for(const side of ['L','R']) for(const joint of ['t','s','u','f'])
       B[joint+side].geometry.scale(1,'ts'.includes(joint)?legs:arms,1);
     B.pelvis.geometry.scale(1,Math.min(1,legs),1);

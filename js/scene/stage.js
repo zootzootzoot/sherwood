@@ -463,11 +463,11 @@ thumb.width=thumb.height=144;
 S.face=(c,to)=>{
   if(S.busy || !canvas.height || !canvas.width) return;
   if(deferPortrait(c,to,()=>S.face(c,to)))return;
-  const key=[c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch].join('|');
+  const key=[c.race,c.body,c.cls,...Object.values(G.look(c)),c.eq.he,c.eq.sh,c.eq.ch,c.eq.ne].join('|');
   if(faceKey!==key){
     const kind=HEAVY.test(c.cls)?'hero':'foe';
     if(doll?.kind!==kind){doll?.dispose();doll=new Fighter(kind,studio);}
-    doll.dress({...c,eq:{he:c.eq.he,ch:c.eq.ch,sh:c.eq.sh}});
+    doll.dress({...c,eq:{he:c.eq.he,ch:c.eq.ch,sh:c.eq.sh,ne:c.eq.ne}});
     doll.root.rotation.y=0; doll.update(.016);
     const d=Math.min(canvas.width,canvas.height);
     lens.aspect=canvas.width/canvas.height;
