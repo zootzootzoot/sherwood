@@ -19,11 +19,12 @@ const TYPES = {beast:'Beast', undead:'Undead', venom:'Beast', brute:'Humanoid', 
 const body = (side, actor, scene) => { const kind = HEAVY.test(actor.cls) ? 'hero' : 'foe', key = side + kind; const f = made[key] || (made[key] = new Fighter(kind, scene)); f.dress(actor); if (side === 'me' || side === 'ally') f.u.uR.value.set(.34, .56, .66); else f.u.uR.value.set(.62, .3, .26); f.root.visible = true; f.stop(); f.stun = f.guarding = f.free = f.held = false; f.charm = null; f.mode = 'guard'; f.cape.first = true; f.u.uE.value.set(.42, .07, .5); return f; };
 
 const HTML = `<div id="d-nums" aria-hidden="true"></div><div id="d-bars"><i></i><i></i></div>
-<section id="d-foe" aria-label="Enemy"><div class="nm"><b><bdi id="d-name"></bdi></b><span id="d-lvl"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="auras" id="d-aurasB"></div><p id="d-cast"><b></b><small></small><i></i></p></section>
+<aside id="d-history" aria-label="Recent damage"></aside>
+<section id="d-foe" aria-label="Enemy"><div class="nm"><b><bdi id="d-name"></bdi></b><span id="d-lvl"></span><span id="d-percent"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="auras" id="d-aurasB"></div><p id="d-cast"><b></b><small></small><i></i></p></section>
 <button type="button" id="d-cue" class="cue" aria-label="Something moved. Turn to face it">${S.CUE}</button><div id="d-pack" role="group" aria-label="Choose a target"></div><p id="d-cc" role="status"><b></b><i></i></p><button type="button" id="d-run">Drop the bag and run</button><p id="d-call" role="status"></p><div id="d-stick" aria-hidden="true"><i></i></div>
 <main id="d-pad" aria-label="Fight controls"><div id="d-row"></div><p id="d-thumb" aria-hidden="true">Drag to move</p>
 <div id="d-ring"><button type="button" id="d-attack" aria-label="Attack. Hold to repeat" aria-keyshortcuts="Space J"><svg viewBox="0 0 24 24"><path></path></svg><span></span><em id="d-flow"></em><kbd aria-hidden="true">Space</kbd></button></div>
-<p id="d-guide">WASD move · Drag to look · Wheel zoom · Home reset<span> · Tab target</span></p><p id="d-why" role="status"></p><p id="d-own"><b></b><i></i></p><div class="auras" id="d-aurasA"></div><div id="d-mine"><div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="bar rage"><i class="fill"></i></div></div><b id="d-hp"></b></div></main>
+<p id="d-guide"><kbd>WASD</kbd> move · Drag to look · Wheel zoom · <kbd>Home</kbd> reset<span> · <kbd>Tab</kbd> target</span></p><p id="d-why" role="status"></p><p id="d-own"><b></b><i></i></p><div class="auras" id="d-aurasA"></div><div id="d-mine"><strong id="d-hero"></strong><div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="bar rage"><i class="fill"></i></div></div><b id="d-hp"></b><b id="d-resource"></b></div></main>
 <button type="button" id="d-snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="w" d="M15.5 8.500a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
 
 // Who decides the fight. Your own device does for enemies the game made up: this wraps its rules so a server can stand in the same place (see online).
@@ -166,6 +167,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const call0 = (t, sub, hold) => { const c = $('call'); c.className = ''; c.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } void c.offsetWidth; c.className = hold ? 'hold' : 'on'; }, uncall = () => { if ($('call').className === 'hold') $('call').className = ''; };
   const call = call0, mine = $('mine'), bars = () => {
     const hp = active() === A0 ? show.a : ally.show;
+    const hero = active() === A0 ? spec.me.name : ally.name;
+    if ($('hero').textContent !== hero) $('hero').textContent = hero;
+    const percent = hidden() ? '' : Math.ceil(Math.max(0, show.b) * 100) + '%';
+    if ($('percent').textContent !== percent) $('percent').textContent = percent;
     for (const [el, v] of [[mine.querySelector('.bar'), hp], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(hp * (active() === A0 ? spec.me.maxHp : ally.V.max)); mine.classList.toggle('low', hp < .35); };
   const btns = Slots.build($('ring'), $('row'), wire), el = k => k === 'attack' ? $('attack') : btns.find(b => b.dataset.k === k); Slots.fill(btns, M.slots);
   const shortcuts=Slots.bindings();
@@ -391,6 +396,17 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     if (e.k === 'miss') { num({range:'Out of reach', dodge:'Dodged', parry:'Parried', miss:'Missed', immune:'Immune', grounded:'Grounded', reflected:'Reflected'}[e.why] || 'Missed', p.add(V(0, .35, 0)), mineE ? '#cfd8d2' : '#bfe9ff', mineE ? 24 : 32); if (e.why === 'parry') { sparks(D.at('wR', [0, .5, 0]), 20, [1, .78, .4], 6); snd('parry'); play(D, 'guard', 0, {speed:1.6}); } else if (e.why === 'dodge') play(D, 'dodgeB', 0, {speed:1.2}); else if (e.why === 'reflected' || e.why === 'grounded') { snd('unravelenemy'); sparks(p, 24, [.6, .9, 1.2], 6); } return; }
     if (e.k === 'block') { const h = A.at('wL', [0, .05, .12]); sparks(h, 14, [1, .7, .35], 4); snd('guard'); play(A, 'guard', 0, {speed:1.4}); return; } // here A is the one holding the shield
     const big = e.crit && e.dmg > 90 || e.dmg > 260, a = info(e.ab), dot = !!a.dot && e.dmg < 60 || !!a.chan || /^(thorns|touch|stormshield|galerage)$/.test(e.ab); if (e.hp != null) { if (D === ally?.f) ally.show = Math.min(ally.show,e.hp / ally.V.max); else if (D !== me) { const r = recOf(D); r.show = Math.min(r.show, e.hp / r.V.max); } else show.a = Math.min(show.a, e.hp / A0.max); } bars(); wear(D).act('hurt'); wear(D).hitK = 1; if (!e.dmg) { if (clock - soaked > .9) { soaked = clock; num('Absorbed', p, '#bfe9ff', 20); } return; } const n = amt(e.dmg, hurtSide);
+    // Use the same delayed impact and damage scale as the floating numbers.
+    if (desktopFight.matches && e.ab && !hidden()) {
+      const list = $('history'), row = document.createElement('div');
+      const label = document.createElement('span'), amount = document.createElement('strong');
+      const victim = hurtSide === 'a' ? spec.me.name : hurtSide === 'p' ? ally.name : G.t(recOf(D).V.n || spec.foe.name);
+      label.textContent = Slots.name(e.ab) + ' → ' + victim;
+      amount.textContent = (e.crit ? '✦ ' : '') + n;
+      row.className = hurtSide === 'b' ? 'dealt' : 'taken';
+      row.append(label, amount);list.append(row);
+      if (list.childElementCount > 4) list.firstChild.remove();
+    }
     if (e.blocked) return num('-' + n, p, '#c9d3cd', 22);
     num((mineE ? '' : '-') + n, p, mineE ? big ? '#ffd873' : '#f2f1e6' : '#ff8a76', big ? 44 : dot || /^(swing|shot|pet)$/.test(e.ab) ? 20 : 28);
     if (dot || e.ab === 'pet') { if (!spell(e.ab)) gore(p, 2, d); return; }
@@ -567,6 +583,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     let best=null,nearest=Infinity;
     for(const r of recs){
       if(r.dead||barred(r)||r.f.dis>=.97)continue;
+      // A visible nameplate uses the same click/drag and target rules as its body.
+      if(desktopFight.matches&&r.tag?.style.opacity==='1'){
+        const plate=r.tag.getBoundingClientRect();
+        if(x>=plate.left&&x<=plate.right&&y>=plate.top-(r===aimed?24:4)&&y<=plate.bottom+4)return r;
+      }
       const v=tv.copy(r.at);
       v.y=r.f.root.position.y;
       v.project(cam);
@@ -585,10 +606,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const knob = $('stick'), pick = r => { if (!live() || !controls() || r.dead || r === aimed || barred(r)) return; buzz(10); M.aim(r.id); A0 = M.view('a'); if (ally) ally.V = M.view('p'); muster(); B0 = M.view('b'); snd('ready'); };
   // The pack: a button for each of them, always in the same place, and a small bar over every head
   function barred(r) { return !!spec.only && r.V.type !== 'player'; }
-  function chipFor(r) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.innerHTML = '<b></b><span><i></i></span><em></em><u></u>'; { const n = G.t(r.V.n || ''); b.firstChild.textContent = n.length > 14 ? n.split(' ').pop() : n; b.setAttribute('aria-label', barred(r) ? `${n}, not your fight` : `Target ${n}`); } if (barred(r)) { b.disabled = true; b.classList.add('barred'); } b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pick(r); }); b.addEventListener('click', e => { if (e.detail === 0) pick(r); }); $('pack').append(b); r.chip = b; r.tag = document.createElement('i'); r.tag.className = 'tag'; r.tag.innerHTML = '<i></i>'; $('nums').append(r.tag); }
+  function chipFor(r) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.innerHTML = '<b></b><span><i></i></span><em></em><u></u>'; { const n = G.t(r.V.n || ''); b.firstChild.textContent = n.length > 14 ? n.split(' ').pop() : n; b.setAttribute('aria-label', barred(r) ? `${n}, not your fight` : `Target ${n}`); } if (barred(r)) { b.disabled = true; b.classList.add('barred'); } b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pick(r); }); b.addEventListener('click', e => { if (e.detail === 0) pick(r); }); $('pack').append(b); r.chip = b; r.tag = document.createElement('i'); r.tag.className = 'tag'; r.tag.dataset.name = G.t(r.V.n || ''); r.tag.innerHTML = '<i></i>'; $('nums').append(r.tag); }
   // Spells of that kind go to somebody you are not hitting, or it would break at once
   const second = k => { const a = info(k); if (!pack || !a.cc || !/^(turnsheep|sleep|charm|incap|fear)$/.test(a.cc[0] || a.cc) || !a.range || a.range[1] < 10) return null; const l = recs.filter(r => !r.dead && r !== aimed && (k !== 'mindcontrol' || r.V.type === 'player' || r.V.kind === 'humanoid' && !r.V.elite) && !(r.V.cc && r.V.cc.left > 1.5) && r.at.distanceTo(locationOf()) < a.range[1] * YD); return l.sort((p, q) => q.V.hp - p.V.hp)[0] || null; };
-  const tv = V(), tags = () => { for (const r of recs) if (r.tag) { tv.copy(r.at); tv.y = r.f.root.position.y + r.f.h + .22; tv.project(cam); const on = live() && !r.dead && tv.z < 1 && Math.abs(tv.x) < 1; r.sx = on ? (tv.x * .5 + .5) * innerWidth : -999; r.sy = (-tv.y * .5 + .5) * innerHeight; r.tag.style.opacity = on ? 1 : 0; if (on) { r.tag.style.transform = `translate(${r.sx}px,${Math.max(118, r.sy)}px)`; r.tag.firstChild.style.transform = `scaleX(${r.show})`; r.tag.classList.toggle('mine', r === aimed); } }
+  const tv = V(), tags = () => { for (const r of recs) if (r.tag) { tv.copy(r.at); tv.y = r.f.root.position.y + r.f.h + .22; tv.project(cam); const on = live() && !r.dead && !r.V.stealth && tv.z < 1 && Math.abs(tv.x) < 1; r.sx = on ? (tv.x * .5 + .5) * innerWidth : -999; r.sy = (-tv.y * .5 + .5) * innerHeight; r.tag.style.opacity = on ? 1 : 0; if (on) { r.tag.style.transform = `translate(${r.sx}px,${Math.max(118, r.sy)}px)`; r.tag.firstChild.style.transform = `scaleX(${r.show})`; r.tag.classList.toggle('mine', r === aimed); } }
     mark.visible = live() && !aimed.dead; if (mark.visible) { mark.position.set(aimed.at.x, foe.root.position.y + .05, aimed.at.z); mark.scale.setScalar((.5 + Math.min(.4, foe.h * .13)) * (1 + .04 * Math.sin(clock * 5))); mark.rotation.y = clock * .7; G.terrain.groundRing(field?.at,mark); } };
   if (pack) for (const r of recs) chipFor(r);
   const growled = v => v.auras && v.auras.find(a => a.id === 'growl' && a.left > 0);
@@ -797,6 +818,8 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     for (const [id, a] of [['aurasA', v.auras], ['aurasB', hidden() ? [] : B0.auras]]) { const top = a.filter(x => !/^(betterhamstring|stagform)$/.test(x.id)).sort((p, r) => (K.HARD.includes(r.kind) - K.HARD.includes(p.kind)) || (id === 'aurasA' ? r.bad - p.bad : 0) || p.left - r.left).slice(0, id === 'aurasA' ? 4 : 8), box = $(id), key = top.map(x => x.id).join(); if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = top.map(x => `<i class="${x.bad ? 'bad' : ''}" style="--tint:${Slots.tint(x.id)}" title="${esc(Slots.name(x.id))}">${Slots.svg(x.id, x.kind)}<b></b></i>`).join(''); } top.forEach((x, i) => { box.children[i].lastChild.textContent = x.left < 30 ? Math.ceil(x.left) : ''; }); }
     { const c = v.cc, b = $('cc'); b.className = c ? 'on' : ''; if (c) { if (c.kind !== ccWas.kind || c.left > ccWas.left + .05) ccOf = Math.max(c.left, .1); b.firstChild.textContent = Slots.KIND[c.kind] || Slots.name(c.id); b.lastChild.style.transform = `scaleX(${Math.min(1, c.left / ccOf)})`; } ccWas = c || {}; }
     $('run').classList.toggle('show', (!!spec.party || show.a < (pack ? .55 : .4)) && !fled);
+    const resource = (v.resName || 'Mana') + ' ' + Math.floor(v.res);
+    if ($('resource').textContent !== resource) $('resource').textContent = resource;
     const pool = (v.resName || 'Mana').toLowerCase(); if (mine.dataset.res !== pool) { mine.dataset.res = pool; mine.querySelector('.rage .fill').style.background = `linear-gradient(${POOL[pool] || POOL.mana})`; } mine.querySelector('.rage .fill').style.transform = `scaleX(${Math.min(1, v.res / 100)})`;
     const combo = spec.me.cls === 'rogue' || v.form === 'cat' || spec.me.cls === 'druid' && v.form === 'stealth'; if (cps.children.length !== (combo ? 5 : 0)) cps.innerHTML = combo ? '<i></i>'.repeat(5) : ''; if (combo) for (let i = 0; i < 5; i++) cps.children[i].className = i < v.cp ? 'on' : ''; if (v.cp > cpWas && v.cp === 5) snd('flow', 5); cpWas = v.cp;
     { const c = v.cast || v.windup, b = $('own'); b.className = c ? 'on' : ''; if (c) { b.firstChild.textContent = Slots.name(c.ab); const u = Math.min(1, Math.max(0, (c.left - left) / c.of)); b.lastChild.style.transform = `scaleX(${c.chan ? u : 1 - u})`; } }
@@ -929,6 +952,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   let then = 0, soft = 1 / 60, rest = 0; const ts = [], pace = Pace(LEVELS, level, l => { level = l; resizePending=true; rest = 15; });
   const loop = t => { if (dead) return; requestAnimationFrame(loop); if (G.fights.step) return; const d = (t - then) / 1000; then = t; if (d > .5 && !M.live || d <= 0) return; soft += (Math.min(d, .05) - soft) * .2; frame(Math.abs(d - soft) < .006 ? soft : d); // steady steps hide small timing wobble
     if (rest > 0) { rest--; return; } ts.push(d * 1000); if (ts.length === 40) { ts.sort((a, b) => a - b); pace.judge(ts[20], mode !== 'fight'); ts.length = 0; } };
+  if (G.ui?.c && G.ui.fighting) {
+    G.ui.desktop?.battle(true);
+    offs.push(()=>G.ui.desktop?.battle(false));
+  }
   requestAnimationFrame(loop);
 });
 const bare = spec => ({...spec, foe:{name:spec.mobs[0].n, lvl:spec.mobs[0].level, cls:'', race:'', maxHp:1}});

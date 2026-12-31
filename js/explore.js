@@ -281,6 +281,8 @@ function displayTarget(s,c,tracked){
   button.dataset.v=ability||'';
   box.hidden=false;
   const mark=box.querySelector('i'),bounds=box.getBoundingClientRect();
+  const caption=hit.rotation==null?label:'';
+  if(mark.dataset.caption!==caption)mark.dataset.caption=caption;
   mark.style.transform='translate('+(hit.x-bounds.left)+'px,'+(hit.y-hit.radius-bounds.top-12)+'px) rotate('+(hit.rotation||0)+'rad)';
 }
 U.acts.clearField=()=>selectTarget(null);

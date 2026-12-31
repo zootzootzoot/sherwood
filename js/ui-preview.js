@@ -16,7 +16,7 @@ function hide() {
 }
 function show(el) {
   const c = U.c;
-  if (!c || U.fighting || U.tailor || !el.isConnected || (U.sheet && !el.closest('#sheet'))) return hide();
+  if (!c || (U.fighting && !el.closest('[data-inspect]')) || U.tailor || !el.isConnected || (U.sheet && !el.closest('#sheet'))) return hide();
   const {a, v, preview} = el.dataset;
   const slot = a === 'worn' ? v : null;
   const id = preview || (slot ? c.eq[slot] : a === 'item' ? v :
@@ -79,7 +79,7 @@ addEventListener('scroll', () => {
 // A timer or server update may remove the trigger without a pointerout.
 U.checkPreview = () => {
   if (!anchor) return;
-  if (U.fighting || U.tailor || (U.sheet && !anchor.closest('#sheet'))) return hide();
+  if ((U.fighting && !anchor.closest('[data-inspect]')) || U.tailor || (U.sheet && !anchor.closest('#sheet'))) return hide();
   if (anchor.isConnected && anchor.getClientRects().length) return;
   const previous = anchor.dataset.preview;
   hide();

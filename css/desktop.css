@@ -31,10 +31,6 @@ body.desktopUI #app[data-field] #deskObjective,body.desktopUI #deskObjective:emp
 #deskBar kbd{font:500 12px var(--body);color:#b1b8ad;border:1px solid #b3a3824a;border-radius:3px;min-width:16px}
 #deskBar button:is(:hover,:focus-visible):after{position:absolute;content:attr(data-hint);bottom:calc(100% + 8px);padding:6px 10px;color:var(--parchment);background:#081414f7;border:1px solid var(--rule);font:500 14px var(--body);width:max-content;max-width:185px;pointer-events:none}
 #deskBar button:first-child:after{left:0}#deskBar button:last-child:after{right:0}
-#app[data-field]:has(#fieldPad) #deskBar{left:50%;right:auto;bottom:auto;top:12px;transform:translateX(-50%);height:40px;border:1px solid var(--rule);border-radius:5px}
-#app[data-field]:has(#fieldPad) #deskBar button{padding:0 10px}
-#app[data-field]:has(#fieldPad) #deskBar :is(kbd,span){display:none}
-#app[data-field]:has(#fieldPad) #deskBar button:is(:hover,:focus-visible):after{top:110%;bottom:auto;content:attr(aria-label)}
 #deskWindows{position:fixed;inset:0;pointer-events:none;z-index:5;zoom:var(--deskScale)}
 #deskWindows [data-window]{display:flex;flex-direction:column;position:absolute;
  pointer-events:auto;color:var(--ink);background:var(--hide);border:1px solid #99855f;
@@ -68,3 +64,59 @@ body.desktopUI #app[data-field] #deskObjective,body.desktopUI #deskObjective:emp
 .desktopUI #app .missions .ahead>div:first-child:has([data-a=patrol],.trackGoal){display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .desktopUI #app .missions .ahead>div:first-child>[data-a=patrol],.desktopUI #app .missions .ahead>div:first-child>.trackGoal{display:block}
 .desktopUI #app[data-field] #loot[data-foot]{top:198px;left:18px;max-height:min(31dvh,100dvh - 486px)}
+
+/* On foot, keep bearings with the location and sightings with the map. */
+.desktopUI #app[data-field] #fieldHUD:not(.autoRoad){
+ --margin-x:18px;--chart:clamp(178px,12vw,222px);
+ --glass:linear-gradient(125deg,#132725f2,#081417e8);
+}
+.desktopUI #fieldHUD:not(.autoRoad) :is(header,.fieldDock,.fieldKey){
+ background:var(--glass);border:1px solid var(--rule);border-radius:6px;
+ box-shadow:0 4px 16px #03101155,inset 0 1px #ffffff0d
+}
+.desktopUI #fieldHUD:not(.autoRoad) header{
+ width:clamp(282px,19vw,356px);padding:11px 15px;grid-template-columns:minmax(0,1fr);
+}
+.desktopUI #panel #fieldHUD:not(.autoRoad) h2{font-size:clamp(24px,1.55vw,30px)}
+.desktopUI #fieldHUD:not(.autoRoad) :is(.fieldLife,.fieldNav){width:100%}
+.desktopUI #fieldHUD:not(.autoRoad) .fieldLife{border-radius:3px;overflow:hidden;margin-top:3px}
+.desktopUI #fieldHUD:not(.autoRoad) .fieldNav b:last-child{margin-left:auto}
+.desktopUI #fieldHUD:not(.autoRoad) header .fieldStory{font-size:14px;color:var(--gold)}
+.desktopUI #app[data-field]:has(#fieldPad) #loot[data-foot]{top:clamp(208px,22vh,258px)}
+/* Keep the same menu position from the inn through a pull. */
+html.fighting:has(#duel) .desktopUI #app{z-index:10}
+html.fighting:has(#duel) .desktopUI #app :is(#deskBar,#deskWindows){visibility:visible}
+#deskBar button:disabled{opacity:.46;cursor:default}
+#deskWindows [data-inspect] .deskTitle strong:after{content:'  ·  In combat';font:600 14px var(--body);color:var(--gold)}
+#deskWindows [data-inspect] .deskBody button:disabled{opacity:.55}
+.desktopUI #app[data-field]:has(#fieldPad)~#xpTrack span{bottom:235px}
+@media(max-width:1399px){#deskBar button{padding:0 7px}}
+.desktopUI .fieldDock{bottom:58px;left:0;right:0;margin:auto;transform:none;width:clamp(576px,38vw,740px)}
+.desktopUI .fieldDock .fieldKey{
+ position:fixed;right:var(--margin-x);top:calc(var(--chart) + 42px);
+ width:calc(var(--chart) + 44px);display:grid;grid-template-columns:minmax(0,1fr);
+ gap:8px;padding:11px 12px
+}
+.desktopUI .fieldKey>span{gap:7px}
+.desktopUI .fieldKey b{margin-left:auto;white-space:nowrap}
+.desktopUI .fieldDock:has([data-field-use]) .fieldBattle{position:static;padding-bottom:6px}
+.desktopUI .fieldDock:has([data-field-use]):has(.fieldBattle:not([hidden])) .fieldKey{visibility:visible}
+.desktopUI #fieldTarget:not([hidden]){padding:8px 10px 8px 18px;border-radius:6px 6px 0 0}
+.desktopUI #fieldTarget b{font:500 20px/1.2 var(--head)}
+.desktopUI #fieldTarget .btn{display:flex;align-items:center;justify-content:center;width:auto;max-width:52%;min-width:140px;gap:10px;font-size:18px}
+.desktopUI #fieldTarget .btn:not(:disabled):after{content:'Space';font:650 13px var(--body);border:1px solid #45362080;padding:1px 5px;border-radius:3px}
+.desktopUI #fieldTarget [data-a=clearField]:hover{background:#ffffff14}
+.desktopUI #fieldGuide kbd{
+ display:inline-block;border:1px solid #b6a88080;border-radius:3px;background:#071311;
+ padding:1px 5px;font:600 13px var(--body);color:#ffe7af
+}
+.desktopUI #fieldGuide kbd:not(:first-child){margin-left:10px}
+.desktopUI #fieldGuide strong{margin-top:4px}
+#deskBar button:not([aria-keyshortcuts]) kbd{visibility:hidden}
+html.fighting .desktopUI #app :is(#loot,#fieldHUD,#roadChat){display:none}
+.desktopUI #fieldTarget i:after{
+ content:attr(data-caption);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+ font:700 15px/1.2 var(--body);white-space:nowrap;color:#fff0c9;
+ text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px #000;
+ -webkit-text-stroke:2px #150e09ba;paint-order:stroke fill
+}

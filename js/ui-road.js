@@ -786,7 +786,10 @@ function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
   risk.hidden=gap>26;
   if (risk.hidden) return;
   risk.classList.toggle('safe',safe);
-  fieldText(risk,safe?'Move clear to fight again':c.st.kills?'Hostile':G.road.fieldTarget(c,'primary')?.options.length?'Select a creature to attack':'Approach to start a fight');
+  const target=G.explore.view(c)?.target;
+  const warning=c.st.kills||target&&!target.site?'Hostile':
+    G.road.fieldTarget(c,'primary')?.options.length?'Select a creature to attack':'Approach to start a fight';
+  fieldText(risk,safe?'Move clear to fight again':warning);
 }
 U.sheets.district=c=>{
   const here=G.cities.local(c);
@@ -831,7 +834,7 @@ U.exploreHUD = c => {
           <button class="fieldBack" type="button" data-a="stopRun" hidden>Stop run</button>
           <div class="fieldActions">
             <div class="fieldStatus">
-              <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move · Arrows to look · Wheel to zoom · Space to target or use</span><strong hidden></strong></small>
+              <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span><kbd>WASD</kbd> or click to move <kbd>Tab</kbd> cycle <kbd>Space</kbd> target or use</span><strong hidden></strong></small>
             </div>
             <div class="fieldBattle" hidden>${fieldVitals()}${fieldVitals()}</div>
             ${use('service','roam','service','Enter')}

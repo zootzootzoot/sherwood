@@ -14,7 +14,40 @@ const config={
 };
 const tabWindows={map:'map',chr:'gear',bags:'bags',soc:'social'};
 const extras={company:'K',jobs:'N',story:'L'};
-let owner,hero,prefs,drag;
+let owner,hero,prefs,drag,combat=false;
+const battleViews=new Set(['map','gear','bags','story']);
+const battleKeys=()=>combat?Slots.bindings():'';
+// Preserve window positions and filters. Only inspection is available during a fight.
+function inspect(w){
+  w.el.toggleAttribute('data-inspect',combat);
+  const hint=w.box.querySelector('.gearHint');
+  if(hint)hint.textContent='Hover or focus to compare. Equipment changes resume after combat.';
+  for(const b of w.box.querySelectorAll('[data-a],[data-c],[draggable=true]')){
+    const action=b.dataset.a||b.dataset.c;
+    if(['world','mapme','mapz','atlasLocate','bagSort','gearPair'].includes(action)||
+       action==='set'&&b.dataset.v?.startsWith('bagCategory:'))continue;
+    if(b.draggable)b.draggable=false;
+    if(action==='item'||action==='worn')continue;
+    if(b.matches('button,select,input,textarea'))b.disabled=true;
+    else b.inert=true;
+  }
+}
+// Item previews stay keyboard accessible without entering an equipment sheet.
+layer.addEventListener('click',ev=>{
+  if(combat&&ev.target.closest('[data-a=item],[data-a=worn]')){
+    ev.preventDefault();ev.stopPropagation();
+  }
+},true);
+function battle(on){
+  combat=on;
+  for(const w of windows.values()){
+    w.box._h=null;
+    if(on)inspect(w);
+    else w.el.removeAttribute('data-inspect');
+  }
+  if(U.c)paint(U.c);
+  layout();
+}
 const key=()=> 'sherwood.desktop.1.'+owner;
 function save(){
   try{localStorage.setItem(key(),JSON.stringify(prefs));}catch{}
@@ -31,12 +64,13 @@ function place(w){
   const [title,width,height]=config[w.id],s=prefs.scale,box=prefs.layout[w.id]||{};
   const vw=innerWidth/s,vh=innerHeight/s,margin=12;
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-  const W=clamp(box.width||width,335,vw-24),H=clamp(box.height||height,230,vh-24-80/s);
+  const bottom=combat?236:78,top=combat?100:0;
+  const W=clamp(box.width||width,335,vw-24),H=clamp(box.height||height,230,vh-24-(bottom+top)/s);
   const left=['gear','jobs','map','social'].includes(w.id);
   const x=w.id==='more'?vw-W-margin:left?margin:vw-W-margin;
   const y=w.id==='more'?vh-H-82/s:Math.max(16,(vh-H-50/s)/2);
   Object.assign(w.el.style,{width:W+'px',height:H+'px',left:clamp(box.x??x,margin,vw-W-margin)+'px',
-    top:clamp(box.y??y,margin,vh-H-78/s)+'px'});
+    top:clamp(box.y??y,margin+top/s,vh-H-bottom/s)+'px'});
   w.pin.setAttribute('aria-pressed',!!box.pin);
 }
 const layout=()=>windows.forEach(place);
@@ -84,10 +118,11 @@ function draw(w){
     if(active?.dataset.a)Array.from(w.box.querySelectorAll('[data-a]')).find(b=>
       b.dataset.a===active.dataset.a&&b.dataset.v===active.dataset.v)?.focus({preventScroll:true});
   }
+  if(combat)inspect(w);
   U.after[v]?.(U.c);
 }
 function open(id,param){
-  if(!mq.matches||!Object.hasOwn(config,id)||!U.c)return;
+  if(!mq.matches||!Object.hasOwn(config,id)||!U.c||combat&&!battleViews.has(id))return;
   if(U.sheet)U.close();
   if(id!=='more')close('more');
   // Avoid two copies of the same canvas when arriving from a legacy section.
@@ -171,6 +206,8 @@ function route(v){
   else U.acts.tab(v);
 }
 function toggle(id){
+  if(combat&&id==='adv'){clear(true);return;}
+  if(combat&&!battleViews.has(id))return;
   if(id==='adv'||id==='mkt')return route(id);
   if(id==='watch')return U.acts.deskWatch?.('',U.c);
   if(windows.has(id))close(id);else open(id);
@@ -181,20 +218,24 @@ function paint(c){
   }
   document.body.classList.toggle('desktopUI',mq.matches);
   if(!mq.matches){clear(true);return;}
-  const block=!!(U.fighting||c.trip?.cue||c.trip?.hunted||c.F?.cue||c.F?.m?.windup);
+  const block=!combat&&!!(U.fighting||c.trip?.cue||c.trip?.hunted||c.F?.cue||c.F?.m?.windup);
   layer.hidden=block;
+  for(const w of windows.values())w.el.hidden=combat&&!battleViews.has(w.id);
+  const bound=battleKeys();
   U.put(bar,items.map(([id,label,tip,mark])=>{
+    const disabled=combat&&id!=='adv'&&!battleViews.has(id);
     const key=U.shortcuts&&hotkey(id);
-    return `<button data-a="${id==='watch'?'deskWatch':'desk'}" data-v="${id}" aria-label="${label}" data-hint="${tip}" ${key?'aria-keyshortcuts="'+key+'"':''}>${icon(mark||id)}<span>${label}</span>${key?'<kbd>'+e(key)+'</kbd>':''}</button>`;
+    const available=key&&!disabled&&!bound.includes(key);
+    return `<button ${disabled?'disabled':''} data-a="${id==='watch'?'deskWatch':'desk'}" data-v="${id}" aria-label="${label}" data-hint="${tip}" ${available?'aria-keyshortcuts="'+key+'"':''}>${icon(mark||id)}<span>${label}</span>${key?'<kbd>'+e(key)+'</kbd>':''}</button>`;
   }).join(''));
   reflect();
   const stat=G.cur(c);
   const meter=(name,n,max)=>`<span aria-label="${name}"><i style="width:${Math.max(0,Math.min(100,100*n/max))}%"></i><b>${Math.ceil(n)} / ${max}</b></span>`;
   U.put($('deskVitals'),meter('Health',c.hp??stat.hp,stat.hp)+(stat.mana?meter('Mana',c.mp??stat.mana,stat.mana):''));
   U.put($('deskObjective'),U.desktopObjective?.(c)||'');
-  if(!block)windows.forEach(draw);
+  if(!block)for(const w of windows.values())if(!w.el.hidden)draw(w);
 }
-U.desktop={get active(){return mq.matches;},open,close,reset,paint,profile};
+U.desktop={get active(){return mq.matches;},open,close,reset,paint,profile,battle};
 Object.assign(U.acts,{desk:toggle,deskRoute:route,deskScale:v=>{
   prefs.scale=+v;app.style.setProperty('--deskScale',prefs.scale);layout();save();
 },deskReset:reset});
@@ -214,13 +255,15 @@ U.acts.goto=v=>{
   go(v);
 };
 document.addEventListener('keydown',ev=>{
-  if(!mq.matches||ev.defaultPrevented||ev.isComposing||ev.metaKey||ev.ctrlKey||ev.altKey||!U.c||app.hidden||U.fighting||
+  if(!mq.matches||ev.defaultPrevented||ev.isComposing||ev.metaKey||ev.ctrlKey||ev.altKey||!U.c||app.hidden||U.fighting&&!combat||
     U.hold||U.tailor||U.sheet||G.shrine?.active||document.body.classList.contains('deskWatching')||
-    ev.target.closest?.('input,textarea,select,[contenteditable],dialog,#kit')||document.querySelector('#kit.open,#duel,dialog[open]'))return;
+    ev.target.closest?.('input,textarea,select,[contenteditable],dialog,#kit')||document.querySelector('#kit.open,dialog[open]')||!combat&&$('duel'))return;
   const key=ev.key.toUpperCase();
   const id=U.shortcuts&&items.find(([id])=>hotkey(id)===key)?.[0];
-  if(key==='ESCAPE'&&windows.size){
-    if(!ev.repeat)close([...windows.keys()].at(-1));
+  const front=[...windows.values()].findLast(w=>!w.el.hidden);
+  if(combat&&key!=='ESCAPE'&&(!battleViews.has(id)&&id!=='adv'||battleKeys().includes(key)))return;
+  if(key==='ESCAPE'&&front){
+    if(!ev.repeat)close(front.id);
   }else if(id&&!((U.field(U.c)||U.c.fly)&&'WASDEJ'.includes(key))){
     if(!ev.repeat)toggle(id);
   }else return;
