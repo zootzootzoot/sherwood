@@ -123,7 +123,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const ally = M.F?.ally && spec.ally ? (() => {
     const v = M.view('p');
     const actor = {name:spec.ally.n || 'Eda', lvl:spec.ally.level || spec.me.lvl, cls:'priest', spec:0,
-      race:'human', ...spec.ally, body:'female',
+      race:'human', body:'female', ...spec.ally,
       gear:spec.ally.gear || {mh:'g/T/-/20/2/1',ch:'g/ch/c/20/2/2',sh:'g/sh/c/20/2/2',le:'g/le/c/20/2/1'}};
     const f = body('ally', actor, scene), wear = made.wearP || (made.wearP = new Wear(scene,true));
     f.dis = f.disTo = 0; f.dye(G.CLASSES[actor.cls].col); wear.clear();
@@ -648,7 +648,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     $('pad').inert = !pilot;
     root.classList.toggle('orders', !pilot);
     $('orders').setAttribute('aria-pressed', !pilot);
-    $('heal').hidden = pilot !== 'p';
+    $('heal').hidden = pilot !== 'p'||!['priest','paladin','shaman','druid'].includes(spec.ally.cls);
     bars();
   }
   function selectPilot(id) {
@@ -760,7 +760,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       const f = ally.f;
       f.root.position.set(ally.at.x,gy(ally.at),ally.at.z);
       f.gust = me.gust; f.update(dt);
-      ally.wear.update(dt,f,ally.V,'priest',FX,ended ? null : foe.root.position,false);
+      ally.wear.update(dt,f,ally.V,spec.ally.cls,FX,ended ? null : foe.root.position,false);
       ally.ring.visible = live() && controls();
       ally.ring.position.copy(active() === A0 ? me.root.position : f.root.position);
       ally.ring.position.y += .055;
@@ -796,10 +796,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       b.type = 'button'; b.dataset.pilot = id;
       b.disabled = !!M.F.fixed && M.F.fixed !== id;
       b.innerHTML = '<i class="faceTile"></i><b></b><strong></strong><span><i></i></span><small></small>';
-      const n = id === 'p' ? 10 : Math.max(0,Object.keys(G.RACES).indexOf(spec.me.race)) + (spec.me.body === 'female' ? 10 : 0);
+      const hero=id==='p'?spec.ally:spec.me;
+      const n=Math.max(0,Object.keys(G.RACES).indexOf(hero.race))+(hero.body==='female'?10:0);
       b.firstChild.style.backgroundPosition = (n%5)*25 + '% ' + Math.floor(n/5)*100/3 + '%';
       b.children[1].textContent = id === 'p' ? ally.name : spec.me.name;
-      b.title = (id === 'p' ? 'Priest' : 'Warrior') + (b.disabled ? ' · Orders only' : ' · E');
+      b.title = G.CLASSES[hero.cls].n + (b.disabled ? ' · Orders only' : ' · E');
       b.setAttribute('aria-label', b.children[1].textContent + ', ' + b.title);
       b.onclick = () => selectPilot(id);
       $('party').insertBefore(b,$('orders'));

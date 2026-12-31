@@ -120,7 +120,7 @@ G.road.lifePct = c => c.life && c.life.on ? Math.min(K.lifeMax, Math.floor(c.lif
 const T0 = c => c.trip, dry = c => c.trip.sup <= 0;
 G.road.warmth = c => c.trip ? Math.min(K.warmMax, c.trip.warm / H * K.warm) : 0;
 const duty = c => c.duty = Object.assign({goal:'quests', foe:'even', pace:'steady', hours:8, again:1, place:null}, c.duty);
-G.road.mult = (c, p = L[c.trip.at]) => G.road.pay(c, p) * (1 + G.road.warmth(c)) * (dry(c) ? K.dry : 1) * (1 + G.road.lifePct(c) / 100) * K.yield[duty(c).pace] * (G.war.held === c.f && G.war.last === p.z ? 1.1 : 1);
+G.road.mult = (c, p = L[c.trip.at]) => G.road.pay(c, p) * (1 + G.road.warmth(c)) * (dry(c) ? K.dry : 1) * (1 + G.road.lifePct(c) / 100) * K.yield[c.trip?.party?.chapter==='company'?'steady':duty(c).pace] * (G.war.held === c.f && G.war.last === p.z ? 1.1 : 1);
 // Enemy players met in an hour here, given what is known about you and what you have been told to do
 G.road.threat = (c, p) => !G.risky(c, p.z) || c.safe > c.t ? 0 : duty(c).foe === 'hunt' ? K.hunting : K.ambush * (.6 + .8 * Math.min(1, G.depth(c, p) / K.deepAt)) * (c.trip && c.trip.heat > c.t ? K.hot : 1);
 
@@ -273,6 +273,121 @@ G.road.aim = c => {
 // The inn lends two independent kits for one trip. These are copies of a combat
 // loadout only. No character inventory, character slot or reward roll belongs to them.
 const partyCombat = () => globalThis.Combat || require('./combat.js');
+// A company is an order for one existing expedition. It can only take a
+// direct protected road. The captain owns the haul. The companion never
+// gets a second bag or a second activity clock.
+const companyMaster=(c,z)=>{
+  const qs=G.ZONE[z]?.qs[c.f];
+  return !!qs?.length&&!G.risky(c,z)&&(c.zones[z]||0)>=(qs[2]?.leader?3:1);
+};
+G.road.earnedSeat=c=>Object.keys(c.zones).some(z=>companyMaster(c,z));
+G.road.companyStops=c=>{
+  const base=L[c.at];
+  if(!base||!G.welcome(c,base)||G.risky(c,base.z))return [];
+  return base.to.map(([i])=>L[i]).filter(p=>p.k==='wild'&&p.z===base.z&&companyMaster(c,p.z)&&
+    p.m.some(m=>!m[5])&&p.to.some(([i])=>i===base.i));
+};
+const mateFor=id=>id&&G.acct?.chars.find(w=>w.id===id);
+G.road.companyIssue=(c,w)=>{
+  if(!w||w.id===c.id||w.f!==c.f)return 'Choose another hero of your faction.';
+  if(!G.road.parked(w)||w.act||w.spoils||w.grief>c.t||w.owed>c.t)return 'Finish their other activity first.';
+  if(w.at!==c.at)return 'Meet at '+G.t(L[c.at].n)+'.';
+  if(!w.st.kills)return 'Win their first fight by hand.';
+  if(Math.abs(w.lvl-c.lvl)>5)return 'Stay within five levels.';
+  return '';
+};
+const companyCheck=(c,o)=>{
+  if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).length!==4||
+    ![3,12,60,240].includes(o.limit)||![1,2].includes(o.size)||
+    !G.road.companyStops(c).some(p=>p.i===o.stop)||!(o.mate===null||typeof o.mate==='string'))
+    return 'Choose a mastered local patrol.';
+  if(!G.road.parked(c)||c.act||c.spoils||c.owed>c.t)return 'Finish your other activity first.';
+  return o.mate===null?'':G.road.companyIssue(c,mateFor(o.mate));
+};
+function companyLeg(c,returning){
+  const t=c.trip,p=t.party,dest=returning?t.base:p.stop;
+  const [,yd]=L[t.at].to.find(([i])=>i===dest);
+  t.home1=returning?1:0;t.go=dest;
+  leg(c,{to:dest,sec:walkSec(c,L[t.at],L[dest],yd)});
+  return true;
+}
+function companyPreview(c){
+  const t=c.trip,p=t.party,site=L[t.at],available=site.m.filter(m=>!m[5]);
+  const pool=available.filter(m=>m[3]<=c.lvl+2&&m[4]>=c.lvl-7);
+  t.ahead={m:Array.from({length:p.size},()=>{
+    const m=pick(pool.length?pool:available);
+    return G.newMob(m[1],m[2],ri(m[3],Math.max(m[3],Math.min(m[4],c.lvl+2))));
+  })};
+  t.phase='work';t.from=c.t;t.end=c.t+8;
+}
+function companyPack(c,p){
+  const w=mateFor(p.mate);
+  function fighter(h,last){
+    const s=G.cur(h),elapsed=Math.max(0,c.t-(p.restAt??c.t)),rate=G.myRate(h);
+    const hp=Math.min(1,(last?.hp??((h.hp??s.hp)/s.hp))+elapsed*.025);
+    const res=s.mana?Math.min(1,(last?.res??((h.mp??s.mana)/s.mana))+elapsed*.025):undefined;
+    // The ordinary Road already weights creatures against the captain.
+    // Apply only the partner's relative strength here.
+    const power=h===c?1:clamp(Math.sqrt((G.road.power(rate)/G.road.power(G.myRate(c)))*(rate.ehp/G.myRate(c).ehp)),.55,1.55);
+    return {cls:h.cls,n:h.name,level:h.lvl,race:h.race,spec:h.spec,body:h.body,gear:{...h.eq},appearance:G.look(h),
+      ...G.training(h),power,hp:Math.max(.01,hp),res,bag:{},rotation:h.plan||null,
+      cd:Object.fromEntries(Object.entries(last?.cd||{}).map(([k,v])=>[k,Math.max(0,v-elapsed)]))};
+  }
+  return {seed:Math.floor(R()*2**31),party:{chapter:'company',selected:'a'},
+    me:fighter(c,p.lead),...(w&&{ally:fighter(w,p.partner)}),mobs:c.trip.ahead.m.map(m=>armed(c,m)),help:[]};
+}
+function companyHome(c){
+  const t=c.trip,p=t.party,w=mateFor(p.mate);
+  const resume=c.duty.again;
+  c.duty.again=0;
+  arrive(c,t.base,'walk');
+  c.duty.again=resume;
+  if(w){
+    // Only this boundary mutates the parked companion. Account saves and
+    // realm transactions commit it with the captain, including catch-up.
+    const settle=()=>{
+      if(w.job)w.job.t0+=Math.max(0,c.t-t.since);
+      w.t=Math.max(c.t,w.t);
+      if(p.partner){
+        const s=G.cur(w);
+        w.hp=Math.round(s.hp*Math.max(.5,p.partner.hp));
+        if(s.mana)w.mp=Math.round(s.mana*p.partner.res);
+      }
+      p.shared=G.addXP(w,p.shared||0);
+    };
+    if(G.road.settleMate)G.road.settleMate(w,settle);
+    else settle();
+  }
+  c.last.company={...c.companyPlan,name:w?.name,count:p.count,shared:p.shared||0,healed:p.healed||0,
+    reason:p.reason||'Recalled',last:p.last};
+  say(c,'Patrol home. '+c.last.company.reason+'.','good');
+}
+function companySettle(c,r){
+  const t=c.trip,p=t.party,pull=t.pull,site=L[t.at],s=G.cur(c);
+  if(!pull||r.hp==null||pull.party?.chapter!=='company')return null;
+  const fallen=r.hp<=0||r.ally?.hp<=0,win=r.win&&!fallen;
+  const dead=win?pull.mobs.filter((_,i)=>r.kills.includes(i)).map(([,m])=>({...m.src,hp:0})):[];
+  t.pull=null;t.phase='work';p.count++;
+  p.lead={hp:r.hp,res:r.res,cd:r.cd};p.partner=r.ally;p.restAt=c.t;
+  p.healed=(p.healed||0)+(r.healed||0);
+  p.last={mob:pull.mobs[0][1].n,hp:r.hp,ally:r.ally?.hp,secs:r.secs};
+  c.hp=Math.max(1,Math.round(r.hp*s.hp));
+  if(s.mana)c.mp=Math.round(r.res*s.mana);
+  if(dead.length){
+    // Pay normal creature drops once. A patrol cannot finish a quest,
+    // multiply quest rewards, or choose a boss without its player.
+    const fight={s,m:dead[0],adds:[],dead,resolvedKills:true,tracking:true,over:'win',played:0};
+    earn(c,site,()=>{G.endFight(c,G.ZONE[site.z],fight);return 0;});
+    c.F=c.ph=null;
+
+  }
+  p.reason=!win?(fallen?'A hero fell':'Withdrew'):p.recall?'Recalled':t.relics?.length?'Found a relic':
+    G.used(c)>=G.slots(c)?'Bags full':p.count>=p.limit?'Order complete':null;
+  if(p.reason)partyReturn(c);
+  else companyPreview(c);
+  return {n:dead.length,streak:0};
+}
+
 const partyFighter = (c, cls, hp, res) => {
   const C = partyCombat(), priest = cls === 'priest', race = priest ? 'human' : c.race;
   const rotation = C.defaults(cls, 0, race);
@@ -284,6 +399,7 @@ const partyFighter = (c, cls, hp, res) => {
     ...(!priest && {appearance:G.look(c)}), power:1, rotation, bag:{}, hp, ...(res != null && {res})};
 };
 G.road.partyPack = (c, p = c.trip.party) => {
+  if(p.chapter==='company')return companyPack(c,p);
   const chapel = p.chapter === 'chapel', alone = p.mode === 'solo';
   const remaining = cds => Object.fromEntries(Object.entries(cds || {}).map(([id, secs]) => [id, Math.max(0, secs - (c.t - p.restAt))]));
   const lookout = ['brute', {n:'Lookout', kind:'humanoid', x:chapel ? 4 : 3, z:chapel ? 5 : 6, hp:.19, level:20, power:1}];
@@ -309,10 +425,10 @@ G.road.partyStop = c => {
 };
 G.road.partyScene = (c, pack) => {
   const p = L[c.trip.at], flat = ([type, m]) => ({...m, type});
-  const f = partyCombat().make('warrior', pack.me);
+  const f = partyCombat().make(pack.me.cls, pack.me);
   return {seed:pack.seed, party:pack.party, partySpec:pack, ally:pack.ally,
     place:p.n, look:G.ZONE[p.z].look, hour:new Date(c.t * 1000).getHours(),
-    me:{...pack.me, name:f.n, lvl:f.level, gear:c.cls === 'warrior' ? {...c.eq} : {}, hp:f.hp, maxHp:f.max, res:f.res},
+    me:{...pack.me, name:f.n, lvl:f.level, gear:pack.me.gear||(c.cls === 'warrior' ? {...c.eq} : {}), hp:f.hp, maxHp:f.max, res:f.res},
     mobs:pack.mobs.map(flat), help:pack.help.map(flat), adds:[], cues:[]};
 };
 // Use actual combat events in the trip report. Nothing here grants kill credit.
@@ -329,6 +445,7 @@ G.road.partyResult = F => {
     ...(blow && {blow:{on:blow.on, amount:blow.dmg}})};
 };
 const partyLeg = (c, returning) => {
+  if(c.trip.party.chapter==='company')return companyLeg(c,returning);
   const t = c.trip, p = t.party, dest = returning ? t.base : p.stop;
   t.home1 = returning ? 1 : 0; t.go = dest;
   const path = route(c, t.at, dest, true);
@@ -340,6 +457,7 @@ const partyLeg = (c, returning) => {
   return true;
 };
 const partyHome = c => {
+  if(c.trip.party.chapter==='company')return companyHome(c);
   const t = c.trip, p = t.party;
   // Practice must not consume the gatherer's next safe detour.
   const priorLoss = c.last?.avoidGoal ? {avoidGoal:c.last.avoidGoal, at:c.last.at} : c.last?.party?.priorLoss;
@@ -351,6 +469,11 @@ const partyHome = c => {
 };
 const partyReturn = c => {
   const t = c.trip;
+  if(t.party.chapter==='company'&&t.pull?.auto){
+    t.party.recall=1;
+    delete t.party.takeNext;
+    return '';
+  }
   if (t.phase === 'fight') return 'Retreat from the fight first.';
   if (t.home1) return '';
   if (t.phase === 'walk') {
@@ -361,6 +484,7 @@ const partyReturn = c => {
   return '';
 };
 const partyPreview = c => {
+  if(c.trip.party.chapter==='company')return companyPreview(c);
   const t = c.trip, p = t.party;
   const {mobs} = G.road.partyPack(c);
   t.phase = 'work'; t.from = c.t;
@@ -370,6 +494,7 @@ const partyPreview = c => {
   t.end = c.t + (p.chapter === 'chapel' ? 45 : 12);
 };
 const partySettle = (c, r) => {
+  if(c.trip.party.chapter==='company')return companySettle(c,r);
   const t = c.trip, p = t.party;
   if (!t.pull || t.pull.party?.chapter !== p.chapter || r.hp == null) return null;
   const dead = r.hp <= 0 || r.ally?.hp <= 0;
@@ -401,10 +526,16 @@ const partyAuto = c => {
 };
 const partyAttack = (c, auto = false) => {
   const t = c.trip;
+  if(t.party.chapter==='company'&&t.party.count&&t.end-c.t>3){
+    t.party.takeNext=1;
+    return '';
+  }
   if (t.phase !== 'work' || !t.ahead || t.pull || t.home1) return 'The party has already moved on.';
   const pack = G.road.partyPack(c);
   t.pull = pack; t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null;
-  if (auto || !G.road.pull(c, pack)) partyAuto(c);
+  const take=t.party.takeNext;
+  delete t.party.takeNext;
+  if (auto&&!take || !G.road.pull(c, pack)) partyAuto(c);
   return '';
 };
 const partyStep = (c, max) => {
@@ -476,16 +607,21 @@ const manual = c => G.road.mastery(c)?.on === false;
 const PACK = /^(food|potion|elixir|flask|bandage|fire|camp)$/;
 G.road.packable = (c, id) => { const it = G.item(id); return !!(it && it.cons && PACK.test(it.cons.kind)); };
 // pack: {id:n} of consumables. Without one, the character takes what their settings use.
-G.road.start = (c, {to, pack, orders, party} = {}) => {
-  if (c.trip) return 'You are already out.'; if (c.fly) return 'You are still travelling.'; if (c.grief > c.t) return 'You are being patched up.';
+G.road.start = (c, {to, pack, orders, party, company} = {}) => {
+  if (c.trip||G.road.deployed(c)) return 'You are already out.'; if (c.fly) return 'You are still travelling.'; if (c.grief > c.t) return 'You are being patched up.';
   let stop;
-  if (party !== undefined) {
+  if(company!==undefined){
+    if(party!==undefined||pack||orders||to!=null)return 'Choose a single trip.';
+    const issue=companyCheck(c,company);
+    if(issue)return issue;
+    stop=L[company.stop];
+  }else if (party !== undefined) {
     if (!['switch', 'warrior', 'priest', 'solo'].includes(party) || pack || orders || to != null) return 'Choose a valid party for this trip.';
     if (!G.road.parked(c) || c.act || c.spoils) return 'Finish your current activity at the inn first.';
     stop = G.road.partyStop(c);
     if (!stop) return 'There is no road from this inn.';
   }
-  const needed=G.toolNeeded(c,orders?.goal??c.duty?.goal);
+  const needed=!company&&G.toolNeeded(c,orders?.goal??c.duty?.goal);
   if(needed)return 'Pack your '+needed+' in Bags first.';
   if (orders) { const e = G.road.order(c, orders); if (e) return e; }
   if (to != null && !L[to]) return 'There is no such place.';
@@ -495,9 +631,13 @@ G.road.start = (c, {to, pack, orders, party} = {}) => {
   else if (!stop) for (const [id, n] of Object.entries(c.packed || {[c.set.food]:4, [c.set.elixir]:4, [c.set.potion]:5})) { const k = Math.min(n, c.bag[id] || 0); if (id && k > 0) bag[id] = k; }
   for (const id in bag) { c.bag[id] -= bag[id]; if (!c.bag[id]) delete c.bag[id]; }
   c.trip = {at:c.at, to:null, phase:'camp', end:c.t, from:c.t, since:c.t, base:c.at, home, sup:K.supplies, warm:0, wild:0, find:null, prize:null, hunted:null, heat:0, kills:0, start:{...bag}, go:to == null ? null : to};
+  delete c.cityDoor;
   c.gold = 0; c.bag = bag; c.fly = null; G.setAct(c, {t:'road'});
   if (stop) {
-    c.trip.party = {mode:party, stop:stop.i, chapter:'road', fights:[]};
+    if(company){
+      c.companyPlan={...company};
+      c.trip.party={...company,chapter:'company',count:0};
+    }else c.trip.party = {mode:party, stop:stop.i, chapter:'road', fights:[]};
     partyLeg(c, false);
   }
   return '';
@@ -1042,7 +1182,7 @@ const resident=(land,world,i,j)=>{
   const roll=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const x=(i+.2+.6*roll())*spacing,z=(j+.2+.6*roll())*spacing;
   let result=null,nearest,dist=Infinity;
-  if(!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
+  if(!G.cities?.at(land.sites[0].id,x,z,60)&&!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
     for(const p of land.wild){
       const d=(x-p.x)**2+(z-p.z)**2;
       if(d<dist){nearest=p.id;dist=d;}
@@ -1256,6 +1396,14 @@ G.road.roam = (c, a) => {
     notice(c,feet.x,feet.z);
     return '';
   }
+  if(op==='service'){
+    const here=G.cities?.local(c);
+    if(!here?.door||!freeField(c)||!G.welcome(c,L[here.town.id])||r.harvest)
+      return 'Approach a friendly service entrance first.';
+    arrive(c,here.town.id,'walk');
+    c.cityDoor={id:here.town.id,i:here.door.i};
+    return '';
+  }
   if(op==='board'){
     const p=G.road.pier(c);
     if(!p||p.d>1.45||!p.docked||!freeField(c)||c.spoils||c.grief>c.t||r.harvest)
@@ -1270,6 +1418,7 @@ G.road.roam = (c, a) => {
     const start=origins[c.at],land=G.road.land(c.at);
     const dist=p=>(start.x-p.x)**2+(start.z+5-p.z)**2;
     const site=land.wild.reduce((a,b)=>dist(a)<=dist(b)?a:b);
+    const exit=c.cityDoor?.id===c.at&&G.cities?.towns.find(v=>v.id===c.at)?.doors[c.cityDoor.i];
     const why=G.road.start(c,{orders:{goal:'quests',again:0}});
     if(why)return why;
     Object.assign(c.trip,{at:site.id,go:site.id,pin:1,phase:'work'});
@@ -1277,6 +1426,8 @@ G.road.roam = (c, a) => {
     lookAhead(c,G.ZONE[L[site.id].z]);
     openField(c);
     Object.assign(c.trip.roam,{x:start.x-site.x,z:start.z-site.z+10});
+    if(G.PLACE[c.at].k==='city')c.trip.roam.z+=5;
+    if(exit)Object.assign(c.trip.roam,{x:start.x-site.x+exit.x,z:start.z-site.z+10+exit.z});
     const pier=G.road.pier(c);
     if(pier?.id===c.at)Object.assign(c.trip.roam,{yaw:pier.side*Math.PI/2,z:pier.z});
     return '';
@@ -1305,6 +1456,7 @@ G.road.roam = (c, a) => {
     if(Object.hasOwn(a,'yaw')&&(!Number.isFinite(a.yaw)||Math.abs(a.yaw)>Math.PI))return invalid;
     if (!distance){if(a.yaw!=null)r.yaw=a.yaw;return '';}
     if (distance > budget + 0.00001) return 'You cannot move that far yet.';
+    if(G.cities&&!G.cities.step(t.at,r.x,r.z,x,z))return 'Follow the street around the building.';
     if(!G.road.dryStep(t.at,r.x,r.z,x,z))return 'Stay on the pier.';
     const oldX=r.x,oldZ=r.z,at=t.at;
     const why=crossGround(c,r,x,z);
@@ -1567,6 +1719,7 @@ const fly = (c,to,manual=false) => {
   if(!path)return 'No passage from here.';
   const {legs,end}=path;
   if(c.job&&c.job.n>c.job.done)c.job.left??=c.t;
+  delete c.cityDoor;
   c.fly={from:c.at,to,t0:c.t,end,legs,manual};
   G.setAct(c,{t:'road'});
   say(c,`You leave ${L[c.at].n} for ${L[to].n}.`,'quest');
@@ -1737,6 +1890,7 @@ G.sim.RUN.road = (c, a, max) => {
 };
 G.road.prey = (c, p) => p?.k === 'wild' ? p.m.filter(m => !m[5] && m[3] <= c.lvl + 2) : [];
 G.road.goal = c => {
+  if(c.trip?.party?.chapter==='company')return null;
   const rule = c.duty?.returnOn;
   if (!rule || !c.trip) return null;
   const k = readyKey(rule);
@@ -1808,7 +1962,8 @@ G.road.deliver = (c, list) => {
 // ---------- the workshop: crafting through every character parked in a city ----------
 // job = {r, n, done, t0, T, by}: lives on the crafter, uses up the maker's materials when it starts and pays out while the crafter stays in town.
 G.hasAH = p => p.k === 'city' || p.k === 'ah';
-G.road.parked = c => !c.trip && !c.fly && G.isInn(L[c.at]);
+G.road.deployed = c => !!c.id&&G.acct?.chars?.some(h=>h.trip?.party?.mate===c.id);
+G.road.parked = c => !c.trip && !c.fly && !G.road.deployed(c) && G.isInn(L[c.at]);
 G.road.workers = A => A.chars.filter(c => G.road.parked(c) && G.hasAH(L[c.at]));
 G.road.makeable = (c, w, r) => { const s = w.prof[r.p]; if (!s || s.s < r.sk || (r.favor && !w.done['rec:' + r.n])) return 0; let n = 9999; for (const x of r.re) { const m = G.MATS[x.n]; n = Math.min(n, Math.floor(G.count(c, x.n) / x.c) + (m && m.buy ? Math.floor(c.gold / (m.buy * x.c)) : 0)); } return n; };
 G.road.job = (c, w, ri0, n) => {
@@ -1819,7 +1974,7 @@ G.road.job = (c, w, ri0, n) => {
 };
 // Pays out finished pieces to `to` (whoever is at the inn collecting). Returns how many.
 G.road.jobTick = (w, t, to) => {
-  const j = w.job; if (!j) return 0; const r = G.RECIPES[j.r], can = t >= j.t0 + j.n * j.T ? j.n : Math.floor((t - j.t0) / j.T), k = can - j.done; if (k <= 0) return 0; j.done = can;
+  const j = w.job; if (!j||G.road.deployed(w)||j.left!=null) return 0; const r = G.RECIPES[j.r], can = t >= j.t0 + j.n * j.T ? j.n : Math.floor((t - j.t0) / j.T), k = can - j.done; if (k <= 0) return 0; j.done = can;
   if (r.gear) for (let i = 0; i < k; i++) G.give(to, r.n, 1, 1); else G.give(to, r.n, r.q * k, 1); for (let i = 0; i < k; i++) G.skillUp(w, r.p, r.sk); say(to, `${w === to ? 'You' : w.name} finished ${k > 1 ? k + ' ' : ''}${r.n}.`, 'good'); if (j.done >= j.n) w.job = null; return k;
 };
 G.road.collect = (A, c, t = c.t) => { let k = 0; if (!G.road.parked(c)) return 0; for (const w of A.chars) if (w.job && (w === c || G.road.parked(w))) k += G.road.jobTick(w, t, c); return k; };
@@ -1833,5 +1988,10 @@ G.road.mail = (from, to, {bag = {}, gold = 0}) => {
   for (const id in bag) if (!(bag[id] > 0) || G.loose(from, id) < bag[id]) return 'You do not have that to send.'; from.gold -= gold; to.gold += gold; for (const id in bag) { G.take(from, id, bag[id]); G.give(to, id, bag[id], 1); } return '';
 };
 G.road.slots = A => Math.min(3, 1 + (A.slots || 0));
-G.road.buySlot = (A, c) => { const k = G.road.slots(A), cost = K.slots[k]; if (!cost) return 'You already have every character slot.'; if (!G.road.parked(c)) return 'Reach an inn first.'; if (c.gold < cost) return 'You do not have enough gold.'; c.gold -= cost; A.slots = k; return ''; };
+G.road.recruit = (A,c)=>{
+  if(!G.road.parked(c)||c.act||G.road.slots(A)!==1||!G.road.earnedSeat(c))return 'Master a protected patrol and return to the inn first.';
+  A.slots=1;
+  return '';
+};
+G.road.buySlot = (A, c) => { if(G.road.slots(A)===1&&G.road.earnedSeat(c))return G.road.recruit(A,c); const k = G.road.slots(A), cost = K.slots[k]; if (!cost) return 'You already have every character slot.'; if (!G.road.parked(c)) return 'Reach an inn first.'; if (c.gold < cost) return 'You do not have enough gold.'; c.gold -= cost; A.slots = k; return ''; };
 }

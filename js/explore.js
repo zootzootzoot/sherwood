@@ -26,7 +26,7 @@ function camera(c){
   const a=state||lastCamera;
   return a&&a.id===c?.id&&a.since===c.trip?.since
     ?{cameraYaw:a.cameraYaw,cameraPitch:a.cameraPitch}
-    :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:.56};
+    :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:G.cities?.local(c) ? .30 : .56};
 }
 function leaveField(){
   if(!state)return;
@@ -147,7 +147,10 @@ function frame(now){
     const screen=G.stage.fieldScreen?.(goal.x,goal.z);
     flag.hidden=!screen;
     if(screen)flag.style.transform='translate('+screen.x+'px,'+screen.y+'px)';
-    if(Math.hypot(dx,dz)<.015){goal=null;flag.hidden=true;}
+    if(Math.hypot(dx,dz)<.015){
+      if(goal.next&&s.dirty)send(s);
+      else if(!s.pending){goal=goal.next||null;flag.hidden=true;}
+    }
   }else if(pointer?.drag){
     const a=s.cameraYaw;
     dx=pointer.dx*Math.cos(a)-pointer.dz*Math.sin(a);
@@ -165,7 +168,7 @@ function frame(now){
   if(length>.001 && distance>0){
     const x=s.x+distance*dx/length,z=s.z+distance*dz/length;
     s.yaw=mouse?.buttons&2?Math.PI-s.cameraYaw:Math.atan2(dx,dz);
-    if((x!==s.x||z!==s.z) && G.road.dryStep(s.at,s.x,s.z,x,z) && Math.hypot(x-c.trip.roam.x,z-c.trip.roam.z)<4.9){
+    if((x!==s.x||z!==s.z) && G.road.dryStep(s.at,s.x,s.z,x,z) && (!G.cities||G.cities.step(s.at,s.x,s.z,x,z)) && Math.hypot(x-c.trip.roam.x,z-c.trip.roam.z)<4.9){
       s.x=x;s.z=z;s.dirty=s.moving=true;
     }
   }
@@ -227,6 +230,14 @@ U.acts.fireField=async (ability,c)=>{
     U.stage();
   }finally{acting=false;}
 };
+U.acts.street=(v,c)=>{
+  const s=view(c),here=G.cities.local(c,s),dest=here?.town.doors[+v];
+  if(!dest)return;
+  const path=G.cities.path(here,dest);
+  if(!path.length)return U.toast('Find a clear street first.');
+  U.close();cancel();
+  for(const p of path.reverse())goal={x:p.x+s.x-here.x,z:p.z+s.z-here.z,next:goal};
+};
 U.acts.roam=async (value,c)=>{
   if(acting)return;
   const [op,id]=value.split(':');
@@ -234,8 +245,13 @@ U.acts.roam=async (value,c)=>{
   try{
     cancel();await flush();
     if(U.c?.id!==c.id)return;
+    const service=op==='service'&&G.cities.local(U.c)?.door;
     const harvested=c.trip?.harvested||0;
     await U.order('roam',op==='harvest'?{op,id}:(op==='travel'||op==='inn')?{op,place:Number(id)}:{op});
+    if(service){
+      if(service.i===4)U.show('fly');
+      else if(service.i)U.acts.goto(['','mkt:browse','chr:jobs','mkt:shop'][service.i]);
+    }
     if(op==='harvest'&&U.c.trip?.harvested>harvested)U.toast('Gathered '+G.t(id.split('/')[1]));
     if(op==='scout')G.shrine.open(U.c);
     else if(op==='travel')U.close();

@@ -1124,7 +1124,13 @@ const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or be
   const s = F.s, first = dead[0]; if (!first) return 0; let extra = 0, xp = 0; const lead = dead.find(m => m.trait) || first, streak = c.trip && F.played ? 1 + .1 * Math.min(10, c.trip.streak || 0) : 1;
   if (!bare) { beginDrop(c, lead.n, lead.lvl, !!lead.trait); if (dead.length > 1) c._drop.pack = dead.length; }
   dead.forEach((m, i) => {
-    const k = (i ? 1 + G.EXTRA : 1) * streak; c.st.kills++; c.ses.kills++; xp += G.addXP(c, G.mobXP(c.lvl, m.lvl) * k, 1);
+    const k = (i ? 1 + G.EXTRA : 1) * streak; c.st.kills++; c.ses.kills++; let base=G.mobXP(c.lvl,m.lvl)*k;
+    if(c.trip?.party?.mate){
+      const p=c.trip.party,share=Math.floor(base/2);
+      p.shared=(p.shared||0)+share;
+      base-=share;
+    }
+    xp+=G.addXP(c,base,1);
     const p = c.perks['n_5402'] || 0; if (!bare) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * p / 100); if (s.mana) c.mp = Math.min(s.mana, (c.mp || 0) + s.mana * (p + (s.b.mkill || 0)) / 100);
     if (!bare) {
       tracks(c, m); killLoot(c, m, z, k);

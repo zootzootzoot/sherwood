@@ -353,7 +353,7 @@
       if (now || !cur.top) for (const k in want) cur[k] = Array.isArray(want[k]) ? want[k].slice() : want[k];
     };
     const ease = dt => { const k = 1 - Math.exp(-dt * .9); for (const n of num) cur[n] += (want[n] - cur[n]) * k; for (const n of cols) for (let i = 0; i < 3; i++) cur[n][i] += (want[n][i] - cur[n][i]) * k;
-      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze); scene.fog.color.copy(FOG); scene.fog.density = exploring ? cur.fog * .58 : cur.fog;
+      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze); scene.fog.color.copy(FOG); scene.fog.density = exploring ? cur.fog * (urban?.26:.58) : cur.fog;
       moon.color.setRGB(...cur.ray); moon.intensity = cur.light; hemi.color.setRGB(...cur.over); hemi.groundColor.setRGB(...cur.under); hemi.intensity = cur.hemi + bolt.value * 3.2;
       gm.color.setRGB(...cur.ground); paint('grass', cur.grass); paint('leaves', cur.leaf); paint('needles', cur.leaf); paint('rock', cur.rock); paint('spire', cur.rock, 1.25); for (const m of mist) m.material.uniforms.c.value.setRGB(...cur.mist); };
     const clear = b => chunks.forEach((c, i) => { const cz = -(b + i - 1) * CH; for (const m of c.children) { const u = m.userData; if (!u.base || !u.list) continue; const a = m.instanceMatrix.array; a.set(u.base); u.list.forEach((l, k) => { if (inRing(l.x, cz + l.z)) for (let q = 0; q < 12; q++) a[k * 16 + q] = 0; }); m.instanceMatrix.needsUpdate = true; } });
@@ -374,12 +374,14 @@
       for (const c of chunks) for (const m of c.children) if (m.userData.strip !== undefined) { const f = seen(0, c.position.z + m.userData.strip, 8); m.visible = has.grass && f !== -99 && f < 19; } };
     // the wet road mirrors sky, trees and fighters, drawn once more from below at low resolution
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-    let field=null, exploring=false, fieldX=0;
+    let field=null, exploring=false, fieldX=0,urban=false;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
       explore(context) {
         if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn);
           fieldX=context.pose.x;
+          const X=globalThis.WI.road,o=X.origin(context.id);
+          urban=!!globalThis.WI.cities?.at(context.id,o.x+fieldX,o.z+context.pose.z,62);
           field.update(context,has,wind.value);
         }
         if (exploring === !!context) return;
@@ -509,7 +511,7 @@
       seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
       for(let k=0;k<420;k++){
         const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
-        if(slip(u,v,tree?6:2)||distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
+        if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
         if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
         const p={x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
         if(tree){
@@ -652,7 +654,7 @@
       const g=new T.Group();
       g.position.set(s.x,0,s.z);
       if(G.isInn(G.PLACE[s.id])){
-        for(const m of inn.children)if(m.isMesh)g.add(m.clone());
+        if(G.PLACE[s.id].k!=='city')for(const m of inn.children)if(m.isMesh)g.add(m.clone());
         g.position.z-=3.5;
       } else if(G.PLACE[s.id].k==='wild'){
         const who={trip:{at:s.id}}, exits=G.explore.exits(who,true);
@@ -671,6 +673,232 @@
       }
       group.add(g);
       return g;
+    }
+    // Build each district once. One merged mesh per house lets the camera
+    // cut away only the building between the lens and the player.
+    const districts=new Map();
+    function buildDistrict(town){
+      const root=new T.Group(),houses=[],ground=block(),style=town.style;
+      root.position.set(town.x,0,town.z);
+      const [wall,roof,trim,light]={
+        spire:[[.65,.59,.44],[.036,.135,.37],[.31,.22,.14],[2.9,1.47,.36]],
+        forge:[[.28,.26,.235],[.18,.058,.021],[.46,.28,.13],[4,.64,.06]],
+        grove:[[.24,.24,.38],[.075,.23,.22],[.47,.37,.56],[.18,2.65,2.4]],
+        crag:[[.43,.19,.084],[.41,.045,.024],[.19,.07,.023],[3,.91,.2]],
+        bluff:[[.53,.29,.105],[.54,.17,.07],[.13,.23,.195],[3,1.6,.28]],
+        crypt:[[.21,.25,.28],[.11,.056,.16],[.08,.12,.11],[.6,2.8,.45]]
+      }[style];
+      const dark=[.05,.034,.029],pale=[.73,.61,.37],cobble=wall.map(v=>v*.55);
+      const beam=(m,x,y,z,w,h,d,c,r=0)=>m.add(box(w,h,d),[x,y,z],[0,r,0],c);
+      const col=(m,x,y,z,a,b,h,c,n=8)=>m.add(cylinder(a,b,h,n),[x,y,z],[0,Math.PI/n,0],c);
+      const pitch=(m,x,y,z,r,h,c,n=8)=>col(m,x,y,z,.04,r,h,c,n);
+      const street=(x,z,u,v,w)=>{
+        const l=Math.hypot(u-x,v-z),r=Math.atan2(u-x,v-z);
+        if(l<.01)return;
+        beam(ground,(x+u)/2,.027,(z+v)/2,w,.04,l+.45,cobble,r);
+        for(const side of [-1,1])beam(ground,(x+u)/2+side*w*.47*Math.cos(r),.056,(z+v)/2-side*w*.47*Math.sin(r),.12,.035,l+.36,trim,r);
+        for(let j=0;j<l;j+=1.3)
+          beam(ground,x+(u-x)*j/l,.05,z+(v-z)*j/l,w*.9,.014,.036,slate,r);
+      };
+      col(ground,0,.049,4,8,8,.048,cobble,32);
+      for(const d of town.doors){
+        let p={town,x:0,z:4};
+        for(const q of G.cities.path(p,d)){street(p.x,p.z,q.x,q.z,3.7);p=q;}
+      }
+      for(const d of town.doors){
+        beam(ground,d.x,.045,d.z,4,.12,4,cobble);
+        for(const s of [-1,1]){
+          const x=d.x+d.dz*s*1.84,z=d.z-d.dx*s*1.84;
+          col(ground,x,.63,z,.33,.4,1.1,timber);
+          for(const y of [.29,.9])col(ground,x,y,z,.41,.41,.12,brass);
+          col(ground,x,1.47,z,.22,.32,.62,light);
+          pitch(ground,x,1.96,z,.39,.44,trim);
+        }
+      }
+      for(const [i] of G.PLACE[town.id].to){
+        const o=road.origin(i),a=Math.atan2(o.x-town.x,o.z+5-town.z);
+        const p={x:44*Math.sin(a),z:44*Math.cos(a)};
+        let prev={town,x:0,z:4};
+        for(const q of G.cities.path(prev,p)){street(prev.x,prev.z,q.x,q.z,5);prev=q;}
+      }
+      for(let j=0;j<16;j++){
+        const a=j*Math.PI/8;
+        beam(ground,Math.sin(a)*4.56,.083,4+Math.cos(a)*4.56,j%2?.13:.29,.01,j%2?1.75:2.92,brass,a);
+      }
+      for(const r of [2.65,3,6.2])ground.add(new T.TorusGeometry(r,.06,4,48),[0,.094,4],[Math.PI/2,0,0],brass);
+      for(const h of town.lots){
+        const {x,z,a,b,i,dx,dz}=h,m=block(),shop=i<5;
+        if(i===5){
+          // One silhouette to navigate by, visible from the services.
+          const ring=(y,r,c,tilt=0)=>m.add(new T.TorusGeometry(r,.125,6,40),[0,y,0],[tilt,0,0],c);
+          const gem=(x,y,z,r,c)=>m.add(new T.OctahedronGeometry(r).scale(.65,1.45,.65),[x,y,z],undefined,c);
+          col(m,0,.25,0,a,a+.14,.5,trim,12);
+          col(m,0,.65,0,a-.32,a,.35,wall,12);
+          if(style==='forge'){
+            col(m,0,1.24,0,2.64,2.31,.98,slate);
+            col(m,0,1.76,0,2.36,2.36,.13,light);
+            for(const s of [-1,1]){
+              beam(m,s*2.23,4.1,0,.97,7.4,1.9,trim);
+              for(const y of [2.5,6.5,7.6])beam(m,s*2.23,y,0,1.22,.42,2.1,brass);
+            }
+            beam(m,0,7.6,0,6.3,.84,2.1,slate);
+            col(m,0,6,0,.45,.45,2.9,brass);
+            beam(m,0,4.44,0,2.85,1.63,1.55,slate);
+            beam(m,0,3.74,0,2.92,.3,1.58,light);
+            for(let j=0;j<9;j++)gem(Math.sin(j*7)*1.56,2.12,Math.cos(j*7)*1.56,j%2?.69:.36,light);
+          }else if(style==='grove'){
+            col(m,0,1,0,3.6,3.6,.35,[.09,.86,.84],24);
+            col(m,0,5,0,.69,1.45,9,timber);
+            for(let j=0;j<9;j++){
+              const r=j*2.4,Y=5+j*.62;
+              const branch=new T.CylinderGeometry(.21,.58,5.5,7).rotateZ(-.92).rotateY(r);
+              m.add(branch,[Math.cos(r)*1.98,Y,-Math.sin(r)*1.98],undefined,timber);
+              m.add(new T.DodecahedronGeometry(2.97).scale(1.2,.57,1),[Math.cos(r)*3.6,Y+1.5,-Math.sin(r)*3.6],undefined,j%2?[.28,.18,.47]:[.06,.41,.36]);
+              gem(Math.cos(r)*2.75,Y-1,-Math.sin(r)*2.75,.45,light);
+            }
+            ring(3.5,2.6,brass,1.08);
+          }else if(style==='crypt'){
+            for(const r of [1.5,2.1,3.3])ring(1,r,light,1.57);
+            for(let j=0;j<6;j++){
+              const u=3.3*Math.cos(j*Math.PI/3),v=3.3*Math.sin(j*Math.PI/3);
+              col(m,u,3.53,v,.25,.51,5.9,slate);
+              pitch(m,u,7.24,v,.59,3.3,trim);
+              gem(u,5,v,.44,light);
+            }
+            col(m,0,6.3,0,3.42,3.92,.49,trim,12);
+            pitch(m,0,9,0,3.67,5.3,roof,12);
+            gem(0,3.6,0,1.37,light);
+          }else if(style==='bluff'){
+            col(m,0,5,0,.67,.95,9.5,timber);
+            for(const y of [2,4.5,7]){
+              col(m,0,y,0,1.29,1.03,1.7,y===4.5?trim:roof);
+              for(const s of [-1,1]){
+                beam(m,s*.48,y+.15,1,.55,.19,.12,light);
+                m.add(box(2.85,.4,.59),[s*1.96,y+.46,0],[0,0,s*.37],pale);
+                for(let j=0;j<3;j++)gem(s*(1.5+j*.56),y-.52+j*.25,0,.48,j===1?trim:brass);
+              }
+            }
+            ring(9.52,1.78,brass);gem(0,9.52,0,.82,light);
+          }else if(style==='crag'){
+            for(const s of [-1,1]){
+              col(m,2*s,4.8,0,.33,.54,9.5,timber);
+              pitch(m,2*s,10.5,0,.53,2.5,pale);
+              m.add(cylinder(.05,.65,5,7),[s*1.75,3,1],[0,0,-s*.29],pale);
+              for(const y of [1,5,8])col(m,2*s,y,0,.57,.57,.36,brass);
+            }
+            beam(m,0,7.9,0,5.83,.46,.59,trim);
+            beam(m,0,5.54,0,3.44,4.8,.15,roof);
+            for(const s of [-1,1])m.add(box(.34,3.27,.14),[s*.54,5.46,.15],[0,0,-s*.41],pale);
+            gem(0,5.8,.28,.49,brass);
+          }else{
+            col(m,0,6,0,3.1,3.78,11,wall);
+            for(const y of [1.2,4,8.9,11.3])col(m,0,y,0,3.91,3.91,.43,trim);
+            for(const s of [-1,1]){
+              col(m,s*4,5.5,0,1.46,1.97,11,wall);
+              pitch(m,s*4,13,0,2,5,roof);
+              beam(m,s*4,6,1.81,1.5,5,.16,roof);
+              beam(m,s*4,6,1.94,.24,4,.12,brass);
+            }
+            beam(m,0,4,3.51,2.9,6,.26,roof);
+            beam(m,0,4,3.69,.75,5.2,.11,light);
+            pitch(m,0,15.4,0,4.2,8.1,roof);gem(0,19.6,0,.71,brass);
+          }
+        }else {
+        const H=shop?[5.1,8,5.7,4.3,8.3][i]:i===5?13:7+i%4;
+        const round=['bluff','grove','crypt'].includes(style);
+        const stonework=style==='spire'||style==='crypt';
+        beam(m,0,.34,0,a*2,.65,b*2,trim);
+        if(round){
+          m.add(cylinder(1,1.03,H,10).scale(a,1,b),[0,H/2,0],undefined,wall);
+          for(const y of [1,H-.4,H])m.add(cylinder(1,1,.26,10).scale(a+.15,1,b+.15),[0,y,0],undefined,trim);
+          pitch(m,0,H+2,0,Math.max(a,b)+.85,4.8,roof,10);
+          if(style==='grove'){
+            pitch(m,0,H+4,0,a*.76,4,roof);
+            m.add(new T.OctahedronGeometry(.72).scale(.7,2,.7),[0,H+6.3,0],undefined,light);
+            for(const side of [-1,1])col(m,side*a*.79,H*.55,0,.27,.68,H*1.1,trim);
+          }else if(style==='bluff'){
+            for(const s of [-1,1])m.add(cylinder(.09,.19,7,6),[s*.9,H+2,0],[0,0,s*.52],timber);
+            for(const y of [H+.8,H+1.22])col(m,0,y,0,a*.84,a*.92,.34,trim,10);
+          }else{
+            for(const s of [-1,1]){
+              col(m,s*a*.7,H*.55,0,.62,.93,H*1.1,slate);
+              pitch(m,s*a*.7,H+2,0,.85,3,roof);
+            }
+            col(m,0,H+4.7,0,.14,.22,2,brass);
+          }
+        }else{
+          beam(m,0,H*.5,0,a*2-.22,H,b*2-.22,wall);
+          for(const y of [.95,H*.58,H-.25])beam(m,0,y,0,2*a+.15,.24,b*2+.15,trim);
+          for(const s of [-1,1])for(const k of [-1,1]){
+            const X=s*(a-.28),Z=k*(b-.28);
+            beam(m,X,H*.5,Z,.6,H+.32,.6,trim);
+            if(style==='crag'){
+              col(m,X,H*.51,Z,.26,.5,H*1.18,timber);
+              pitch(m,X,H*1.1+1,Z,.46,2.7,pale);
+            }
+            if(style==='spire'&&i!==0&&i!==3){
+              col(m,X,H*.58,Z,.8,.93,H*1.18,wall);
+              pitch(m,X,H*1.17+1.6,Z,1.14,3.7,roof);
+            }
+          }
+          const rise=style==='forge'?1.25:style==='crag'?2.2:4;
+          m.add(cylinder(.32,1,rise,4).scale(1.414*(a+.52),1,1.414*(b+.52)),[0,H+rise/2,0],[0,Math.PI/4,0],roof);
+          if(style==='forge'){
+            for(const s of [-1,1]){
+              col(m,s*a*.55,H+1.1,0,.64,.86,4,trim);
+              col(m,s*a*.55,H+3.1,0,.72,.72,.37,light);
+            }
+            for(const y of [H*.66,H*.76])beam(m,0,y,0,2*a+.25,.14,2*b+.25,brass);
+          }else{
+            col(m,0,H+rise+1.15,0,.08,.13,3.5,brass);
+            beam(m,1,H+rise+2.25,0,2,1.04,.1,roof);
+            beam(m,.8,H+rise+2.25,0,.18,1.04,.14,brass);
+          }
+        }
+        for(let j=0;j<4;j++){
+          const r=j*Math.PI/2,si=Math.sin(r),co=Math.cos(r),depth=j%2?a:b;
+          const facade=(u,y,w,height,d,c,push=.06)=>{
+            const t=depth+push;
+            beam(m,u*co+t*si,y,t*co-u*si,w,height,d,c,r);
+          };
+          for(const u of [-2.25,2.25]){
+            const inset=round?-.7:0;
+            for(let y=2;y<H-.65;y+=2.8){
+              facade(u,y,.94,1.75,.24,dark,inset);
+              facade(u,y,.63,1.38,.14,light,inset+.12);
+              facade(u,y,.085,1.42,.14,trim,inset+.16);
+              facade(u,y-.14,.69,.08,.14,trim,inset+.16);
+              if(stonework)facade(u,y-.94,1.18,.16,.47,wall,inset+.14);
+            }
+          }
+          if(!shop||Math.round(si)!==dx||Math.round(co)!==dz)continue;
+          facade(0,1.53,2.24,3.05,.34,trim);
+          facade(0,1.42,1.85,2.84,.36,dark,.18);
+          facade(0,1.38,1.56,2.65,.21,timber,.28);
+          for(const s of [-1,1]){
+            facade(s*1.22,1.3,.24,2.6,.5,trim);
+            facade(s*1.22,2.5,.34,.6,.48,light,.32);
+          }
+          for(let k=-3;k<=3;k++)facade(k*.52,3.1,.535,.18,1.65,k%2===0?roof:pale,.7);
+          facade(0,3.95,2.16,1.26,.26,brass);
+          facade(0,3.95,1.93,1.05,.21,roof,.15);
+        }
+        }
+        const house=m.done(solid);
+        house.position.set(x,0,z);house.frustumCulled=true;
+        if(shop){
+          const canvas=document.createElement('canvas');canvas.width=256;canvas.height=112;
+          const ctx=canvas.getContext('2d');
+          ctx.font='bold 35px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffeab0';
+          ctx.fillText(['INN','AUCTION','CRAFT','GOODS','TRAVEL'][i],128,69,246);
+          const map=new T.CanvasTexture(canvas);
+          const sign=new T.Mesh(new T.PlaneGeometry(1.96,1.04),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+          sign.position.set(dx*4.35,3.95,dz*4.35);sign.rotation.y=Math.atan2(dx,dz);house.add(sign);
+        }
+        houses.push({house,h});root.add(house);
+      }
+      root.add(ground.done(solid));group.add(root);
+      return {root,houses};
     }
     // One reusable jetty and hull per scene. The ship and gangway follow
     // the same boarding window used by the realm command.
@@ -760,6 +988,22 @@
       }
       // Measure obstruction along the actual view segment at every bearing.
       const vx=eye.x-pose.x,vz=eye.z-pose.z,len=Math.hypot(vx,vz)||1;
+      for(const town of G.cities?.towns||[]){
+        const visible=town.world===o.world&&Math.hypot(x-town.x,z-town.z)<130;
+        if(visible&&!districts.has(town.id)){
+          const old=seed;seed=1401+town.id;
+          districts.set(town.id,buildDistrict(town));seed=old;
+        }
+        const d=districts.get(town.id);
+        if(!d)continue;
+        d.root.visible=visible;
+        if(!visible)continue;
+        for(const {house,h} of d.houses){
+          const dx=town.x+h.x-x,dz=town.z+h.z-z;
+          const u=Math.max(0,Math.min(1,(dx*vx+dz*vz)/(len*len)));
+          house.visible=Math.abs(dx-vx*u)>h.a+.35||Math.abs(dz-vz*u)>h.b+.35;
+        }
+      }
       for(const g of objects.values()){
         const dx=g.position.x-x,dz=g.position.z-z;
         const along=(vx*dx+vz*dz)/len,across=(vx*dz-vz*dx)/len;

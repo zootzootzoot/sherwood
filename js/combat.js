@@ -680,7 +680,7 @@ const orders = (F, f) => {
     return;
   }
   if (f === F.a) {
-    const attacker = F.foes.find(m => m.hp > 0 && m.aim === 'p' && !m.running);
+    const attacker = f.cls==='warrior'&&F.foes.find(m => m.hp > 0 && m.aim === 'p' && !m.running);
     if (attacker) {
       aim(F, attacker);
       f.intent = 'protect';
@@ -693,6 +693,11 @@ const orders = (F, f) => {
     }
     f.intent = 'attack';
     think(F, 'a', f.brain, SKILL[f.skill], () => rnd(F));
+    return;
+  }
+  if(f.cls!=='priest'){
+    f.intent='attack';
+    think(F,'p',f.brain,SKILL[f.skill],()=>rnd(F));
     return;
   }
   // Eda uses her real kit, mana, range and cooldowns. She may have inherited a
@@ -782,7 +787,7 @@ const FULL = 5; // creatures and players against you at once, arrivals included
 const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the creatures are after
   const list = pack.slice(0, FULL), F = start(a, list[0], seed); a.z = 0; a.yaw = 0; F.foes = []; F.coming = []; F.past = []; F.cues = (o.cues || []).map(x => ({at:x.at, from:x.from})).sort((p, q) => p.at - q.at); F.qn = 0; F.help = (o.help || []).slice(0, FULL); F.adds = (o.adds || []).map(x => ({...x})).sort((p, q) => p.at - q.at); F.n = 0;
   if (o.ally) {
-    if (a.cls !== 'warrior' || o.ally.cls !== 'priest' || pack.some(m => !m.mob)) throw Error('A party hunt needs a warrior, a priest and creatures.');
+    if (o.party?.chapter!=='company' && (a.cls !== 'warrior' || o.ally.cls !== 'priest') || pack.some(m => !m.mob)) throw Error('A party hunt needs a warrior, a priest and creatures.');
     const p = F.ally = o.ally;
     p.side = 'p'; p.x = -3; p.z = -5;
     F.selected = o.party?.selected === 'p' ? 'p' : o.party?.selected === null ? null : 'a';
