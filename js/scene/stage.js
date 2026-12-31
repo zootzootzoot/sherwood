@@ -542,29 +542,28 @@ S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0)=>{
   const aspect=w/h, portrait=Math.min(1,Math.max(0,(1.22-aspect)/.68));
   const dx=foe?foe.x-pose.x:0, dz=foe?foe.z-pose.z:0;
   const u=blend*blend*(3-2*blend), x=pose.x+dx*u*.48, z=pose.z+dz*u*.48;
-  const scale=1+u*(Math.max(.64,(Math.abs(dx)+2.4)/(aspect*(9+6*portrait)),(Math.abs(dz)+3)/9)-1);
   lens.clearViewOffset();
   lens.aspect=aspect;
   lens.fov=54+17*portrait;
   const height=7.1+1.45*portrait, back=9.1+2.8*portrait;
-  if(foe){
-    lens.position.set(x,height*scale,z+back*scale);
-    lens.lookAt(x,.58,z-.62+u*(1.1+portrait*1.1));
-  }else{
-    const yaw=Number.isFinite(pose.cameraYaw)?pose.cameraYaw:0;
-    const pitch=Number.isFinite(pose.cameraPitch)?Math.max(.13,Math.min(1.35,pose.cameraPitch))
-      :Math.atan2(height-.58,back+.62);
-    if(!orbit||orbit.id!==pose.id||!dt||S.calm||S.manual)orbit={id:pose.id,yaw,pitch};
-    else{
-      const a=1-Math.exp(-25*dt),turn=yaw-orbit.yaw;
-      orbit.yaw+=a*Math.atan2(Math.sin(turn),Math.cos(turn));
-      orbit.pitch+=a*(pitch-orbit.pitch);
-    }
-    const sx=Math.sin(orbit.yaw),sz=-Math.cos(orbit.yaw);
-    const dist=Math.hypot(height-.58,back+.62),offset=.62-dist*Math.cos(orbit.pitch);
-    lens.position.set(x+offset*sx,.58+dist*Math.sin(orbit.pitch),z+offset*sz);
-    lens.lookAt(x+.62*sx,.58,z+.62*sz);
+  const yaw=Number.isFinite(pose.cameraYaw)?pose.cameraYaw:0;
+  const pitch=Number.isFinite(pose.cameraPitch)?Math.max(.13,Math.min(1.35,pose.cameraPitch))
+    :Math.atan2(height-.58,back+.62);
+  if(!orbit||orbit.id!==pose.id||!dt||S.calm||S.manual)orbit={id:pose.id,yaw,pitch};
+  else{
+    const a=1-Math.exp(-25*dt),turn=yaw-orbit.yaw;
+    orbit.yaw+=a*Math.atan2(Math.sin(turn),Math.cos(turn));
+    orbit.pitch+=a*(pitch-orbit.pitch);
   }
+  // Fit the separation in screen axes, including a broadside ranged pull.
+  const sx=Math.sin(orbit.yaw),sz=-Math.cos(orbit.yaw);
+  const across=Math.abs(-sz*dx+sx*dz),along=Math.abs(sx*dx+sz*dz);
+  const scale=1+u*(Math.max(.64,(across+2.4)/(aspect*(9+6*portrait)),(along+3)/9)-1);
+  const tilt=orbit.pitch+u*(Math.max(.48,Math.min(.95,orbit.pitch))-orbit.pitch);
+  const dist=Math.hypot(height-.58,back+.62)*scale;
+  const ahead=.62-u*(1.1+portrait*1.1),offset=ahead-dist*Math.cos(tilt);
+  lens.position.set(x+offset*sx,.58+dist*Math.sin(tilt),z+offset*sz);
+  lens.lookAt(x+ahead*sx,.58,z+ahead*sz);
   lens.updateProjectionMatrix();
   lens.updateMatrixWorld();
 };

@@ -85,6 +85,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // The field uses real atlas metres. The ordinary duel keeps its legacy
   // staging scale. Both map actors, cues and thrown items through this frame.
   const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
+  const fieldCamera=field&&G.explore.camera(G.ui.c);
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
@@ -433,12 +434,12 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     return shot([x,range*.39+1,z+range*.92],[x,-range*.104,z],66,7,cut);
   };
   const follows = cut => { if (ally) return partyShot(cut); if (pack) { let D = mp.distanceTo(fp), n = 0; for (const r of recs) if (!r.dead && r !== aimed && r.at.distanceTo(mp) < 12) { n++; } const u = Math.min(1, Math.max(0, D - 3) / 9), k = Math.min(1, n / 2); return shot([.95 - u * .3, 2.55 + k * .5 - u * .2, 3.7 + k * .9 + u * .5], [.05, .45, -Math.max(1.6, Math.min(8, D * .6))], 58 + k * 5 - u * 9, 4, cut); } const D = mp.distanceTo(fp), d = Math.min(9, D), wide = Math.min(1, Math.max(0, d - 2) / 6), far = Math.min(1, Math.max(0, D - 7) / 12); shot([1.3 - wide * .4 - far * .15, 2.2 + wide * .3 - far * .3, 2.95 + wide * .7 + far * .6], [.08 + far * .25, .42 + wide * .15 + far * .2, -Math.max(1.3, d * .66)], 56 + wide * 4 - far * 15, 5, cut); };
-  const sync = () => { for (const [o, f] of [[pm, A0], ...(ally ? [[ally.p, ally.V]] : []), ...recs.map(r => [r.p, pack ? r.V : B0])]) if (f.x !== undefined) Object.assign(o, {x:f.x, z:f.z, yaw:f.yaw, px:f.x, pz:f.z, py:f.yaw}); follow(1, 0); viewTo = field ? 0 : ally ? Math.PI + .48 : Math.atan2(mp.x - fp.x, mp.z - fp.z); view = viewTo; last[0].copy(mp); if (ally) { ally.last.copy(ally.at); ally.f.cape.first = true; } for (const r of recs) r.last.copy(r.at); me.cape.first = foe.cape.first = true; };
+  const sync = () => { for (const [o, f] of [[pm, A0], ...(ally ? [[ally.p, ally.V]] : []), ...recs.map(r => [r.p, pack ? r.V : B0])]) if (f.x !== undefined) Object.assign(o, {x:f.x, z:f.z, yaw:f.yaw, px:f.x, pz:f.z, py:f.yaw}); follow(1, 0); viewTo = field ? -fieldCamera.cameraYaw : ally ? Math.PI + .48 : Math.atan2(mp.x - fp.x, mp.z - fp.z); view = viewTo; last[0].copy(mp); if (ally) { ally.last.copy(ally.at); ally.f.cape.first = true; } for (const r of recs) r.last.copy(r.at); me.cape.first = foe.cape.first = true; };
   const fight = hard => { cine(false); walking = false; eyesT = 0; me.mode = 'guard'; sync(); follows(true); heat(1); if (hard) { slow = .35; C.p.multiplyScalar(1.12); zoomFx = .16; abFx = .03; trauma = 1; } slowTo = 1; };
   const clearing = v => { wagon = v; W.arena(spot - .4, v, pack ? 24 : 9.5); };
   bars();
   const fieldTerrain=(dt=0)=>{
-    S.atlasCamera(cam,mp,fp,calm?0:Math.min(1,clock*2.6));
+    S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},fp,calm?1:Math.min(1,clock*2.6));
     S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at),engaged,M.t||0);
   };
   if(field){
@@ -538,6 +539,27 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     on(window, name, e => releaseAttack(e.pointerId), true);
   wire($('attack')); if (pack) $('run').textContent = ally ? 'Retreat' : 'Run for it'; $('run').addEventListener('click', () => { if (live()) { releaseAttack(); M.flee(); $('run').classList.remove('show'); } });
   $('snd').classList.toggle('off', !S.sound); $('snd').onclick = () => { G.ui.acts.sound(!S.sound); if (S.sound) heat(live() ? 1 : 0); else Sound.heat(0); $('snd').classList.toggle('off', !S.sound); };
+  // Project the body on demand. A fixed offset from the nameplate misses
+  // distant mobs and binds too much empty ground on phones.
+  function hitBody(x,y){
+    let best=null,nearest=Infinity;
+    for(const r of recs){
+      if(r.dead||barred(r)||r.f.dis>=.97)continue;
+      const v=tv.copy(r.at);
+      v.y=r.f.root.position.y;
+      v.project(cam);
+      if(v.z< -1||v.z>1)continue;
+      const foot=(1-v.y)*innerHeight/2,fx=(1+v.x)*innerWidth/2;
+      v.copy(r.at);v.y=r.f.root.position.y+r.f.h;v.project(cam);
+      const head=(1-v.y)*innerHeight/2,h=Math.abs(foot-head);
+      const dx=x-(fx+(1+v.x)*innerWidth/2)/2,dy=y-(head+foot)/2;
+      const d=Math.hypot(dx,dy);
+      if(d<nearest&&Math.hypot(dx/Math.max(24,.42*h),dy/Math.max(26,.63*h))<=1){
+        nearest=d;best=r;
+      }
+    }
+    return best;
+  }
   const knob = $('stick'), pick = r => { if (!live() || !controls() || r.dead || r === aimed || barred(r)) return; buzz(10); M.aim(r.id); A0 = M.view('a'); if (ally) ally.V = M.view('p'); muster(); B0 = M.view('b'); snd('ready'); };
   // The pack: a button for each of them, always in the same place, and a small bar over every head
   function barred(r) { return !!spec.only && r.V.type !== 'player'; }
@@ -551,10 +573,10 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const packHud = () => { const to = {}; for (const x of active().slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); c.classList.toggle('calling', v.call > 0); const em = v.call > 0 ? 'Calling · ' + v.call.toFixed(1) + 's' : k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ally && v.aim === 'p' ? 'On ' + ally.name : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
   on(root, 'pointerdown', e => { if (!live() || !controls() || stick.id !== null || e.target.closest('button')) return; stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
   on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; if (M.live && live()) steerStick(); });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && quick && e.button===0) { const r = recs.filter(r => !r.dead && r.sx > 0).map(r => [Math.hypot(r.sx - e.clientX, r.sy + 50 - e.clientY), r]).sort((a, b) => a[0] - b[0])[0]; if (r && r[0] < 80) {
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && quick && e.button===0) { const r = hitBody(e.clientX,e.clientY); if (r) {
       // A tap on the selected creature is one ordinary press. A different
       // creature still only changes target. Drags and warning cues take priority.
-      if (r[1] === aimed && !ally && !barred(aimed) && aimed.V.type !== 'player') {
+      if (r === aimed && !ally && !barred(aimed) && aimed.V.type !== 'player') {
         use('attack');
         // Input feedback only. Damage and cooldowns still come from combat events.
         if (!calm) {
@@ -565,7 +587,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
           setTimeout(()=>ring.remove(),330);
         }
       }
-      else pick(r[1]);
+      else pick(r);
     } } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
   const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } if (M.live && live()) steerStick(); };
   on(window, 'keydown', e => { if (e.repeat || !live()) return; if (ally && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -573,6 +595,16 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     if (e.code === 'Escape') { e.preventDefault(); selectPilot(null); return; }
     if (e.code === 'KeyH' && M.F.selected === 'p') { e.preventDefault(); cycleHeal(); return; }
     if (!controls()) return;
+  }
+  if(field && e.code==='Tab' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      !e.target.closest?.('input,textarea,select,[contenteditable],a,button') && controls()){
+    const choices=recs.filter(r=>!r.dead&&r.V.hp>0&&!barred(r)&&r.f.dis<.97);
+    if(choices.length>1){
+      e.preventDefault();
+      const i=choices.indexOf(aimed),n=choices.length;
+      pick(choices[i<0?(e.shiftKey?n-1:0):(i+(e.shiftKey?-1:1)+n)%n]);
+    }
+    return;
   }
   const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
   const resetInput = (send = true) => {
