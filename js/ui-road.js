@@ -742,6 +742,27 @@ function battleVitals(el,fighter,label) {
   fieldText(el.children[1],hp+'%');
   el.children[2].style.transform='scaleX('+hp/100+')';
 }
+// Count only time the touch instructions can actually be read. Keep threat
+// and withdrawal messages independent of the one-time movement lesson.
+const drags=new Set();
+U.learnDrag=kind=>drags.add(kind);
+let lessonTime=0,lessonLast=0;
+try{if(localStorage.getItem('sherwood.fieldControls'))lessonTime=14;}catch{}
+function teachMovement(hud,pos,visible){
+  const tip=hud.querySelector('#fieldGuide span'),now=performance.now();
+  hud.querySelector('[data-a=stopRun]').hidden=!pos.run;
+  if(lessonTime<14&&visible&&!document.hidden&&!U.sheet&&!G.shrine?.active&&
+      matchMedia('(pointer:coarse),(max-width:899px)').matches){
+    if(lessonLast)lessonTime+=Math.min(.25,(now-lessonLast)/1000);
+    if(drags.size===2)lessonTime=Math.max(lessonTime,8);
+    if(lessonTime>=14){
+      try{localStorage.setItem('sherwood.fieldControls','1');}catch{}
+    }
+    lessonLast=now;
+  }else lessonLast=0;
+  tip.hidden=lessonTime>=14||!!pos.run;
+  if(!tip.hidden&&lessonTime>=8)fieldText(tip,'Hold the ground to autorun · Tap to stop');
+}
 function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
   const quarry=hud.querySelector('.fieldKey .field-quarry');
   const name=focus && focus===threat ? quarryName(mob,extra) : battle?'In combat':returns?respawn(c,returns):'No sighting';
@@ -807,6 +828,7 @@ U.exploreHUD = c => {
         <div class="fieldBar">
           <button class="fieldBack" type="button" data-a="roam" data-v="leave" aria-label="Back to Road">‹ Road</button>
           <button class="fieldBack" data-a="sheet" data-v="district" hidden>City guide</button>
+          <button class="fieldBack" type="button" data-a="stopRun" hidden>Stop run</button>
           <div class="fieldActions">
             <div class="fieldStatus">
               <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move · Arrows to look · Wheel to zoom · Space to target or use</span><strong hidden></strong></small>
@@ -972,6 +994,7 @@ U.updateExplore = (c,pos) => {
     fieldText(b.firstElementChild,action.label);
   }
   if (c.trip.cue || c.trip.hunted) near='';
+  teachMovement(hud,pos,!near&&!sight.battle&&!pos.run);
   if (hud.dataset.near===near) return;
   hud.dataset.near=near;
   hud.querySelector('.fieldStatus').hidden=!!near;

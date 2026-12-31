@@ -258,7 +258,7 @@ U.acts.lightLesson=async()=>{
 U.sheets.starter=c=>{
   const route=X.localTrail(c),step=c.lvl<5?0:c.lvl<7?1:c.lvl<9?2:3;
   return U.head('Hunting grounds',G.t(route[0]?.z||c.qzone))+
-    `<p class="lead">${advice[c.cls]||''} Return with your Hearthstone in Bags or walk home.</p>
+    `<p class="lead">${advice[c.cls]||''} Return with your n_5821 in Bags or walk home.</p>
     <div class="list">${route.map((p,i)=>{
       const path=X.route(c,c.at,p.i,true);
       return `<div class="row"><div class="m"><b>${e(G.t(p.n))}</b>

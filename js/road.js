@@ -906,11 +906,11 @@ G.road.bank = (c, how) => {
   if (c.trip?.party) return partyReturn(c);
   const t = c.trip; if (!t) return 'You are already at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.';
   if (how === 'hearth') {
-    if(c.kit?.Hearthstone!==1)return 'You need a Hearthstone in your bag.';
-    if (c.hearth > c.t) return 'Your hearthstone is still recharging.'; if (t.prize) return `${t.prize.n} is too big for a hearthstone. It has to be carried home.`; if (t.relics?.some(k => G.road.relicTiming(c,k).roadOnly)) return 'The relic is too strong for a hearthstone. It has to go home by road.'; if (t.hunted && t.hunted.until - c.t < 60) return 'They are too close. The hearthstone takes too long.'; if (busy(c)) { t.then = ['bank', 'hearth']; return ''; }
+    if(c.kit?.Hearthstone!==1)return 'You need a n_5821 in your bag.';
+    if (c.hearth > c.t) return 'Your n_5821 is still recharging.'; if (t.prize) return `${t.prize.n} is too big for a n_5821. It has to be carried home.`; if (t.relics?.some(k => G.road.relicTiming(c,k).roadOnly)) return 'The relic is too strong for a n_5821. It has to go home by road.'; if (t.hunted && t.hunted.until - c.t < 60) return 'They are too close. The n_5821 takes too long.'; if (busy(c)) { t.then = ['bank', 'hearth']; return ''; }
     c.hearth = c.t + K.hearth; arrive(c, t.base, 'hearth'); return '';
   }
-  const n = nearestInn(c, t.at); if (!n) return 'There is no way home on foot. Use your hearthstone.'; if (busy(c)) { t.then = ['bank', 'walk']; return ''; } if (!n.legs.length && !G.road.walkPose(c)) { arrive(c, n.i, 'walk'); return ''; }
+  const n = nearestInn(c, t.at); if (!n) return 'There is no way home on foot. Use your n_5821.'; if (busy(c)) { t.then = ['bank', 'walk']; return ''; } if (!n.legs.length && !G.road.walkPose(c)) { arrive(c, n.i, 'walk'); return ''; }
   delete t.pin; delete t.enterField;
   t.home1 = 1; t.go = n.i; if (c.act && c.act.t === 'inst') G.setAct(c, {t:'road'}); leg(c, n.legs[0]||{to:n.i,sec:0}); return '';
 };
@@ -2081,7 +2081,7 @@ G.sim.RUN.road = (c, a, max) => {
   }, node);
   if (!c.trip || c.trip !== t) return used; step(c, used); if (t.sent) { t.sent = 0; return used; }
   // Something worth staying for
-  const near = !G.risky(c, p.z); if (t.find) { if (t.find.at !== t.at) { say(c, `You left ${t.find.n} behind.`, 'warn'); t.find = null; } else if (c.t + used >= t.find.end) { const f = t.find; t.find = null; const v = Math.round(f.v); if (f.big) { t.prize = {n:f.n, v:v * K.prizePay / K.findPay}; say(c, `You have ${f.n}. It is too heavy for a hearthstone, and everyone on the road can see it.`, 'ding'); t.heat = c.t + 12 * H; } else { c.gold += v; if (R() < (near ? .35 : .8)) G.loot(c, G.randomGear(c.lvl + ri(2, 5), R() < (near ? .1 : .35) ? 3 : 2, c.cls, G.weights(c), c.lvl), 'Inside you find'); say(c, `It paid off: ${f.n}.`, 'good', v); } } }
+  const near = !G.risky(c, p.z); if (t.find) { if (t.find.at !== t.at) { say(c, `You left ${t.find.n} behind.`, 'warn'); t.find = null; } else if (c.t + used >= t.find.end) { const f = t.find; t.find = null; const v = Math.round(f.v); if (f.big) { t.prize = {n:f.n, v:v * K.prizePay / K.findPay}; say(c, `You have ${f.n}. It is too heavy for a n_5821, and everyone on the road can see it.`, 'ding'); t.heat = c.t + 12 * H; } else { c.gold += v; if (R() < (near ? .35 : .8)) G.loot(c, G.randomGear(c.lvl + ri(2, 5), R() < (near ? .1 : .35) ? 3 : 2, c.cls, G.weights(c), c.lvl), 'Inside you find'); say(c, `It paid off: ${f.n}.`, 'good', v); } } }
   else if (!t.home1 && !t.prize && R() < 1 - Math.exp(-(near ? K.findNear : K.find) * used / H)) { const big = !near && R() < K.prize, sec = near ? K.findSecNear : K.findSec; t.find = {n:pick(G.FINDS[big ? 'big' : p.m.some(m => m[2] === 'Beast') && R() < .4 ? 'beast' : G.ZONE[p.z].look] || G.FINDS.any), at:t.at, t0:c.t, end:c.t + sec, big:big ? 1 : 0, v:G.road.hourly(c.lvl) * (near ? K.findPayNear : K.findPay) * rnd(.8, 1.25)}; say(c, `You found ${t.find.n}. Stay here ${near ? 'fifteen minutes' : 'two more hours'} and it is yours.`, 'find'); }
   return used;
 };

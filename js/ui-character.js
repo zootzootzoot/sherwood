@@ -133,7 +133,7 @@ const pockets=c=>{
       packed?p+' · Packed':p+' · At the inn';
     const action=stone?c.trip&&!c.trip.party?U.btn('useStone','','Use','alt',wait||!!c.trip.prize||!!c.trip.hunted):'':
       inn?U.btn('carryTool',p+':'+(packed?'store':'pack'),packed?'Store':'Pack','alt'):'';
-    return `<div class="row" data-kit="${p}"><span class="ic"><svg viewBox="0 0 40 40" aria-hidden="true">${kitArt[p]}</svg></span><div class="m"><b>${name}</b><small>${e(note)}</small></div>${action}</div>`;
+    return `<div class="row" data-kit="${p}"><span class="ic"><svg viewBox="0 0 40 40" aria-hidden="true">${kitArt[p]}</svg></span><div class="m"><b>${stone?'n_5821':name}</b><small>${e(note)}</small></div>${action}</div>`;
   }).join('')+'</div>';
 };
 // Reuse the item and equipment commands. Filtering affects only the current
