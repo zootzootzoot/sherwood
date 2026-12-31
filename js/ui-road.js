@@ -792,14 +792,14 @@ const travelName={flight:'Raven flight',boat:'Boat',zeppelin:'Zeppelin'};
 const itinerary=legs=>legs.map(l=>travelName[l.kind]+' to '+G.t(at(l.to).n)).join(' · ');
 U.sheets.fly = c => {
   if(!X.parked(c))return U.head('Travel')+'<p>Reach an inn first.</p>';
-  const list=G.PLACE.filter(p=>G.welcome(c,p)&&p.i!==c.at).map(p=>({p,path:X.passage(c,p.i)}))
+  const list=G.PLACE.filter(p=>G.welcome(c,p)&&p.i!==c.at).map(p=>({p,path:X.timetable(c,p.i)}))
     .filter(o=>o.path).sort((a,b)=>a.path.sec-b.path.sec);
   const q=(U.f.flyq||'').trim().toLowerCase();
   const hit=list.filter(({p})=>!q||(G.t(p.n)+' '+G.t(p.z)).toLowerCase().includes(q));
   const local=hit.filter(o=>o.path.legs.length===1);
   const row=({p,path})=>`<div class="row"><div class="m"><b>${pn(p)}</b><small>${zone(p.z)} · ${U.dur(path.sec)}</small>
     <small>${path.legs.length===1?travelName[path.legs[0].kind]:e(itinerary(path.legs))}</small></div>
-    ${U.btn('flyto',p.i,'Board','alt')}</div>`;
+    ${U.btn('flyto',p.i,path.legs[0].vessel?'Book · '+Math.ceil(path.legs[0].t0-c.t)+'s':'Board','alt')}</div>`;
   return U.head('Flight paths & crossings','From '+G.t(at(c.at).n))+
     `<input type="search" id="flyq" placeholder="Search towns or zones" aria-label="Search towns" value="${e(U.f.flyq||'')}" data-c="noop">`+
     (!hit.length?'<p>No matching destination.</p>':'')+
@@ -807,10 +807,17 @@ U.sheets.fly = c => {
     '<h3>Connections</h3><p class="lead">One booking covers every transfer. You keep travelling if you leave.</p><div class="list">'+
     hit.filter(o=>o.path.legs.length>1).map(row).join('')+'</div>';
 };
+U.acts.deckView=(_,c)=>{
+  const id=X.crossing(c)?.id;
+  U.deckFocus=U.deckFocus===id?null:id;
+};
 const aboard=c=>{
-  const l=X.transit(c),later=c.fly.legs?.filter(q=>q.t0>=l.end)||[];
+  const run=X.crossing(c),l=X.transit(c),waiting=l.vessel&&c.t<l.t0,later=c.fly.legs?.filter(q=>q.t0>=l.end)||[];
   return `<div class="at"><div><small>${travelName[l.kind]} · ${pn(at(l.from))}</small><h2>${pn(at(l.to))}</h2>
-  <small>${later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small></div></div>`+
+  <small>${later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small>
+  ${l.vessel?`<p class="lead">${c.t<l.board?'At the dock · Boarding in '+U.dur(l.board-c.t):waiting?'Aboard · Departing in '+U.dur(l.t0-c.t):'Underway · Arriving in '+U.dur(l.end-c.t)}</p>`:''}
+  ${run?U.btn('deckView','',U.deckFocus===run.id?'Overview · Tap deck to move':'Walk the deck','alt'):''}
+  ${waiting&&c.fly.manual?U.btn('roam','disembark','Stay at '+pn(at(l.from)),'alt'):''}</div></div>`+
     way('way','Total time left');
 };
 

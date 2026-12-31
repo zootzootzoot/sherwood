@@ -1164,6 +1164,13 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
+  if(op==='deck')return stepDeck(c,a);
+  if(op==='disembark'&&Object.keys(a).length===1){
+    const leg=G.road.transit(c);
+    if(!leg?.vessel||c.t>=leg.t0||!c.fly.manual)return 'Wait until the next stop.';
+    c.at=leg.from;c.fly=null;G.setAct(c,null);G.road.resume(c);
+    return '';
+  }
   if(op==='firstFire'&&Object.keys(a).length===1)return G.road.firstFire(c);
   if(op==='trail'){
     if(Object.keys(a).length!==2||!G.road.parked(c)||c.act||c.spoils||c.owed>c.t||
@@ -1444,13 +1451,72 @@ const decide = c => { // where to go next, following orders. Returns true if it 
   }
   const l = r.legs[0]; if (l.by === 'fly') { arrive(c, t.at, 'walk'); fly(c, l.to); return true; } leg(c, l); return true;
 };
-const fly = (c,to,manual=false) => {
+// Each line has a small fleet spaced a minute apart. Reverse departures
+// belong to the same hull after its crossing and turnaround at the dock.
+// No mutable timetable, process timer or client-supplied departure time.
+const departure=(edge,ready)=>{
+  if(edge.kind==='flight')return {...edge,t0:ready,end:ready+edge.sec};
+  const lo=Math.min(edge.from,edge.to),hi=Math.max(edge.from,edge.to);
+  const dwell=edge.kind==='boat'?20:10,half=edge.sec+dwell;
+  const offset=(lo*17+hi*31)%60+(edge.from===lo?0:half);
+  // Boarding closes at departure. A request at the boundary takes the next run.
+  const run=Math.floor((ready-offset)/60)+1,t0=offset+run*60;
+  const fleet=2*half/60,hull=(run%fleet+fleet)%fleet;
+  return {...edge,board:t0-dwell,t0,end:t0+edge.sec,
+    vessel:edge.kind+'/'+lo+'/'+hi+'/'+hull};
+};
+G.road.timetable=(c,to)=>{
   const path=G.road.passage(c,to);
+  if(!path)return null;
+  let end=c.t;
+  const legs=path.legs.map(edge=>{
+    const leg=departure(edge,end);
+    end=leg.end;
+    return leg;
+  });
+  return {from:c.at,to,t0:c.t,end,legs,sec:end-c.t};
+};
+G.road.crossing=c=>{
+  const leg=G.road.transit(c);
+  if(!leg?.vessel||c.t<leg.board||c.t>=leg.end)return null;
+  return {id:leg.vessel+'/'+leg.t0,vessel:leg.vessel,depart:leg.t0,arrive:leg.end,
+    underway:c.t>=leg.t0,progress:clamp((c.t-leg.t0)/leg.sec,0,1)};
+};
+// Deck coordinates are local metres. A move is one short segment, evaluated
+// on demand from the same clock as the carrier, including after reconnect.
+G.road.deckPosition=(c,time=c.t)=>{
+  const crossing=G.road.crossing(c);
+  if(!crossing)return null;
+  const m=c.fly.deck;
+  if(m?.id!==crossing.id){
+    let h=0;
+    for(const ch of String(c.id))h=Math.imul(h,31)+ch.charCodeAt(0)>>>0;
+    return {x:(h%3-1)*.93,z:((h>>>4)%3-1)*.93,yaw:0,moving:false};
+  }
+  const u=clamp((time-m.start)/(m.end-m.start),0,1);
+  return {x:m.x+(m.toX-m.x)*u,z:m.z+(m.toZ-m.z)*u,yaw:m.yaw,moving:u<1};
+};
+G.road.deckBounds=kind=>({x:1.66,z:kind==='boat'?4.68:2.78});
+function stepDeck(c,a){
+  const run=G.road.crossing(c);
+  if(!run||run.id!==a.id||Object.keys(a).length!==4||!Number.isFinite(a.x)||!Number.isFinite(a.z))return 'Board this crossing first.';
+  const leg=G.road.transit(c),bound=G.road.deckBounds(leg.kind);
+  if(Math.abs(a.x)>bound.x||Math.abs(a.z)>bound.z)return 'Stay inside the rails.';
+  const p=G.road.deckPosition(c),dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz);
+  if(d<.01)return '';
+  if(leg.kind==='boat'){
+    const k=clamp((-p.x*dx+(2.42-p.z)*dz)/(d*d),0,1);
+    if(Math.hypot(p.x+dx*k,p.z+dz*k-2.42)<.36)return 'Walk around the mast.';
+  }
+  c.fly.deck={id:run.id,x:p.x,z:p.z,start:c.t,end:c.t+d/4,toX:a.x,toZ:a.z,yaw:Math.atan2(dx,dz)};
+  return '';
+}
+const fly = (c,to,manual=false) => {
+  const path=G.road.timetable(c,to);
   if(!path)return 'No passage from here.';
-  let time=c.t;
-  const legs=path.legs.map(e=>({...e,t0:time,end:time+=e.sec}));
+  const {legs,end}=path;
   if(c.job&&c.job.n>c.job.done)c.job.left??=c.t;
-  c.fly={from:c.at,to,t0:c.t,end:time,legs,manual};
+  c.fly={from:c.at,to,t0:c.t,end,legs,manual};
   G.setAct(c,{t:'road'});
   say(c,`You leave ${L[c.at].n} for ${L[to].n}.`,'quest');
   return '';
@@ -1466,7 +1532,7 @@ G.road.fly = (c,to) => {
   if(to===c.at)return 'You are already there.';
   return fly(c,to,true);
 };
-G.road.flySec = (c,to) => G.road.passage(c,to)?.sec??Infinity;
+G.road.flySec = (c,to) => G.road.timetable(c,to)?.sec??Infinity;
 
 
 // On the next repeat, stop short of the lost site if the usual approach

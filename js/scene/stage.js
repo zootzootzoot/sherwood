@@ -667,6 +667,7 @@ const draw = dt => {
     passageView(c,me,(s,lens)=>post.render(s,lens),dt,w/h,S.calm);
     return;
   }
+  passageView?.clear();
   // Settlement and the next server tick can be separate frames. Remain at
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&
