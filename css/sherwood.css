@@ -560,3 +560,13 @@ body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
 #fieldTarget b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--parchment)}
 #fieldTarget .btn{font-size:16px;min-height:44px;padding:4px 12px}
 #fieldTarget [data-a=clearField]{width:40px;min-height:44px;color:var(--parchment);font-size:24px}
+
+#app .innGuest {
+  position:absolute; transform:translate(-50%,-100%); z-index:1;
+  border:1px solid #c59f62a8; background:#17140de8; color:#ffdf97;
+  font:600 13px/1.2 var(--body); border-radius:6px; padding:6px 10px;
+  white-space:nowrap; max-width:155px; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 2px 5px #0006; pointer-events:auto;
+}
+#app .innGuest:hover {border-color:#ffe3ad}
+@media(max-width:700px){#app .innGuest{font-size:11px;max-width:110px;padding:5px 7px}}

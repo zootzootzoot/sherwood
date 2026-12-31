@@ -1133,7 +1133,7 @@ const spoil = (c, z, F, dead, bare) => { // bare: they went down with you, or be
     xp+=G.addXP(c,base,1);
     const p = c.perks['n_5402'] || 0; if (!bare) c.hp = Math.min(s.hp, (c.hp ?? s.hp) + s.hp * p / 100); if (s.mana) c.mp = Math.min(s.mana, (c.mp || 0) + s.mana * (p + (s.b.mkill || 0)) / 100);
     if (!bare) {
-      tracks(c, m); killLoot(c, m, z, k);
+      G.discover?.(c,z,m); tracks(c, m); killLoot(c, m, z, k);
       // A one-time starter bounty, separate from the creature's gear roll.
       if (c.trip && c.st.kills === 3 && c.lvl <= 2) G.loot(c, 'g/fe/' + [...'mlc'].find(a => G.usable(c.cls, c.lvl, {arm:a})) + '/5/' + huntSuffix(c) + '/2', 'Innkeeper’s bounty');
       rollRelic(c, m);
@@ -1240,7 +1240,7 @@ G.patrolOffer=(c,z,i)=>{
   return {index,ids,pick:saved?.zone===z.n&&saved.index===index?saved.pick:null};
 };
 const questDone = (c, z, q, m) => {
-  c.zones[z.n] = q.i + 1; c.st.quests++; const pay=G.questPay(c,q), xp=G.addXP(c,pay.xp), g=pay.gold; c.gold+=g; G.log(c, `${q.n ? `Quest complete: ${q.n}.` : `Quest complete in ${z.n}.`} ${xp ? `+${xp.toLocaleString('en-US')} XP,` : ''}`, 'quest', g);
+  G.storyWin?.(c,z,q); c.zones[z.n] = q.i + 1; c.st.quests++; const pay=G.questPay(c,q), xp=G.addXP(c,pay.xp), g=pay.gold; c.gold+=g; G.log(c, `${q.n ? `Quest complete: ${q.n}.` : `Quest complete in ${z.n}.`} ${xp ? `+${xp.toLocaleString('en-US')} XP,` : ''}`, 'quest', g);
   if (q.s.leader) {
     const pick = G.huntReward(c,z,q), trial = c.trials?.[z.n];
     // Only the actual challenge mob can pay the bonus. Quest advancement
@@ -1301,7 +1301,7 @@ G.advance = (c, sec) => {
   let left = sec, guard = 0; c.st.played += sec; if (c.carry) { left += c.carry; c.carry = 0; }
   while (left > 1e-6 && guard++ < 3e6) {
     if (!c.act && c.trip) G.setAct(c, {t:'road'});
-    if (!c.act) { G.addRest(c, left); const s = sheetOf(c); c.hp = s.hp; c.mp = s.mana; c.t += left; upkeep(c); break; }
+    if (!c.act) { G.road?.maintain?.(c); G.addRest(c, left); const s = sheetOf(c); c.hp = s.hp; c.mp = s.mana; c.t += left; upkeep(c); G.road?.maintain?.(c); break; }
     const before = c.act, u = RUN[c.act.t](c, c.act, left);
     if (c._drop) finishDrop(c);
     if (u >= left && c.F && c.act && /zone|road/.test(c.act.t) && c.ph && c.ph.k === 'fight' && !c.F.over && c.F.wait) { c.carry = c.F.wait; c.F.wait = 0; c.t += left - c.carry; break; }

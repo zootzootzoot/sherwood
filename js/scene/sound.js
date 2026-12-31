@@ -222,6 +222,14 @@
     if(!ctx||muted||document.hidden||!levels.master)return;
     const bus=ui?'ui':'effects';
     if(!levels[bus])return;
+    if(cue==='bell'){
+      for(const [freq,volume] of [[824,.11],[1660,.04],[2390,.025],[3510,.014]]){
+        const osc=ctx.createOscillator(),g=gain(channels.effects,volume);
+        osc.frequency.value=freq;osc.connect(g);g.gain.exponentialRampToValueAtTime(.0001,now()+1.6);
+        osc.start();osc.stop(now()+1.7);
+      }
+      return;
+    }
     const data=ui?[cue,menus[cue],.072]:cues[cue];
     if(!data||!data[1])return;
     const [files,volume,interval]=data;

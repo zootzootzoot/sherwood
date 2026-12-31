@@ -361,6 +361,87 @@ S.fieldScreen = (x,z) => {
 };
 // Remote appearances use the same skinned bodies and equipment as the hero.
 // All transforms here are presentation only, never copied into a save.
+// The inn is a view of parked characters. Rendering never advances a job.
+const houseGuests=new Map();
+const residentRace={n_1:'human',n_2:'dwarf',n_3:'elf',n_5:'orc',n_6:'horned',n_7:'undead'};
+const bell=new T.Group(),brassBell=new T.MeshStandardMaterial({color:0xffc264,metalness:.58,roughness:.31,emissive:0x512404});
+for(const [geo,y] of [[new T.TorusGeometry(.085,.021,6,16),0],[new T.CylinderGeometry(.11,.22,.31,20),-.21],
+  [new T.CylinderGeometry(.23,.26,.065,20),-.38],[new T.SphereGeometry(.064,12,8),-.45]]){
+  const piece=new T.Mesh(geo,brassBell);piece.position.y=y;bell.add(piece);
+}
+bell.position.set(.35,3.17,2.52);bell.name='Nell’s bell';bell.visible=false;
+W.site.sites.inn.add(bell);
+// A small trestle and materials appear only for an actual workshop assignment.
+const benches=[];
+function workbench(i,person,actor,dir,c){
+  const job=person.job;
+  if(!job||job.left!=null||job.t0+job.n*job.T<=c.t)return;
+  let table=benches[i];
+  if(!table){
+    table=benches[i]=new T.Group();scene.add(table);
+    const block=(width,height,depth,x,y,z,color)=>{
+      const mesh=new T.Mesh(new T.BoxGeometry(width,height,depth),new T.MeshStandardMaterial({color,roughness:.83}));
+      mesh.position.set(x,y,z);table.add(mesh);return mesh;
+    };
+    block(1.06,.095,.53,0,.82,0,0x895433);
+    for(const x of [-.42,.42])for(const z of [-.18,.18])block(.09,.8,.09,x,.4,z,0x583422);
+    block(.45,.025,.39,-.19,.88,0,0xc2a271);
+    for(let j=0;j<3;j++){
+      const roll=new T.Mesh(new T.CylinderGeometry(.066,.066,.24,12),new T.MeshStandardMaterial({color:0xffe3b1}));
+      roll.rotation.x=Math.PI/2;roll.position.set(.1+j*.13,.94,0);table.add(roll);
+    }
+  }
+  table.visible=true;
+  table.position.copy(actor.root.position);table.position.x-=dir*.32;table.position.z+=dir?.55:-.55;
+  table.rotation.y=-dir*.52;
+  const cycle=Math.floor((c.t-job.t0)/2.8);
+  if(table.userData.cycle!==cycle){
+    table.userData.cycle=cycle;
+    actor.play('throw',.75,{legs:0,after:.7});
+  }
+}
+function innCompany(c,dt){
+  for(const table of benches)if(table)table.visible=false;
+  const home=now==='inn'&&!c.preview&&!c.trip&&!c.fly&&G.ui.tab==='adv'&&G.ui.sub.adv==='now';
+  bell.visible=!!(home&&c.at===1&&c.zones.n_1>=8);
+  if(bell.visible)bell.rotation.z=.09*Math.sin(clock*3);
+  const visitors=home?G.acct.chars.filter(w=>w!==c&&w.at===c.at&&G.road.parked(w)):[];
+  if(home&&c.job)workbench(2,c,me,0,c);
+  const story=home&&G.stories[G.PLACE[c.at]?.z];
+  if(story&&story.home===c.at&&visitors.length<2&&G.zoneOK(c,G.ZONE[story.zone])){
+    const [name,role]=story.speaker.split(' · ');
+    visitors.push({id:'local-'+story.zone,name,role:role?.split(/ of | at /)[0],race:residentRace[story.zone]||c.race,
+      body:'female',cls:'priest',spec:0,eq:{ch:'g/ch/c/3/6/1',fe:'g/fe/c/5/0/1'},local:true});
+  }
+  for(const [id,{actor,button}] of houseGuests)if(!visitors.some(v=>v.id===id)){
+    actor.dispose();button.remove();houseGuests.delete(id);
+  }
+  visitors.forEach((person,i)=>{
+    let spot=houseGuests.get(person.id);
+    if(!spot){
+      const actor=new Fighter(HEAVY.test(person.cls)?'hero':'foe',scene);
+      const button=document.createElement('button');
+      button.type='button';button.className='innGuest';
+      button.dataset.a=person.local?'sheet':'innHero';button.dataset.v=person.local?'story':person.id;
+      document.getElementById('app').append(button);
+      spot={actor,button};houseGuests.set(person.id,spot);
+    }
+    const {actor,button}=spot;
+    actor.dress(person).dye(person.local?'#a57b49':G.CLASSES[person.cls].col);
+    const dir=i===0?-1:1;
+    actor.root.position.set(dir*1.36,0,z-1.24);
+    actor.root.rotation.y=dir*.62;
+    actor.u.uNight.value=1-W.day;actor.update(dt);
+    const busy=person.job&&person.job.t0+person.job.n*person.job.T>c.t;
+    if(busy)workbench(i,person,actor,dir,c);
+    const label=person.name+' · '+(person.local?person.role||'Local':busy?G.RECIPES[person.job.r].p:'Company');
+    if(button.textContent!==label)button.textContent=label;
+    const pos=actor.at('head',[0,.45,0]).clone().project(cam);
+    button.hidden=!!G.ui.sheet||!actor.demo||pos.z>1||Math.abs(pos.x)>.96||Math.abs(pos.y)>.96;
+    button.style.left=(pos.x+1)*50+'%';button.style.top=(1-pos.y)*50+'%';
+  });
+}
+
 const travellers=new Map();
 function releaseTraveller(id){
   const {actor,tag}=travellers.get(id);
@@ -661,6 +742,7 @@ const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
   const t=c.trip;
   if(c.fly&&!c.preview){
+    innCompany(c,dt);
     leaveField();S.modelStatus(me.demo?null:me);canvas.style.visibility='';
     U.dark.value=U.hurt.value=0;
     passageView??=G.makePassageView();
@@ -761,6 +843,7 @@ const draw = dt => {
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
   }
   if(pose) fieldCamera(pose,c,dt);
+  innCompany(c,dt);
   post.impact.update(dt,cam);
   pickup();
   W.update(dt, pose?.z ?? z, cam, now === 'inn'); W.flake(FX, pose?.z ?? z, dt, pose?.x); W.site.puff(FX, dt); FX.update(dt); if(c.preview&&c.closeup) {

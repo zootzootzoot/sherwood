@@ -695,6 +695,10 @@ const orders = (F, f) => {
     think(F, 'a', f.brain, SKILL[f.skill], () => rnd(F));
     return;
   }
+  if(F.focusRunner){
+    const runner=F.foes.find(m=>m.hp>0&&(m.running||m.call||F.story&&m===F.foes[1]&&!m.ran));
+    if(runner)aim(F,runner,f);
+  }
   if(f.cls!=='priest'){
     f.intent='attack';
     think(F,'p',f.brain,SKILL[f.skill],()=>rnd(F));
@@ -796,6 +800,10 @@ const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the
     p.bag = a.bag;
   }
   if (!F.ally && o.party) F.chapter = 'road';
+  if(o.party?.chapter==='company'){
+    F.story=!!o.party.story;
+    F.focusRunner=!!o.party.focus;
+  }
   list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if(F.b.spot)a.yaw=wrap(atan2(F.b.x-a.x,F.b.z-a.z)); if (F.ally) F.ally.focus = F.b.side; return F;
 };
 // The road selects one legal pull, never a consumable, charge, or conditional
@@ -953,7 +961,7 @@ const mobThink = (F, m) => { // twice a second, not every step
     m.running = 0; m.ran = 1;
     if ((m.call || d > 13) && F.help.length) {
       say(F, m, 'help', {}); join(F, F.help.shift(), {dir:bearing(a, m)});
-      if (F.chapter === 'chapel' && F.help.length) join(F, F.help.shift(), {dir:bearing(a, m) + .27});
+      if ((F.chapter === 'chapel'||F.story) && F.help.length) join(F, F.help.shift(), {dir:bearing(a, m) + .27});
     }
     if (m.call) m.call = 0;
   }

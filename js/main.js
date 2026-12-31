@@ -69,7 +69,7 @@ X.pull = (c, pack) => {
     X.settlePull(c, {ground:F && {x:F.a.x,z:F.a.z},win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
   }).catch(x => { console.error(x); U.fighting = 0; X.dropPull(c); U.paint(1); }); return true;
 };
-const news = c => { const L = c.last; if (!L || L.t === told || U.tailor) return; told = L.t; if ((!c.trip && !c.fly || L.how==='death') && !U.sheet && !U.fighting && !document.hidden) { U.show('report'); if (G.stage && G.stage.sound) Sound.play(L.how === 'death' ? 'lose' : 'win'); } };
+const news = c => { const L = c.last; if (!L || L.t === told || U.tailor) return; told = L.t; if ((!c.trip && !c.fly || L.how==='death') && !U.sheet && !U.fighting && !document.hidden) { U.show('report'); if (G.stage && G.stage.sound) Sound.play(L.how === 'death' ? 'lose' : L.at===1&&G.story(c)?.solved?'bell':'win'); } };
 let lastPaint = 0;
 const tick = () => {
   const c = U.c; if (!c || paused || G.online || $('app').hidden) return; const gap = now() - c.t - (c.carry || 0);
@@ -277,6 +277,7 @@ U.sheets.welcome = c => {
     return `<div class="firstLight">
       <small>Welcome to ${e(U.at(c.at).n)}</small>
       <h2>${e(G.t(p.n))}</h2>
+      ${G.story(c)?.entry?'<p class="gold">'+e(G.story(c).entry[0])+'</p>':''}
       <p>${advice[c.cls]||'Approach one creature at a time.'}</p>
       ${c.fireLesson&&!(c.campcd>c.t)?U.btn('sheet','firstFire','Light your first campfire','alt'):c.camp?.until>c.t?'<p class="good">Campfire · '+U.fxText(G.CAMPFX.sta(c.lvl))+' · '+U.dur(c.camp.until-c.t)+'</p>':''}
       ${U.btn('firstHunt','','Begin the hunt','cta')}
