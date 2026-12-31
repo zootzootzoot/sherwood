@@ -809,7 +809,7 @@ U.exploreHUD = c => {
           <button class="fieldBack" data-a="sheet" data-v="district" hidden>City guide</button>
           <div class="fieldActions">
             <div class="fieldStatus">
-              <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move</span><strong hidden></strong></small>
+              <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move · Arrows to look · Wheel to zoom · Space to target or use</span><strong hidden></strong></small>
             </div>
             <div class="fieldBattle" hidden>${fieldVitals()}${fieldVitals()}</div>
             ${use('service','roam','service','Enter')}
@@ -823,6 +823,42 @@ U.exploreHUD = c => {
         </div>
       </div>
     </div>`;
+};
+// Targeting may reach beyond interaction range. Only the matching live
+// HUD action can be used, including its tool, cooldown and docking checks.
+U.fieldSites = (c,pos) => {
+  const sites=[],id=c.trip.at,o=X.origin(id),district=G.cities?.local(c,pos),H=G.hollows;
+  const add=(site,name,x,z,height,key=site,offsetX=0,offsetZ=0)=>{
+    const distance=Math.hypot(x-pos.x,z-pos.z);
+    if(distance<=40)sites.push({site,name,x,z,height,id:key,distance,offsetX,offsetZ});
+  };
+  // Land places the sign and shrine just beyond their approach points.
+  if(at(id).k==='wild')for(const p of X.roamPoints(c)){
+    if(p.kind==='sign')add('sign','Signpost',p.x,p.z,3.2,p.kind,1.04,-.5);
+    if(p.kind==='scout')add('scout','Scouting shrine',p.x,p.z,2.6,p.kind,0,-1.55);
+  }
+  for(const n of G.fieldDetails.nodes(c,pos,40)){
+    if(n.available&&n.place===id)add('node',n.name,n.x,n.z,1.2,'harvest:'+n.id);
+  }
+  if(district){
+    const {town,x,z}=district;
+    if(G.welcome(c,at(town.id)))for(const d of town.doors)
+      add('service',d.name,pos.x-x+d.x,pos.z-z+d.z,2.2,'service:'+town.id+':'+d.i);
+  }else for(const s of X.land(id).sites){
+    const p=at(s.id);
+    if(G.isInn(p)&&p.k!=='city'&&G.welcome(c,p))add('inn',G.t(p.n),s.x-o.x,s.z-o.z,3,'inn:'+s.id);
+  }
+  const pier=X.pier(c,pos);
+  if(pier)add('board','Ferry',pier.x,pier.z,1.5);
+  if(H&&id===H.site){
+    const l=H.level(id,pos.x);
+    const points=l?[...l.portals,l.chest]:[[H.door.x,H.door.z]];
+    for(const [u,z] of points){
+      const x=u+(l?.base||0),a=H.action(c,{x,z});
+      if(a)add('passage',a.label,x,z,1.8,'passage:'+a.label);
+    }
+  }
+  return sites;
 };
 U.updateExplore = (c,pos) => {
   const hero=document.getElementById('fieldHero');
@@ -898,7 +934,9 @@ U.updateExplore = (c,pos) => {
     hud.querySelector('.fieldKey').style.display=sight.gap<14?'':'none';
     if(door&&friendly){
       near='service';
-      fieldText(hud.querySelector('[data-site=service] span'),door.i===0?'Enter inn':door.name);
+      const b=hud.querySelector('[data-site=service]');
+      b.dataset.target='service:'+town.id+':'+door.i;
+      fieldText(b.firstElementChild,door.i===0?'Enter inn':door.name);
     }
     if(U.fieldPin(c)==null){
       const row=hud.querySelector('[data-nav=goal]');
@@ -929,7 +967,9 @@ U.updateExplore = (c,pos) => {
   }
   if(action){
     near='passage';
-    fieldText(hud.querySelector('[data-site=passage] span'),action.label);
+    const b=hud.querySelector('[data-site=passage]');
+    b.dataset.target='passage:'+action.label;
+    fieldText(b.firstElementChild,action.label);
   }
   if (c.trip.cue || c.trip.hunted) near='';
   if (hud.dataset.near===near) return;

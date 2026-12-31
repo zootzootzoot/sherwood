@@ -2,10 +2,10 @@
 // can commit movement, begin combat or change the destination.
 {
 const G=globalThis.WI,U=G.ui;
-const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
-  ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
+const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0]};
+const arrows={ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
-const keys=new Set();
+const keys=new Set(),pan=new Set();
 let orbitPointer=null, mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
 const stick=document.createElement('div'), flag=document.createElement('div');
 stick.id='fieldStick';stick.append(document.createElement('i'));flag.id='fieldGoal';
@@ -17,7 +17,7 @@ const free=c=>open(c)&&!G.shrine?.active&&!acting&&!U.sheet&&!document.hidden&&!
   !document.querySelector('dialog[open],#kit.open');
 const same=(s,c)=>s && c?.id===s.id && c.trip?.at===s.at && c.trip.since===s.since && c.trip.roam;
 function cancel(){
-  keys.clear();orbitPointer=mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
+  keys.clear();pan.clear();orbitPointer=mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
   if(state){state.moving=false;state.target=null;}
 }
 // Keep only the camera between field modes. Movement and target orders expire.
@@ -25,13 +25,13 @@ let lastCamera;
 function camera(c){
   const a=state||lastCamera;
   return a&&a.id===c?.id&&a.since===c.trip?.since
-    ?{cameraYaw:a.cameraYaw,cameraPitch:a.cameraPitch}
+    ?{cameraYaw:a.cameraYaw,cameraPitch:a.cameraPitch,cameraZoom:a.cameraZoom}
     :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:G.cities?.local(c) ? .30 :
       G.terrain?.desktopPitch(c?.trip?.at,globalThis.innerWidth,globalThis.innerHeight)??.56};
 }
 function leaveField(){
   if(!state)return;
-  lastCamera={id:state.id,since:state.since,cameraYaw:state.cameraYaw,cameraPitch:state.cameraPitch};
+  lastCamera={id:state.id,since:state.since,cameraYaw:state.cameraYaw,cameraPitch:state.cameraPitch,cameraZoom:state.cameraZoom};
   cancel();state=null;
 }
 function view(c){
@@ -43,7 +43,7 @@ function view(c){
     const a=G.road.origin(state.at),b=G.road.origin(c.trip.at);
     const dx=a.x-b.x,dz=a.z-b.z;
     if(a.world===b.world && Math.hypot(state.x+dx-c.trip.roam.x,state.z+dz-c.trip.roam.z)<5){
-      if(state.target?.id==='primary')state.target=null;
+      if(state.target?.site||state.target?.id==='primary')state.target=null;
       state.at=c.trip.at;state.x+=dx;state.z+=dz;
       if(goal){goal.x+=dx;goal.z+=dz;}
     }
@@ -132,6 +132,7 @@ function frame(now){
   const dt=clamp((now-s.last)/1000,0,.2);
   s.last=now;
   if(!free(c)&&!handoff)stop();
+  for(const key of pan)panCamera(s,key,dt);
   let dx=0,dz=0,distance=5*dt;
   // Follow just the selected spawn. A ground click still has a fixed endpoint.
   let tracked;
@@ -183,14 +184,48 @@ function frame(now){
   if(s.target||s.lastTarget){displayTarget(s,c,tracked);s.lastTarget=!!s.target;}
   frameId=requestAnimationFrame(frame);
 }
-const targets=()=>G.stage.fieldTargets?.()||[];
-const sameMob=(a,b)=>a&&b&&a.id===b.id&&(a.index||0)===(b.index||0);
+const targets=(all=false)=>G.stage.fieldTargets?.(all)||[];
+const sameTarget=(a,b)=>a&&b&&a.id===b.id&&(a.index||0)===(b.index||0);
+function siteScreen(site){
+  const point=G.stage.fieldScreen(site.x+(site.offsetX||0),site.z+(site.offsetZ||0),site.height);
+  if(point&&point.x>=0&&point.x<=innerWidth&&point.y>=0&&point.y<=innerHeight)
+    return {...point,radius:12};
+}
+function bearing(s,p){
+  return Math.atan2(p.x-s.x,s.z-p.z)-s.cameraYaw;
+}
+function edgeArrow(s,p){
+  const angle=bearing(s,p);
+  return {x:innerWidth*(.5+.45*Math.sin(angle)),y:innerHeight*(.5-.35*Math.cos(angle)),
+    radius:0,rotation:angle+Math.PI};
+}
+function keyboardTargets(){
+  const c=U.c,s=view(c),list=[];
+  function rank(hit,p,visible){
+    const distance=Math.hypot(p.x-s.x,p.z-s.z);
+    list.push({...hit,distance,visible,alignment:Math.cos(bearing(s,p))});
+  }
+  for(const site of U.fieldSites(c,s))rank(site,site,!!siteScreen(site));
+  for(const hit of targets(true)){
+    const v=G.road.fieldTarget(c,hit.id,hit.index);
+    if(v)rank(hit,v.point,!hit.offscreen);
+  }
+  // Within the same tenth of a metre, favor the viewport, then the look direction.
+  return list.sort((a,b)=>Math.round(a.distance*10)-Math.round(b.distance*10)||
+    b.visible-a.visible||b.alignment-a.alignment);
+}
+function siteButton(aim){
+  const b=document.querySelector('#fieldHUD [data-field-use]:not([hidden])');
+  if(b?.dataset.site!==aim.site)return;
+  const key=b.dataset.target||(['inn','node'].includes(aim.site)?b.dataset.v:aim.site);
+  if(key===aim.id)return b;
+}
 function selectTarget(hit){
   const s=view(U.c);
   if(!s)return;
   goal=null;flag.hidden=true;
-  const v=hit&&G.road.fieldTarget(U.c,hit.id,hit.index);
-  s.target=v?{id:hit.id,index:hit.index||0,token:v.token}:null;
+  const v=hit&&!hit.site&&G.road.fieldTarget(U.c,hit.id,hit.index);
+  s.target=hit?.site?hit:v?{id:hit.id,index:hit.index||0,token:v.token}:null;
   displayTarget(s,U.c);
 }
 function displayTarget(s,c,tracked){
@@ -198,26 +233,42 @@ function displayTarget(s,c,tracked){
   if(!box)return;
   const aim=s.target;
   if(!aim){box.hidden=true;return;}
-  const hit=targets().find(p=>sameMob(p,aim));
-  const v=hit&&(tracked||G.road.fieldTarget(c,aim.id,aim.index));
-  if(!v||v.token!==aim.token){s.target=null;box.hidden=true;return;}
   const button=box.querySelector('[data-a=fireField]'),name=box.querySelector('b');
-  const ability=v.ready?.ability;
-  const action=ability==='weapon'?'Shoot':ability?Slots.name(ability):
-    v.options.length?'Out of range':'Approach';
-  const label=G.t(v.mob.n)+' · '+Math.ceil(v.distance*.9144)+'m';
+  let hit,ability,action,label;
+  if(aim.site){
+    hit=siteScreen(aim)||edgeArrow(s,aim);
+    const distance=Math.hypot(aim.x-s.x,aim.z-s.z);
+    if(distance>40){s.target=null;box.hidden=true;return;}
+    const use=siteButton(aim);
+    action=use?use.firstElementChild.textContent:'Out of range';
+    label=aim.name+' · '+Math.ceil(distance)+'m';
+    button.disabled=!use||use.disabled;
+  }else{
+    hit=targets(true).find(p=>sameTarget(p,aim));
+    const v=hit&&(tracked||G.road.fieldTarget(c,aim.id,aim.index));
+    if(!v||v.token!==aim.token){s.target=null;box.hidden=true;return;}
+    if(hit.offscreen)hit=edgeArrow(s,v.point);
+    ability=v.ready?.ability;
+    action=ability==='weapon'?'Shoot':ability?Slots.name(ability):
+      v.options.length?'Out of range':'Approach';
+    label=G.t(v.mob.n)+' · '+Math.ceil(v.distance*.9144)+'m';
+    button.disabled=!ability&&!!v.options.length;
+  }
   if(name.textContent!==label)name.textContent=label;
   if(button.textContent!==action)button.textContent=action;
-  button.disabled=!ability&&!!v.options.length;
   button.dataset.v=ability||'';
   box.hidden=false;
   const mark=box.querySelector('i'),bounds=box.getBoundingClientRect();
-  mark.style.transform='translate('+(hit.x-bounds.left)+'px,'+(hit.y-hit.radius-bounds.top-12)+'px)';
+  mark.style.transform='translate('+(hit.x-bounds.left)+'px,'+(hit.y-hit.radius-bounds.top-12)+'px) rotate('+(hit.rotation||0)+'rad)';
 }
 U.acts.clearField=()=>selectTarget(null);
 U.acts.fireField=async (ability,c)=>{
   const s=state,target=s?.target;
   if(!target||!free(c))return;
+  if(target.site){
+    U.updateExplore(c,s);
+    return siteButton(target)?.click();
+  }
   const v=G.road.fieldTarget(c,target.id,target.index);
   if(!v||target.token!==v.token)return selectTarget(null);
   if(!ability&&!v.options.length){
@@ -284,6 +335,11 @@ function sharedCamera(c){
   leaveField();
   return lastCamera={id:c.id,since:c.trip.since,...camera(c)};
 }
+function panCamera(s,key,dt){
+  const [x,y]=arrows[key];
+  s.cameraYaw+=x*dt*1.9;
+  s.cameraPitch=clamp(s.cameraPitch+y*dt,.13,1.35);
+}
 function dragCamera(s,m,e){
   const dx=e.clientX-m.x,dy=e.clientY-m.y;
   if(!m.drag&&Math.hypot(dx,dy)<3)return false;
@@ -293,6 +349,12 @@ function dragCamera(s,m,e){
   return true;
 }
 G.explore={camera,sharedCamera,dragCamera,view,sync,exits,peers:c=>c._nearby||[]};
+window.addEventListener('wheel',e=>{
+  if(!free(U.c)||e.ctrlKey||e.metaKey||!e.deltaY||!e.target.closest?.('#fieldPad,#fieldHUD'))return;
+  e.preventDefault();
+  const s=view(U.c),delta=clamp(e.deltaY*(e.deltaMode?32:1),-180,180);
+  s.cameraZoom=clamp((s.cameraZoom||1)*Math.exp(-delta*.0014),.75,1.65);
+},{passive:false});
 window.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||
       e.target.closest?.('input,textarea,select,[contenteditable]'))return;
@@ -304,28 +366,50 @@ window.addEventListener('keydown',e=>{
     }
     return;
   }
+  if(e.code==='Home'){
+    e.preventDefault();view(U.c).cameraZoom=1;return;
+  }
+  if(Object.hasOwn(arrows,e.code)){
+    if(e.target.closest?.('.deskTitle'))return;
+    e.preventDefault();
+    if(!e.repeat)panCamera(view(U.c),e.code,1/60);
+    pan.add(e.code);return;
+  }
   if(e.code==='Tab'&&!e.target.closest?.('button,a')){
-    const list=targets();
+    const list=keyboardTargets();
     if(!list.length)return;
     e.preventDefault();
-    const i=list.findIndex(p=>sameMob(p,state?.target));
+    const i=list.findIndex(p=>sameTarget(p,state?.target));
     selectTarget(list[(i<0?(e.shiftKey?list.length-1:0):(i+(e.shiftKey?-1:1)+list.length)%list.length)]);
     return;
   }
   if(state?.target&&e.code==='Escape'){e.preventDefault();selectTarget(null);return;}
-  if(state?.target&&['KeyJ','Space'].includes(e.code)&&!e.target.closest?.('button')){
+  if((e.code==='Space'||e.code==='KeyJ'&&state?.target&&!state.target.site)&&!e.target.closest?.('button')){
     e.preventDefault();
-    if(!e.repeat)document.querySelector('#fieldTarget [data-a=fireField]')?.click();
+    if(e.repeat)return;
+    if(!state?.target){
+      const nearest=keyboardTargets()[0];
+      if(!nearest)return;
+      selectTarget(nearest);
+      // The first press selects a creature without committing to a fight.
+      if(!nearest.site)return;
+    }
+    if(state.target?.site){
+      U.updateExplore(U.c,state);
+      siteButton(state.target)?.click();
+      return;
+    }
+    document.querySelector('#fieldTarget [data-a=fireField]')?.click();
     return;
   }
   if(Object.hasOwn(directions,e.code)){
     e.preventDefault();keys.add(e.code);goal=null;flag.hidden=true;
-  }else if((e.code==='KeyE'||e.code==='Space'&&!e.target.closest?.('button'))&&U.shortcuts){
+  }else if(e.code==='KeyE'&&U.shortcuts){
     e.preventDefault();
     if(!e.repeat)document.querySelector('[data-field-use]:not([disabled]):not([hidden])')?.click();
   }
 },true);
-window.addEventListener('keyup',e=>{keys.delete(e.code);handoff?.keys.delete(e.code);});
+window.addEventListener('keyup',e=>{keys.delete(e.code);pan.delete(e.code);handoff?.keys.delete(e.code);});
 // A mouse chord produces a single pointerdown/up pair. Read the buttons
 // bitmask on every change so releasing either button stops forward travel.
 function mouseButtons(e){
@@ -355,11 +439,11 @@ function look(e){
 function groundClick(e){
   const mob=targets().find(p=>Math.hypot(e.clientX-p.x,e.clientY-p.y)<=p.radius);
   if(mob){
-    if(sameMob(state?.target,mob))document.querySelector('#fieldTarget [data-a=fireField]')?.click();
+    if(sameTarget(state?.target,mob))document.querySelector('#fieldTarget [data-a=fireField]')?.click();
     else selectTarget(mob);
     return;
   }
-  if(state?.target)selectTarget(null);
+  if(state?.target&&!state.target.site)selectTarget(null);
   const hit=G.stage.groundPoint?.(e.clientX,e.clientY);
   if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))goal={x:hit.x,z:hit.z};
 }
@@ -416,7 +500,7 @@ window.addEventListener('pointermove',e=>{
   if(!p||e.pointerId!==p.id)return;
   p.dx=e.clientX-p.x;p.dz=e.clientY-p.y;
   const len=Math.hypot(p.dx,p.dz);
-  if(len>9){p.drag=true;if(state)state.target=null;}
+  if(len>9){p.drag=true;if(state&&!state.target?.site)state.target=null;}
   if(!p.drag)return;
   if(handoff){takeOver(handoff);return;}
   stick.hidden=false;

@@ -230,10 +230,33 @@
       this.a = { value: 0 }; this.c = { value: new T.Vector3(...col) };
       const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { a: this.a, c: this.c }, vertexShader: 'attribute vec2 u;varying vec2 v;void main(){v=u;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float a;uniform vec3 c;void main(){float f=pow(clamp(1.-v.x,0.,1.),1.6)*smoothstep(.35,.95,v.y)*smoothstep(1.,.96,v.y)*.3;gl_FragColor=vec4(c*f*a,1.);}' }));
       m.frustumCulled = false; m.renderOrder = 7; scene.add(m); this.mesh = m; this.h = []; this.on = 0; }
-    update(dt, b, t) { this.on = Math.max(0, this.on - dt); this.a.value += ((this.on > 0 ? 1 : 0) - this.a.value) * Math.min(1, dt * (this.on > 0 ? 40 : 9)); const prev = this.h[0]; if (prev && dt > 0) { // fill in the arc between frames so a fast swing stays a curve
-        const L = t.distanceTo(b); for (let i = 1; i <= 4; i++) { const u = i / 4, bb = prev[0].clone().lerp(b, u), d = prev[1].clone().sub(prev[0]).lerp(t.clone().sub(b), u).setLength(L); this.h.unshift([bb, bb.clone().add(d)]); } } else if (!prev) this.h.unshift([b.clone(), t.clone()]);
-      this.h.length = Math.min(this.h.length, this.n);
-      const P = this.g.attributes.position; for (let i = 0; i < this.n; i++) { const q = this.h[Math.min(i, this.h.length - 1)]; P.setXYZ(i * 2, q[0].x, q[0].y, q[0].z); P.setXYZ(i * 2 + 1, q[1].x, q[1].y, q[1].z); } P.needsUpdate = true; this.mesh.visible = this.a.value > .015; }
+    update(dt,b,t){
+      this.on=Math.max(0,this.on-dt);
+      this.a.value+=((this.on>0?1:0)-this.a.value)*Math.min(1,dt*(this.on>0?40:9));
+      // Sample grip and tip in world space over the same shutter interval
+      // at every frame rate. A paused pose, camera pan or teleport adds no arc.
+      const span=.145,h=this.h;
+      if(h.length&&(dt>span||h[0].base.distanceToSquared(b)>4))h.length=0;
+      if(dt>0||!h.length){
+        for(const q of h)q.age+=dt;
+        while(h.length>1&&h[h.length-2].age>=span)h.pop();
+        h.unshift({base:b.clone(),axis:t.clone().sub(b),age:0});
+        h.length=Math.min(h.length,64);
+      }
+      this.mesh.visible=this.a.value>.015;
+      if(!this.mesh.visible)return;
+      const p=this.g.attributes.position,base=V(),tip=V(),length=t.distanceTo(b);
+      for(let i=0,j=0;i<this.n;i++){
+        const age=span*i/(this.n-1);
+        while(j+1<h.length&&h[j+1].age<age)j++;
+        const a=h[j],c=h[j+1]||a,u=c===a?0:(age-a.age)/(c.age-a.age);
+        base.lerpVectors(a.base,c.base,u);
+        tip.lerpVectors(a.axis,c.axis,u).setLength(length).add(base);
+        p.setXYZ(i*2,base.x,base.y,base.z);
+        p.setXYZ(i*2+1,tip.x,tip.y,tip.z);
+      }
+      p.needsUpdate=true;
+    }
   }
 
   // ------------------------------------------------------------ motion

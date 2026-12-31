@@ -363,9 +363,9 @@ S.groundPoint = (x,y) => {
   if(!W.intersect(ray,hit) || markPoint.copy(hit).project(cam).z>1) return null;
   return {x:hit.x,z:hit.z};
 };
-S.fieldScreen = (x,z) => {
+S.fieldScreen = (x,z,height=0) => {
   if(!inField || S.busy) return null;
-  hit.set(x,G.terrain.local(fieldSite,x,z),z).project(cam);
+  hit.set(x,G.terrain.local(fieldSite,x,z)+height,z).project(cam);
   return hit.z>1 || hit.z < -1 ? null : {x:(1+hit.x)*w/2,y:(1-hit.y)*h/2};
 };
 // Remote appearances use the same skinned bodies and equipment as the hero.
@@ -502,7 +502,7 @@ function hpLabel(tag,person,ally){
 const inhabitants=new Map();
 // Project the rendered torso, not a ground marker. Only unclaimed bodies
 // on this frame are valid, even while an observer's battle is in view.
-S.fieldTargets=()=>{
+S.fieldTargets=(includeOffscreen=false)=>{
   if(!inField||S.busy)return [];
   const targets=[],focal=h*cam.projectionMatrix.elements[5]/2;
   for(const [key,{actor,tag}] of inhabitants){
@@ -511,10 +511,12 @@ S.fieldTargets=()=>{
     hit.y+=actor.h*.54;
     hit.applyMatrix4(cam.matrixWorldInverse);
     const depth=-hit.z;
-    if(depth<cam.near||depth>cam.far)continue;
-    hit.applyMatrix4(cam.projectionMatrix);
-    if(Math.abs(hit.x)>1||Math.abs(hit.y)>1)continue;
     const target=key.startsWith('primary:')?{id:'primary',index:Number(key.slice(8))}:{id:Number(key)};
+    if(depth>=cam.near&&depth<=cam.far)hit.applyMatrix4(cam.projectionMatrix);
+    if(depth<cam.near||depth>cam.far||Math.abs(hit.x)>1||Math.abs(hit.y)>1){
+      if(includeOffscreen)targets.push({...target,offscreen:true,depth});
+      continue;
+    }
     targets.push({...target,x:(1+hit.x)*w/2,y:(1-hit.y)*h/2,
       radius:Math.max(22,.56*actor.h*focal/depth),depth});
   }
@@ -763,6 +765,9 @@ function clearAtlas(){
 // change a travel heading, saved field camera, target or simulation clock.
 const drift=()=>S.watchDrift&&!S.calm;
 const fieldCamera = (pose,c,dt) => {
+  const zoom=G.shrine?.active?1:pose.cameraZoom||1;
+  cam.zoom=S.calm||S.manual||Math.abs(zoom-cam.zoom)<.001?zoom:
+    cam.zoom+(zoom-cam.zoom)*(1-Math.exp(-16*dt));
   S.atlasCamera(cam,pose,null,0,dt,c.trip.at);
   if(drift()&&!c.trip?.roam){
     const angle=.36*Math.sin(clock*.12),offset=cam.position;
@@ -782,6 +787,7 @@ const leaveField = field => {
   if (!inField) return;
   G.shrine?.reset();
   cam.userData.airScale=1;
+  cam.zoom=1;cam.updateProjectionMatrix();
   inField=false;
   fieldSite=null;
   orbit=null;

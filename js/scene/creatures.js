@@ -17,19 +17,47 @@
     ball(p, r, col, glow) { const g = new T.SphereGeometry(1, 14, 10); g.scale(...(Array.isArray(r) ? r : [r, r, r])); return this.push(g, col, glow, null, p); }
     spike(a, b, r, col) { const d = V(...b).sub(V(...a)), l = d.length(), g = new T.ConeGeometry(r, l, 8).translate(0, l / 2, 0); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); return this.push(g, col, 0, null, a); }
     box(s, p, rot, col, glow) { return this.push(new T.BoxGeometry(...s), col, glow, rot, p); }
-    mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(this.e, 1)); const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
+    // Bake a material mask into the same draw as the fur. Vertex heights
+    // are measured again after posing, so the fog follows a lifting paw.
+    surface(g,at,quad) {
+      const data=new Uint8Array(this.e.length*2);
+      for(let i=0;i<this.e.length;i++){
+        const y=this.p[3*i+1]+at[1],x=this.p[3*i]+at[0],z=this.p[3*i+2]+at[2];
+        const under=quad?Math.max(0,1-Math.abs(z)*1.5)*Math.max(0,1-Math.abs(x)*3)*
+          T.MathUtils.smoothstep(y,.08,.44)*(1-T.MathUtils.smoothstep(y,.44,.62)):0;
+        data[i*2]=i>=this.metalStart&&i<this.metalEnd?255:0;
+        data[i*2+1]=Math.round(255*(1-.42*under));
+      }
+      g.setAttribute('surface',new T.BufferAttribute(data,2,true));
+    }
+    mesh(mat,at,quad) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(this.e, 1)); this.surface(g,at,quad); const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
   }
   const skin = (o = {}) => { // fur, hide, scale or stone, with a cool rim so shapes read at night
-    const u = { uF: { value: V(0, 0, 0) }, uD: { value: 0 }, uT: { value: 0 } }, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: o.rough || .82, metalness: 0, side: T.DoubleSide, transparent: !!o.ghost, opacity: o.ghost || 1, depthWrite: true });
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { uN: World.noiseTex }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;varying float vG;varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=glow;vO=position;');
+    const u = { uF: { value: V(0, 0, 0) }, uD: { value: 0 }, uT: { value: 0 }, floorY:{value:0} }, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: o.rough || .82, metalness: 0, side: T.DoubleSide, transparent: !!o.ghost, opacity: o.ghost || 1, depthWrite: true });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { uN: World.noiseTex }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;attribute vec2 surface;varying vec3 coatData;uniform float floorY;varying float vG;varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=glow;vO=position;coatData=vec3(surface,(modelMatrix*vec4(position,1.)).y-floorY);');
       const [fx, fy] = o.grain || [9, 2.4];
+      s.fragmentShader='varying vec3 coatData;\n'+s.fragmentShader
+        .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+          metalnessFactor=.84*coatData.x;`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor,.28,coatData.x);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG;varying vec3 vO;uniform vec3 uF;uniform float uD,uT;' + World.NOISE)
-        .replace('#include <color_fragment>', `#include <color_fragment>\nif(uD>.001){float dz=fbm(vO.xy*3.+vO.zx*2.);if(dz<uD*1.1-.05)discard;}vec2 fu=vec2(vO.x*${fx.toFixed(1)}+vO.y*${(fx * .8).toFixed(1)},vO.z*${fy.toFixed(1)}+vO.y*${fy.toFixed(1)});float g0=fbm(fu),g1=fbm(vO.zy*1.3+vO.x);diffuseColor.rgb*=.3+.95*g0+.5*g1;`)
-        .replace('#include <normal_fragment_maps>', `vec2 gn=nn(fu);normal=normalize(normal+vec3(gn.x,gn.y,0.)*${(o.bump || .5).toFixed(2)});`)
-        .replace('#include <opaque_fragment>', `float fr=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);vec3 wn=inverseTransformDirection(normal,viewMatrix);float face=dot(normal,normalize(vec3(-.48,.65,.62)));
+        .replace('#include <color_fragment>', `#include <color_fragment>\nif(uD>.001){float dz=fbm(vO.xy*3.+vO.zx*2.);if(dz<uD*1.1-.05)discard;}vec2 fu=vec2(vO.x*${fx.toFixed(1)}+vO.y*${(fx * .8).toFixed(1)},vO.z*${fy.toFixed(1)}+vO.y*${fy.toFixed(1)});float g0=fbm(fu),g1=fbm(vO.zy*1.3+vO.x);diffuseColor.rgb*=mix(.3+.95*g0+.5*g1,1.,coatData.x)*coatData.y;`)
+        .replace('#include <normal_fragment_maps>', `vec2 gn=nn(fu);normal=normalize(normal+(1.-coatData.x)*vec3(gn.x,gn.y,0.)*${(o.bump || .5).toFixed(2)});`)
+        .replace('#include <opaque_fragment>', `float fr=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);vec3 wn=inverseTransformDirection(normal,viewMatrix);vec3 key=normalize(vec3(-.48,.65,.62));
+          #if NUM_DIR_LIGHTS > 0
+            key=normalize(mix(key,directionalLights[0].direction,.42));
+          #endif
+          float face=dot(normal,key);
           float cut=.35*smoothstep(-.27,-.17,face)+.65*smoothstep(.24,.32,face);
-          outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.15,.09,.31),vec3(1.45,1.13,.86),cut),.65);
-          outgoingLight+=vec3(.25,.48,.69)*fr*(.1+.6*clamp(wn.y*.7+.4,0.,1.))+uF*(.2+fr);outgoingLight+=diffuseColor.rgb*vG*2.5;${o.ghost ? 'outgoingLight+=vec3(.18,.62,.55)*(.25+fr*1.6);diffuseColor.a=clamp(.32+fr,0.,.9);' : ''}\n#include <opaque_fragment>`); };
+          outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.15,.09,.31),vec3(1.45,1.13,.86),cut),mix(.59,.12,coatData.x));
+          outgoingLight+=vec3(.25,.48,.69)*fr*(.1+.6*clamp(wn.y*.7+.4,0.,1.))+uF*(.2+fr);outgoingLight+=diffuseColor.rgb*vG*2.5;
+          #if defined(USE_FOG) && defined(FOG_EXP2)
+            float mist=(1.-smoothstep(.01,.54,coatData.z))*smoothstep(.004,.038,fogDensity);
+            outgoingLight=mix(outgoingLight,fogColor,.32*mist);
+          #endif
+          ${o.ghost ? 'outgoingLight+=vec3(.18,.62,.55)*(.25+fr*1.6);diffuseColor.a=clamp(.32+fr,0.,.9);' : ''}\n#include <opaque_fragment>`); };
+    m.customProgramCacheKey=()=>JSON.stringify(o);
     m.userData = u; return m; };
 
   // ---- plans: each returns {parts:{name:[clay, pivot]}, size, gait}
@@ -222,8 +250,24 @@
           H.spike([s*.087,y,-.04],[x*1.9,y+.093,-.16],.076,j%2?basalt:BONE);
         }
       }
-      H.push(new T.TorusGeometry(r*.99,.026,6,18),bronze,0,[.5,0,0],[0,.072,-.033])
-       .push(new T.OctahedronGeometry(.044),red,.42,[0,0,.1],[0,.108,kind==='wolf' ? .158 : .135]);
+      if(kind==='wolf'){
+        const body=P.body[0];
+        body.metalStart=body.e.length;
+        // Sloped neck band, raised edges and a weighted throat plate.
+        for(const dy of [-.054,0,.054]){
+          const band=new T.TorusGeometry(.244,dy ? .019 : .047,8,32).scale(1,1.08,1);
+          body.push(band,dy?shade(bronze,1.45):bronze,0,[-.32,0,0],[0,.86+dy*.31,.545+dy]);
+        }
+        body.push(new T.OctahedronGeometry(.103).scale(.87,1.28,.56),bronze,0,[0,0,0],[0,.58,.664]);
+        for(const side of [-1,1])for(let j=0;j<3;j++){
+          body.push(new T.OctahedronGeometry(.045),shade(bronze,1.6),0,[0,0,0],[side*.279,.745+j*.11,.58-j*.035]);
+        }
+        body.metalEnd=body.e.length;
+      }
+      H.metalStart=H.e.length;
+      H.push(new T.TorusGeometry(r*.99,.026,6,18),bronze,0,[.5,0,0],[0,.072,-.033]);
+      H.metalEnd=H.e.length;
+      H.push(new T.OctahedronGeometry(.044),red,.42,[0,0,.1],[0,.108,kind==='wolf' ? .158 : .135]);
     }else if(plan.gait==='spider'){
       const B=P.body[0];
       for(const s of [-1,1]) for(let i=0;i<5;i++)B.spike([s*.19,.82,-.7+i*.141],[s*.44,1.32-i*.121,-.94+i*.142],.098,i===2?bronze:BONE);
@@ -271,11 +315,32 @@
     return 1-ease((u-.65)/.35);
   }
 
+  // Same 0.65 / 2.6 = 250 ms peak as attackReach. Articulate the jaw
+  // relative to the skull. The idle sniff must never displace the bite.
+  function wolfPose(P,t,u,rest,dead){
+    const step=T.MathUtils.smoothstep;
+    const scent=rest ? step(t%7,1,1.64)*(1-step(t%7,2.18,2.8)) : 0;
+    const open=step(u,.08,.45)*(1-step(u,.48,.65));
+    const recover=step(u,.71,1);
+    const head=P.head.rotation,jaw=P.jaw.rotation;
+    head.x+=scent*(-.39+.047*Math.sin(21*t))+.28*step(u,.4,.65)*(1-recover);
+    head.y+=scent*.32*Math.sin(t*4);
+    head.z+=scent*.16;
+    jaw.copy(head);
+    jaw.x+=.56*open+recover*(.055+.02*Math.sin(4*t));
+    if(dead>=0){
+      const down=step(dead,.08,.52);
+      for(const part of [P.head,P.jaw])part.rotation.x+=.35*down;
+      for(const leg of [P.l0,P.l1,P.l2,P.l3])leg.rotation.x+=down*(leg===P.l0||leg===P.l1 ? .84 : -.55);
+      P.tail.rotation.y+=down*.68;
+    }
+  }
+
   class Creature {
     constructor(kind, colour, scene, opt = {}) {
       const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost }); this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
       if(this.size>1.2) leaderGear(plan,kind);
-      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
+      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,this.gait==="quad"); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
       this.root.scale.setScalar(this.size); this.t = Math.random() * 9; this.evade = this.hit = this.hurt = 0; this.dead = -1; this.dis = 1; this.disTo = 0; this.walk = 0; this.scene = scene; scene.add(this.root); this.update(0);
     }
     act(what) {
@@ -291,7 +356,7 @@
     at() { return V(this.root.position.x, this.h * .62, this.root.position.z + .1); }
     update(dt) {
       const P = this.P, t = this.t += dt, s = Math.sin, b = s(t * 1.9), tl = this.tilt; this.hit = Math.max(0, this.hit - dt * 2.6); this.hurt = Math.max(0, this.hurt - dt * 4); const u = 1 - this.hit, lunge = attackReach(u), rec = Math.sin(Math.PI*Math.min(1,(1-this.hurt)*1.38))*.6+this.hurt*.4;
-      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 3.5); if (this.dead >= 0) this.dead += dt; const U = this.mat.userData; U.uF.value.multiplyScalar(Math.exp(-dt * 10)); const fade = this.dead > 1.1 ? Math.min(1, (this.dead - 1.1) * 1.3) : 0; U.uD.value = Math.max(fade, this.dis < .02 ? 0 : this.dis);
+      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 3.5); if (this.dead >= 0) this.dead += dt; const U = this.mat.userData; U.floorY.value=this.root.position.y; U.uF.value.multiplyScalar(Math.exp(-dt * 10)); const fade = this.dead > 1.1 ? Math.min(1, (this.dead - 1.1) * 1.3) : 0; U.uD.value = Math.max(fade, this.dis < .02 ? 0 : this.dis);
       tl.position.set(0, 0, lunge * .55 - rec * .31); tl.rotation.set(0, 0, 0);
       const set = (n, x, y = 0, z = 0) => { if (P[n]) P[n].rotation.set(x, y, z); }, w = this.walk ? t * 8 : 0;
       if (this.gait === 'quad') { tl.position.y = .012 * b + Math.max(0, lunge) * .16; tl.rotation.x = -lunge * .22 - rec * .23;
@@ -305,6 +370,10 @@
       else if (this.gait === 'spider') { tl.position.y = .03 * b + Math.max(0, lunge) * .2; tl.rotation.x = -lunge * .35 - rec * .15; for (let i = 0; i < 8; i++) set('s' + i, 0, .07 * s(t * 3 + i * 1.7) + (i > 5 ? 0 : 0), (i % 2 ? 1 : -1) * (.05 * s(t * 2.6 + i) + (i > 5 ? Math.max(0, lunge) * .9 : 0))); }
       else if (this.gait === 'fly') { tl.position.y = .16 * s(t * 2.1) - Math.max(0, lunge) * .25; const f = s(t * 9); set('wL', 0, 0, .15 + .62 * f); set('wR', 0, 0, -.15 - .62 * f); set('head', .1 * b + lunge * .3); tl.rotation.x = lunge * .35 - rec * .3; }
       else { tl.position.y = .1 + .07 * s(t * 1.5); tl.rotation.y = .12 * s(t * .8) + lunge * .3; tl.rotation.x = lunge * .15 - rec * .2; set('head', .1 * b, .2 * s(t * .9)); set('aR', -.4 + .1 * b - (lunge < 0 ? -lunge * 4.2 : lunge)); set('aL', -.4 - .1 * b); }
+      if(this.kind==='wolf'){
+        const rest=!this.walk&&!this.hit&&!this.hurt&&!this.evade&&this.dead<0;
+        wolfPose(P,t,u,rest,this.dead);
+      }
       if (this.evade > 0 && this.dead < 0) {
         // Spring clear of the blade in 100 ms, land and settle over 220 ms.
         this.evade = Math.max(0, this.evade - dt);
