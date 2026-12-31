@@ -574,7 +574,10 @@
     // Positions, surface grain, road distances and plant seeds use atlas
     // metres. Rebasing changes just the group's offset, never its contents.
     const G=globalThis.WI, road=G.road, tiles=new Map(), objects=new Map();
-    const size=32, atlas=gm.clone(),focusXZ={value:new T.Vector2()},atlasOrigin={value:new T.Vector2()};
+    // Stream enough ground for a wide camera even at a tile boundary.
+    // Keep both fades entirely inside the guaranteed resident radius.
+    const rings=4, size=32, horizon=rings*size, treeEnd=horizon-4;
+    const atlas=gm.clone(),focusXZ={value:new T.Vector2()},atlasOrigin={value:new T.Vector2()};
     // Shade the actual terrain so a sole follows the slope and never floats.
     const soles=Array.from({length:12},()=>new T.Vector4());
     const stamps=new Float32Array(soles.length).fill(-100);
@@ -654,9 +657,9 @@
         .replace('#include <fog_fragment>', `#include <fog_fragment>
           // Match the far edge to the base of the sky before a tile is released.
           float edgeDistance=length(focusXZ-vWw.xz);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vale*smoothstep(53.,64.,edgeDistance)*smoothstep(.02,.28,(cameraPosition.y-vWw.y)/max(edgeDistance,1.)));`);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vale*smoothstep(${horizon-32}.,${horizon-1}.,edgeDistance)*smoothstep(.02,.28,(cameraPosition.y-vWw.y)/max(edgeDistance,1.)));`);
     };
-    const sea=new T.Mesh(new T.PlaneGeometry(260,260).rotateX(-Math.PI/2),
+    const sea=new T.Mesh(new T.PlaneGeometry(2*horizon+size,2*horizon+size).rotateX(-Math.PI/2),
       new T.MeshStandardMaterial({color:0x28627a,roughness:.32}));
     group.add(sea);
     function distance(x,z,roads){
@@ -713,32 +716,48 @@
       turf.position.set(x+16,0,z+16);
       turf.receiveShadow=true;
       turf.name='atlas:'+i+':'+j;
-      group.add(turf);
       const old=seed,trees=[],plants=[],eastWorld=road.origin(id).world===0;
       seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
-      for(let k=0;k<420;k++){
-        const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
-        const trail=tread(u,v);
-        const H=G.hollows;
-        if(H&&eastWorld){
-          const a=u-H.origin.x,b=v-H.origin.z;
-          if(H.reserve(a,b,tree)||H.wet(a,b,tree?1.5:.4)||tree&&Math.hypot(a+36,b-13)<8||H.deck(a,b)||Math.hypot(a+104,b-62)<6||Math.hypot(a+86,b-98)<5)continue;
+      // Only the inner nine tiles need flowers, stones and grass.
+      // Resume the deterministic sequence after the ten tree candidates.
+      function scatter(start,end){
+        for(let k=start;k<end;k++){
+          const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
+          const trail=tread(u,v);
+          const H=G.hollows;
+          if(H&&eastWorld){
+            const a=u-H.origin.x,b=v-H.origin.z;
+            if(H.reserve(a,b,tree)||H.wet(a,b,tree?1.5:.4)||tree&&Math.hypot(a+36,b-13)<8||H.deck(a,b)||Math.hypot(a+104,b-62)<6||Math.hypot(a+86,b-98)<5)continue;
+          }
+          if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||trail<(tree?3:1.65)||!road.onLand(id,u,v))continue;
+          if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
+          const p={x:u,y:G.terrain.height(id,u,v),z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
+          // Keep upright trunks and flowers off exposed faces.
+          const col=Math.round((u-x)/step),row=Math.round((v-z)/step);
+          const up=normal.getY(row*41+col);
+          // Keep the road framed by small trees below the split skyline.
+          if(tree&&eastWorld){
+            p.scale*=G.terrain.treeScale(u,v,trail);
+            if(!p.scale)continue;
+          }
+          if(up<.82||tree&&p.y>10&&G.terrain.glade(u,v))continue;
+          if(!tree&&p.kind===2&&up<.96)p.scale*=1.75;
+          if(tree)addTree(p);
+          else plants.push(p);
         }
-        if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||trail<(tree?3:1.65)||!road.onLand(id,u,v))continue;
-        if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
-        const p={x:u,y:G.terrain.height(id,u,v),z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
-        // Keep upright trunks and flowers off exposed faces.
-        const col=Math.round((u-x)/step),row=Math.round((v-z)/step);
-        const up=normal.getY(row*41+col);
-        // Keep the road framed by small trees below the split skyline.
-        if(tree&&eastWorld){
-          p.scale*=G.terrain.treeScale(u,v,trail);
-          if(!p.scale)continue;
+      }
+      scatter(0,10);
+      const plantSeed=seed;
+      let populated=false;
+      function groundCover(){
+        if(!populated){
+          populated=true;
+          const saved=seed;
+          seed=plantSeed;
+          scatter(10,420);
+          seed=saved;
         }
-        if(up<.82||tree&&p.y>10&&G.terrain.glade(u,v))continue;
-        if(!tree&&p.kind===2&&up<.96)p.scale*=1.75;
-        if(tree)addTree(p);
-        else plants.push(p);
+        return plants;
       }
       function addTree(p){
         obj.position.set(p.x,p.y-.18,p.z);
@@ -759,7 +778,7 @@
         addTree({x:u,y,z:v,angle:along,scale,kind});
       }
       seed=old;
-      return {turf,plants,trees,i,j};
+      return {turf,groundCover,trees,i,j};
     }
     const pool=(source,n)=>{
       const m=new T.InstancedMesh(source.geometry,source.material,n);
@@ -773,7 +792,7 @@
     // Share the road's bark, wind and foliage shaders, but give the atlas
     // its own per-instance coverage. A fixed screen-door mask writes normal
     // depth, so overlapping leaves and trunks require no sorted alpha pass.
-    const treeLimit=25*10+elmwoodTrees.length;
+    const treeLimit=(2*rings+1)**2*10+elmwoodTrees.length;
     function treePool(source){
       const m=pool(source,treeLimit),g=new T.BufferGeometry();
       g.setIndex(source.geometry.index);
@@ -1176,6 +1195,26 @@
       root.add(ship,ramp);group.add(root);
       return {root,ship,ramp};
     }
+    // Prepare at most one incoming tile per frame. A camera cut still
+    // fills the whole window immediately, with no incomplete frames.
+    const pending=new Map();
+    function prepare(i,j,x,z,id,land,world){
+      const dx=x/size-i-.5,dz=z/size-j-.5;
+      const a=Math.abs(dx)>.14?Math.sign(dx):0;
+      const b=Math.abs(dz)>.14?Math.sign(dz):0;
+      function stage(u,v){
+        const k=[world,u,v].join('/');
+        if(pending.has(k))return false;
+        pending.set(k,tile(u,v,id,land));
+        return true;
+      }
+      if(!a&&!b)return;
+      for(let n=-rings;n<=rings;n++){
+        if(a&&stage(i+a*(rings+1),j+n))return;
+        if(b&&stage(i+n,j+b*(rings+1)))return;
+      }
+      if(a&&b)stage(i+a*(rings+1),j+b*(rings+1));
+    }
     let previous='',lastWind,foliage;
     const rays=[],none=new T.Vector4(0,0,0,0);
     const smooth=T.MathUtils.smoothstep;
@@ -1215,23 +1254,29 @@
       if(key!==previous){
         previous=key;
         const live=new Set();
-        for(let a=i-2;a<=i+2;a++)for(let b=j-2;b<=j+2;b++){
+        for(let a=i-rings;a<=i+rings;a++)for(let b=j-rings;b<=j+rings;b++){
           const k=[o.world,a,b].join('/');
           live.add(k);
-          if(!tiles.has(k))tiles.set(k,tile(a,b,id,land));
+          if(tiles.has(k))continue;
+          const next=pending.get(k)||tile(a,b,id,land);
+          pending.delete(k);
+          tiles.set(k,next);
+          group.add(next.turf);
         }
+        for(const unused of pending.values())unused.turf.geometry.dispose();
+        pending.clear();
         for(const [k,tile] of tiles)if(!live.has(k)){
           group.remove(tile.turf); tile.turf.geometry.dispose(); tiles.delete(k);
         }
         for(const m of low)m.count=0;
         for(const tile of tiles.values())if(Math.abs(tile.i-i)<=1&&Math.abs(tile.j-j)<=1)
-          for(const p of tile.plants)plant(p);
+          for(const p of tile.groundCover())plant(p);
         for(const m of low)m.instanceMatrix.needsUpdate=true;
         for(const g of objects.values())group.remove(g);
         objects.clear();
         for(const s of land.sites)if(Math.abs(s.x-x)<150&&Math.abs(s.z-z)<150)
           objects.set(s.id,landmark(s));
-      }
+      }else prepare(i,j,x,z,id,land,o.world);
       // Measure obstruction along the actual view segment at every bearing.
       const vx=eye.x-pose.x,vz=eye.z-pose.z,len=Math.hypot(vx,vz)||1;
       for(const town of G.cities?.towns||[]){
@@ -1273,15 +1318,17 @@
       const target=has.leaves?1:0;
       foliage??=target;
       foliage+=Math.max(-dt*1.5,Math.min(dt*1.5,target-foliage));
+      // Include the camera setback and the top of the tallest crowns.
+      if(lens&&lens.far<horizon+64){
+        lens.far=horizon+64;
+        lens.updateProjectionMatrix();
+      }
       if(lens)frustum.setFromProjectionMatrix(clip.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
-      const farStart=47+10*smooth(eye.y,16,48);
       for(const pair of trees)for(const m of pair)m.count=0;
       for(const tile of tiles.values())for(const p of tile.trees){
         const dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
-        // At least 64m of tiles surround the player in all directions.
-        // Finish the fade before eviction, including in the shrine view.
-        if(d2>=62*62)continue;
-        const cover=1-smooth(Math.sqrt(d2),farStart,62);
+        if(d2>=treeEnd*treeEnd)continue;
+        const cover=1-smooth(Math.sqrt(d2),treeEnd-32,treeEnd);
         sphere.copy(p.bound);
         sphere.center.x-=o.x;sphere.center.z-=o.z;
         if(lens&&!frustum.intersectsSphere(sphere))continue;
