@@ -207,11 +207,15 @@
   };
   const scorpid = c => {
     const q=spider(c), body=q.parts.body[0], shell=mix(c,[.24,.077,.025],.48);
+    const tail=new Clay(),sting=new Clay();
+    q.parts.tail=[tail,[0,.8,-.72]];
+    q.parts.sting=[sting,[0,1.46,-.82]];
     for(let i=0;i<6;i++){
       const t=i*.54;
-      body.ball([0,.8+.73*Math.sin(t*.7),-.72-.49*Math.sin(t)+.24*t],[.151-i*.011,.19-i*.012,.157-i*.008],shade(shell,1.5-i*.11));
+      const upper=i>3;
+      (upper?sting:tail).ball([0,.73*Math.sin(t*.7)-(upper ? .66:0),-.49*Math.sin(t)+.24*t+(upper ? .1:0)],[.151-i*.011,.19-i*.012,.157-i*.008],shade(shell,1.5-i*.11));
     }
-    body.tube([[0,1.47,-.33,.08],[0,1.46,.017,.124],[0,1.23,.19,.002]],DARK,null,9);
+    sting.tube([[0,.01,.49,.08],[0,0,.837,.124],[0,-.23,1.01,.002]],DARK,null,9);
     for(const s of [-1,1]){
       body.tube([[s*.17,.47,.1,.056],[s*.44,.38,.36,.07],[s*.55,.55,.65,.153],[s*.61,.63,.91,.063],[s*.48,.65,1.06,.008]],shell,null,10)
           .spike([s*.46,.55,.67],[s*.366,.61,.988],.083,shell);
@@ -336,11 +340,14 @@
   // Secondary motion uses the existing attack clock. Full extension is
   // phase .65 (250 ms). Never move the simulation root or change reach.
   const ram=new Set(['stag','boar','sheep']);
-  const thrust=new Set(['finfolk','troll','quil','centaur']);
+  const thrust=new Set(['finfolk','troll','quil','centaur','naga']);
+  // Shoulder angles account for each weapon's built-in grip and the torso pitch.
+  const impact={gnoll:-.28,ogre:-.28,trogg:-.28,kobold:-.51,skel:-.46,demon:-.46,human:-.46,centaur:-.12};
   function accents(actor,u,lunge){
     const {P,kind,gait,t,dead}=actor,step=T.MathUtils.smoothstep;
-    const rest=!actor.walk&&!actor.hit&&!actor.hurt&&!actor.evade&&dead<0;
-    const beat=t%7,look=rest?step(beat,1,1.64)*(1-step(beat,2.18,2.8)):0;
+    const rest=actor.walk||actor.hurt||actor.evade||dead>=0 ? 0 :
+      1-step(u,0,.22)+step(u,.8,1);
+    const beat=t%7,look=rest*step(beat,1,1.64)*(1-step(beat,2.18,2.8));
     const down=step(dead,.08,.52),strike=Math.max(0,lunge);
     const load=step(u,.08,.38)*(1-step(u,.38,.65));
     const head=P.head?.rotation;
@@ -349,16 +356,16 @@
       const open=step(u,.08,.45)*(1-step(u,.48,.65));
       const recover=step(u,.71,1);
       if(ram.has(kind)){
-        head.x+=.32*look+.55*load+.53*strike;
+        head.x+=.32*look+.55*load+(kind==='stag' ? 1.17:.86)*strike;
       }else{
         head.x+=look*(sniff?-.39+.047*Math.sin(21*t):.14)+.28*step(u,.4,.65)*(1-recover);
       }
       head.y+=look*.32*Math.sin(t*4);
-      head.z+=look*(sniff?.16:-.09);
+      head.z+=look*(sniff ? .16:-.09);
       head.x+=.35*down;
       const jaw=P.jaw.rotation;
       jaw.copy(head);
-      jaw.x+=(ram.has(kind)?.055:kind==='turtle'?.25:.56)*open+recover*(.055+.02*Math.sin(4*t));
+      jaw.x+=(ram.has(kind) ? .055:kind==='turtle' ? .25:.56)*open+recover*(.055+.02*Math.sin(4*t));
     }
     if(gait==='quad'){
       for(const leg of [P.l0,P.l1,P.l2,P.l3])leg.rotation.x+=down*(leg===P.l0||leg===P.l1 ? .84 : -.55);
@@ -368,10 +375,15 @@
       // Reach with the front pair, then fold all eight legs inward.
       for(let i=0;i<8;i++){
         const r=P['s'+i].rotation,side=i%2?1:-1;
-        r.y+=side*((i<2?-.44*strike+.24*load:0)+.11*look*Math.sin(t*8+i));
+        r.y+=side*((i>5?-.44*strike+.24*load:0)+.11*look*Math.sin(t*8+i));
         r.z-=side*down*(.78+.08*(i%3));
       }
-      actor.tilt.rotation.x+=(kind==='scorpid'?.74:.16)*strike;
+      actor.tilt.rotation.x+=.16*strike;
+      if(P.sting){
+        // Uncoil the base, keeping the point aimed ahead of the pincers.
+        P.tail.rotation.set(-.36*load+1.02*strike-.78*down,.25*look,0);
+        P.sting.rotation.x=.18*load-.96*strike;
+      }
     }else if(gait==='fly'){
       head.y+=look*(kind==='bat'?-.65:.65);
       head.x+=strike*.22+down*.5;
@@ -384,17 +396,18 @@
       const arm=P.aR.rotation,off=P.aL.rotation;
       // A centaur has a quadruped gait but a separately rigged spear arm.
       if(kind==='centaur'){arm.set(-.3,0,-.08);off.set(-.3,0,.12);}
-      const spear=thrust.has(kind),heavy=kind==='ogre'||kind==='trogg'||kind==='kobold';
+      const spear=thrust.has(kind),heavy=kind==='ogre'||kind==='trogg'||kind==='kobold'||kind==='gnoll';
       if(!P.jaw){head.y+=look*.42;head.x+=down*.52-.09*look;}
       if(gait==='float'){
         arm.z=-.34*look-.23*load;
         off.z=.34*look+.23*load;
-        off.x-=strike*(kind==='ghost'?.92:.27);
+        off.x-=strike*(kind==='ghost' ? .92:.27);
       }else{
-        arm.x+=load*(spear?.26:heavy?-1.04:-.54);
+        arm.x+=load*(spear ? .26:heavy?-1.04:-.54);
         // At impact point the weapon forward, even on a walking body.
-        arm.x+=strike*((spear?-.38:heavy?-.63:-.87)-arm.x);
-        arm.y-=strike*(spear?.08:.24);
+        const contact=impact[kind]??(spear?-.26:-1.24);
+        arm.x+=strike*(contact-arm.x);
+        arm.y-=strike*(spear ? .08:.24);
         off.x-=look*.19+load*.31;
       }
       arm.z-=down*.46;off.z+=down*.33;
@@ -411,6 +424,10 @@
       const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost }); this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
       if(this.size>1.2) leaderGear(plan,kind);
       for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,plan); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
+      if(this.P.sting){
+        this.P.tail.add(this.P.sting);
+        this.P.sting.position.sub(this.P.tail.position);
+      }
       this.root.scale.setScalar(this.size); this.t = Math.random() * 9; this.evade = this.hit = this.hurt = 0; this.dead = -1; this.dis = 1; this.disTo = 0; this.walk = 0; this.scene = scene; scene.add(this.root); this.update(0);
     }
     act(what) {
@@ -432,8 +449,8 @@
       if (this.gait === 'quad') { tl.position.y = .012 * b + Math.max(0, lunge) * .16; tl.rotation.x = -lunge * .22 - rec * .23;
         tl.position.y+=rec*.075;
         const pitch=this.kind==='wolf' ? .11+.062*b : 0;
-        tl.rotation.y=-rec*.12; set('head', pitch + .06 * b + lunge * -.25 + rec * -.4, .16 * s(t * .7)); set('jaw', pitch + .08 + .05 * b + Math.max(0, lunge) * .55 + rec * .4, .16 * s(t * .7)); if (P.jaw) P.jaw.position.y = P.head.position.y; set('tail', .1 * b, .32 * s(t * 2.3)); for (const [n, k] of [['l0', 0], ['l1', 3.14], ['l2', 3.14], ['l3', 0]]) set(n, w ? .5 * s(w + k) : (n < 'l2' ? -lunge * .7-rec*(n==='l0'?.57:.26) : lunge * .4+rec*.36)); if (P.wL) { set('wL', 0, .25 * s(t * 1.5), .35 + .16 * s(t * 1.5)); set('wR', 0, -.25 * s(t * 1.5), -.35 - .16 * s(t * 1.5)); } }
-      else if (this.gait === 'biped') { tl.position.y = .012 * b; tl.rotation.y = .1 * s(t * .9) + lunge * .35; tl.rotation.x = lunge * .16 - rec * .22; set('head', .05 * b - rec * .4, .18 * s(t * .8)); set('jaw', .1 + Math.max(0, lunge) * .4); set('aR', -.35 + .05 * b - (lunge < 0 ? -lunge * 4.6 : lunge * 1.1) + rec * .5, 0, -.08); set('aL', -.3 - .05 * b - Math.max(0, lunge) * .3 + rec * .4, 0, .12); for (const [n, k] of [['l0', 1], ['l1', -1]]) set(n, w ? .5 * s(w + (k > 0 ? 0 : 3.14)) : k * .2 - lunge * .3 * k); if (P.wL) { set('wL', 0, .2 + .2 * s(t * 1.6), .1 * b); set('wR', 0, -.2 - .2 * s(t * 1.6), -.1 * b); } if(this.kind==='zombie'){
+        tl.rotation.y=-rec*.12; set('head', pitch + .06 * b + lunge * -.25 + rec * -.4, .16 * s(t * .7)); set('tail', .1 * b, .32 * s(t * 2.3)); for (const [n, k] of [['l0', 0], ['l1', 3.14], ['l2', 3.14], ['l3', 0]]) set(n, w ? .5 * s(w + k) : (n < 'l2' ? -lunge * .7-rec*(n==='l0'?.57:.26) : lunge * .4+rec*.36)); if (P.wL) { set('wL', 0, .25 * s(t * 1.5), .35 + .16 * s(t * 1.5)); set('wR', 0, -.25 * s(t * 1.5), -.35 - .16 * s(t * 1.5)); } }
+      else if (this.gait === 'biped') { tl.position.y = .012 * b; tl.rotation.y = .1 * s(t * .9) + lunge * .35; tl.rotation.x = lunge * .16 - rec * .22; set('head', .05 * b - rec * .4, .18 * s(t * .8)); set('aR', -.35 + .05 * b - (lunge < 0 ? -lunge * 4.6 : lunge * 1.1) + rec * .5, 0, -.08); set('aL', -.3 - .05 * b - Math.max(0, lunge) * .3 + rec * .4, 0, .12); for (const [n, k] of [['l0', 1], ['l1', -1]]) set(n, w ? .5 * s(w + (k > 0 ? 0 : 3.14)) : k * .2 - lunge * .3 * k); if (P.wL) { set('wL', 0, .2 + .2 * s(t * 1.6), .1 * b); set('wR', 0, -.2 - .2 * s(t * 1.6), -.1 * b); } if(this.kind==='zombie'){
           set('aL',-1.04+.14*b,lunge*.23);set('aR',-.97-lunge*.8+.13*s(t*2.6));set('head',.17,.14*b,.16);
         }
         if (P.tail) P.tail.rotation.y = .16 * s(t * 1.4); }

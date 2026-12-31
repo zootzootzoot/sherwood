@@ -550,7 +550,7 @@
           float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
           // A broad cool half-tone, warm key, and narrow transition at the brow.
           // Keep some scene light for real shadows, torches and time of day.
-          float key=dot(normal,normalize(vec3(-.44,.68,.72)));
+          float key=dot(normal,actorKey(vec3(-.44,.68,.72)));
           float lit=smoothstep(.13,.33,key);
           float high=smoothstep(.69,.87,key);
           vec3 ramp=mix(vec3(.60,.59,.69),vec3(.90,.87,.88),lit)+vec3(.17,.145,.12)*high;
@@ -560,6 +560,7 @@
           outgoingLight+=uR*edge*(.08+.25*uNight)+uF*(.25+edge);
           if(uD>0.)outgoingLight+=uE*(1.-smoothstep(uD,uD+.06,dust));
           #include <opaque_fragment>`);
+      Fighter.actorSurface(shader);
     };
     const model=new T.SkinnedMesh(g,mat);
     model.name=key+' H2.5 demo';model.frustumCulled=false;model.castShadow=model.receiveShadow=true;

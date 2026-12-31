@@ -63,8 +63,35 @@
       g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('aM', new T.Float32BufferAttribute(this.m, 1)); g.setAttribute('aK', new T.Float32BufferAttribute(this.k, 1)); g.setAttribute('aT', new T.Float32BufferAttribute(this.t, 2)); const o = new T.Mesh(g, mat); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; return o; }
   }
 
+  // Both the equipped mesh and the underlying skin use the deformed position.
+  function actorSurface(shader) {
+    shader.vertexShader = 'uniform float uFloor; varying float vHeightAGL;\n' +
+      shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vHeightAGL=(modelMatrix*vec4(transformed,1.)).y-uFloor;`);
+    shader.fragmentShader = 'varying float vHeightAGL;\n' +
+      shader.fragmentShader.replace('void main() {', `
+        vec3 actorKey(vec3 fill){
+          #if NUM_DIR_LIGHTS > 0 && defined(USE_FOG)
+            return normalize(mix(normalize(fill),directionalLights[0].direction,.32));
+          #else
+            return normalize(fill);
+          #endif
+        }
+        void main() {`).replace('#include <opaque_fragment>', `
+          float underside=max(0.,-inverseTransformDirection(normal,viewMatrix).y);
+          float actorAccess=1.-(.13+.22*underside)*(1.-smoothstep(.015,.34,vHeightAGL));
+          #ifdef USE_FOG
+            outgoingLight*=actorAccess;
+            #ifdef FOG_EXP2
+              float haze=(1.-smoothstep(.015,.54,vHeightAGL))*smoothstep(.004,.038,fogDensity);
+              outgoingLight=mix(outgoingLight,fogColor,.32*haze);
+            #endif
+          #endif
+          #include <opaque_fragment>`);
+  }
+
   function material(rim) {
-    const u = { uNight:{value:0}, uBlink:{value:0}, uLid:{value:new T.Vector3()}, uPaint:{value:1}, uF: { value: new T.Vector3() }, uR: { value: new T.Vector3(...rim) }, uD: { value: 0 }, uE: { value: new T.Vector3(.42, .07, .5) }, uT: { value: new T.Vector3() } };
+    const u = { uFloor:{value:0}, uNight:{value:0}, uBlink:{value:0}, uLid:{value:new T.Vector3()}, uPaint:{value:1}, uF: { value: new T.Vector3() }, uR: { value: new T.Vector3(...rim) }, uD: { value: 0 }, uE: { value: new T.Vector3(.42, .07, .5) }, uT: { value: new T.Vector3() } };
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMapIntensity: 1.15 });
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { uN: World.noiseTex, uDt: detail });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM,aK;attribute vec2 aT;varying float vM;varying vec3 vO,vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=aM;vO=position;vT=vec3(aT,aK);');
@@ -102,7 +129,7 @@
         .replace('#include <opaque_fragment>', `float fr=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);
         vec3 wn=inverseTransformDirection(normal,viewMatrix);float lum=smoothstep(.004,.03,dot(vColor,vec3(.33)));
         // Warm planes, violet half-tones, narrow glints on the bevels.
-        float facing=dot(normal,normalize(vec3(-.45,.66,.64)))+.11*stroke;
+        float facing=dot(normal,actorKey(vec3(-.45,.66,.64)))+.11*stroke;
         // Use the key's visibility to join the fringe, cheek and collar shadows.
         float visibility=1.;
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -144,7 +171,9 @@
         }
         outgoingLight+=.55*uR*fr*lum*(.12+.88*clamp(wn.y*.7+.4,0.,1.));outgoingLight+=uF*(.25+fr);
         if(uD>.001)outgoingLight+=uE*smoothstep(.05,0.,dz-(uD*1.25-.05))*2.;
-        #include <opaque_fragment>`); };
+        #include <opaque_fragment>`);
+      actorSurface(s);
+    };
     m.userData = u; return m;
   }
 
@@ -580,22 +609,41 @@
       o[0]+=dx; o[35]-=dx; o[44]-=dx;
       o[16]+=.015*b; o[26]+=.019*Math.sin(c*2.03-.61);
       if (idle>.01) {
-        qa.setFromEuler(new T.Euler(-.016*b*idle,.032*rock,.015*rock));
+        // Lead the glance with the head. Let the chest follow a beat later.
+        const beat=(c*tempo)%8, step=T.MathUtils.smoothstep;
+        const glance=phase=>step(phase,1,1.52)*(1-step(phase,1.95,2.64));
+        const scan=this.act||this.stun||this.guarding||WI.stage?.calm ? 0 : idle;
+        const turn=scan*(this.off?.slot==='sd' ? 1 : -1);
+        qa.setFromEuler(new T.Euler(-.016*b*idle,.032*rock+.085*turn*glance(beat-.16),.015*rock));
         qb.fromArray(o,7).multiply(qa).toArray(o,7);
-        qa.setFromEuler(new T.Euler(.017*b*idle,.054*Math.sin(c*.81)*idle,-.01*rock));
+        qa.setFromEuler(new T.Euler(.017*b*idle+.065*scan*glance(beat),.054*Math.sin(c*.81)*idle+.32*turn*glance(beat),-.01*rock));
         qb.fromArray(o,11).multiply(qa).toArray(o,11);
       }
       return o; }
     update(dt) {
+      this.u.uFloor.value=this.root.position.y;
       this.blinkIn=(this.blinkIn??3)-dt;
       if(this.blinkIn<0) this.blinkIn=3.8+1.5*Math.sin(this.clock*1.32);
       this.u.uBlink.value=this.blinkIn<.19 ? Math.sin(this.blinkIn*Math.PI/.19)**2 : 0;
       this.clock += dt; const want = this.tgt, s = this.kind; want.set(this.ground(dt)); const ease = 1 - Math.exp(-dt * 14), moving = Math.min(1, Math.hypot(this.v.x, this.v.z) / 1.1);
       this.guardK += ((this.guarding && !this.act ? 1 : 0) - this.guardK) * ease; if (this.guardK > .01 && this.hero) mix(want, want, KEYED.hero.block[0].p, this.guardK, 7, 35);
       this.stunK += ((this.stun ? 1 : 0) - this.stunK) * ease; if (this.stunK > .01) { const st = KEYED[s].stunned || KEYED[s].stag; mix(want, want, st[Math.min(1, st.length - 1)].p || st[0].p, this.stunK); const q = qa.setFromEuler(new T.Euler(.1 * Math.sin(this.clock * 3.1), .16 * Math.sin(this.clock * 2.3), .16 * Math.cos(this.clock * 2.3))); qb.fromArray(want, 11).premultiply(q).toArray(want, 11); }
-      const a = this.act; if (a) { a.t += dt * (a.hit === undefined ? a.r0 : a.t < a.hit ? a.r0 : a.r1); if (a.t >= a.end && !a.hold) { this.from.set(this.cur); this.fade = 0; this.fadeT = .22; this.act = null; this.name = ''; } else { let p;
+      const a = this.act;
+      if (a) {
+        // Only the portion of the frame before contact uses the windup rate.
+        if(a.t<a.hit && a.r0>0){
+          const windup=(a.hit-a.t)/a.r0;
+          a.t=dt>=windup ? a.hit+(dt-windup)*a.r1 : a.t+dt*a.r0;
+        }else a.t+=dt*(a.hit===undefined ? a.r0 : a.r1);
+        if (a.t >= a.end && !a.hold) { this.from.set(this.cur); this.fade = 0; this.fadeT = .22; this.act = null; this.name = ''; } else { let p;
           if (a.c) p = sample(sampleA, a.c, Math.min(a.t, a.end)); else { let i = 0; while (i < a.k.length - 1 && a.t > a.k[i].t) i++; const K = a.k[i], P = i ? a.k[i - 1] : { t: 0, p: this.from }; let u = Math.min(1, Math.max(0, (a.t - P.t) / Math.max(.001, K.t - P.t))); u = K.fast ? Math.min(1, u * u * (1.6 - .6 * u)) : u * u * (3 - 2 * u); p = mix(sampleA, P.p || want, K.p || want, u); }
           const lower = a.legs * (1 - moving * (a.hold ? 0 : .9)); mix(sampleB, want, p, lower, 0, 7); want.set(sampleB.subarray(0, 7)); mix(sampleB, want, p, lower, 35, NP); want.set(sampleB.subarray(35), 35); mix(sampleB, want, p, 1, 7, 35); want.set(sampleB.subarray(7, 35), 7); } }
+      if(this.name==='die' && a){
+        this.trR.on=this.trL.on=0;
+        const settle=T.MathUtils.smoothstep(a.t,this.hero ? .35:.75,this.hero ? .95:1.16);
+        qa.setFromEuler(new T.Euler(.09*settle,0,(this.hero ? .15:-.13)*settle));
+        qb.fromArray(want,11).multiply(qa).toArray(want,11);
+      }
       if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / this.fadeT); const u = this.fade; mix(this.cur, this.from, want, u * u * (3 - 2 * u)); } else this.cur.set(want);
       this.kickV.addScaledVector(this.kick, -dt * 210); this.kickV.multiplyScalar(Math.exp(-dt * 13)); this.kick.addScaledVector(this.kickV, dt); this.kick.clampLength(0, .55);
       if(this.riding){
@@ -666,5 +714,5 @@
     }
     at(part, off = [0, 0, 0]) { return V(...off).applyMatrix4(this.B[part].matrixWorld); }
   }
-  window.Fighter = Fighter; Fighter.ACT = ACT; Fighter.KEYED = KEYED; Fighter.BAKED = BAKED;
+  window.Fighter = Fighter; Fighter.actorSurface = actorSurface; Fighter.ACT = ACT; Fighter.KEYED = KEYED; Fighter.BAKED = BAKED;
 })();
