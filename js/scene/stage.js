@@ -14,7 +14,7 @@ R.shadowMap.enabled = true; R.shadowMap.type = T.BasicShadowMap; R.outputColorSp
     .replace('return shadow;', 'vec2 rim = min( shadowCoord.xy, 1. - shadowCoord.xy ); return mix( 1., shadow, smoothstep( 0., .12, min( rim.x, rim.y ) ) );'); } // shadows fade out where the shadow map ends
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .05, 120);
 { // something for metal to reflect
-  const e = new T.Scene(); e.add(new T.Mesh(new T.SphereGeometry(10, 24, 16), new T.ShaderMaterial({side:T.BackSide, vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader:'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.05,.045,.035),vec3(.2,.27,.3),smoothstep(-.1,.3,n.y));c=mix(c,vec3(.06,.1,.15),smoothstep(.3,1.,n.y));c+=vec3(2.6,3.,3.)*pow(max(dot(n,normalize(vec3(.13,.4,-1.))),0.),26.);c+=vec3(1.5,.7,.24)*pow(max(dot(n,normalize(vec3(-.5,-.15,.6))),0.),9.);gl_FragColor=vec4(c,1.);}'}))); scene.environment = new T.PMREMGenerator(R).fromScene(e, .02).texture; }
+  const e = new T.Scene(); e.add(new T.Mesh(new T.SphereGeometry(10, 24, 16), new T.ShaderMaterial({side:T.BackSide, uniforms:{sun:{value:Land.MOON}}, vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader:'uniform vec3 sun;varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.05,.045,.035),vec3(.2,.27,.3),smoothstep(-.1,.3,n.y));c=mix(c,vec3(.06,.1,.15),smoothstep(.3,1.,n.y));c+=vec3(2.6,3.,3.)*pow(max(dot(n,sun),0.),26.);c+=vec3(1.5,.7,.24)*pow(max(dot(n,normalize(vec3(-.5,-.15,.6))),0.),9.);gl_FragColor=vec4(c,1.);}'}))); scene.environment = new T.PMREMGenerator(R).fromScene(e, .02).texture; }
 const details=G.fieldDetails.create(scene);
 const W = Land.build(scene), FX = Land.particles(scene), post = Land.finish(R), U = post.U;
 scene.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = .32; });
@@ -930,7 +930,9 @@ const draw = dt => {
     } finally { scene.add(me.root); R.outputColorSpace=output; }
   } else {
     if(pose)scene.fog.density*=cam.userData.airScale||1;
-    post.render(scene, cam);
+    const focus=c.preview?cam.position.distanceTo(me.root.position):0;
+    const streak=road?.moving&&!S.calm?Math.min(.027,(road.speed??5)*.003):0;
+    post.render(scene,cam,focus,streak);
   }
   placeMark();
   numbers.draw(dt);

@@ -521,6 +521,8 @@
           // Preserve the value range of the drawing under the brow.
           float fill=(1.-smoothstep(.6,1.85,length(region)))*vFace.z;
           painted*=1.+.47*fill;
+          // Lift only existing pale catchlights within the painted eye.
+          painted+=vec3(.38,.43,.48)*tintArea*vFace.z*smoothstep(.39,.83,lightness);
           vec3 coat=vColor.rgb*clamp(.58+value*1.4,.64,1.09);
           coat*=mix(vec3(1.),vec3(.76,.51,.32),copper);
           diffuseColor.rgb=mix(coat,painted,mask);

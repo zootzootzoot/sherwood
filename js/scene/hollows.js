@@ -21,8 +21,10 @@ H.build=root=>{
       obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
       const a=shape.attributes.position,index=shape.index;
       for(let i=0;i<(index?index.count:a.count);i++){
-        v.fromBufferAttribute(a,index?index.getX(i):i).applyMatrix4(obj.matrix);
-        vertex(v.x,v.y,v.z,c);
+        v.fromBufferAttribute(a,index?index.getX(i):i);
+        const wear=material===matte&&shape===box ? .88+.22*v.y+.055*Math.sin(x*7+z*11) : 1;
+        v.applyMatrix4(obj.matrix);
+        vertex(v.x,v.y,v.z,c,wear);
       }
     }
     function done(){
@@ -193,17 +195,32 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
     const chest=new T.Group();group.add(chest);
     const body=batch(chest),lock=batch(chest,lit);
 
-    body.part(box,x,y+.38,z,1.6,.73,.95,wood);
-    body.part(box,x,y+.9,z,1.65,.32,1,gold);
+    const rounded=Land.bevel(1,1,1);
+    body.part(rounded,x,y+.38,z,1.6,.73,.95,wood);
+    body.part(rounded,x,y+.9,z,1.65,.32,1,gold);
     for(const u of [-.58,0,.58]){
-      body.part(box,x+u,y+.38,z,.12,.77,1,gold);
-      body.part(box,x+u,y+.91,z,.12,.36,1.07,dark);
+      body.part(rounded,x+u,y+.38,z,.12,.77,1,gold);
+      body.part(rounded,x+u,y+.91,z,.12,.36,1.07,dark);
     }
     lock.part(gem,x,y+.63,z+.52,.25,.32,.16,0xffd958);
     body.done();lock.done();b.done();g.done();
     return {group,floor:ground.done(),lights,chest,gates};
   }
   const crossings=[],ground=(x,z)=>G.terrain.local(H.site,x,z);
+  // Blend the real terrain through the shallows. At a grazing angle
+  // the reflected sky replaces the bed, even close to the bank.
+  const waterLight=`
+    varying vec3 sight;
+    uniform vec3 horizon;
+    uniform float daylight;
+    vec4 water(float depth,float wave,float foam,vec3 tint){
+      float grazing=pow(1.-clamp(normalize(sight).y+.035*wave,0.,1.),4.);
+      float reflectance=.06+.51*grazing;
+      vec3 color=mix(tint*(.35+.65*daylight),horizon,reflectance);
+      color+=vec3(.46,.62,.67)*foam*(.34+.66*daylight);
+      return vec4(color,clamp(.36+.63*depth+.36*grazing+.48*foam,0.,1.));
+    }`;
+  const waterUniforms={time:pondTime,horizon:{value:new T.Color()},daylight:{value:1}};
   function watercourse(b,g){
     const ribbon=[],uv=[];
     function edge(z,s){
@@ -227,16 +244,22 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
     geo.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     surface.add(new T.Mesh(geo,new T.ShaderMaterial({
-      uniforms:{time:pondTime},
-      vertexShader:`varying vec2 flow;
-        void main(){flow=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec2 flow;uniform float time;
+      transparent:true,uniforms:waterUniforms,
+      vertexShader:`varying vec2 flow;varying vec3 sight;
+        void main(){sight=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;flow=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`${waterLight}varying vec2 flow;uniform float time;
         void main(){
           float x=flow.x,z=flow.y+time*1.45;
           float a=sin(10.*z+sin(x*14.+z)+sin(4.*x)*2.);
           float b=sin(4.*z+sin(x*8.))+sin(x*22.+z*.7);
           vec3 base=mix(vec3(.016,.11,.16),vec3(.045,.29,.25),smoothstep(.05,.82,abs(x)));
-          gl_FragColor=vec4(base+.012*b+.36*smoothstep(2.1,2.9,a+b),1.);
+          // Contact shade on the water under each span.
+          float span=min(abs(flow.y-${H.bridges[0].z.toFixed(1)}),abs(flow.y-${H.bridges[1].z.toFixed(1)}));
+          float light=mix(.42,1.,smoothstep(1.2,2.25,span));
+          float bank=smoothstep(.62,.85,abs(x)+.035*b);
+          float foam=smoothstep(2.1,2.9,a+b)+bank*.42*smoothstep(.3,1.5,b);
+          gl_FragColor=water(1.-bank,b,foam*light,base+.012*b);
+          gl_FragColor.rgb*=light;
         }`
     })));
     for(const {x,y,z} of H.bridges){
@@ -525,20 +548,25 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
     }
     watercourse(b,g);
     for(const w of H.water){
-      const mat=new T.ShaderMaterial({uniforms:{time:pondTime},vertexShader:`
-        varying vec3 p;
-        void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      const mat=new T.ShaderMaterial({transparent:true,uniforms:waterUniforms,vertexShader:`
+        varying vec3 p,sight;
+        void main(){sight=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
         fragmentShader:`
-        varying vec3 p;uniform float time;
+        ${waterLight}varying vec3 p;uniform float time;
         void main(){
           vec2 uv=p.xz;
           float wave=sin(uv.y*6.+sin(uv.x*.34+uv.y*.71+time)*1.6+sin(uv.x*1.8+time)+time*1.4)+.52*sin(uv.x*3.-time+uv.y*13.);
           float broken=sin(uv.x*.8+uv.y*.3+time*.86)+sin(uv.x*3.1+uv.y*.9+time*.2);
           float glint=smoothstep(1.19,1.5,wave)*smoothstep(.1,1.7,broken);
           float shade=.78+.2*sin(uv.x*.37+sin(uv.y*.52+wave*.08));
-          float depth=smoothstep(.34,1.,length(uv/vec2(${w.a.toFixed(1)},${w.b.toFixed(1)}))+.026*wave);
-          vec3 col=mix(vec3(.015,.074,.145),vec3(.038,.26,.24),depth);
-          gl_FragColor=vec4(col*shade+vec3(.011*wave)+vec3(.47,.62,.65)*glint,1.);
+          // Same signed distance as H.shore, in metres.
+          vec2 q=uv/vec2(${w.a.toFixed(1)},${w.b.toFixed(1)});
+          float angle=atan(q.y,q.x);
+          float edge=(1.-length(q)-.066*sin(angle*3.+.7)-.05*cos(angle*5.))*${w.b.toFixed(1)};
+          float depth=smoothstep(0.,13.,edge+.25*wave);
+          float foam=(1.-smoothstep(.12,.65,abs(edge-.39+.21*wave)))*smoothstep(-1.,1.,broken);
+          vec3 col=mix(vec3(.046,.31,.27),vec3(.012,.065,.142),depth);
+          gl_FragColor=water(depth,wave,glint+.58*foam,col*shade+.01*wave);
         }`});
       const m=new T.Mesh(new T.PlaneGeometry(w.a*2.28,w.b*2.28).rotateX(-Math.PI/2),mat);
       m.position.set(w.x,w.y,w.z);surface.add(m);
@@ -565,7 +593,8 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       }
       lamp(b,g,-17+1.48*s,.99,41.4);
     }
-    pier.done();b.done();g.done();
+    pier.done().castShadow=true;
+    b.done().castShadow=true;g.done();
     // One continuous pick surface between planks, clear of lamp posts.
     deck=new T.Mesh(new T.PlaneGeometry(3.1,19).rotateX(-Math.PI/2),matte);
     deck.position.set(-17,.99,32.5);deck.visible=false;surface.add(deck);
@@ -575,7 +604,11 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
   });
   return {
     get inside(){return inside},
-    update(id,pose,t,eye){
+    update(id,pose,t,eye,sky){
+      if(sky){
+        waterUniforms.horizon.value.copy(sky.mid.value);
+        waterUniforms.daylight.value=sky.sun.value;
+      }
       const o=G.road.origin(id),l=H.level(id,pose.x);
       inside=!!l;pondTime.value=t;
       if(active)active.group.visible=false;
