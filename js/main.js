@@ -198,7 +198,13 @@ const openCreation = () => {
   const cls=pick(origin.c.split(' '));
   Object.assign(mk,{race,cls,f:origin.f,body:pick(['male','female']),
     appearance:G.randomAppearance(),spec:0,lvl:1});
-  if(G.stage?.on) DemoBodies.request(DemoBodies.id(mk));
+  // A new run gets its own draft and rig, even when randomization picks
+  // the same race and class. Redrawing an open form still preserves edits.
+  shown=null;
+  if(G.stage?.on){
+    DemoBodies.request(DemoBodies.id(mk));
+    G.stage.beginCreation();
+  }
   U.f.mkname = G.util.pick(NM[mk.f]); U.f.mksur = G.util.pick(SN);
   intro();
 };

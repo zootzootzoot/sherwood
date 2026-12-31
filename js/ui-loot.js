@@ -36,26 +36,27 @@ const contents = (d,history=false) => `
 const recent = c => c.drops?.log || [];
 const find = d => d.relic || d.rows.some(r=>!r.lost && G.item(r.id)?.slot);
 const best = d => d.relic ? 4 : Math.max(0,...d.rows.map(r => r.lost ? 0 : G.item(r.id)?.q || 0));
-// On foot, keep movement and the map unobstructed. The complete receipt
-// stays in the same ledger as road loot, including comparisons and sales.
-const fieldReceipt = d => {
-  const kept=d.rows.filter(r=>!r.lost), row=kept.find(upgrade)||kept[0];
-  const item=row && G.item(row.id), more=kept.length-(item && !d.relic?1:0);
-  const icon=d.relic?emblem(d.relic):item?`<span class="ic q${item.q}">${G.icon(item)}</span>`:
-    `<span class="ic">${G.icon({g:'coin',v:d.gold})}</span>`;
-  const name=d.relic?e(G.RELICS[d.relic].n):item?
-    (upgrade(row)?'↑ ':'')+e(item.n)+(row.n>1?' ×'+U.n(row.n):''):e(d.name);
-  const note=d.relic?'Relic':row?.outcome || (d.quest?'Quest complete':'');
-  return `<button type="button" data-a="sheet" data-v="drops" class="fieldReceipt" title="Open loot history">
-    ${icon}<span class="fieldPrize"><span class="q${d.relic?4:item?.q??1}">${name}</span>${more?' +'+more:''}</span>
-    <span class="fieldPay">${d.gold?U.money(d.gold):''}${d.xp?'<b>+'+U.n(d.xp)+' XP</b>':''}<span>${e(note)||'Loot history'} ›</span></span>
-  </button><button type="button" data-a="hideLoot" aria-label="Close loot">×</button>`;
-};
+// The full encounter receipt and the pinned gear notice have separate
+// lifetimes. Ordinary loot never replaces an undismissed find.
+const pin=document.getElementById('fieldFind');
+let pinned;
+U.acts.hideFind=()=>{pinned=null;pin.hidden=true;};
+function pinFind(c,d){
+  const rows=d.rows.filter(r=>!r.lost && (r.outcome==='Equipped'||G.item(r.id)?.q>=3));
+  if(!rows.length)return;
+  const row=rows.find(r=>r.outcome==='Equipped')||rows[0],item=G.item(row.id);
+  pinned={id:c.id,since:c.trip.since};
+  U.put(pin,`<button type="button" data-a="sheet" data-v="drops" class="fieldReceipt" title="Open loot history">
+    <span class="ic q${item.q}">${G.icon(item)}</span>
+    <span class="fieldPrize"><span class="q${item.q}">${e(item.n)}</span>${rows.length>1?' +'+(rows.length-1):''}</span>
+    <span class="fieldPay">${row.outcome==='Equipped'?'Auto-equipped':quality[item.q]}<span>Loot history ›</span></span>
+  </button><button type="button" data-a="hideFind" aria-label="Dismiss recent loot">×</button>`);
+}
 let mode = 'all', seen = '', pending = '', started = 0, until = 0;
 try { mode = localStorage.getItem('sherwood.loot') || mode; } catch {}
 U.acts.hideLoot = () => { pending = ''; until = 0; popup.hidden = true; };
 U.acts.lootMode = v => {
-  mode = v; U.acts.hideLoot();
+  mode = v; U.acts.hideLoot(); U.acts.hideFind();
   try { localStorage.setItem('sherwood.loot',v); } catch {}
 };
 // Present the lesson once per character on this device. The sheet stays
@@ -80,7 +81,8 @@ U.paintLoot = c => {
   const current = d && c.trip && d.t >= c.trip.since;
   const active = current && U.dock() && !U.fighting && !c.trip.hunted && !document.hidden && !U.sheet;
   const key = c.id + ':' + d?.t;
-  const field = !!c.trip?.roam;
+  const field = !!(c.trip?.roam||c.trip?.fieldPos);
+  if(pinned&&(pinned.id!==c.id||pinned.since!==c.trip?.since))U.acts.hideFind();
   if (key !== seen) {
     seen = key; until = 0; popup.hidden = true;
     // On the realm the reward can arrive before the fight overlay closes.
@@ -93,14 +95,15 @@ U.paintLoot = c => {
   if (first || changed) {
     pending = '';
     if (first) started = Date.now();
-    if (first || field) until = started + (find(d) || d.boss ? 12500 : field ? 9000 : 5800);
+    until=field ? Infinity : started+(find(d)||d.boss?12500:5800);
+    if(field)pinFind(c,d);
     popup.toggleAttribute('data-foot',field);
     popup.dataset.quality = best(d);
     popup.dataset.challenge = d.challenge || '';
     const paid = d.rows.find(r => r.source==='Patrol commission' || r.source==='Quest reward');
     const extra = d.rows.filter(r => r!==paid);
     popup.dataset.receipt = paid && d.gold && !d.relic && !d.challenge && !extra.some(r=>G.item(r.id)?.slot) ? 'paid' : '';
-    popup._h = null;
+    if(first)popup._h = null;
     // On phones, give both prizes equal space above the fight. The
     // original receipt (including secondary drops) stays in the ledger.
     const prizes = d.challenge==='won' ? d.rows.filter(r=>r.source==='Bounty' || r.source==='Double bounty') : [];
@@ -111,13 +114,14 @@ U.paintLoot = c => {
         <span class="ic q${it.q}">${G.icon(it)}</span><small>${e(r.outcome)}</small><b>${e(it.n)}</b>
       </button>`; }).join('')}
     </div>` : '';
-    U.put(popup,field ? fieldReceipt(d) : `${summary}<div class="dropTitle"><span>${e(d.name)}<small>Level ${d.level}${d.boss?' · Boss':''}</small></span>
+    U.put(popup,`${summary}<div class="dropTitle"><span>${e(d.name)}<small>Level ${d.level}${d.boss?' · Boss':''}</small></span>
       <button data-a="hideLoot" aria-label="Close loot">×</button></div>
       <div class="dropList">${contents(d)}</div>
       <button class="dropFoot" data-a="sheet" data-v="drops">Loot history <span>›</span></button>`);
     popup.scrollTop = 0;
     if (first && G.stage?.sound) Sound.play(best(d) >= 3 ? 'glint' : find(d) ? 'loot' : 'coins');
   }
+  pin.hidden=!(pinned&&active&&c.trip.roam);
   const inspecting = popup.matches(':hover') && matchMedia('(hover:hover)').matches || popup.contains(document.activeElement);
   popup.hidden = !active || !until || (Date.now() > until && !inspecting);
 };

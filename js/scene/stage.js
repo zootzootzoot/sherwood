@@ -185,7 +185,6 @@ const defeat = (c,d) => {
   }
   if(pending)pending.final=true;
   else mob.act('die');
-  if (d.xp) num('+' + G.ui.n(d.xp) + ' XP', me.at('chest',[0,.7,.1]),'xp');
   if (S.calm) return;
   origin.copy(mob.root.position); dropAt = clock;
   count = Math.min(coins.length, 2 + Math.floor(Math.log2(1+d.gold)));
@@ -215,6 +214,20 @@ const pickup = () => {
 };
 S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'scout') return 'walk'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
 let resite = false; const cut = () => { z -= 40; mobKey = ""; if (attire) attire.petAt=null; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
+// Release the previous actor before opening a new draft. Its late model
+// callback cannot attach to the new rig. Keep decoded assets reusable.
+S.beginCreation=()=>{
+  if(S.busy)return;
+  leaveField();
+  S.modelStatus(null);
+  if(me){me.dispose();me=null;meKind='';}
+  last={};cur=null;look='';resite=true;shotName='';
+  // The fitting camera always faces the same unobstructed inn clearing.
+  z=-40;
+  resetBeat();numbers.reset();attire?.clear();
+  U.dark.value=0;
+  frame();
+};
 S.look = c => {
   if (S.busy) return;
   if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();mobKey="";attire?.clear();}
@@ -238,7 +251,7 @@ S.look = c => {
       for (const [who, v, x] of ev) { if (who === 'm') swingAtMob(v,x,cast);
         else if (who === 'pet') petHit(v);
         else if (who === 'p') { if(v) attire?.act('hurt'); mob.act('hit'); if (v) { num('-' + G.ui.n(v), me.at('chest', [0, .4, .1]), 'took'); me.push(rnd(-.8, .8), 1.4); if (S.sound) Sound.play('flesh'); } else num(x, me.at('chest', [0, .4, .1]), 'miss'); } else if (who === 'j') { if (S.sound) Sound.play('dread'); } else if (who === 'w') { mob.act('hit'); if (S.sound) Sound.play('warnBlock'); } else num('+' + G.ui.n(v), me.at('chest', [0, .5, .1]), 'heal'); }
-      if (F.over === 'win' && !last.over) { last.over = 1; if(pending){contact(pending);pending=null;} mob.act('die'); if (F.xp) num(`+${G.ui.n(F.xp)} XP`, me.at('chest', [0, .7, .1]), 'xp'); } }
+      if (F.over === 'win' && !last.over) { last.over = 1; if(pending){contact(pending);pending=null;} mob.act('die'); } }
     else { const s = Math.floor(E.t || 0); if (s !== last.s) { last.s = s; if (E.dps) swingAtMob(E.dps*rnd(.8,1.3),Math.random()<.2?'crit':'hit',cast); if (s % 3 === 0) mob.act('hit'); if (E.hp <= 0 || E.over) mob.act('die'); } }
   } else if (mob) { if(pending && !pending.final)resetBeat(); if (mob.dead < 0 && !pending) mob.disTo = 1; if (mob.dis > .96 || mob.gone) { mob.free(); mob = null; mobKey = ''; } }
   if (mode === 'rival' && t.hunted) { const f = rival(HEAVY.test(t.hunted.foe.cls) ? 'hero' : 'foe'); f.dress(t.hunted.foe).dye(G.CLASSES[t.hunted.foe.cls].col, t.hunted.foe.cls === c.cls); if (f.disTo === 1) { f.disTo = 0; f.root.position.set(.55, 0, z - 2.5); f.root.rotation.y = -.12; if (S.sound) Sound.play('ambush'); } } else if (foe) foe.disTo = 1;
@@ -293,7 +306,10 @@ notice.innerHTML='<span role="status"></span><button type="button">Retry</button
 document.body.append(notice);
 const retry=notice.lastElementChild;
 let waiting=null;
-retry.onclick=()=>waiting?.retryModel?.();
+retry.onclick=()=>{
+  if(waiting?.loadFailed)waiting.retryModel?.();
+  else if(waiting===me && cur?.preview)DemoBodies.restart(DemoBodies.id(cur));
+};
 S.modelStatus=f=>{
   if(!f){
     if(waiting){notice.hidden=true;waiting=null;}
@@ -301,14 +317,15 @@ S.modelStatus=f=>{
   }
   const x=S.busy?0:S.cover.x, y=S.busy?0:S.cover.y;
   const failed=!!f.loadFailed;
-  const key=[x,y,failed,S.busy].join('|');
+  const stalled=!failed && f===me && cur?.preview && DemoBodies.slow(DemoBodies.id(cur));
+  const key=[x,y,failed,stalled,S.busy].join('|');
   waiting=f;
   if(!notice.hidden && notice.dataset.state===key)return;
   notice.dataset.state=key;
   notice.style.left=(1-x)*50+'%';
   notice.style.top=(S.busy?22:50*(1-y))+'%';
   notice.firstChild.textContent=failed?'Character unavailable':'Loading character…';
-  retry.hidden=!failed;
+  retry.hidden=!failed&&!stalled;
   notice.hidden=false;
 };
 // ---------- the frame ----------
@@ -536,7 +553,7 @@ function drawTravellers(c,dt,battles,lens){
 }
 // Orbit a point just ahead of the player. Yaw is measured clockwise from
 // north, independent of the direction the character is currently walking.
-// Combat retains the existing north-up framing and screen-relative input.
+// Field combat uses the same heading and eases the framing around both bodies.
 let orbit=null;
 S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0)=>{
   const aspect=w/h, portrait=Math.min(1,Math.max(0,(1.22-aspect)/.68));
@@ -640,7 +657,7 @@ const draw = dt => {
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&
     !G.road.busy(c) && G.ui.dock() && c.ph?.k!=='ghost';
-  const pose=roadPose(c) || G.explore?.view(c) || (recovering?{...t.fieldPos,yaw:me.root.rotation.y,moving:false}:null);
+  const pose=roadPose(c) || G.explore?.view(c) || (recovering?{...t.fieldPos,...G.explore?.camera(c),yaw:me.root.rotation.y,moving:false}:null);
   if(pose) {
     if(!inField||fieldSite!==c.trip.at){
       fieldSite=c.trip.at;

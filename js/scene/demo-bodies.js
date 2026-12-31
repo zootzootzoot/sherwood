@@ -67,9 +67,26 @@
   };
   const sources=new Map(),requests=new Map(),failed=new Set();
   const {smoothstep,lerp}=T.MathUtils;
-  async function load(key,retry){
+  // Keep a single promise for every waiting actor and portrait. Restarting
+  // a stalled download must also wake the callers holding that promise.
+  const downloads=new Map();
+  async function download(key,retry){
+    const job={controller:new AbortController(),start:performance.now()};
+    downloads.set(key,job);
+    const timer=setTimeout(()=>job.controller.abort(),120000);
+    try{
+      return await load(key,retry,job.controller.signal);
+    }catch(error){
+      if(job.restart)return download(key,true);
+      throw error;
+    }finally{
+      clearTimeout(timer);
+      if(downloads.get(key)===job)downloads.delete(key);
+    }
+  }
+  async function load(key,retry,signal){
     const file='art/'+key+'-h25-demo.glb?v=uv3';
-    const response=await fetch(file,{cache:retry?'reload':'force-cache',signal:AbortSignal.timeout?.(120000)});
+    const response=await fetch(file,{cache:retry?'reload':'force-cache',signal});
     if(!response.ok) throw Error('Demo model HTTP '+response.status);
     const bytes=await response.arrayBuffer(), header=new DataView(bytes);
     const length=header.getUint32(12,true), start=28+length;
@@ -93,6 +110,11 @@
     const [map,normalMap,roughnessMap]=await Promise.all([
       texture(pbr.baseColorTexture,true),texture(mat.normalTexture),texture(pbr.metallicRoughnessTexture)
     ]);
+    // Image decoding can finish after the request has been superseded.
+    if(signal.aborted){
+      for(const t of [map,normalMap,roughnessMap])t.image.close?.();
+      throw Error('Model request cancelled');
+    }
     map.anisotropy=8;
     const source={map,normalMap,roughnessMap,position:attribute(prim.attributes.POSITION,3),
       uv:attribute(prim.attributes.TEXCOORD_0,2),index:attribute(prim.indices,1,Uint32Array)};
@@ -548,11 +570,21 @@
   window.DemoBodies={
     id,ready:c=>sources.has(id(c)),
     failed:key=>failed.has(key),
+    slow(key){
+      const job=downloads.get(key);
+      return !!job&&!job.restart&&performance.now()-job.start>=8000;
+    },
+    restart(key){
+      const job=downloads.get(key);
+      if(!job||job.restart)return;
+      job.restart=true;
+      job.controller.abort();
+    },
     request(key){
       if(!profiles[key])throw Error('Unknown character model: '+key);
       if(!requests.has(key)){
         const retry=failed.delete(key);
-        const pending=load(key,retry).catch(error=>{
+        const pending=download(key,retry).catch(error=>{
           failed.add(key);
           requests.delete(key);
           console.warn('Character model unavailable',key,error);

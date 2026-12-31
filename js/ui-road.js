@@ -478,7 +478,7 @@ U.exploreHUD = c => {
           <button class="fieldBack" type="button" data-a="roam" data-v="leave" aria-label="Back to Road">‹ Road</button>
           <div class="fieldActions">
             <div class="fieldStatus">
-              <small id="fieldGuide"><span>Drag or tap to move</span><span>WASD or click to move</span><strong hidden></strong></small>
+              <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move</span><strong hidden></strong></small>
             </div>
             <div class="fieldBattle" hidden>${fieldVitals()}${fieldVitals()}</div>
             ${use('inn','roam','','')}
@@ -598,7 +598,13 @@ U.sheets.scout = c => {
 
 const out = c => {
   const t = c.trip, P = at(t.at), h = X.haul(c), m = X.mult(c), risky = G.risky(c, P.z), home = X.nearestInn(c, t.at), inst = c.act?.t === 'inst', walk = t.phase === 'walk', hunt = X.contract(c);
-  if (t.roam && t.phase==='work' && !X.busy(c) && U.field(c)) return U.exploreHUD(c);
+  if(t.phase==='work'&&!X.busy(c)&&U.field(c)){
+    if(t.roam)return U.exploreHUD(c);
+    // A result can precede the walking command by one simulation tick.
+    // Keep the field open during that gap without offering stale actions.
+    if(t.enterField&&t.fieldPos?.recovering&&!t.pick&&!t.cue&&c.ph?.k!=='ghost')
+      return '<div id="fieldPad" data-returning inert aria-hidden="true"></div>';
+  }
   const party = t.party;
   const partyControls = party && ('<button class="roadBag" data-a="sheet" data-v="haul">'+partyBag(party)+' ›</button>' +
     '<div class="roadActions">' + (walk && !t.home1 ? U.btn('bank', 'walk', 'Turn back', 'alt') : '') + '</div>' +

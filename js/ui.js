@@ -237,11 +237,66 @@ function roadAudio(c) {
     if (hit) Sound.play(hit[0] === 'p' ? 'flesh' : hit[2] === 'crit' ? 'thud' : 'slash');
   }
 }
-U.stage = () => { const c = U.c; if (U.tailor) { if(c?.F) c.F.ev.length=0; return; } if (!c || $('app').hidden) return; roadAudio(c); if (G.stage && G.stage.on) G.stage.look(c); else if (c.F) { c.F.ev.length = 0; c.got = null; } if (!G.stage || !G.stage.on) { const k = lookOf(c); if (k + c.id + c.eq.mh !== flat) { flat = k + c.id + c.eq.mh; $('flat').innerHTML = G.scene(k) + `<svg class="hero" viewBox="0 0 130 170" aria-hidden="true">${heroOf(c)}</svg>`; } } U.live(); };
+U.stage = () => { const c = U.c; if (U.tailor) { if(c?.F) c.F.ev.length=0; return; } if (!c || $('app').hidden) return;
+  if(c.trip?.roam && $('fieldPad')?.hasAttribute('data-returning'))U.paint(1);
+  roadAudio(c); if (G.stage && G.stage.on) G.stage.look(c); else if (c.F) { c.F.ev.length = 0; c.got = null; } if (!G.stage || !G.stage.on) { const k = lookOf(c); if (k + c.id + c.eq.mh !== flat) { flat = k + c.id + c.eq.mh; $('flat').innerHTML = G.scene(k) + `<svg class="hero" viewBox="0 0 130 170" aria-hidden="true">${heroOf(c)}</svg>`; } } U.live(); };
 // Something moved. A creature, an enemy player or nothing at all: it looks the same. Turning to it in time takes away their free hit.
 const cueEl = document.createElement('button'); let cueWas = ''; cueEl.id = 'cue'; cueEl.type = 'button'; cueEl.dataset.a = 'face'; cueEl.setAttribute('aria-label', 'Something moved. Turn to face it');
 cueEl.innerHTML = '<i></i><svg viewBox="0 0 60 120" aria-hidden="true"><path d="M30 14c9 0 13 8 13 17 0 6 9 9 12 22 3 14 2 40 1 67H4C3 93 2 67 5 53c3-13 12-16 12-22 0-9 4-17 13-17Z"/><g><circle cx="25" cy="31" r="1.9"/><circle cx="35" cy="31" r="1.9"/></g></svg>'; $('app').append(cueEl);
+// This HUD survives the switch between the field and combat. Observe
+// confirmed character totals so server snapshots and loot redraws never
+// grant or display a second award.
+let progress;
+function experience(c){
+  const track=$('xpTrack');
+  if(!track||!c)return;
+  const {id,lvl,xp}=c,prev=progress?.id===id?progress:null;
+  if(prev&&prev.lvl===lvl&&prev.xp===xp)return;
+  const bar=track.firstElementChild,fill=bar.firstElementChild,label=bar.lastElementChild;
+  const cap=lvl>=60,need=cap?1:G.XP[lvl],ratio=cap?1:xp/need;
+  const gain=track.lastElementChild;
+  let earned=prev?xp-prev.xp:0;
+  if(prev)for(let i=prev.lvl;i<lvl;i++)earned+=G.XP[i];
+  const award=prev&&lvl>=prev.lvl&&earned>0&&!document.hidden;
+  const motion=award&&!G.stage?.calm&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  track.hidden=false;
+  const text=value=>cap?'Level 60  ·  Max level':'Lv '+lvl+'   ✦   '+n(value)+' / '+n(need)+' XP';
+  bar.setAttribute('aria-valuemax',need);
+  bar.setAttribute('aria-valuenow',cap?1:xp);
+  bar.setAttribute('aria-valuetext',text(xp));
+  const from=progress?.display??0;
+  const state=progress={id,lvl,xp,ratio,display:xp};
+  fill.style.transform='scaleX('+ratio+')';
+  label.textContent=text(xp);
+  fill.getAnimations().forEach(a=>a.cancel());
+  if(!award){
+    gain.hidden=true;gain.textContent='';
+    return;
+  }
+  gain.hidden=false;
+  gain.textContent='+'+n(earned)+' XP';
+  gain.getAnimations().forEach(a=>a.cancel());
+  gain.animate([{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.72},
+    {opacity:0,transform:motion?'translateY(-42px)':'none'}],{duration:1850,fill:'forwards'});
+  if(!motion)return;
+  const wrap=lvl!==prev.lvl&&!cap;
+  const keys=[{transform:'scaleX('+prev.ratio+')'}];
+  if(wrap)keys.push({transform:'scaleX(1)',offset:.43},{transform:'scaleX(0)',offset:.44});
+  keys.push({transform:fill.style.transform});
+  fill.animate(keys,{duration:wrap?900:560,easing:'ease-out'});
+  if(cap)return;
+  const start=performance.now(),base=wrap?0:from;
+  function count(now){
+    if(progress!==state)return;
+    const t=Math.min(1,Math.max(0,(now-start-(wrap?230:0))/480));
+    state.display=Math.round(base+(xp-base)*(1-(1-t)**3));
+    label.textContent=text(state.display);
+    if(t<1)requestAnimationFrame(count);
+  }
+  count(start);
+}
 U.live = () => {
+  experience(U.c);
   const c = U.c; if (!c || !U.dock()) return; const s = G.cur(c), t = c.trip, F = c.F, on = F && !F.over && c.ph && c.ph.k === 'fight', grp = c.act && c.act.t === 'inst', E = grp && c.E;
   if (E) { setBar('mehp', E.tank / E.tmax); setBar('meres', E.grp / E.gmax); setBar('foehp', E.hp / E.max); } else {
     const hp = Math.max(0,Math.ceil(on ? F.hp : c.hp ?? s.hp)), wait = c.ph?.end - c.t;

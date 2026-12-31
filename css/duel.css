@@ -247,3 +247,11 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
 #duel.pack:not(.party) #d-pack:has(>.chip.on:only-child:not(.barred)){display:none}
 #duel.pack:not(.party) #d-pack{pointer-events:none}
 #duel.pack:not(.party):not(.cine) #d-pack .chip:not(.dead):not(.barred){pointer-events:auto}
+
+/* Same ground on both sides of a pull. Leave the scene visible. */
+#duel.fieldDuel::after,#duel.fieldDuel #d-bars{display:none}
+#duel.fieldDuel.out{opacity:0;transition:opacity .14s}
+@media(prefers-reduced-motion:no-preference){
+ #duel.fieldDuel #d-pad,#duel.fieldDuel #d-foe{animation:fieldArrive .24s ease-out}
+ @keyframes fieldArrive{from{opacity:0}}
+}

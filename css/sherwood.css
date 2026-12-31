@@ -518,13 +518,14 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 
 /* Keep the compact encounter receipt above the field controls. */
 @keyframes fieldLootIn{from{opacity:0}}
-#app[data-field] #loot[data-foot]{
- inset:auto auto calc(var(--b) + 116px) 50%;transform:translateX(-50%);animation-name:fieldLootIn;
+#app[data-field] #fieldFind{
+ position:fixed;z-index:3;inset:auto auto calc(var(--b) + 128px) 50%;
+ transform:translateX(-50%);animation:fieldLootIn .18s ease-out;border:1px solid var(--rule);
  width:min(328px,100vw - 24px);max-height:none;display:flex;align-items:center;
  border-radius:5px;background:linear-gradient(100deg,#14221ff2,#081316f0);
  box-shadow:0 4px 12px #020a0b6b;overflow:hidden
 }
-#app[data-field] #loot[data-foot] .fieldReceipt{
+#app[data-field] #fieldFind .fieldReceipt{
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 9px;
  text-align:left;flex:1;padding:7px 5px 7px 9px;line-height:1.15;font-size:15px;font-weight:600
 }
@@ -535,18 +536,18 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
 .fieldPay .co,.fieldPay b{flex:none}
 .fieldPay b{color:#d7bcff}
 .fieldPay>span:last-child{margin-left:auto}
-#loot[data-foot] [data-a=hideLoot]{flex:none;width:44px;min-height:48px;font:24px Georgia;color:#f1cb8d}
+#fieldFind [data-a=hideFind]{flex:none;width:44px;min-height:48px;font:24px Georgia;color:#f1cb8d}
 @media(max-width:374px){
- #app[data-field] #loot[data-foot]{bottom:calc(var(--b) + 132px)}
+ #app[data-field] #fieldFind{bottom:calc(var(--b) + 132px)}
 }
 @media(max-height:500px){
- #app[data-field] #loot[data-foot]{
+ #app[data-field] #fieldFind{
   bottom:calc(var(--b) + 102px);
   left:max(9px,env(safe-area-inset-left));transform:none;width:min(290px,48vw)
  }
 }
 @media(min-width:1140px){
- #app[data-field] #loot[data-foot]{left:20px;transform:none;bottom:calc(var(--b) + 32px);width:min(310px,50vw - 290px)}
+ #app[data-field] #fieldFind{left:20px;transform:none;bottom:calc(var(--b) + 32px);width:min(310px,50vw - 290px)}
 }
 
 /* A selected creature has one action. Only the buttons capture input. */

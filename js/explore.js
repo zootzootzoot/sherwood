@@ -6,7 +6,7 @@ const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const keys=new Set();
-let mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
+let orbitFinger=null, mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
 const stick=document.createElement('div'), flag=document.createElement('div');
 stick.id='fieldStick';stick.append(document.createElement('i'));flag.id='fieldGoal';
 stick.hidden=flag.hidden=true;
@@ -17,7 +17,7 @@ const free=c=>open(c)&&!acting&&!U.sheet&&!document.hidden&&!c.trip.cue&&!c.trip
   !document.querySelector('dialog[open],#kit.open');
 const same=(s,c)=>s && c?.id===s.id && c.trip?.at===s.at && c.trip.since===s.since && c.trip.roam;
 function cancel(){
-  keys.clear();mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
+  keys.clear();orbitFinger=mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
   if(state){state.moving=false;state.target=null;}
 }
 // Keep only the camera between field modes. Movement and target orders expire.
@@ -329,6 +329,14 @@ function groundClick(e){
   if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))goal={x:hit.x,z:hit.z};
 }
 document.addEventListener('pointerdown',e=>{
+  // Each thumb owns its side until release, even if it crosses the middle.
+  if(e.pointerType==='touch'&&e.clientX>=innerWidth/2&&free(U.c)&&e.target.closest?.('#fieldPad')){
+    if(orbitFinger||mouse||handoff)return;
+    e.preventDefault();
+    orbitFinger={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+    document.body.setPointerCapture(e.pointerId);
+    return;
+  }
   if(pointer||mouse||handoff)return;
   if(e.pointerType==='mouse'&&free(U.c)&&e.target.closest?.('#fieldPad')&&[0,2].includes(e.button)){
     const s=view(U.c);
@@ -342,9 +350,8 @@ document.addEventListener('pointerdown',e=>{
   const auto=e.target.closest?.('#roadPad')&&steerable();
   if(!auto&&(!free(U.c)||!e.target.closest?.('#fieldPad')))return;
   e.preventDefault();
-  const selected=state?.target;
-  cancel();
-  if(state&&!auto)state.target=selected;
+  if(auto)cancel();
+  else{keys.clear();goal=null;flag.hidden=true;}
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0,drag:false};
   if(auto){handoff={keys:new Set(),pointer};pointer=null;}
   // The panel is repainted when the expedition changes. Capture on a stable
@@ -352,6 +359,16 @@ document.addEventListener('pointerdown',e=>{
   document.body.setPointerCapture(e.pointerId);
 });
 window.addEventListener('pointermove',e=>{
+  if(orbitFinger?.id===e.pointerId){
+    const p=orbitFinger;
+    if(!state||!free(U.c)){orbitFinger=null;return;}
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(!p.drag&&Math.hypot(dx,dy)<8)return;
+    p.drag=true;p.x=e.clientX;p.y=e.clientY;
+    state.cameraYaw+=dx*Math.PI/Math.max(300,Math.min(innerWidth,540));
+    state.cameraPitch=clamp(state.cameraPitch+dy*.004,.13,1.35);
+    return;
+  }
   if(mouse)return look(e);
   const p=pointer||handoff?.pointer;
   if(!p||e.pointerId!==p.id)return;
@@ -367,6 +384,11 @@ window.addEventListener('pointermove',e=>{
   if(len<7)p.dx=p.dz=0;
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
+  if(orbitFinger?.id===e.pointerId){
+    const p=orbitFinger;orbitFinger=null;
+    if(name==='pointerup'&&!p.drag&&!pointer&&free(U.c))groundClick(e);
+    return;
+  }
   if(mouse?.id===e.pointerId){
     const m=mouse;mouse=null;
     if(name==='pointerup'&&!m.drag&&!m.button&&free(U.c))groundClick(e);
@@ -379,7 +401,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addE
     return;
   }
   if(!pointer||e.pointerId!==pointer.id)return;
-  if(name==='pointerup'&&!pointer.drag&&free(U.c)){
+  if(name==='pointerup'&&!pointer.drag&&!orbitFinger&&free(U.c)){
     groundClick(e);
   }
   pointer=null;stick.hidden=true;

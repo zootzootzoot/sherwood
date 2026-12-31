@@ -86,6 +86,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // staging scale. Both map actors, cues and thrown items through this frame.
   const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
   const fieldCamera=field&&G.explore.camera(G.ui.c);
+  if(field)root.classList.add('fieldDuel');
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
@@ -438,8 +439,17 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const fight = hard => { cine(false); walking = false; eyesT = 0; me.mode = 'guard'; sync(); follows(true); heat(1); if (hard) { slow = .35; C.p.multiplyScalar(1.12); zoomFx = .16; abFx = .03; trauma = 1; } slowTo = 1; };
   const clearing = v => { wagon = v; W.arena(spot - .4, v, pack ? 24 : 9.5); };
   bars();
+  // Begin and end on the walking lens. Track a target change without
+  // snapping the midpoint or magnifying a single frame of network jitter.
+  const focus=V();
+  let releaseAt=null;
   const fieldTerrain=(dt=0)=>{
-    S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},fp,calm?1:Math.min(1,clock*2.6));
+    if(!dt||calm)focus.copy(fp);
+    else focus.lerp(fp,1-Math.exp(-14*dt));
+    if(ended&&releaseAt===null)releaseAt=clock;
+    const approach=Math.min(1,clock/.48);
+    const release=releaseAt===null?1:Math.max(0,1-(clock-releaseAt)/.72);
+    S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},focus,calm?1:approach*release);
     S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at),engaged,M.t||0);
   };
   if(field){
@@ -476,7 +486,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
           wait = 2.5; play(lost ? ally.f : me,'die',0,{speed:.9}); snd('lose'); darkTo = .35;
           call((lost ? ally.name : spec.me.name) + ' fell','The expedition ends here',true);
         }
-      } else if (r.win) { play(me, 'win'); snd('win'); shot([1.2, 2.0, 3.5], [0, .1, -2.4], 54, 1.6); call(fallen > 1 ? 'Pack defeated' : aimed.V.leader ? 'Leader defeated' : 'Victory', spec.streak ? `${spec.streak} in a row. The next one pays ${spec.streak * 10}% more` : '', true); } else if (r.how === 'fled' || r.how === 'dropped') call('You got away', r.how === 'dropped' ? 'The bag is theirs now' : '', true); else { wait = 3; play(me, 'die', 0, {speed:.9}); snd('lose'); darkTo = .35; later(1, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); } later(wait, leave); ended = 2; });
+      } else if (r.win) { play(me, 'win'); snd('win'); shot([1.2, 2.0, 3.5], [0, .1, -2.4], 54, 1.6); call(fallen > 1 ? 'Pack defeated' : aimed.V.leader ? 'Leader defeated' : 'Victory', spec.streak ? `${spec.streak} in a row. The next one pays ${spec.streak * 10}% more` : '', true); } else if (r.how === 'fled' || r.how === 'dropped') call('You got away', r.how === 'dropped' ? 'The bag is theirs now' : '', true); else { wait = 3; play(me, 'die', 0, {speed:.9}); snd('lose'); darkTo = .35; later(1, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); } later(field && r.win ? .66 : wait, leave); ended = 2; });
     later(.02, () => {
     const r = M.result(), D = mp.distanceTo(fp); me.charm = foe.charm = me.beam = foe.beam = null; me.stun = foe.stun = false; unwarn(); tip = ''; unstun(); uncall(); darkTo = 0; foe.stun = foe.guarding = me.guarding = false; foe.vel.set(0, 0, 0); me.vel.set(0, 0, 0); cine(true); $('stick').className = ''; stick.id = null; stick.x = stick.y = 0; hands = false; me.disTo = foe.disTo = 0; unhint(); heat(0); let wait;
     if (M.how === 'escaped' || M.how === 'time') { shot([.4, 2.2, 3.4], [.1, .8, -4], 56, 1.1); call(r.how === 'dropped' ? 'You got away' : r.win ? 'They fall first' : r.how === 'fled' ? 'They got away' : r.how === 'draw' ? 'Nobody wins' : 'You fall first', r.how === 'dropped' ? 'The bag is theirs now' : '', true); wait = 2.4; }
@@ -487,7 +497,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       later(1.9, () => { play(me, 'win'); snd('win'); shot([1.5, 1.7, 4.2], [0, .2, -2.4], 54, 1.1, true); shot([1.0, 2.35, 3.3], [0, -.5, -2.4], 54, 1.1); call('They’re dead', '', true); }); }
     else { wait = 3.8; play(me, 'die', 0, {speed:.9}); snd('lose'); slow = slowTo = .4; later(.6, () => { slowTo = 1; }); darkTo = .35; foe.stop(); later(.5, () => play(foe, 'gloat')); later(1.3, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); }
     later(wait, leave); ended = 2; }); };
-  const leave = () => { if (ended === 3) return; ended = 3; root.classList.add('out'); setTimeout(close, 430); };
+  const leave = () => { if (ended === 3) return; ended = 3; root.classList.add('out'); setTimeout(close, field ? 140 : 430); };
   const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false,field); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
   on(root, 'pointerdown', () => { if (ended === 2 && mode === 'cine' && endAt > 1.4) leave(); }); let endAt = 0;
 
