@@ -120,3 +120,24 @@ html.fighting .desktopUI #app :is(#loot,#fieldHUD,#roadChat){display:none}
  text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px #000;
  -webkit-text-stroke:2px #150e09ba;paint-order:stroke fill
 }
+
+/* The same buttons and keyboard bindings in a smaller top strip. */
+.compactMenu .desktopUI #deskBar{
+ inset:12px auto auto 50%;transform:translateX(-50%);height:40px;
+ border:1px solid var(--rule);border-radius:5px;box-shadow:0 4px 16px #03070566
+}
+.compactMenu .desktopUI #deskBar button{padding:0 10px}
+.compactMenu .desktopUI #deskBar :is(kbd,span){display:none}
+.compactMenu .desktopUI #deskBar button:is(:hover,:focus-visible):after{
+ top:calc(100% + 6px);bottom:auto;content:attr(aria-label)
+}
+.compactMenu:not(.hideHints) .desktopUI #deskBar button[aria-keyshortcuts]:is(:hover,:focus-visible):after{
+ content:attr(aria-label) '  ·  ' attr(aria-keyshortcuts)
+}
+.compactMenu .desktopUI #app[data-field] .location{top:60px}
+.compactMenu .desktopUI .fieldDock{bottom:0}
+.compactMenu .desktopUI #app[data-field]:has(#fieldPad)~#xpTrack span{bottom:175px}
+.compactMenu .desktopUI:has(#deskBar) #d-pad{bottom:28px}
+.compactMenu .desktopUI #d-cast.on{top:52px}
+.compactMenu .desktopUI #d-call{top:max(17%,116px)}
+#d-cast.on button.roadStop{pointer-events:auto}

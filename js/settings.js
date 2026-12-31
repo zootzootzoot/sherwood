@@ -4,7 +4,7 @@ const G = window.WI, U = G.ui, stage = G.stage, root = document.documentElement;
 const storage = 'sherwood.settings', reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const audio = !!(window.AudioContext || window.webkitAudioContext);
 const defaults = {master:100, ui:100, effects:100, ambience:100, music:100, resolution:0,
-  motion:false, numbers:true, contrast:false, hints:true, shortcuts:true,
+  motion:false, numbers:true, contrast:false, compactMenu:false, hints:true, shortcuts:true,
   keys:U.tabs.map(t => t[2]).join('')};
 const prefs = {...defaults};
 let local = true;
@@ -44,6 +44,10 @@ function apply() {
   root.classList.toggle('quietMotion', stage.calm);
   root.classList.toggle('hideNumbers', !prefs.numbers);
   root.classList.toggle('clearText', prefs.contrast);
+  if(root.classList.contains('compactMenu')!==prefs.compactMenu){
+    root.classList.toggle('compactMenu',prefs.compactMenu);
+    U.desktop?.layout();
+  }
   root.classList.toggle('hideHints', !prefs.hints || !prefs.shortcuts);
   U.shortcuts = prefs.shortcuts;
   U.tabs.forEach((t,i) => t[2] = prefs.keys[i]);
@@ -81,6 +85,7 @@ function display() {
       const v=[0,.75,1.5,2.5][i];
       return `<option value="${v}" ${prefs.resolution===v?'selected':''}>${label}</option>`;
     }).join('')}</select></label>` : '<small>3D rendering is unavailable on this device.</small>') +
+    toggle('compactMenu','Compact desktop menu','Show icon badges at the top instead of labeled buttons at the bottom.') +
     toggle('motion','Reduce motion',reduced.matches?'Enabled by your device.':'Limit camera shake, flashes and animations.',stage.calm,reduced.matches) +
     toggle('contrast','Higher contrast','Brighten secondary text and panel borders.') +
     (stage.on ? toggle('numbers','Floating numbers','Show damage, healing and XP over the scene.') : '') +
@@ -163,7 +168,7 @@ box.onclick = e => {
   }
   if (action.page) { page = action.page; Sound.ui('page'); }
   if ('reset' in action) {
-    const keys = {Audio:['master','effects','ui','ambience','music'],Display:['resolution','motion','contrast','numbers','hints'],Controls:['keys','shortcuts']};
+    const keys = {Audio:['master','effects','ui','ambience','music'],Display:['resolution','motion','contrast','compactMenu','numbers','hints'],Controls:['keys','shortcuts']};
     for (const key of keys[page]) prefs[key] = defaults[key];
     if (page==='Audio' && audio) U.acts.sound(true);
     save();

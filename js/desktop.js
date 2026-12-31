@@ -64,7 +64,8 @@ function place(w){
   const [title,width,height]=config[w.id],s=prefs.scale,box=prefs.layout[w.id]||{};
   const vw=innerWidth/s,vh=innerHeight/s,margin=12;
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-  const bottom=combat?236:78,top=combat?100:0;
+  const compact=document.documentElement.classList.contains('compactMenu');
+  const bottom=combat?236:compact?24:78,top=combat?100:compact?54:0;
   const W=clamp(box.width||width,335,vw-24),H=clamp(box.height||height,230,vh-24-(bottom+top)/s);
   const left=['gear','jobs','map','social'].includes(w.id);
   const x=w.id==='more'?vw-W-margin:left?margin:vw-W-margin;
@@ -235,7 +236,7 @@ function paint(c){
   U.put($('deskObjective'),U.desktopObjective?.(c)||'');
   if(!block)for(const w of windows.values())if(!w.el.hidden)draw(w);
 }
-U.desktop={get active(){return mq.matches;},open,close,reset,paint,profile,battle};
+U.desktop={get active(){return mq.matches;},open,close,reset,paint,profile,battle,layout};
 Object.assign(U.acts,{desk:toggle,deskRoute:route,deskScale:v=>{
   prefs.scale=+v;app.style.setProperty('--deskScale',prefs.scale);layout();save();
 },deskReset:reset});
