@@ -5,7 +5,7 @@
 
   // ---- a body part: skin over a line of rings [x, y, z, width, height]
   class Clay {
-    constructor() { this.p = []; this.n = []; this.c = []; this.e = []; }
+    constructor() { this.p = []; this.n = []; this.c = []; this.e = []; this.metals=[]; }
     push(g, col, glow, rot, pos) { g = g.index ? g.toNonIndexed() : g; const m = new T.Matrix4().compose(V(...(pos || [0, 0, 0])), new T.Quaternion().setFromEuler(new T.Euler(...(rot || [0, 0, 0]))), V(1, 1, 1)), a = g.attributes.position, b = g.attributes.normal, v = V(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(b, i).transformDirection(m); this.n.push(v.x, v.y, v.z); this.c.push(...col); this.e.push(glow || 0); } return this; }
     tube(rings, col, belly, seg = 16, lump = 0) { // smooth between rings, closed at both ends
       const curve = new T.CatmullRomCurve3(rings.map(r => V(r[0], r[1], r[2])), false, 'centripetal'), N = (rings.length - 1) * 5, R = [], at = u => { const x = u * (rings.length - 1), i = Math.min(rings.length - 2, Math.floor(x)), f = x - i, k = f * f * (3 - 2 * f), a = rings[i], b = rings[i + 1]; return [a[3] + (b[3] - a[3]) * k, (a[4] == null ? a[3] : a[4]) + ((b[4] == null ? b[3] : b[4]) - (a[4] == null ? a[3] : a[4])) * k]; };
@@ -19,18 +19,29 @@
     box(s, p, rot, col, glow) { return this.push(new T.BoxGeometry(...s), col, glow, rot, p); }
     // Bake a material mask into the same draw as the fur. Vertex heights
     // are measured again after posing, so the fog follows a lifting paw.
-    surface(g,at,quad) {
+    metal(build){
+      const first=this.e.length;
+      build(this);
+      this.metals.push([first,this.e.length]);
+      return this;
+    }
+    surface(g,at,plan) {
       const data=new Uint8Array(this.e.length*2);
       for(let i=0;i<this.e.length;i++){
         const y=this.p[3*i+1]+at[1],x=this.p[3*i]+at[0],z=this.p[3*i+2]+at[2];
-        const under=quad?Math.max(0,1-Math.abs(z)*1.5)*Math.max(0,1-Math.abs(x)*3)*
+        const under=plan.gait==='quad'?Math.max(0,1-Math.abs(z)*1.5)*Math.max(0,1-Math.abs(x)*3)*
           T.MathUtils.smoothstep(y,.08,.44)*(1-T.MathUtils.smoothstep(y,.44,.62)):0;
-        data[i*2]=i>=this.metalStart&&i<this.metalEnd?255:0;
-        data[i*2+1]=Math.round(255*(1-.42*under));
+        // Estimate shelter under down-facing surfaces near the centre of
+        // the rest pose. Keep the result attached to the moving part.
+        const inner=Math.max(0,1-Math.abs(x)/(plan.h*.32));
+        const shade=inner*Math.max(0,-this.n[3*i+1])*T.MathUtils.smoothstep(y,0,plan.h*.3);
+        data[i*2+1]=Math.round(255*(1-.42*under-.21*shade));
       }
+      for(const [first,end] of this.metals)
+        for(let i=first;i<end;i++)data[i*2]=255;
       g.setAttribute('surface',new T.BufferAttribute(data,2,true));
     }
-    mesh(mat,at,quad) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(this.e, 1)); this.surface(g,at,quad); const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
+    mesh(mat,at,plan) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(this.e, 1)); this.surface(g,at,plan); const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; }
   }
   const skin = (o = {}) => { // fur, hide, scale or stone, with a cool rim so shapes read at night
     const u = { uF: { value: V(0, 0, 0) }, uD: { value: 0 }, uT: { value: 0 }, floorY:{value:0} }, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: o.rough || .82, metalness: 0, side: T.DoubleSide, transparent: !!o.ghost, opacity: o.ghost || 1, depthWrite: true });
@@ -132,7 +143,13 @@
     if (o.quills) for (let i = 0; i < 26; i++) { const a = (i % 7 - 3) * .33, u = Math.floor(i / 7) / 4; H.spike([Math.sin(a) * hr * .7, hr * (1.2 - u * 1.2), -hr * (.2 + u * .5)], [Math.sin(a) * hr * 2, hr * (2.2 - u * 1.6), -hr * (1.3 + u)], .018, o.quills); } if (o.crest) for (let i = 0; i < 6; i++) H.spike([0, hr * (1.35 - i * .14), hr * (.5 - i * .3)], [0, hr * (2.5 - i * .26), hr * (.1 - i * .42)], hr * .2, o.crest); if (o.hood) H.tube([[0, -hr * .5, -hr * .1, hr * 1.3, hr * 1.2], [0, hr * .5, -hr * .25, hr * 1.25, hr * 1.2], [0, hr * 1.35, -hr * .25, hr * .95], [0, hr * 1.7, -hr * .4, .02]], shade(cloth, .8), null, 16);
     P.head = [H, [0, sh + .17 * k, stoop * 1.4]];
     for (const [n, s] of [['aL', 1], ['aR', -1]]) { const ar = .062 * w * k * (o.arm || 1), l = (o.reach || 1) * k, q = new Clay().tube([[0, .02, 0, ar * 1.35], [s * .05, -.16 * l, -.02, ar * 1.15], [s * .07, -.32 * l, 0, ar * .8], [s * .05, -.5 * l, .1, ar * .95], [s * .02, -.62 * l, .18, ar * .55], [s * .02, -.69 * l, .21, ar * .8], [s * .02, -.76 * l, .23, ar * .3]], c, null, 12); if (o.claw) for (const t of [-1, 0, 1]) q.spike([s * .02 + t * ar * .5, -.74 * l, .23], [t * ar * .8, -.86 * l, .28], .012, BONE); const hx = [s * .02, -.7 * l, .21], W = s < 0 ? o.weapon : o.off;
-      if (W === 'club') q.tube([[hx[0], hx[1], hx[2] - .16, .025], [hx[0], hx[1] + .1, hx[2] + .3, .04], [hx[0], hx[1] + .24, hx[2] + .75, .1, .09], [hx[0], hx[1] + .28, hx[2] + .88, .03]], [.075, .05, .032], null, 10, .06); if (W === 'axe' || W === 'spear') q.tube([[hx[0], hx[1] - .1, hx[2] - .35, .017], [hx[0], hx[1] + .28, hx[2] + (W === 'spear' ? 1.0 : .6), .017]], [.075, .05, .032], null, 8); if (W === 'axe') q.box([.025, .3, .2], [hx[0], hx[1] + .32, hx[2] + .55], [-.5, 0, 0], [.32, .34, .36]); if (W === 'spear') q.spike([hx[0], hx[1] + .27, hx[2] + .97], [hx[0], hx[1] + .37, hx[2] + 1.28], .04, [.42, .44, .46]); if (W === 'sword') q.box([.014, .05, .85], [hx[0], hx[1] + .17, hx[2] + .45], [-.35, 0, 0], [.42, .45, .48]).box([.03, .16, .03], [hx[0], hx[1] + .02, hx[2] + .06], [-.35, 0, 0], [.3, .22, .08]); if (W === 'shield') q.push(new T.CylinderGeometry(.27, .27, .05, 20), [.13, .08, .04], 0, [1.57, 0, 0], [hx[0], hx[1] + .1, hx[2] + .1]).ball([hx[0], hx[1] + .1, hx[2] + .14], .07, [.35, .33, .3]);
+      if (W === 'club') q.tube([[hx[0], hx[1], hx[2] - .16, .025], [hx[0], hx[1] + .1, hx[2] + .3, .04], [hx[0], hx[1] + .24, hx[2] + .75, .1, .09], [hx[0], hx[1] + .28, hx[2] + .88, .03]], [.075, .05, .032], null, 10, .06); if (W === 'axe' || W === 'spear') q.tube([[hx[0], hx[1] - .1, hx[2] - .35, .017], [hx[0], hx[1] + .28, hx[2] + (W === 'spear' ? 1.0 : .6), .017]], [.075, .05, .032], null, 8);
+      if(W==='axe')q.metal(m=>m.box([.025,.3,.2],[hx[0],hx[1]+.32,hx[2]+.55],[-.5,0,0],[.32,.34,.36]));
+      if(W==='spear')q.metal(m=>m.spike([hx[0],hx[1]+.27,hx[2]+.97],[hx[0],hx[1]+.37,hx[2]+1.28],.04,[.42,.44,.46]));
+      if(W==='sword')q.metal(m=>m.box([.014,.05,.85],[hx[0],hx[1]+.17,hx[2]+.45],[-.35,0,0],[.42,.45,.48])
+        .box([.03,.16,.03],[hx[0],hx[1]+.02,hx[2]+.06],[-.35,0,0],[.3,.22,.08]));
+      if(W==='shield')q.push(new T.CylinderGeometry(.27,.27,.05,20),[.13,.08,.04],0,[1.57,0,0],[hx[0],hx[1]+.1,hx[2]+.1])
+        .metal(m=>m.ball([hx[0],hx[1]+.1,hx[2]+.14],.07,[.35,.33,.3]));
       P[n] = [q, [s * .245 * w * k, sh, stoop * .85]]; }
     if (!o.serpent) for (const [n, s] of [['l0', 1], ['l1', -1]]) { const q = .08 * w * k * (o.legR || 1); P[n] = [new Clay().tube([[0, .06, 0, q * 1.3], [s * .02, -leg * .3, .03, q * 1.15], [s * .02, -leg * .52, .03, q * .78], [s * .02, -leg * .72, -.02, q * .85], [s * .02, -leg * .93, 0, q * .6], [s * .02, -leg + .035, .07, q * .85, q * .5], [s * .03, -leg + .03, .19, q * .5, q * .3]], o.bare || o.bone ? c : shade(cloth, .6), null, 12), [s * .1 * w * k, hip, 0]]; }
     else P.tail = [new Clay().tube([[0, hip, 0, .2 * w], [0, hip * .55, -.02, .22 * w], [0, .16, .16, .2 * w, .15], [.42, .12, .1, .16, .12], [.5, .1, -.4, .12, .1], [0, .08, -.6, .08], [-.4, .06, -.35, .01]], c, mix(c, [.4, .4, .28], .5), 16), [0, 0, 0]];
@@ -160,8 +177,8 @@
     const q=biped(c,{h:1.37,w:1.03,head:.22,stoop:.21,legs:.81,reach:.96,belly:.04,snout:.98,tailed:1,cloth:[.13,.045,.02]});
     const H=q.parts.head[0], A=q.parts.aR[0], bronze=[.43,.22,.06], iron=[.19,.21,.22];
     H.ball([0,.181,-.02],[.186,.12,.19],DARK)
-      .ball([0,.18,.015],[.212,.032,.236],bronze)
-      .push(new T.CylinderGeometry(.065,.083,.09,12),bronze,0,[1.57,0,0],[0,.216,.18])
+      .metal(m=>m.ball([0,.18,.015],[.212,.032,.236],bronze)
+      .push(new T.CylinderGeometry(.065,.083,.09,12),bronze,0,[1.57,0,0],[0,.216,.18]))
       .ball([0,.218,.23],[.058,.057,.026],[1,.43,.04],.32);
     for(const s of [-1,1]){
       H.ball([s*.174,.102,-.018],[.089,.089,.041],c)
@@ -170,7 +187,7 @@
       for(let i=0;i<3;i++) H.spike([s*.05,.024,.259],[s*.185,.055-i*.035,.255-i*.02],.006,BONE);
     }
     A.tube([[-.02,-.68,-.05,.018],[-.02,-.5,.25,.025],[-.02,-.32,.55,.021]],[.21,.12,.052],null,8)
-     .tube([[-.325,-.38,.49,.002],[-.18,-.336,.53,.03],[-.02,-.32,.55,.054],[.14,-.34,.54,.029],[.216,-.39,.49,.004]],iron,null,8);
+     .metal(m=>m.tube([[-.325,-.38,.49,.002],[-.18,-.336,.53,.03],[-.02,-.32,.55,.054],[.14,-.34,.54,.029],[.216,-.39,.49,.004]],iron,null,8));
     q.h+=.08;
     return q;
   };
@@ -252,29 +269,30 @@
       }
       if(kind==='wolf'){
         const body=P.body[0];
-        body.metalStart=body.e.length;
-        // Sloped neck band, raised edges and a weighted throat plate.
-        for(const dy of [-.054,0,.054]){
-          const band=new T.TorusGeometry(.244,dy ? .019 : .047,8,32).scale(1,1.08,1);
-          body.push(band,dy?shade(bronze,1.45):bronze,0,[-.32,0,0],[0,.86+dy*.31,.545+dy]);
-        }
-        body.push(new T.OctahedronGeometry(.103).scale(.87,1.28,.56),bronze,0,[0,0,0],[0,.58,.664]);
-        for(const side of [-1,1])for(let j=0;j<3;j++){
-          body.push(new T.OctahedronGeometry(.045),shade(bronze,1.6),0,[0,0,0],[side*.279,.745+j*.11,.58-j*.035]);
-        }
-        body.metalEnd=body.e.length;
+        body.metal(mark=>{
+          // Sloped neck band, raised edges and a weighted throat plate.
+          for(const dy of [-.054,0,.054]){
+            const band=new T.TorusGeometry(.244,dy ? .019 : .047,8,32).scale(1,1.08,1);
+            mark.push(band,dy?shade(bronze,1.45):bronze,0,[-.32,0,0],[0,.86+dy*.31,.545+dy]);
+          }
+          mark.push(new T.OctahedronGeometry(.103).scale(.87,1.28,.56),bronze,0,[0,0,0],[0,.58,.664]);
+          for(const side of [-1,1])for(let j=0;j<3;j++){
+            mark.push(new T.OctahedronGeometry(.045),shade(bronze,1.6),0,[0,0,0],[side*.279,.745+j*.11,.58-j*.035]);
+          }
+        });
       }
-      H.metalStart=H.e.length;
-      H.push(new T.TorusGeometry(r*.99,.026,6,18),bronze,0,[.5,0,0],[0,.072,-.033]);
-      H.metalEnd=H.e.length;
+      H.metal(m=>m.push(new T.TorusGeometry(r*.99,.026,6,18),bronze,0,[.5,0,0],[0,.072,-.033]));
       H.push(new T.OctahedronGeometry(.044),red,.42,[0,0,.1],[0,.108,kind==='wolf' ? .158 : .135]);
     }else if(plan.gait==='spider'){
       const B=P.body[0];
-      for(const s of [-1,1]) for(let i=0;i<5;i++)B.spike([s*.19,.82,-.7+i*.141],[s*.44,1.32-i*.121,-.94+i*.142],.098,i===2?bronze:BONE);
+      for(const s of [-1,1]) for(let i=0;i<5;i++){
+        const spike=m=>m.spike([s*.19,.82,-.7+i*.141],[s*.44,1.32-i*.121,-.94+i*.142],.098,i===2?bronze:BONE);
+        if(i===2)B.metal(spike);else spike(B);
+      }
     }else if(P.head){
       const H=P.head[0], y=kind==='kobold'?.261:.16;
       for(const s of [-1,1]){
-        H.tube([[s*.095,y,-.048,.062],[s*.226,y+.03,-.076,.049],[s*.303,y+.213,-.101,.006]],bronze,null,9);
+        H.metal(m=>m.tube([[s*.095,y,-.048,.062],[s*.226,y+.03,-.076,.049],[s*.303,y+.213,-.101,.006]],bronze,null,9));
         H.spike([s*.09,y+.018,-.058],[s*.17,y+.216,-.18],.053,red);
       }
       H.ball([0,y+.023,.083],[.041,.054,.036],red,.65);
@@ -315,24 +333,76 @@
     return 1-ease((u-.65)/.35);
   }
 
-  // Same 0.65 / 2.6 = 250 ms peak as attackReach. Articulate the jaw
-  // relative to the skull. The idle sniff must never displace the bite.
-  function wolfPose(P,t,u,rest,dead){
-    const step=T.MathUtils.smoothstep;
-    const scent=rest ? step(t%7,1,1.64)*(1-step(t%7,2.18,2.8)) : 0;
-    const open=step(u,.08,.45)*(1-step(u,.48,.65));
-    const recover=step(u,.71,1);
-    const head=P.head.rotation,jaw=P.jaw.rotation;
-    head.x+=scent*(-.39+.047*Math.sin(21*t))+.28*step(u,.4,.65)*(1-recover);
-    head.y+=scent*.32*Math.sin(t*4);
-    head.z+=scent*.16;
-    jaw.copy(head);
-    jaw.x+=.56*open+recover*(.055+.02*Math.sin(4*t));
-    if(dead>=0){
-      const down=step(dead,.08,.52);
-      for(const part of [P.head,P.jaw])part.rotation.x+=.35*down;
+  // Secondary motion uses the existing attack clock. Full extension is
+  // phase .65 (250 ms). Never move the simulation root or change reach.
+  const ram=new Set(['stag','boar','sheep']);
+  const thrust=new Set(['finfolk','troll','quil','centaur']);
+  function accents(actor,u,lunge){
+    const {P,kind,gait,t,dead}=actor,step=T.MathUtils.smoothstep;
+    const rest=!actor.walk&&!actor.hit&&!actor.hurt&&!actor.evade&&dead<0;
+    const beat=t%7,look=rest?step(beat,1,1.64)*(1-step(beat,2.18,2.8)):0;
+    const down=step(dead,.08,.52),strike=Math.max(0,lunge);
+    const load=step(u,.08,.38)*(1-step(u,.38,.65));
+    const head=P.head?.rotation;
+    if(P.jaw){
+      const sniff=kind==='wolf'||kind==='felhound'||kind==='rat';
+      const open=step(u,.08,.45)*(1-step(u,.48,.65));
+      const recover=step(u,.71,1);
+      if(ram.has(kind)){
+        head.x+=.32*look+.55*load+.53*strike;
+      }else{
+        head.x+=look*(sniff?-.39+.047*Math.sin(21*t):.14)+.28*step(u,.4,.65)*(1-recover);
+      }
+      head.y+=look*.32*Math.sin(t*4);
+      head.z+=look*(sniff?.16:-.09);
+      head.x+=.35*down;
+      const jaw=P.jaw.rotation;
+      jaw.copy(head);
+      jaw.x+=(ram.has(kind)?.055:kind==='turtle'?.25:.56)*open+recover*(.055+.02*Math.sin(4*t));
+    }
+    if(gait==='quad'){
       for(const leg of [P.l0,P.l1,P.l2,P.l3])leg.rotation.x+=down*(leg===P.l0||leg===P.l1 ? .84 : -.55);
-      P.tail.rotation.y+=down*.68;
+      if(P.tail)P.tail.rotation.y+=down*.68;
+    }
+    if(gait==='spider'){
+      // Reach with the front pair, then fold all eight legs inward.
+      for(let i=0;i<8;i++){
+        const r=P['s'+i].rotation,side=i%2?1:-1;
+        r.y+=side*((i<2?-.44*strike+.24*load:0)+.11*look*Math.sin(t*8+i));
+        r.z-=side*down*(.78+.08*(i%3));
+      }
+      actor.tilt.rotation.x+=(kind==='scorpid'?.74:.16)*strike;
+    }else if(gait==='fly'){
+      head.y+=look*(kind==='bat'?-.65:.65);
+      head.x+=strike*.22+down*.5;
+      for(const side of [-1,1]){
+        const r=(side>0?P.wL:P.wR).rotation;
+        r.y=side*(.48*strike+.82*down);
+        r.z=r.z*(1-down)*(1-.7*strike)-side*(.6*strike+down);
+      }
+    }else if(P.aR){
+      const arm=P.aR.rotation,off=P.aL.rotation;
+      // A centaur has a quadruped gait but a separately rigged spear arm.
+      if(kind==='centaur'){arm.set(-.3,0,-.08);off.set(-.3,0,.12);}
+      const spear=thrust.has(kind),heavy=kind==='ogre'||kind==='trogg'||kind==='kobold';
+      if(!P.jaw){head.y+=look*.42;head.x+=down*.52-.09*look;}
+      if(gait==='float'){
+        arm.z=-.34*look-.23*load;
+        off.z=.34*look+.23*load;
+        off.x-=strike*(kind==='ghost'?.92:.27);
+      }else{
+        arm.x+=load*(spear?.26:heavy?-1.04:-.54);
+        // At impact point the weapon forward, even on a walking body.
+        arm.x+=strike*((spear?-.38:heavy?-.63:-.87)-arm.x);
+        arm.y-=strike*(spear?.08:.24);
+        off.x-=look*.19+load*.31;
+      }
+      arm.z-=down*.46;off.z+=down*.33;
+      arm.x+=down*.36;off.x-=down*.26;
+    }
+    if(P.wL&&gait!=='fly'){
+      P.wL.rotation.y+=.41*strike+.72*down;
+      P.wR.rotation.y-=.41*strike+.72*down;
     }
   }
 
@@ -340,7 +410,7 @@
     constructor(kind, colour, scene, opt = {}) {
       const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost }); this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
       if(this.size>1.2) leaderGear(plan,kind);
-      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,this.gait==="quad"); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
+      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,plan); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
       this.root.scale.setScalar(this.size); this.t = Math.random() * 9; this.evade = this.hit = this.hurt = 0; this.dead = -1; this.dis = 1; this.disTo = 0; this.walk = 0; this.scene = scene; scene.add(this.root); this.update(0);
     }
     act(what) {
@@ -370,10 +440,7 @@
       else if (this.gait === 'spider') { tl.position.y = .03 * b + Math.max(0, lunge) * .2; tl.rotation.x = -lunge * .35 - rec * .15; for (let i = 0; i < 8; i++) set('s' + i, 0, .07 * s(t * 3 + i * 1.7) + (i > 5 ? 0 : 0), (i % 2 ? 1 : -1) * (.05 * s(t * 2.6 + i) + (i > 5 ? Math.max(0, lunge) * .9 : 0))); }
       else if (this.gait === 'fly') { tl.position.y = .16 * s(t * 2.1) - Math.max(0, lunge) * .25; const f = s(t * 9); set('wL', 0, 0, .15 + .62 * f); set('wR', 0, 0, -.15 - .62 * f); set('head', .1 * b + lunge * .3); tl.rotation.x = lunge * .35 - rec * .3; }
       else { tl.position.y = .1 + .07 * s(t * 1.5); tl.rotation.y = .12 * s(t * .8) + lunge * .3; tl.rotation.x = lunge * .15 - rec * .2; set('head', .1 * b, .2 * s(t * .9)); set('aR', -.4 + .1 * b - (lunge < 0 ? -lunge * 4.2 : lunge)); set('aL', -.4 - .1 * b); }
-      if(this.kind==='wolf'){
-        const rest=!this.walk&&!this.hit&&!this.hurt&&!this.evade&&this.dead<0;
-        wolfPose(P,t,u,rest,this.dead);
-      }
+      accents(this,u,lunge);
       if (this.evade > 0 && this.dead < 0) {
         // Spring clear of the blade in 100 ms, land and settle over 220 ms.
         this.evade = Math.max(0, this.evade - dt);
