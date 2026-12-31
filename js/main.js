@@ -43,7 +43,7 @@ U.sheets.away = c => { const {gap, was:w} = U.away, pr = Object.keys(w.prof || {
 let told = 0;
 X.judge = c => { if (!G.live || document.hidden || c !== U.c || G.online || $('app').hidden) return false; // nobody watching: the plan decides at once
   U.cancelLook?.(); U.fighting = 1; U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.paint(1);
-  G.fights.open(X.spec(c)).then(r => { U.fighting = 0; if (!c.trip || !c.trip.hunted) return; X.settle(c, {result:r.win ? 'win' : r.how === 'fled' ? 'away' : r.how === 'dropped' ? 'dropped' : 'dead', hp:r.hp, used:r.used}); U.save(1); if (r.win && c.spoils) U.show('spoils'); U.paint(1); }); };
+  G.fights.open(X.spec(c)).then(r => { U.fighting = 0; if (!c.trip || !c.trip.hunted) return; X.settle(c, {result:r.win ? 'win' : r.how === 'fled' ? 'away' : r.how === 'dropped' ? 'dropped' : 'dead', hp:r.hp, cd:r.cd, used:r.used}); U.save(1); if (r.win && c.spoils) U.show('spoils'); U.paint(1); }); };
 // A pull you fight yourself. What wanders in was rolled before it starts; only the picture of the fight knows, and it doesn't tell.
 X.pull = (c, pack) => {
   if (!G.live || !G.fights.pack || !G.stage?.on || G.stage.manual && !G.fights.step || c !== U.c || G.online) return false; const flat = ([type, o]) => ({...o, type}), K = G.ROAD, t = c.trip, adds = [], cues = [], sp = X.spec(c, {n:'', race:c.race, cls:c.cls, lvl:c.lvl, rate:{dps:1, hps:0, ehp:1, hp:1}, eq:{}});
@@ -66,7 +66,7 @@ X.pull = (c, pack) => {
   U.cancelLook?.(); U.fighting = 1; U.close(); const known = pack.mobs.map(flat), more = [...adds.map(a => a.mob), ...pack.help.map(flat)];
   G.fights.pack({field:pack.field, opening:pack.opening, seed:pack.seed, streak:Math.min(10, pack.streak + 1), look:sp.look, place:sp.place, hour:sp.hour, me:{...sp.me, manualOnly:pack.me.manualOnly, res:pack.me.res ?? undefined}, mobs:known, adds, cues, help:pack.help.map(flat)}).then(r => {
     U.fighting = 0; if (c.trip !== t || !t.pull) return; const s = G.cur(c), F = r.F, all = known.slice(); if(pack.field)all.push(...(pack.came||[]).map(flat)); else for (const f of (F ? F.foes : []).slice(all.length)) all.push(more.find(m => m.n === f.n && m.level === f.level) || more[0]);
-    X.settlePull(c, {ground:F && {x:F.a.x,z:F.a.z},win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
+    X.settlePull(c, {ground:F && {x:F.a.x,z:F.a.z},win:r.win, how:r.win ? 'win' : r.how === 'lose' ? 'death' : 'clear', hp:r.hp / s.hp, res:r.res == null ? null : r.res / 100, kills:r.kills, cd:r.cd, used:r.used, secs:r.secs, mobs:all.map(m => [m.type, m]), played:!!F && F.a.touched > r.secs / 2}); U.save(1); U.paint(1);
   }).catch(x => { console.error(x); U.fighting = 0; X.dropPull(c); U.paint(1); }); return true;
 };
 const news = c => { const L = c.last; if (!L || L.t === told || U.tailor) return; told = L.t; if ((!c.trip && !c.fly || L.how==='death') && !U.sheet && !U.fighting && !document.hidden) { U.show('report'); if (G.stage && G.stage.sound) Sound.play(L.how === 'death' ? 'lose' : L.at===1&&G.story(c)?.solved?'bell':'win'); } };

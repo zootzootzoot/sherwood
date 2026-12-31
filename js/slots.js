@@ -207,16 +207,20 @@ drop stone`.split('\n')) { const [g, ...ids] = l.split(' '); for (const k of ids
  }); }
 
   // ---- the screen where you assign them
-  let L = null, at = 0, done = null, btns = null, box = null;
+  let level = 60, L = null, at = 0, done = null, btns = null, box = null;
   const PETS = N.pet;
   function draw() {
     labelKeys(btns,layout);
     $('kitKey').value=layout[at];
     $('kitKey').setAttribute('aria-label','Key for action '+(at+1));
-    fill(btns, L.slots); btns.forEach((b, i) => b.classList.toggle('sel', i === at)); const k = L.slots[at], loop = L.loop.map(s => s.do || s);
-    $('kitName').textContent = k ? name(k) : 'Empty slot'; $('kitAbout').textContent = k ? about(k) : 'Pick an ability above to put it here.'; $('kitOff').hidden = !k;
-    const all = Combat.options(L.cls, L.spec, L.race).filter(x => !Loadout.wrongPet(x, L.pet)), one = { item: 'one potion, one bomb' };
+    fill(btns, L.slots); btns.forEach((b, i) => b.classList.toggle('sel', i === at)); const k = L.slots[at], loop = Combat.trainedPlan(L,level).loop.map(s => s.do);
+    $('kitName').textContent = k ? name(k) : 'Empty slot'; $('kitAbout').textContent = k ? (Combat.unlock(k)>level ? 'Unlocks at level '+Combat.unlock(k)+'. ' : '')+about(k) : 'Pick an ability above to put it here.'; $('kitOff').hidden = !k;
+    const choices = Combat.options(L.cls, L.spec, L.race).filter(x => !Loadout.wrongPet(x, L.pet)), all = choices.filter(x=>Combat.unlock(x)<=level), one = { item: 'one potion, one bomb' };
     $('kitList').innerHTML = (L.cls === 'warlock' ? `<h3>Your demon</h3><div class="pets">${Combat.LIMIT.pets.map(p => `<button type="button" data-pet="${p}" class="${p === L.pet ? 'sel' : ''}">${T(PETS[p])}</button>`).join('')}</div>` : '') + USE.map(([u, t]) => { const l = all.filter(x => use(x) === u); return l.length ? `<h3>${t}${one[u] ? `<small>${one[u]}</small>` : ''}</h3>` + l.map(x => `<button type="button" data-k="${x}" class="${L.slots.includes(x) ? 'in' : ''}${x === k ? ' sel' : ''}" style="--tint:${tint(x)}">${svg(x)}<span>${name(x)}${loop.includes(x) ? '<small>in Attack</small>' : A[x].trinket && x !== 'warmedallion' ? '<small>second trinket</small>' : ''}</span></button>`).join('') : ''; }).join('');
+    const later=choices.filter(x=>Combat.unlock(x)>level).sort((a,b)=>Combat.unlock(a)-Combat.unlock(b));
+    if(later.length)$('kitList').insertAdjacentHTML('beforeend','<h3>Coming up</h3>'+later.map(x =>
+      `<button type="button" disabled style="--tint:${tint(x)};opacity:.7">${svg(x)}<span>${name(x)}<small>Level ${Combat.unlock(x)}</small></span></button>`).join(''));
+    btns.forEach((b,i)=>{b.style.opacity=Combat.unlock(L.slots[i])>level?'.45':'';});
   }
   const put = k => { Loadout.put(L, at, k); draw(); };
   function shut() {
@@ -233,6 +237,6 @@ drop stone`.split('\n')) { const [g, ...ids] = l.split(' '); for (const k of ids
     box.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
   }
   // loadout: a legal v2 loadout (Loadout.fit). cb gets the changed copy when they are done.
-  function open(loadout, cb) { if (!box) init(); layout=bindings(); done = cb; L = JSON.parse(JSON.stringify(loadout)); while (L.slots.length < COUNT) L.slots.push(null); at = 0; draw(); box.classList.add('open'); box.inert = false; $('kitList').scrollTop = 0; $('kitDone').focus({ preventScroll: true }); }
+  function open(loadout, cb, lvl=60) { level=lvl; if (!box) init(); layout=bindings(); done = cb; L = JSON.parse(JSON.stringify(loadout)); while (L.slots.length < COUNT) L.slots.push(null); at = 0; draw(); box.classList.add('open'); box.inert = false; $('kitList').scrollTop = 0; $('kitDone').focus({ preventScroll: true }); }
   window.Slots = { bindings, labelKeys, build, fill, svg, name, tint, why, open, use, about, base, COUNT, KIND: EXTRA };
 })();

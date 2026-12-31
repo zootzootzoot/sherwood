@@ -66,9 +66,47 @@ G.spec = c => G.SPECS[c.cls][c.spec] || G.SPECS[c.cls][0];
 G.weights = c => G.parseFx(G.spec(c).w);
 // Fight inputs are derived from the character, never from the editable rotation.
 // Copy ranks so a replay keeps the original training after a respec.
+// Character time continues outside combat. Simulation and replay clocks start at zero.
+// Idle hunts use ability IDs. Share the same absolute deadlines for equivalent
+// moves, including families such as shocks. Other battle timers have their own keys.
+const sharedTimers = {
+  n_4861:'triumphantblow', n_6472:'charge', n_4862:'heavyblow', n_4857:'overwhelm', n_4868:'spinningblades', n_4859:'payback', n_4866:'berserkfury', n_4858:'boilingblood', n_4860:'raiseshield', n_4873:'ironbulwark', n_4872:'abandon', n_4869:'grievousstrike', n_4864:'impalingthrust', n_4870:'bloodluststrike', n_4867:'deathoath', n_4865:'wildswings', n_4871:'shieldcrush', n_5028:'finalstand',
+  n_4876:'judge', n_4877:'sacredstrike', n_4878:'hallowedground', n_4879:'banishevil', n_4880:'hammerreckoning', n_6387:'bubble', n_4881:'sacredjolt', n_5045:'blessedfavor', n_5060:'knightbulwark', n_4882:'swiftverdict', n_4883:'sacredshield',
+  n_4888:'arcane', n_4889:'multi', n_4890:'steadyshot', n_4895:'talonstrike', n_4896:'weaselbite', n_4898:'trap', n_4892:'quickdraw', n_4894:'beastfury', n_4893:'hawk', n_4891:'longshot', n_4897:'runningkick',
+  n_4902:'shiv', n_4914:'sidestep', n_4913:'iceveins', n_4911:'racingpulse', n_4912:'stormblades', n_4906:'riposte', n_4904:'phantomstrike', n_4915:'markedgrave',
+  n_6553:'mindcontrol', n_4920:'raveningplague', n_4918:'mindspike', n_4921:'death', n_4922:'sacredflame', n_4926:'wordwarding', n_4923:'contrition', n_4929:'surgepower', n_5201:'travelingprayer',
+  n_4934:'shock', n_4935:'shock', n_4936:'chain', n_6428:'clingingearthtotem', n_6432:'burningtotem', n_4939:'commandlightning', n_4937:'storm', n_4938:'whirlpoolbolt', n_4940:'furyseer', n_4942:'healingcurrent', n_5255:'manatide',
+  n_4948:'blast', n_4958:'drawmana', n_4951:'arcanefury', n_4957:'arcanemight', n_4956:'ignition', n_4952:'blast', n_4955:'barrier',
+  n_4970:'spiritflame', n_4969:'torture', n_4966:'burn', n_4967:'burstflame',
+  n_4987:'tigerhunger', n_4991:'enrage', n_4992:'bark', n_4990:'feralbite',
+  pot:'potion', beguile:'beguile', forbear:'forbear'
+};
+const raceTimer = {dwarf:'stoneskin',elf:'moonlight',gnome:'brightidea',skyhigh:'readley',orc:'bloodwrath',horned:'wartremor',troll:'battletrance'};
+const battleKey = (c,k) => k==='race' ? raceTimer[c.race] : k.startsWith('battle.') ? k.slice(7) : sharedTimers[k];
+G.combatCooldowns = (c,now=c.t) => {
+  const cd={};
+  for(const [k,end] of Object.entries(c.cds||{})){
+    const key=battleKey(c,k);
+    if(key && Number.isFinite(end) && end>now)cd[key]=Math.max(cd[key]||0,end-now);
+  }
+  return cd;
+};
+G.finishCooldowns = (c,remaining,at=c.t) => {
+  if(!remaining)return;
+  const timers=c.cds ||= {};
+  for(const k of Object.keys(timers))if(battleKey(c,k))delete timers[k];
+  const pending=new Set(Object.keys(remaining).filter(k=>Number.isFinite(remaining[k])&&remaining[k]>0));
+  for(const [id,key] of Object.entries({...sharedTimers,race:raceTimer[c.race]})){
+    if(key && remaining[key]>0 && Number.isFinite(remaining[key])){
+      timers[id]=at+remaining[key];
+      pending.delete(key);
+    }
+  }
+  for(const key of pending)timers['battle.'+key]=at+remaining[key];
+};
 G.training = c => {
   const {mh, oh} = G.cur(c).eq;
-  return {tal:{...c.tal[c.ts]}, shield:oh?.slot === 'sd', weapon:mh?.wt || ''};
+  return {cd:G.combatCooldowns(c), tal:{...c.tal[c.ts]}, shield:oh?.slot === 'sd', weapon:mh?.wt || ''};
 };
 G.talRank = (c, n) => c.tal[c.ts][n] || 0;
 G.knows = (c, a) => { const l1 = +a.r.split(':')[0]; return c.lvl >= l1 && (!a.tal || G.talRank(c, a.n) > 0); };

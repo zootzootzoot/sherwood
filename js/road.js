@@ -347,8 +347,8 @@ function companyPack(c,p){
     // Apply only the partner's relative strength here.
     const power=h===c?1:clamp(Math.sqrt((G.road.power(rate)/G.road.power(G.myRate(c)))*(rate.ehp/G.myRate(c).ehp)),.55,1.55);
     return {cls:h.cls,n:h.name,level:h.lvl,race:h.race,spec:h.spec,body:h.body,gear:{...h.eq},appearance:G.look(h),
-      ...G.training(h),power,hp:Math.max(.01,hp),res,bag:{},rotation:h.plan||null,
-      cd:Object.fromEntries(Object.entries(last?.cd||{}).map(([k,v])=>[k,Math.max(0,v-elapsed)]))};
+      ...G.training(h),power,hp:Math.max(.01,hp),res,bag:{},rotation:(globalThis.Loadout || require('./loadout.js')).fit(h.plan,h.cls,h.spec,h.race),
+      cd:!last?.cd?G.combatCooldowns(h,c.t):Object.fromEntries(Object.entries(last.cd).map(([k,v])=>[k,Math.max(0,v-elapsed)]))};
   }
   const mobs=c.trip.ahead.m.map(m=>armed(c,m)),help=[];
   if(p.story){
@@ -376,6 +376,7 @@ function companyHome(c){
       w.t=Math.max(c.t,w.t);
       if(p.partner){
         const s=G.cur(w);
+        G.finishCooldowns(w,p.partner.cd,p.restAt??c.t);
         w.hp=Math.round(s.hp*Math.max(.5,p.partner.hp));
         if(s.mana)w.mp=Math.round(s.mana*p.partner.res);
       }
@@ -397,6 +398,7 @@ function companySettle(c,r){
   const win=r.win&&!fallen&&!escaped;
   const dead=win?pull.mobs.filter(([,m],i)=>m.src&&r.kills.includes(i)).map(([,m])=>({...m.src,hp:0})):[];
   t.pull=null;t.phase='work';p.count++;
+  G.finishCooldowns(c,r.cd);
   p.lead={hp:r.hp,res:r.res,cd:r.cd};p.partner=r.ally;p.restAt=c.t;
   p.healed=(p.healed||0)+(r.healed||0);
   p.last={mob:pull.mobs[0][1].n,hp:r.hp,ally:r.ally?.hp,secs:r.secs};
@@ -466,14 +468,14 @@ G.road.partyScene = (c, pack) => {
 };
 // Use actual combat events in the trip report. Nothing here grants kill credit.
 G.road.partyResult = F => {
-  const r = partyCombat().result(F), cd = a => Object.fromEntries(Object.entries(a.cd).filter(([, end]) => end > F.t).map(([id, end]) => [id, end - F.t]));
+  const r = partyCombat().result(F);
   const patrol = F.log.filter(e => e.k === 'join').length;
   const whistler = F.foes[1]?.whistler;
   const runner = patrol || whistler ? null : F.story ? F.foes[1] : F.foes.find(m => m.n === 'Lookout');
   const last = runner && F.log.findLast(e => e.k === 'hit' && e.on === runner.side && e.hp <= 0);
   const blow = F.log.find(e => e.k === 'hit' && e.ab === 'mcrush');
-  return {win:r.win, how:r.how, hp:r.hp, res:r.res, secs:r.secs, cd:cd(F.a),
-    ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:(F.ally.C.shapes?F.ally.mana:F.ally.res) / 100, cd:cd(F.ally)}}),
+  return {win:r.win, how:r.how, hp:r.hp, res:r.res, secs:r.secs, cd:r.cd,
+    ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:(F.ally.C.shapes?F.ally.mana:F.ally.res) / 100, cd:partyCombat().cooldowns(F,F.ally)}}),
     kills:r.kills, healed:F.log.reduce((sum, e) => sum + (e.k === 'heal' && e.by === 'p' && e.on === 'a' ? e.amt : 0), 0),
     ...(whistler&&{
       mended:F.log.reduce((n,e)=>n+(e.k==='heal'&&e.ab==='mheal'&&e.id===F.foes[0].side?e.amt:0),0),
@@ -990,7 +992,7 @@ G.road.spec = (c, foe = c.trip.hunted.foe) => { // everything the fight needs to
 G.road.auto = c => {
   const t = c.trip, h = t.hunted, o = duty(c), w = G.road.odds(c, h.foe), p = c.bag && Object.keys(c.bag).find(id => { const x = G.CONS[id]; return x && x.kind === 'potion' && x.t !== 'mp'; });
   const shy = !h.prey && (o.foe === 'avoid' || (o.foe === 'even' && w < .42)); if (shy && R() < .4 + Math.min(.2, G.cur(c).speed / 300)) return {result:'away', slip:1};
-  if (G.fights && G.fights.auto) { const r = G.fights.auto(G.road.spec(c)); if (r) return {result:r.win ? 'win' : r.how === 'fled' ? 'away' : r.how === 'dropped' ? 'dropped' : 'dead', hp:r.hp, used:r.used}; }
+  if (G.fights && G.fights.auto) { const r = G.fights.auto(G.road.spec(c)); if (r) return {result:r.win ? 'win' : r.how === 'fled' ? 'away' : r.how === 'dropped' ? 'dropped' : 'dead', hp:r.hp, cd:r.cd, used:r.used}; }
   if (p) G.take(c, p, 1);
   if (R() < w) return {result:'win', hp:Math.round(G.cur(c).hp * rnd(.12, .7))}; return {result:shy && R() < .5 ? 'dropped' : 'dead'};
 };
@@ -999,8 +1001,9 @@ const meet = c => {
   if (G.road.judge && G.road.judge(c) !== false) return; G.road.settle(c, G.road.auto(c));
 };
 // Ends the fight that `hunted` led to. result: win | dead | dropped (left the haul and got away) | away
-G.road.settle = (c, {result, by, hp, used}) => {
+G.road.settle = (c, {result, by, hp, used, cd}) => {
   const t = c.trip; if (!t || !t.hunted) return null; const foe = by || t.hunted.foe, w = G.road.odds(c, foe); t.hunted = null; t.phase = L[t.at].k === 'wild' ? 'work' : 'camp'; c.ph = null; if (t.to != null && t.end > c.t) t.phase = 'walk'; else t.to = null;
+  G.finishCooldowns(c,cd);
   if (used) for (const id in used) G.take(c, id, Math.min(used[id], c.bag[id] || 0));
   if (hp != null) c.hp = Math.max(1, hp); let out = null;
   if (result === 'win') {
@@ -1515,7 +1518,8 @@ G.road.fieldTarget=(c,id,index=0)=>{
   const distance=Math.hypot((point.x-r.x)/.9144,(point.z-r.z)/.9144);
   if(distance>44)return;
   const s=G.cur(c),res=s.mana?clamp((c.mp??s.mana)/s.mana,0,1)*100:100;
-  const options=partyCombat().openingOptions(c.cls,c.spec||0,res,G.training(c).tal);
+  const training=G.training(c),spec=c.cls==='druid'?[0,1,1,2][c.spec]:c.spec;
+  const options=partyCombat().openingOptions(c.cls,spec||0,res,training.tal,c.lvl,training.cd);
   const weapon=c.eq.rg&&G.item(c.eq.rg);
   if(['bow','gun','wand'].includes(weapon?.wt))options.push({ability:'weapon',min:8,max:38});
   const ready=options.find(a=>distance>=a.min&&distance<=a.max);
@@ -1766,7 +1770,7 @@ G.road.attack = (c, chapter, field, site, opening, index=0) => {
   if (chapter !== c.trip?.party?.chapter) return 'The party has already moved on.';
   if (c.trip?.party) return partyAttack(c);
   const e = calmAt(c); if (e) return e; rested(c); const t = c.trip, s = G.cur(c), z = G.ZONE[L[t.at].z], hum = t.ahead.m.some(m => m.type === 'Humanoid' && !m.trait);
-  const pack = {seed:Math.floor(R() * 2 ** 31), me:{manualOnly:manual(c), cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
+  const pack = {seed:Math.floor(R() * 2 ** 31), me:{manualOnly:manual(c), cd:G.combatCooldowns(c), cls:c.cls, n:c.name, level:c.lvl, hp:clamp((c.hp ?? s.hp) / s.hp, .05, 1), res:s.mana ? clamp((c.mp ?? s.mana) / s.mana, 0, 1) * 100 : null, rotation:c.plan || null}, mobs:t.ahead.m.map(m => armed(c, m)), help:hum ? [armed(c, plain(c, z))] : []};
   if(field){
     // Combat uses yards relative to the hero. Keep the direction, distance
     // and positions of every pack member from the actual point of contact.
@@ -1804,6 +1808,7 @@ G.road.settlePull = (c, r) => {
       G.road.onLand(t.at,o.x+x,o.z+z)&&G.road.dryStep(t.at,field.x,field.z,x,z)))
       Object.assign(t.fieldPos,{x,z,moved:c.t,reserve:1.5});
   }
+  G.finishCooldowns(c,r.cd);
   t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.mana && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;
   for (const k in r.used || {}) { const mana = k === 'manapot', id = c.bag[k] > 0 ? k : /pot/.test(k) ? Object.keys(c.bag).find(id => G.CONS[id]?.kind === 'potion' && (G.CONS[id].t === 'mp') === mana) : null; if (id && r.used[k]) G.take(c, id, 1); }
   const left = all.filter(m => m && m.hp > 0), F = c.F = {s, resolvedKills:true, m:left[0] || dead[0], adds:left.slice(1), dead, t:r.secs || 0, over:r.win ? 'win' : r.how === 'death' || r.how === 'lose' ? 'lose' : 'fled', played:r.played ? 1 : 0, hp:c.hp, ev:[], grave:0};

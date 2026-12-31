@@ -130,6 +130,51 @@ for (const c in CLASS) { const C = CLASS[c]; C.kit = [...new Set([...C.base, ...
 const abilities = (cls, spec) => [...CLASS[cls].base, ...CLASS[cls].specs[spec][3]];
 const options = (cls, spec, race) => [...abilities(cls, spec), ...(RACE[race] ? RACE[race].act : []), ...TRINKETS, ...ITEMS.filter(k => !A[k].only4 || A[k].only4 === cls)];
 
+// Class training is a property of the fighter, never of the editable plan.
+// The combat sandbox and historical specs without a level use the full kit.
+const training = Object.create(null);
+for (const [level, names] of Object.entries({
+  1:'counter charge valiantblow sacredstrike sigilvirtue arcane talonstrike wickedstrike smite bolt arcanesurge fireball icebolt shadow natureanger claw maul catform bearform',
+  2:'gash judge snakebitearrow disembowel pain flame fireburst creepingrot moonbeam',
+  3:'pommelstrike hammer dazingshot kick wordwarding earth fear roots',
+  4:'hamstring sacredlight wing sneak flash wave ringfrost bloodmana newgrowth',
+  5:'heavyblow gleamlight steadyshot lowblow mindspike stormshield arcanedarts setablaze rakingclaws dbash',
+  6:'cutoff freedom mark sprint scream frost shortjump cursetorment leap',
+  8:'overwhelm warcry sigiljustice multi gutpunch shiv restorex stripmagic singe wardshadow bite enrage',
+  10:'fallingstar finishoff sacredjolt swiftverdict sigilauthority hawk longshot disorientingshot backthrust openvein mindlash sacredflame whirlpoolbolt chain iciclespear greatfireball arcanefury burnash saplife swarm ripopen mendingtouch',
+  12:'payback shieldbutt purify trap sidestep slice silence unravelmagic burningtotem turnsheep drain sealmagic bark swipe',
+  14:'breakarmor disarm hallowedground leapback ambush eyejab death greatheal ground manaward eatmagic firedart fairylight dash',
+  16:'shout berserkfury hammerreckoning weaselbite chillingtrap knockout deepbleed unravelenemy clingingearthtotem cone beguile eatenemymagic travel prowl',
+  18:'cleave raiseshield banishevil wardingblessing drainingarrow stranglewire contrition contritionheal purgedisease mendingtide liftcurse cursefrailty liftcursewild purgepoison',
+  20:'spinningblades grievousstrike bloodluststrike shieldcrush sacredshield vigillight menace runningkick maim riposte markedgrave sacredburst raveningplague lava storm wavefire barrier readymind burn burstflame raggedwound feralbite rapidmending owlform',
+  22:'searmana witheringshout repelevil flare firetrapx findgap blind wardfear quakingtotem drawoutpoison wardfrost wardfire cursebabbling stealmana wintersleep pounce',
+  24:'triumphantblow groundslam healinghands frightenbeast cheetahstride disappearx travelingprayer mindcontrol wolf drawmana icestorm dreadfulhowl stone slowbloom ravage',
+  26:'boilingblood impalingthrust cripplinghowl skullrattle atonement answeringblow plannedkill shadeform leechingembrace healingcurrent explodingtotem arcaneburst gravecoil thornygrasp tearapart',
+  30:'ironbulwark strikeback bubble blessedfavor playdead quickdraw volley stormblades iceveins surgepower clearmind naturehaste graspingearth pillarfire encaseice spiritflame firefromabove offeringx tigerhunger furioushealing',
+  35:'deathoath finalstand knightbulwark beastfury parryingstance racingpulse phantomstrike lastprayer commandlightning furyseer ignition arcanemight torture curseweariness sharedsoul quickenspirit spreadingbloom',
+  40:'abandon wildswings forethought manatide suddenwinter howlingstorm'
+})) for (const k of names.split(' ')) training[k] = +level;
+const unlock = k => training[k] || 1;
+const learned = (cls,spec,level) => abilities(cls,spec).filter(k=>unlock(k)<=level);
+const starter = {warrior:'valiantblow',paladin:'sacredstrike',rogue:'wickedstrike',priest:'smite',
+  shaman:'bolt',mage:'fireball',warlock:'shadow',druid:'natureanger'};
+function trainedPlan(L,level){
+  const ready=k=>unlock(k)<=level;
+  const steps=list=>(list||[]).map(norm).filter(s=>ready(s.do));
+  const loop=steps(L.loop);
+  // A late-game plan may have only conditional attacks left at this level.
+  // Keep a repeatable builder until the whole saved loop is learned.
+  if(loop.length<L.loop.length){
+    const basic=L.cls==='hunter'?['arcane','talonstrike']:
+      L.feral?[L.feral==='bear'?'maul':'claw']:
+      L.cls==='mage'?[['arcanesurge','fireball','icebolt'][L.spec]]:[starter[L.cls]];
+    for(const k of basic)if(!loop.some(s=>s.do===k))loop.push({do:k});
+  }
+  return {loop,opener:steps(L.opener),react:steps(L.react),slots:L.slots.map(k=>ready(k)?k:null)};
+}
+const cooldowns = (F,f=F.a) => Object.fromEntries(Object.entries(f.cd)
+  .filter(([,end])=>end>F.t).map(([k,end])=>[k,end-F.t]));
+
 // ---------------------------------------------------------------- small helpers
 const dist = (f, e) => hypot(e.x - f.x, e.z - f.z);
 const wrap = a => atan2(sin(a), cos(a));
@@ -179,13 +224,13 @@ const lose = (F, f, id, why) => { const a = f.au[id]; if (!a) return; delete f.a
 // ---------------------------------------------------------------- setting up
 const make = (cls, o = {}) => {
   const C = CLASS[cls], L = upgrade(o.rotation && o.rotation.v ? o.rotation : defaults(cls, o.spec, o.race)); const spec = L.spec, race = RACE[L.race], T = {...C.specs[spec][2]}, U = TUNE[cls][spec], p = o.power || 1;
-  const max = Math.round(o.max || C.hp * U[0] * (race.hp || 1) * (1 + (p - 1) * .8)), bag = {...(o.bag || L.bag)}, kit = [...new Set([...abilities(cls, spec), ...race.act, 'warmedallion', ...(L.trinket ? [L.trinket] : []), ...Object.keys(bag).filter(k => own(A, k) && A[k].item)])];
-  const f = {cls, spec, tal:o.tal || {}, shieldEquipped:o.shield, weapon:o.weapon, race:L.race, R:race, T, U, n:o.n || cls, level:o.level || 41, C, p, max, hp:Math.round(max * (o.hp || 1)), res:o.res === undefined ? C.start : Math.round(100 * o.res), mana:o.res === undefined || !C.shapes ? 100 : Math.round(100 * o.res), energy:100, rage:0, resName:C.res, cp:0, kit, bag, slots:L.slots.slice(), petKind:C.demon ? L.pet || PET[spec] : C.pet && !o.tal?.n_5104 ? L.pet || 'wolf' : null, petOff:0,
-    opener:(L.opener || []).map(norm), loop:L.loop.map(norm), react:L.react || [], open:0, ptr:0, manualOnly:!!o.manualOnly, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
-    x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
-    stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null};
+  const max = Math.round(o.max || C.hp * U[0] * (race.hp || 1) * (1 + (p - 1) * .8)), bag = {...(o.bag || L.bag)}, kit = [...new Set([...learned(cls, spec, o.level ?? 41), ...race.act, 'warmedallion', ...(L.trinket ? [L.trinket] : []), ...Object.keys(bag).filter(k => own(A, k) && A[k].item)])];
+  const f = {cls, spec, tal:o.tal || {}, shieldEquipped:o.shield, weapon:o.weapon, race:L.race, R:race, T, U, n:o.n || cls, level:o.level || 41, C, p, max, hp:Math.round(max * (o.hp || 1)), res:o.res === undefined ? C.start : Math.round(100 * o.res), mana:o.res === undefined || !C.shapes ? 100 : Math.round(100 * o.res), energy:100, rage:0, resName:C.res, cp:0, kit, bag, ...trainedPlan(L,o.level ?? 41), petKind:C.demon ? L.pet || PET[spec] : C.pet && !o.tal?.n_5104 ? L.pet || 'wolf' : null, petOff:0,
+    open:0, ptr:0, manualOnly:!!o.manualOnly, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout && kit.includes('shadeform') ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
+    x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush && kit.includes(cls==='rogue'?'sneak':'prowl')), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
+    stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, flow:0, flee:false, brain:{}, arm:null};
   if (o.cd) for (const [k, value] of Object.entries(o.cd))
-    if (Number.isFinite(value) && value > 0 && (own(A, k) || f.kit.some(id => A[id].group === k))) f.cd[k] = value;
+    if (Number.isFinite(value) && value > 0 && (own(A, k) || ['potion','bomb','forbear','touch'].includes(k) || CLASS[cls].kit.some(id => A[id].group === k))) f.cd[k] = value;
   if (cls === 'warrior') {
     f.keepRage = 25 + (f.tal.n_4997 || 0) * 5;
     f.sweeps = f.tal.n_5004 ? 5 : 0;
@@ -196,7 +241,7 @@ const make = (cls, o = {}) => {
     T.summon = o.tal?.n_5329 ? 1 : 60 - 2 * (o.tal?.n_5327 || 0);
     f.pet = o.tal?.n_5329 ? .1 : 1 - .3 * (o.tal?.n_5327 || 0);
   }
-  if (cls === 'druid') { if (T.feral && L.feral === 'bear') { T.bear = true; f.form = 'bear'; f.res = 15; f.stealth = false; } else if (T.feral || f.stealth) { f.form = 'cat'; f.res = f.energy; } else if (spec === 0) f.form = 'owlform'; } pool(f); return f;
+  if (cls === 'druid') { if (T.feral && L.feral === 'bear') { T.bear = true; f.form = 'bear'; f.res = 15; f.stealth = false; } else if (T.feral || f.stealth) { f.form = 'cat'; f.res = f.energy; } else if (kit.includes('owlform')) f.form = 'owlform'; } pool(f); return f;
 };
 const pool = f => { if (f.C.shapes) f.resName = f.form === 'cat' ? 'Energy' : f.form === 'bear' ? 'Rage' : 'Mana'; f.gcdLen = f.resName === 'Energy' ? 1 : 1.5; };
 const bank = f => { if (f.C.shapes) f[f.resName.toLowerCase()] = f.res; };
@@ -294,7 +339,7 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
     }
   }
   const v = flag(e, 'vamp'); if (v && v.by === f.side && sch === 'shadow' && d) mend(F, f, d * v.m.vamp, 'leechingembrace');
-  if (f.R.touch && direct && d && F.t > f.touch && !soft(e) && !has(e, 'root')) { f.touch = F.t + 15; hurt(F, f, e, 60, 'touch', {direct:false, school:'shadow'}); mend(F, f, 60, 'touch'); }
+  if (f.R.touch && direct && d && F.t > (f.cd.touch || 0) && !soft(e) && !has(e, 'root')) { f.cd.touch = F.t + 15; hurt(F, f, e, 60, 'touch', {direct:false, school:'shadow'}); mend(F, f, 60, 'touch'); }
   if (crit && k === 'sacredjolt') aura(F, f, 'lightwithin', {dur:10});
   if (crit && f.T.retributionedge) { const q = f.au.retributionedge, n = Math.min(5, (q ? q.n : 0) + 1); f.au.retributionedge = {id:'retributionedge', end:F.t + 20, of:20, n, m:{out:1 + f.T.retributionedge * n}}; } if (crit && f.T.sealfate && a.cp && f.cp < 5) f.cp++;
   if (!e.hp && f.cls === 'warrior') f.win.kill = F.t + 15;
@@ -368,7 +413,7 @@ const why = (F, f, k, soon, on, horizon = null) => { // horizon is only used for
   if ((a.pet || a.petOnly) && (!f.petKind || f.petOff > F.t || a.pet && f.petKind !== a.pet)) return 'pet';
   if (a.shield && f.shieldEquipped === false) return 'shield';
   if ((k === 'ambush' || k === 'backthrust') && f.weapon != null && f.weapon !== 'dagger') return 'weapon';
-  if (a.tag === 'forbear' && f.forbear > until) return 'cd';
+  if (a.tag === 'forbear' && f.cd.forbear > until) return 'cd';
   if (!soon && !a.off && f.gcd > deadline+1e-6) return 'gcd';
   if (!a.off && (f.cast || f.wind) && (!horizon || (f.cast || f.wind).end > deadline)) return 'busy';
   // A direct button can request just the form change from any distance.
@@ -430,7 +475,7 @@ const helpMe = (F, f, k, recipient = f) => {
     if (cr && f.cls === 'paladin') f.res = Math.min(100, f.res + a.cost * .14 * (f.tal.n_5046 || 0));
      if (cr) { f.next = null; for (const i of ['blessedfavor', 'clearmind']) lose(F, f, i, 'used'); } healSpell(F, f, k, a.heal, cr, recipient); } if (a.healPct && !a.chan) { const v = Math.min(f.max - f.hp, Math.round(f.max * a.healPct)); f.hp += v; say(F, f, 'heal', {ab:k, amt:v, hp:f.hp}); if (a.drainAll) f.res = 0; }
   if (a.abs) aura(F, recipient, k, {dur:a.abs[1], abs:a.abs[0] * f.U[2] * demonPower(f, a), only:a.only, kind:a.magic ? 'magic' : null, tag:a.tag}); if (a.hot && a.me) aura(F, recipient, k, {...(F.ally && {by:f.side}), dur:a.hot[1], dot:{per:-a.hot[0] / a.hot[1], tick:F.t + 1}, kind:a.magic ? 'magic' : null, m:a.buff});
-  else if (a.buff) aura(F, f, k, {dur:k === 'slice' ? 6 + f.cp * 3 : a.buff.dur, m:a.buff, kind:a.magic ? 'magic' : null, tag:a.tag, left:a.buff.orbs || (a.buff.mend ? a.buff.mend[1] : 0)}); if (a.tag === 'forbear') f.forbear = F.t + 60; if (a.next) f.next = {...a.next, by:k}; if (a.once) f.used1 = 1;
+  else if (a.buff) aura(F, f, k, {dur:k === 'slice' ? 6 + f.cp * 3 : a.buff.dur, m:a.buff, kind:a.magic ? 'magic' : null, tag:a.tag, left:a.buff.orbs || (a.buff.mend ? a.buff.mend[1] : 0)}); if (a.tag === 'forbear') f.cd.forbear = F.t + 60; if (a.next) f.next = {...a.next, by:k}; if (a.once) f.used1 = 1;
   if (k === 'wildswings') f.au[k].left = 4;
   if (k === 'slice') f.cp = 0;
   if (a.reset) for (const r of a.reset) delete f.cd[A[r]?.group || r]; if (a.tap) { f.hp -= Math.round(f.max * a.tap[0]); f.res = Math.min(100, f.res + a.tap[1]); } if (a.selfdmg) f.hp = Math.max(1, f.hp - Math.round(f.max * a.selfdmg));
@@ -792,7 +837,7 @@ const MOB = { // hp and dps are for a creature equal to a level 41 player. speed
 const mob = (type, o = {}) => {
   const M = MOB[type], p = o.power || 1, lead = !!o.leader, big = lead ? 2 : o.elite ? 2.4 : 1, max = Math.round(M.hp * p * big), C = {hp:max, gcd:1.5, res:'Mana', start:100, regen:3, swing:[M.speed, M.dps * M.speed], ranged:0};
   return {mob:type, ...(Number.isInteger(o.spawnId) && o.spawnId > 1000 && {spawnId:o.spawnId}), kind:o.kind || M.kind, tags:lead ? [...M.tags, 'caster', 'leader'] : M.tags, elite:!!o.elite || lead, leader:lead, cls:'mob', spec:0, race:null, R:{}, T:{}, U:[1, 1, 1], n:o.n || type, level:o.level || 41, C, p:p * (lead ? 1.1 : o.elite ? 1.5 : 1), max, hp:o.hp > 0 && o.hp < 1 ? Math.max(1, Math.round(max * o.hp)) : max, res:100, mana:100, energy:0, rage:0, resName:'Mana', cp:0, kit:[...(lead ? ['mcrush'] : []), ...M.kit], bag:{}, slots:[], petKind:null, petOff:0, far:lead ? 0 : M.far || 0, runs:!!M.runs && !o.elite && !lead,
-    opener:[], loop:[], react:[], rules:[], open:0, ptr:0, ctl:'mob', skill:'away', touched:-99, ranged:false, form:null, board:false, x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:0, stealth:false, comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:1.5, cd:{}, cast:null, wind:null, want:null, stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1e9, still:0, touch:0, flow:0, flee:false, brain:{}, arm:null, say:0, ...(Number.isFinite(o.x) && Number.isFinite(o.z) ? {spot:{x:o.x, z:o.z}} : {})};
+    opener:[], loop:[], react:[], rules:[], open:0, ptr:0, ctl:'mob', skill:'away', touched:-99, ranged:false, form:null, board:false, x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:0, stealth:false, comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:1.5, cd:{}, cast:null, wind:null, want:null, stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1e9, still:0, flow:0, flee:false, brain:{}, arm:null, say:0, ...(Number.isFinite(o.x) && Number.isFinite(o.z) ? {spot:{x:o.x, z:o.z}} : {})};
 };
 const FULL = 5; // creatures and players against you at once, arrivals included
 const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the creatures are after
@@ -829,13 +874,13 @@ const OPENERS = {
   warlock:['burnash','shadow','setablaze','creepingrot'],
   druid:['moonbeam','fallingstar','natureanger']
 };
-const openingOptions = (cls, spec = 0, resources = 100, tal) => {
+const openingOptions = (cls, spec = 0, resources = 100, tal, level = 41, cd = {}) => {
   if (!own(OPENERS, cls) || !Number.isInteger(spec) || !CLASS[cls].specs[spec]) return [];
-  const known = abilities(cls,spec);
+  const known = learned(cls,spec,level);
   // Each specialization should lead with its signature school when possible.
   const preferred = cls === 'mage' && ['arcanesurge','fireball','icebolt'][spec];
   const order = preferred ? [preferred,...OPENERS[cls].filter(k => k !== preferred)] : OPENERS[cls];
-  return order.filter(k => known.includes(k) && A[k].cost <= Math.round(resources ?? 100))
+  return order.filter(k => known.includes(k) && !(cd[A[k].group||k]>0) && A[k].cost <= Math.round(resources ?? 100))
     .map(ability => ({ability,min:A[ability].range[0],max:reachOf({tal},A[ability])}));
 };
 const weaponShot = (F, f, e, haste) => {
@@ -905,6 +950,7 @@ const face = (F, side, id, automatic = false) => {
 const seenIt = (F, c) => facing(F.a, c, 1) && !hard(F.a);
 const enter = (F, c, m) => { // the cue is over and they are here
   const i = F.coming.indexOf(c), late = i < 0, ready = late ? c.ready : seenIt(F, c), hide = m.stealth && !ready, k = hide ? .6 : .1; if (!late) F.coming.splice(i, 1); else F.past.splice(F.past.indexOf(c), 1);
+  if(!m.mob)for(const key of Object.keys(m.cd))m.cd[key]+=F.t;
   put(F, m, 20, c.dir); m.x = m.ox = c.x + (F.a.x - c.x) * k; m.z = m.oz = c.z + (F.a.z - c.z) * k; if (hide) { m.sneakAt = F.t; m.cue = c.id; if (!late) quiet(F, c); return; }
   const denied = m.stealth; m.stealth = false; m.comb = F.t; say(F, m, 'join', {cue:c.id, n:m.n, type:m.mob || 'player', ...(denied ? {denied:1} : {})}); if (F.b.hp <= 0) aim(F, m);
 };
@@ -940,7 +986,7 @@ const settle = F => {
   return F;
 };
 // The outcome in numbers. how: win, death, clear (outran creatures, costs nothing), dropped (ran from a player, so the bag is lost) or time. kills are places in the order they joined, the first pack first.
-const result = (F, side = 'a') => { const f = at(F, side), e = F.foes ? F.foes : [other(F, f)], win = F.over === side; return {win, how:F.over === 'both' ? 'time' : win ? 'win' : F.how === 'escaped' ? 'dropped' : F.how, hp:Math.max(0, f.hp) / f.max, res:(f.C.shapes ? f.mana : f.res) / 100, kills:side === 'a' ? F.foes ? e.filter(m => m.hp <= 0 && !m.lost).map(m => m.i) : win ? [0] : [] : win ? ['a'] : [], left:F.foes ? e.filter(m => m.lost).map(m => m.i) : [], by:side === 'a' && F.over === 'b' ? F.a.lastHit || null : null, secs:Math.round(F.t * 10) / 10, used:{...F.used[side]}, ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:F.ally.res / 100}, fallen:F.a.hp <= 0 ? 'a' : F.ally.hp <= 0 ? 'p' : null})}; };
+const result = (F, side = 'a') => { const f = at(F, side), e = F.foes ? F.foes : [other(F, f)], win = F.over === side; return {win, cd:cooldowns(F,f), how:F.over === 'both' ? 'time' : win ? 'win' : F.how === 'escaped' ? 'dropped' : F.how, hp:Math.max(0, f.hp) / f.max, res:(f.C.shapes ? f.mana : f.res) / 100, kills:side === 'a' ? F.foes ? e.filter(m => m.hp <= 0 && !m.lost).map(m => m.i) : win ? [0] : [] : win ? ['a'] : [], left:F.foes ? e.filter(m => m.lost).map(m => m.i) : [], by:side === 'a' && F.over === 'b' ? F.a.lastHit || null : null, secs:Math.round(F.t * 10) / 10, used:{...F.used[side]}, ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:F.ally.res / 100}, fallen:F.a.hp <= 0 ? 'a' : F.ally.hp <= 0 ? 'p' : null})}; };
 // A fight is plain data. After JSON.parse, the current target has to be the same object as the one in the pack again.
 const save = F => JSON.stringify({...F, b:F.foes ? F.b.side : F.b});
 const load = t => {
@@ -1227,7 +1273,7 @@ const KIT = Object.fromEntries(Object.keys(CLASS).map(c => [c, defaults(c)]));
 // to visible actors, never to a hidden opponent or that player's target.
 const companionView = (F, f) => f.petKind ? {demon:f.petKind, pet:f.hp > 0 && f.petOff <= F.t} : {};
 const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the whole kit, which slots already cover
-  const f = at(F, side), e = other(F, f), l = x => Math.max(0, (x || 0) - F.t), h = ccs(f).sort((p, q) => (HARD.includes(q.cc) - HARD.includes(p.cc)) || q.end - p.end)[0], cdOf = k => { const a = A[k]; return l(Math.max(f.cd[k] || 0, f.cd[a.group] || 0, a.potion ? f.cd.potion || 0 : 0, a.bomb ? f.cd.bomb || 0 : 0, a.tag === 'forbear' ? f.forbear || 0 : 0)); };
+  const f = at(F, side), e = other(F, f), l = x => Math.max(0, (x || 0) - F.t), h = ccs(f).sort((p, q) => (HARD.includes(q.cc) - HARD.includes(p.cc)) || q.end - p.end)[0], cdOf = k => { const a = A[k]; return l(Math.max(f.cd[k] || 0, f.cd[a.group] || 0, a.potion ? f.cd.potion || 0 : 0, a.bomb ? f.cd.bomb || 0 : 0, a.tag === 'forbear' ? f.cd.forbear || 0 : 0)); };
   const lit = new Set(); for (const r of rules(f)) if (r.do !== 'run' && f.slots.includes(r.do) && !lit.has(r.do) && !((f.cd[r.do] || 0) > F.t + QUEUE) && fits(F, f, e, r) && can(F, f, r.do, true) && worth(F, f, r.do)) lit.add(r.do);
   const slot = k => { if (!k) return null; const alternate = k === 'mindcontrol' && F.foes && f === F.a && F.foes.find(m => m !== e && m.hp > 0 && !hard(m) && can(F, f, k, false, m));
     const w = alternate ? null : why(F, f, k); return {id:k, ...(support(F, f, A[k]) && {on:weakest(F).side}), cd:Math.max(cdOf(k), w === 'gcd' ? l(f.gcd) : 0), of:A[k].cd || (A[k].potion ? 120 : 0), can:w === null, why:w === 'none' || w === 'unknown' ? 'cd' : w === 'pet' ? 'target' : w === 'gcd' || w === 'busy' ? 'cd' : w, lit:lit.has(k)}; };
@@ -1240,6 +1286,6 @@ const view = (F, side, o = {}) => { // {lean:true} leaves out cd and can for the
     cast:f.cast && {ab:f.cast.k, ...(F.ally && {on:f.cast.on}), left:l(f.cast.end), of:f.cast.end - f.cast.from, chan:!!f.cast.chan}, windup:f.wind && {ab:f.wind.k, left:l(f.wind.end), of:f.wind.end - f.wind.from}, busy:!!(f.cast || f.wind), away:isAway(F, f), bag:{...f.bag}, target:F.foes ? (f === F.ally ? f.focus : F.b.side) : null, foes:F.foes ? F.foes.filter(m => m !== f && !m.stealth && (m.hp > 0 || !m.lost && F.t - m.died < .3)).map(m => { const c = ccs(m).sort((p, q) => HARD.includes(q.cc) - HARD.includes(p.cc) || q.end - p.end)[0]; return {id:m.side, ...(m.spawnId && {spawnId:m.spawnId}), n:m.n, type:m.mob || 'player', ...(!m.mob && {form:m.form, ...companionView(F, m)}), cls:m.mob ? undefined : m.cls, i:m.i, kind:m.kind, level:m.level, elite:m.elite, leader:!!m.leader, hp:Math.ceil(m.hp), max:m.max, x:m.x, z:m.z, yaw:m.yaw, dist:dist(f, m), cc:c ? {kind:c.cc, id:c.id, left:l(c.end), of:c.of} : null, auras:Object.values(m.au).map(a => ({id:a.id, kind:a.cc || a.kind || (a.slow ? 'slow' : a.dot ? a.dot.per > 0 ? 'dot' : 'hot' : 'buff'), left:l(a.end), of:a.of, bad:!!a.bad, n:a.n || a.left || 0})), cast:m.cast && {ab:m.cast.k, ...(F.ally && {on:m.cast.on}), left:l(m.cast.end), of:m.cast.end - m.cast.from, chan:!!m.cast.chan}, target:m === (f === F.ally ? e : F.b), ...(F.ally && {aim:m.aim}), ...(F.chapter && {call:m.hp > 0 ? l(m.call) : 0}), dead:m.hp <= 0, running:!!m.running}; }).filter(Boolean) : null, cues:F.foes ? F.coming.map(c => ({id:c.id, x:c.x, z:c.z, left:l(c.at)})) : null, ...(o.lean ? {} : {cd:Object.fromEntries(f.kit.map(k => [k, cdOf(k)])), can:Object.fromEntries(f.kit.map(k => [k, can(F, f, k)]))})};
 };
 const run = (F, act) => { while (!F.over) { if (act) act(F); step(F); } return F; };
-root.Combat = {A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, select, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, openingOptions, openHunt, cue, join, contact, face, target, result, save, load, actor, at, isAway, peek, view, companionView, moveSpeed, can, why, worth, dist, behind, facing, test, think};
+root.Combat = {unlock, learned, trainedPlan, cooldowns, A, CLASS, RACE, HOME, TUNE, HUNT, TREE, GROUP, IF, KIT, KITS, STEP, QUEUE, REACH, CAST_LEEWAY, HARD, AWAY, SKILL, LIMIT, ITEMS, TRINKETS, make, start, step, run, press, select, move, hold, flee, check, upgrade, defaults, options, abilities, MOB, mob, hunt, openingOptions, openHunt, cue, join, contact, face, target, result, save, load, actor, at, isAway, peek, view, companionView, moveSpeed, can, why, worth, dist, behind, facing, test, think};
 if (typeof module !== 'undefined') module.exports = root.Combat;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -8,7 +8,7 @@ const snd = (...a) => { if (S.sound) Sound.play(...a); }, heat = v => Sound.heat
 
 // ---------- what has been explained on this device, and the screen where you choose your buttons ----------
 const mem = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (x) { return {}; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (x) {} }, know = mem('sherwood.taught');
-G.fights.choose = c => new Promise(done => Slots.open(Loadout.fit(c.plan, c.cls, c.spec, c.race), L => { G.ui.order('plan', {rotation:L}).catch(x => G.ui.toast(x.message)).then(() => { if (G.ui.paint) G.ui.paint(1); done(L); }); }));
+G.fights.choose = c => new Promise(done => Slots.open(Loadout.fit(c.plan, c.cls, c.spec, c.race), L => { G.ui.order('plan', {rotation:L}).catch(x => G.ui.toast(x.message)).then(() => { if (G.ui.paint) G.ui.paint(1); done(L); }); }, c.lvl));
 
 // ---------- bodies ----------
 const HEAVY = /warrior|paladin|shaman/, made = {};
