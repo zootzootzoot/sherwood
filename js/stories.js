@@ -41,6 +41,13 @@ G.storyWin=(c,z,q)=>{
   G.log(c,line,'quest');
   if(c.trip)(c.trip.chapters??=[]).push(line);
 };
+// An investigation is a single ordinary patrol pull. Only a victory earns
+// evidence. Use the actual local creature even if the party outgrew it.
+G.storyPrey=(c,stop)=>{
+  const place=G.PLACE[stop],s=place&&G.story(c,place.z);
+  if(!s||s.found||s.index!==s.boss||s.site!==stop)return null;
+  return place.m.find(m=>m[0]===s.prey&&!m[5]);
+};
 G.storyDuel=(c,stop)=>{
   const s=G.story(c);
   return s&&s.found&&s.index===s.boss&&s.next?.q.s.leader&&s.next.p?.i===stop&&

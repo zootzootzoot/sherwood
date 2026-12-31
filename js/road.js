@@ -296,10 +296,14 @@ G.road.companyIssue=(c,w)=>{
   if(Math.abs(w.lvl-c.lvl)>5)return 'Stay within five levels.';
   return '';
 };
+G.road.companyPotion=id=>typeof id==='string'&&Object.hasOwn(G.CONS,id)&&
+  G.CONS[id].kind==='potion'&&['hp','mp'].includes(G.CONS[id].t)&&G.CONS[id].amt>0;
 const companyCheck=(c,o)=>{
-  if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!['mate','size','stop','limit','linen','focus','story'].includes(k))||
+  if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!['mate','size','stop','limit','linen','focus','story','investigate','potion'].includes(k))||
     (o.linen!==undefined&&![0,1,4].includes(o.linen))||
-    (o.focus!==undefined&&![0,1].includes(o.focus))||
+    (o.focus!==undefined&&![0,1,2].includes(o.focus))||
+    (o.potion!==undefined&&o.potion!==''&&!G.road.companyPotion(o.potion))||
+    (o.investigate!==undefined&&(o.investigate!==true||o.story||!G.storyPrey(c,o.stop)))||
     (o.story!==undefined&&(o.story!==true||!G.storyDuel?.(c,o.stop)))||
     ![3,12,60,240].includes(o.limit)||![1,2].includes(o.size)||
     !G.road.companyStops(c).some(p=>p.i===o.stop)||!(o.mate===null||typeof o.mate==='string'))
@@ -326,7 +330,7 @@ function companyPreview(c){
     return;
   }
   t.ahead={m:Array.from({length:p.size},()=>{
-    const m=pick(pool.length?pool:available);
+    const m=(p.investigate&&G.storyPrey(c,p.stop))||pick(pool.length?pool:available);
     return G.newMob(m[1],m[2],ri(m[3],Math.max(m[3],Math.min(m[4],c.lvl+2))));
   })};
   t.phase='work';t.from=c.t;t.end=c.t+8;
@@ -347,8 +351,11 @@ function companyPack(c,p){
   const mobs=c.trip.ahead.m.map(m=>armed(c,m)),help=[];
   if(p.story){
     const s=G.stories[L[p.stop].z],level=mobs[0][1].level;
-    mobs.push(['brute',{n:s.runner,kind:'humanoid',level,hp:.19,power:.72,x:3,z:6}]);
-    for(const n of s.guards)help.push(['brute',{n,kind:'humanoid',level,power:.55}]);
+    if(s.healer)mobs.push(['healer',{n:s.healer,level,power:.60,x:4,z:10}]);
+    else {
+      mobs.push(['brute',{n:s.runner,kind:'humanoid',level,hp:.19,power:.72,x:3,z:6}]);
+      for(const n of s.guards)help.push(['brute',{n,kind:'humanoid',level,power:.55}]);
+    }
   }
   return {seed:Math.floor(R()*2**31),party:{chapter:'company',selected:'a',focus:p.focus,story:p.story},
     me:fighter(c,p.lead),...(w&&{ally:fighter(w,p.partner)}),mobs,help};
@@ -376,7 +383,7 @@ function companyHome(c){
     else settle();
   }
   c.last.company={...c.companyPlan,limit:p.limit,size:p.size,name:w?.name,count:p.count,shared:p.shared||0,healed:p.healed||0,
-    reason:p.reason||'Recalled',last:p.last,intercept:p.intercept,used:p.used,packed:p.packed};
+    reason:p.reason||'Recalled',last:p.last,intercept:p.intercept,used:p.used,packed:p.packed,partnerUsed:p.partnerUsed,bottles:p.bottles,drank:p.drank,drinkers:p.drinkers};
   G.road.maintain(c,c.last.company);
   say(c,'Patrol home. '+c.last.company.reason+'.','good');
 }
@@ -395,14 +402,17 @@ function companySettle(c,r){
   if(s.mana)c.mp=Math.round(r.res*s.mana);
   if(dead.length){
     // Only a separately chosen interception can award its one named leader.
-    // The runner and reinforcements never generate additional loot rolls.
+    // Supporting enemies never generate additional loot rolls.
     const fight={s,m:dead[0],adds:[],dead,resolvedKills:true,tracking:!p.story,over:'win',played:0};
     earn(c,site,()=>{G.endFight(c,G.ZONE[site.z],fight);return 0;});
     c.F=c.ph=null;
 
   }
-  if(p.story)p.intercept=r.patrol?'The call brought reinforcements.':r.stopped?'The runner fell before the call.':'No reinforcements arrived.';
-  p.reason=escaped?'The leader escaped':!win?(fallen?'A hero fell':'Withdrew'):p.story?'Interception complete':p.recall?'Recalled':t.relics?.length?'Found a relic':
+  if(p.story&&r.mended!=null){
+    p.intercept=r.mended?'The whistler restored '+r.mended+' health to the North Wind.':'No healing reached the North Wind.';
+    if(r.broken)p.intercept+=' Mend interrupted ×'+r.broken+'.';
+  }else if(p.story)p.intercept=r.patrol?'The call brought reinforcements.':r.stopped?'The runner fell before the call.':'No reinforcements arrived.';
+  p.reason=escaped?'The leader escaped':!win?(fallen?'A hero fell':'Withdrew'):p.story?'Interception complete':p.investigate&&t.discovery?'Clue found':p.recall?'Recalled':t.relics?.length?'Found a relic':
     G.used(c)>=G.slots(c)?'Bags full':p.count>=p.limit?'Order complete':null;
   if(p.reason)partyReturn(c);
   else companyPreview(c);
@@ -456,12 +466,17 @@ G.road.partyScene = (c, pack) => {
 G.road.partyResult = F => {
   const r = partyCombat().result(F), cd = a => Object.fromEntries(Object.entries(a.cd).filter(([, end]) => end > F.t).map(([id, end]) => [id, end - F.t]));
   const patrol = F.log.filter(e => e.k === 'join').length;
-  const runner = patrol ? null : F.story ? F.foes[1] : F.foes.find(m => m.n === 'Lookout');
+  const whistler = F.foes[1]?.whistler;
+  const runner = patrol || whistler ? null : F.story ? F.foes[1] : F.foes.find(m => m.n === 'Lookout');
   const last = runner && F.log.findLast(e => e.k === 'hit' && e.on === runner.side && e.hp <= 0);
   const blow = F.log.find(e => e.k === 'hit' && e.ab === 'mcrush');
   return {win:r.win, how:r.how, hp:r.hp, res:r.res, secs:r.secs, cd:cd(F.a),
-    ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:F.ally.res / 100, cd:cd(F.ally)}}),
+    ...(F.ally && {ally:{hp:Math.max(0, F.ally.hp) / F.ally.max, res:(F.ally.C.shapes?F.ally.mana:F.ally.res) / 100, cd:cd(F.ally)}}),
     kills:r.kills, healed:F.log.reduce((sum, e) => sum + (e.k === 'heal' && e.by === 'p' && e.on === 'a' ? e.amt : 0), 0),
+    ...(whistler&&{
+      mended:F.log.reduce((n,e)=>n+(e.k==='heal'&&e.ab==='mheal'&&e.id===F.foes[0].side?e.amt:0),0),
+      broken:F.log.filter(e=>e.k==='castStop'&&e.ab==='mheal'&&e.id===F.foes[1].side).length
+    }),
     patrol, stopped:last?.who,
     ...(blow && {blow:{on:blow.on, amount:blow.dmg}})};
 };
@@ -545,6 +560,31 @@ const partyAuto = c => {
   t.pull.auto = G.road.partyResult(F);
   t.end = c.t + F.t;
 };
+// Examine the same post-rest percentages that companyPack will use. Record
+// the dose on the pre-rest state so natural recovery is applied exactly once.
+function shareSupplies(c,p){
+  const rest=Math.max(0,c.t-p.restAt)*.025;
+  const members=[{h:c,last:p.lead}],mate=mateFor(p.mate);
+  if(p.partner&&mate)members.push({h:mate,last:p.partner});
+  function treat(id,limit){
+    const item=G.CONS[id],mana=item.t==='mp',key=mana?'res':'hp';
+    const patient=members.map(({h,last})=>({h,last,max:G.cur(h)[mana?'mana':'hp'],pct:last[key]+rest}))
+      .filter(x=>x.max&&x.pct<limit).sort((a,b)=>a.pct-b.pct)[0];
+    if(!patient||!G.take(c,id,1))return false;
+    patient.last[key]+=Math.min(1-patient.pct,item.amt/patient.max);
+    if(item.kind==='potion'){
+      p.drank=(p.drank||0)+1;
+      (p.drinkers??=[]).push(patient.h.name);
+      p.nextPotion=c.t+120;
+    }else{
+      p.used=(p.used||0)+1;
+      if(patient.h!==c)p.partnerUsed=(p.partnerUsed||0)+1;
+    }
+    return true;
+  }
+  if(p.bottles>(p.drank||0)&&c.t>=(p.nextPotion||0)&&treat(p.potion,.35))return;
+  if(p.packed>(p.used||0))treat('n_4105',.70);
+}
 const partyAttack = (c, auto = false) => {
   const t = c.trip;
   if(t.party.chapter==='company'&&t.party.count&&t.end-c.t>3){
@@ -553,15 +593,7 @@ const partyAttack = (c, auto = false) => {
   }
   if (t.phase !== 'work' || !t.ahead || t.pull || t.home1) return 'The party has already moved on.';
   const p=t.party;
-  if(p.chapter==='company'&&p.lead&&p.packed>(p.used||0)&&c.bag.n_4105){
-    // Apply ordinary recovery before deciding whether to spend one piece.
-    const elapsed=Math.max(0,c.t-p.restAt),s=G.cur(c);
-    const hp=Math.min(1,p.lead.hp+elapsed*.025);
-    if(hp<.70&&G.take(c,'n_4105',1)){
-      p.lead.hp+=Math.min(1-hp,G.CONS.n_4105.amt/s.hp);
-      p.used=(p.used||0)+1;
-    }
-  }
+  if(p.chapter==='company'&&p.lead)shareSupplies(c,p);
   const pack = G.road.partyPack(c);
   t.pull = pack; t.ahead = null; t.phase = 'fight'; t.from = c.t; c.ph = c.F = null;
   const take=t.party.takeNext;
@@ -661,6 +693,7 @@ G.road.start = (c, {to, pack, orders, party, company} = {}) => {
   const bag = {}, home = {gold:c.gold, bag:c.bag};
   if (pack) { for (const id in pack) { const n = pack[id]; if (!Object.hasOwn(c.bag, id) || !(n > 0) || !Number.isInteger(n) || c.bag[id] < n) return 'You do not have that to pack.'; if (!G.road.packable(c, id)) return 'Only food, drink, potions and camp supplies can be packed.'; } Object.assign(bag, pack); c.packed = {...pack}; }
   else if (!stop) for (const [id, n] of Object.entries(c.packed || {[c.set.food]:4, [c.set.elixir]:4, [c.set.potion]:5})) { const k = Math.min(n, c.bag[id] || 0); if (id && k > 0) bag[id] = k; }
+  if(company?.potion&&G.loose(c,company.potion))bag[company.potion]=Math.min(2,G.loose(c,company.potion));
   if(company?.linen&&c.bag.n_4105)bag.n_4105=Math.min(company.linen,c.bag.n_4105);
   for (const id in bag) { c.bag[id] -= bag[id]; if (!c.bag[id]) delete c.bag[id]; }
   // Debit the departure pack before calculating what is missing at home.
@@ -676,8 +709,10 @@ G.road.start = (c, {to, pack, orders, party, company} = {}) => {
     if(company){
       c.companyPlan={...company};
       delete c.companyPlan.story;
+      delete c.companyPlan.investigate;
       c.trip.party={...company,chapter:'company',count:0,packed:bag.n_4105||0};
-      if(company.story){c.trip.party.limit=1;c.trip.party.size=1;}
+      if(company.potion)c.trip.party.bottles=bag[company.potion]||0;
+      if(company.story||company.investigate){c.trip.party.limit=1;c.trip.party.size=1;}
     }else c.trip.party = {mode:party, stop:stop.i, chapter:'road', fights:[]};
     partyLeg(c, false);
   }
@@ -2008,6 +2043,14 @@ G.road.deliver = (c, list) => {
 G.hasAH = p => p.k === 'city' || p.k === 'ah';
 G.road.deployed = c => !!c.id&&G.acct?.chars?.some(h=>h.trip?.party?.mate===c.id);
 G.road.parked = c => !c.trip && !c.fly && !G.road.deployed(c) && G.isInn(L[c.at]);
+// Deleting either end of an unsettled commission would strand paid inputs.
+G.road.openCommission=(A,c)=>{
+  const maker=A.chars.find(w=>w.job?.autoSettle&&w.job.by!==w.id&&
+    (w===c||w.job.by===c.id)&&A.chars.some(h=>h.id===w.job.by));
+  if(!maker)return '';
+  const owner=A.chars.find(h=>h.id===maker.job.by);
+  return 'Finish '+maker.name+'’s batch for '+owner.name+' first. Return both heroes to an inn and switch to '+owner.name+' to settle it.';
+};
 G.road.workers = A => A.chars.filter(c => G.road.parked(c) && G.hasAH(L[c.at]));
 G.road.makeable = (c, w, r) => { const s = w.prof[r.p]; if (!s || s.s < r.sk || (r.favor && !w.done['rec:' + r.n])) return 0; let n = 9999; for (const x of r.re) { const m = G.MATS[x.n]; n = Math.min(n, Math.floor(G.count(c, x.n) / x.c) + (m && m.buy ? Math.floor(c.gold / (m.buy * x.c)) : 0)); } return n; };
 // Stock belongs to the commissioner. Reserve real inputs only while at home.
@@ -2028,53 +2071,93 @@ function changeMaker(c,w,work){
   if(w!==c&&G.road.settleMate)G.road.settleMate(w,work,c);
   else work();
 }
-function replenish(c,w){
-  const s=c.stock;
-  if(!s||s.maker!==w.id||w.job||!G.road.parked(w)||w!==c&&!G.hasAH(L[w.at]))return;
-  const r=G.RECIPES[s.id];
-  if(!supplyRecipe(r)||!w.done['made:'+r.n]||!w.prof[r.p])return;
-  const qty=Math.min(Math.ceil((s.target-G.count(c,r.n))/r.q),
-    ...r.re.map(x=>Math.floor((G.loose(c,x.n)-(G.MATS[x.n]?.g==='meat'?1:0))/x.c)));
-  if(qty>0)changeMaker(c,w,()=>G.road.job(c,w,s.id,qty));
+const rawReserve=id=>G.MATS[id]?.g==='meat'?1:0;
+G.road.stockStatus=c=>{
+  const s=c.stock,r=G.RECIPES[s?.id],w=mateFor(s?.maker);
+  if(!s||!supplyRecipe(r))return null;
+  const need=Math.ceil((s.target-G.count(c,r.n))/r.q);
+  const inputs=r.re.map(x=>({id:x.n,available:Math.max(0,G.loose(c,x.n)-rawReserve(x.n)),per:x.c}));
+  const qty=Math.max(0,Math.min(need,...inputs.map(x=>Math.floor(x.available/x.per))));
+  const missing=inputs.filter(x=>x.available<x.per).map(x=>(x.per-x.available)+' × '+G.t(x.id));
+  const status=need<=0?'Stock ready':
+    !w||!w.done['made:'+r.n]||!(w.prof[r.p]?.s>=r.sk)?'Choose a trained maker':
+    !G.road.parked(w)||w!==c&&!G.hasAH(L[w.at])?'Waiting for the maker to return':
+    w.job?w.job.by===c.id&&w.job.r===s.id&&!w.job.customer&&!w.job.infirmary?'Making supplies':'Waiting for the current job':
+    !qty?'Short for the next batch · '+missing.join(', '):'Ready to make '+qty*r.q;
+  return {w,r,qty,status};
+};
+function replenish(c,w,start=c.t){
+  if(!c.stock||c.stock.maker!==w.id||w.job||!G.road.parked(w)||w!==c&&!G.hasAH(L[w.at]))return;
+  const state=G.road.stockStatus(c);
+  if(!state?.qty||!w.done['made:'+state.r.n])return;
+  changeMaker(c,w,()=>{
+    if(!G.road.job(c,w,c.stock.id,state.qty))w.job.t0=start;
+  });
 }
-G.road.maintain=(c,report)=>{
+// Backdate a queued refill only within time spent idle at the inn. While
+// travelling, new materials and finished batches become available on return.
+G.road.maintain=(c,report,idleSince=c.t)=>{
   if(!G.road.parked(c)||c.act||!G.acct?.chars?.includes(c))return;
   for(const w of G.acct.chars){
     if(!G.road.parked(w))continue;
-    const j=w.job;
-    if(j?.by===c.id&&j.autoSettle&&j.t0+j.T*(j.done+1)<=c.t){
+    const settle=()=>{
+      const j=w.job;
+      if(j?.by!==c.id||!j.autoSettle||j.t0+j.T*(j.done+1)>c.t)return;
       changeMaker(c,w,()=>{
         const r=G.RECIPES[j.r],pieces=G.road.jobTick(w,c.t,c)*r.q;
-        if(report&&pieces)(report.finished??=[]).push(j.infirmary?
-          w.name+(j.done===j.n?' earned 96 copper at the infirmary.':' supplied '+j.done+' of 6 bandages.'):
+        const order=contractFor(j);
+        if(report&&pieces)(report.finished??=[]).push(order?
+          w.name+(j.done===j.n?' earned '+order.pay+' copper for '+order.name+'.':' supplied '+j.done+' of '+j.n+' for '+order.name+'.'):
           w.name+' finished '+pieces+' × '+G.t(r.n)+'.');
       });
+    };
+    const prev=w.job;
+    settle();
+    if(c.stock?.maker===w.id&&!w.job){
+      replenish(c,w,prev?Math.max(idleSince,prev.t0+prev.T*prev.n):c.t);
+      settle();
     }
-    if(c.stock?.maker===w.id)replenish(c,w);
   }
 };
-G.road.customer=c=>{
-  if(!G.road.parked(c)||c.act||!G.hasAH(L[c.at])||c.done.clinic||
-    !Object.keys(G.stories||{}).some(z=>c.zones[z]>=3))return null;
-  return {key:'clinic',quantity:6,pay:96,keep:c.stock?.id===141?c.stock.target:0};
+// All prices, recipes and gates are authoritative. The client sends only a
+// customer key. Older saves used a boolean for the infirmary contract.
+G.road.contracts=[
+  {key:'clinic',name:'Sister Mara · City infirmary',line:'The next wagon of wounded arrives at dusk.',id:141,quantity:6,pay:96,hunts:3},
+  {key:'lamps',name:'Orrin · Night watch',line:'My watch keeps the lamps lit with spells. Mana runs thin before dawn.',id:2,quantity:2,pay:88,hunts:5},
+  {key:'supper',name:'Bess · Homecoming supper',line:'There’s a place at the table for everyone who came home.',id:126,quantity:6,pay:24,hunts:8}
+];
+const contractFor=j=>G.road.contracts.find(o=>o.key===(j.infirmary?'clinic':j.customer));
+G.road.customer=(c,key='clinic')=>{
+  const o=G.road.contracts.find(x=>x.key===key);
+  if(!o||!G.road.parked(c)||c.act||!G.hasAH(L[c.at])||c.done[key]||
+    !Object.keys(G.stories||{}).some(z=>c.zones[z]>=o.hunts))return null;
+  const r=G.RECIPES[o.id],keep=c.stock?.id===o.id?c.stock.target:0;
+  const stock=G.loose(c,r.n),reserve=c.stock&&G.RECIPES[c.stock.id];
+  const batches=reserve?Math.max(0,Math.ceil((c.stock.target-G.count(c,reserve.n))/reserve.q)):0;
+  const inputs=r.re.map(x=>{
+    const held=rawReserve(x.n)+batches*(reserve?.re.find(y=>y.n===x.n)?.c||0);
+    return {id:x.n,n:x.c*o.quantity,held,have:G.loose(c,x.n)};
+  });
+  const cost=inputs.reduce((v,x)=>v+x.n*(G.MATS[x.id]?.buy||G.item(x.id).v),0);
+  return {...o,r,stock,keep,inputs,cost,value:G.item(r.n).v*o.quantity,
+    canMake:inputs.every(x=>x.have>=x.n+x.held),canDeliver:stock>=o.quantity+keep};
 };
-G.road.cityBatch=(c,w)=>{
-  const o=G.road.customer(c);
-  if(!o||!w||w.at!==c.at||!G.road.parked(w)||!w.done['made:n_4105'])
-    return 'Choose a maker in this city who has made a linen bandage.';
-  if(G.loose(c,'n_3934')<o.quantity+Math.max(0,o.keep-G.count(c,'n_4105')))
-    return 'Set aside enough linen for your company first.';
-  const issue=G.road.job(c,w,141,o.quantity);
+G.road.cityBatch=(c,w,key)=>{
+  const o=G.road.customer(c,key);
+  if(!o||!w||!G.acct.chars.includes(w)||w.at!==c.at||!G.road.parked(w)||!w.done['made:'+o.r.n])
+    return 'Choose a local maker who has already made this recipe.';
+  if(!o.canMake)return 'Store all ingredients and set aside your company reserve first.';
+  const issue=G.road.job(c,w,o.id,o.quantity);
   if(issue)return issue;
   c.done[o.key]='assigned';
-  w.job.infirmary=true;
+  w.job.customer=o.key;
   return '';
 };
-G.road.supplyCity=c=>{
-  const o=G.road.customer(c);
-  if(!o||G.loose(c,'n_4105')<o.quantity+o.keep)return 'Keep your reserve and bring six spare linen bandages to the city.';
-  G.take(c,'n_4105',o.quantity);c.gold+=o.pay;c.done[o.key]=1;
-  say(c,'The infirmary bought six bandages.','good',o.pay);
+G.road.supplyCity=(c,key)=>{
+  const o=G.road.customer(c,key);
+  if(!o?.canDeliver)return 'Bring enough spare stock to the city after keeping your reserve.';
+  G.take(c,o.r.n,o.quantity);c.gold+=o.pay;c.done[o.key]=1;
+  say(c,o.name+' received '+o.quantity+' × '+G.t(o.r.n)+'.','good',o.pay);
   return '';
 };
 
@@ -2088,14 +2171,15 @@ G.road.job = (c, w, ri0, n) => {
 G.road.jobTick = (w, t, to) => {
   const j = w.job; if (!j||j.autoSettle&&j.by!==to.id||G.road.deployed(w)||j.left!=null) return 0; const r = G.RECIPES[j.r], can = t >= j.t0 + j.n * j.T ? j.n : Math.floor((t - j.t0) / j.T), k = can - j.done; if (k <= 0) return 0; j.done = can;
   w.done['made:'+r.n]=1;
-  if(j.infirmary){
+  const order=contractFor(j);
+  if(order){
     for(let i=0;i<k;i++)G.skillUp(w,r.p,r.sk);
     if(j.done>=j.n){
       w.job=null;
-      if(to.done.clinic==='assigned'){
-        to.done.clinic=1;
-        to.gold+=96;
-        say(to,w.name+' supplied the infirmary. Earned','good',96);
+      if(to.done[order.key]==='assigned'){
+        to.done[order.key]=1;
+        to.gold+=order.pay;
+        say(to,w.name+' supplied '+order.name+'. Earned','good',order.pay);
       }
     }
     return k;

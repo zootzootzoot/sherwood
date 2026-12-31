@@ -695,6 +695,7 @@ const orders = (F, f) => {
     think(F, 'a', f.brain, SKILL[f.skill], () => rnd(F));
     return;
   }
+  if(F.assistCaptain&&F.b.hp>0&&!F.b.stealth)aim(F,F.b,f);
   if(F.focusRunner){
     const runner=F.foes.find(m=>m.hp>0&&(m.running||m.call||F.story&&m===F.foes[1]&&!m.ran));
     if(runner)aim(F,runner,f);
@@ -802,7 +803,12 @@ const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the
   if (!F.ally && o.party) F.chapter = 'road';
   if(o.party?.chapter==='company'){
     F.story=!!o.party.story;
-    F.focusRunner=!!o.party.focus;
+    F.focusRunner=o.party.focus===1;
+    F.assistCaptain=o.party.focus===2;
+    if(F.story&&list[1]?.mob==='healer'){
+      list[1].whistler=true;
+      list[1].runs=false;
+    }
   }
   list.forEach((m, i) => { put(F, m, a.stealth ? 9 : 22 + i * 1.5, (i - (list.length - 1) / 2) * .35); if (m.spot) { m.x = m.ox = m.spot.x; m.z = m.oz = m.spot.z; m.yaw = wrap(atan2(-m.x, -m.z)); } }); F.b = F.foes[0]; if(F.b.spot)a.yaw=wrap(atan2(F.b.x-a.x,F.b.z-a.z)); if (F.ally) F.ally.focus = F.b.side; return F;
 };
@@ -942,7 +948,13 @@ const load = t => {
   for (const f of [F.a, ...(F.ally ? [F.ally] : []), ...(F.foes || [F.b]), ...(F.coming || []).map(c => c.m).filter(Boolean)]) if (CLASS[f.cls]) { f.C = CLASS[f.cls]; f.tal ||= {}; }
   return F;
 };
-const mobHeal = (F, m, k) => { const L = F.foes.filter(x => accepts(F, m, A[k], x) && x.hp > 0 && dist(m, x) < 30).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (L) mend(F, L, A[k].heal * m.p, k); };
+const mobHeal = (F, m, k) => {
+  if(m.whistler){
+    const boss=F.foes[0];
+    if(boss.hp>0&&dist(m,boss)<30)mend(F,boss,A[k].heal*m.p,k,m);
+    return;
+  }
+  const L = F.foes.filter(x => accepts(F, m, A[k], x) && x.hp > 0 && dist(m, x) < 30).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (L) mend(F, L, A[k].heal * m.p, k); };
 const mobThink = (F, m) => { // twice a second, not every step
   const a = other(F, m), d = dist(m, a), t = F.t;
   if (hard(m)) { m.mx = m.mz = 0; if (m.call) m.call = 0; return; }
@@ -967,7 +979,22 @@ const mobThink = (F, m) => { // twice a second, not every step
   }
   if (a.stealth || m.au.growl) return; const shut = has(m, 'silence') || Object.values(m.lock).some(x => x > t), far = m.far && !shut ? m.far : 0; if (!m.cast) m.mz = far ? d > far ? 1 : 0 : d > 2.4 ? 1 : 0;
   if (m.cast || m.gcd > t || t < m.say) return;
-  for (const k of m.kit) { const b = A[k]; if (k === 'mheal' && !F.foes.some(x => x.mob && x.hp > 0 && x.hp / x.max < .6 && dist(m, x) < 30) || k === 'mwildfrenzy' && m.hp / m.max > .4 || k === 'mstun' && a.flee || b.foe && a.au[k]) continue; if (fire(F, m, k)) { if (b.cast) m.mz = 0; m.say = t + 1 + rnd(F) * 2; break; } }
+  // Save the opening cast for the first wound instead of queuing a bolt.
+  if(m.whistler&&F.foes[0].hp>=F.foes[0].max*.85)return;
+  for (const k of m.kit) {
+    const b=A[k];
+    if(k==='mheal'){
+      const boss=F.foes[0];
+      if(m.whistler ? boss.hp<=0||dist(m,boss)>=30
+        : !F.foes.some(x=>x.mob&&x.hp>0&&x.hp/x.max<.6&&dist(m,x)<30))continue;
+    }
+    if (k === 'mwildfrenzy' && m.hp / m.max > .4 || k === 'mstun' && a.flee || b.foe && a.au[k]) continue;
+    if (fire(F, m, k)) {
+      if (b.cast) m.mz = 0;
+      m.say = t + 1 + rnd(F) * 2;
+      break;
+    }
+  }
 };
 const activeSigil = f => f.au.sigilvirtue || f.au.sigilauthority || f.au.sigiljustice;
 function coat(F, f, e, k) {

@@ -239,6 +239,14 @@ const storyButton=c=>{
   }
   return U.btn('sheet','story',e(s.title)+'<small>'+e(s.solved?s.ending:s.next?G.t(s.next.q.n)+' · '+G.t(s.next.p.n):s.speaker)+'</small>','alt');
 };
+const nextInterception=(c,s)=>{
+  if(!s?.found||s.index!==s.boss||!s.next||!X.parked(c)||c.act)return '';
+  if(G.storyDuel(c,s.next.p.i))return U.btn('storyParty',s.next.p.i,'Plan the interception','cta');
+  if(c.at!==s.home&&X.timetable(c,s.home))return '<p>Start the interception from '+pn(at(s.home))+
+    '. Only heroes at that inn can join.</p>'+U.btn('storyTravel',s.home,'Review travel to '+pn(at(s.home)),'alt');
+  return '<small>Finish the active hunt challenge first.</small>';
+};
+U.acts.storyTravel=i=>{U.f.flyq=G.t(at(+i).n);U.show('fly');};
 U.sheets.story=(c,id)=>{
   const region=G.ZONE[id]?id:undefined;
   const s=G.story(c,region);
@@ -256,13 +264,15 @@ U.sheets.story=(c,id)=>{
     U.btn('storyParty',i,label,'cta'):'';
   const when=s.index===s.boss,place=s.next?.p;
   return U.head(e(s.title),e(s.speaker))+
-    (s.solved?'<div class="note good">'+e(s.ending)+'</div>':
+    (s.solved?'<div class="note good">'+e(s.ending)+'</div>'+
+      (s.supper?'<p>'+e(c.done.supper===1?s.supper[1]:s.supper[0])+'</p>'+
+        (X.customer(c,'supper')?U.btn('companyWorkshop','','Open city work orders','alt'):''):''):
     '<div class="contract"><b>'+e(G.t(s.next?.q.n||'Next lead'))+'</b><p>'+e(s.entry[0])+'</p>'+
     (place?'<small>'+pn(place)+' · '+e(G.t(s.next.q.s.aim[0][1]))+' · '+e(s.next.q.s.leader)+'</small>':'<small>Keep training to pick up the trail.</small>')+'</div>'+
     (place?go(place.i)||U.btn('sheet','place:'+place.i,'Find '+pn(place)+' on the map','alt'):'')+
     (when?'<h3>'+(s.found?'What you learned':'Optional investigation')+'</h3><p>'+e(s.found?s.clue:s.lead+' You can also inspect the scouting shrine at '+G.t(at(s.site).n)+'.')+'</p>'+
-      (s.found?(G.storyDuel(c,place?.i)?patrol(place.i,'Plan the interception'):'<small>Start the interception from '+pn(at(s.home))+'.</small>'):
-      go(s.site)+patrol(s.site,'Plan a patrol · '+pn(at(s.site)))):''))+
+      (s.found?nextInterception(c,s):
+      go(s.site)+patrol(s.site,'Investigate · '+pn(at(s.site)))):''))+
     (s.index?'<h3>Field notes</h3>'+s.beats.slice(0,s.index).map(([_,line],i)=>'<div class="note"><b>'+e(G.t(G.ZONE[s.zone].qs[c.f][i].n))+'</b><p>'+e(line)+'</p></div>').reverse().join(''):'');
 };
 U.acts.innHero=id=>{U.f.company={...U.c.companyPlan,mate:id};U.show('company');};
@@ -280,11 +290,25 @@ const companyButton=c=>{
     X.earnedSeat(c)?'Return to a mastered hunting ground':!mastery?'Manage your company':mastery.done+' / '+mastery.need+' hunts mastered')+'</small>','alt');
 };
 const workshop=(w,c,travel)=>{
-  const where=pn(at(w.at)),who=e(w.name)+' · '+where;
-  if(!w.job)return '<p class="lead">'+who+(travel?' · Travelling':' · At home')+'</p>';
-  const j=w.job,r=G.RECIPES[j.r],left=Math.max(0,j.t0+j.T*j.n-c.t);
-  return '<p class="lead">'+who+' · '+Math.min(j.n,Math.floor((c.t-j.t0)/j.T))+' / '+j.n+' '+e(G.t(r.n))+' · '+(left?(travel?'Pauses with ':'Home · ')+U.dur(left)+' left':'Ready')+'</p>';
+  const who=e(w.name)+' · '+pn(at(w.at)),j=w.job;
+  const station=w===c||X.parked(w)&&G.hasAH(at(w.at));
+  const order=c.stock?.maker===w.id?X.stockStatus(c):null;
+  const status=travel?'On this trip':!X.parked(w)?'Away':station?'At the workshop':'Resting at the inn';
+  let work='';
+  if(j){
+    const r=G.RECIPES[j.r],left=Math.max(0,j.t0+j.T*j.n-c.t);
+    const customer=X.contracts.find(o=>o.key===(j.infirmary?'clinic':j.customer));
+    work='<p>'+Math.min(j.n,Math.max(j.done,Math.floor((c.t-j.t0)/j.T)))+' / '+j.n+' '+e(G.t(r.n))+
+      (customer?' for '+e(customer.name):'')+' · '+(left?(travel?'Pauses with ':'Home · ')+U.dur(left)+' left':'Ready')+'</p>';
+  }
+  const skills=station?['First Aid','Cooking','Alchemy'].filter(k=>w.prof[k]):[];
+  return '<div class="note"><b>'+who+'</b><small> · '+status+'</small>'+work+
+    (order?'<p>'+e(G.t(order.r.n))+' · '+G.count(c,order.r.n)+' / '+c.stock.target+' · '+e(order.status)+'</p>':'')+
+    (skills.length?'<div class="btns">'+skills.map(k=>U.btn('companyCraft',w.id+':'+k,k+' '+w.prof[k].s,'alt')).join('')+'</div>':'')+'</div>';
 };
+const roster=(c,partner,departing)=>'<h3>Inn assignments</h3>'+
+  G.acct.chars.map(w=>workshop(w,c,departing&&(w===c||w===partner))).join('')+
+  U.btn('companyWorkshop','','Workshop & supplies'+(X.contracts.some(o=>X.customer(c,o.key))?' · City work orders':''),'alt');
 U.sheets.company=c=>{
   const A=G.acct,stops=X.companyStops(c),p=U.f.company??={...c.companyPlan};
   if(!X.parked(c)||c.act)return U.head('Company patrol')+'<p>Return to an inn to give new orders.</p>';
@@ -292,7 +316,7 @@ U.sheets.company=c=>{
   const create=A.chars.length<X.slots(A)?U.btn('newchar','','Create a companion','alt'):'';
   const head=U.head('Company patrol',pn(at(c.at))+' · One expedition')+recruit+create+
     (recruit||create?'<p class="lead">Make a second hero of your faction. Win their first fight, return to this inn and switch back to your captain.</p>':'');
-  if(!stops.length)return head+'<p>Master a protected hunting ground, then start here or at another inn on that route.</p>'+
+  if(!stops.length)return head+roster(c,null,false)+'<p>Master a protected hunting ground, then start here or at another inn on that route.</p>'+
     A.chars.filter(w=>w!==c&&X.companyStops(w).length).map(w=>U.btn('swap',w.id,'Lead with '+e(w.name),'alt')).join('')+U.btn('sheet','fly','Travel','alt');
   const pick=stops.find(s=>s.i===p.stop)||stops[0];
   p.stop=pick.i;p.size??=1;p.limit??=12;
@@ -300,19 +324,26 @@ U.sheets.company=c=>{
   if(!eligible.some(w=>w.id===p.mate))p.mate=null;
   const partner=companyPair(p),s=G.story(c),duel=G.storyDuel(c,p.stop);
   const stock=c.bag.n_4105||0;
-  p.linen??=0;p.focus??=0;
+  p.linen??=0;p.focus??=0;p.potion??='';
+  const prey=G.storyPrey(c,p.stop);
+  const potions=Object.keys(c.bag).filter(X.companyPotion);
+  if(p.potion&&!potions.includes(p.potion))potions.push(p.potion);
   const routes=stops.map(s=>[s.i,pn(s)+' · '+s.lo+'–'+s.hi]);
   return head+'<h3>Who travels with '+e(c.name)+'?</h3>'+
     chips('companyMate',p.mate||'-',[['-','Solo'],...eligible.map(w=>[w.id,e(w.name)+' · '+w.lvl+' '+e(G.CLASSES[w.cls].n)])],0)+
     choices.filter(w=>!eligible.includes(w)).map(w=>'<p class="lead">'+e(w.name)+' · '+e(X.companyIssue(c,w))+'</p>').join('')+
     (choices.length?U.btn('sheet','menu','Manage heroes','alt'):'')+
-    A.chars.map(w=>workshop(w,c,w===c||w===partner)).join('')+
-    U.btn('companyWorkshop','','Workshop & supplies','alt')+
+    roster(c,partner,true)+
     '<h3>Hunting ground</h3>'+chips('companyStop',p.stop,routes,0)+
     (s&&!s.found&&s.site===p.stop&&s.index<=s.boss?'<p class="note">'+e(s.lead)+'</p>':'')+
-    (partner?'<h3>'+e(partner.name)+' · target priority</h3>'+chips('companyFocus',p.focus,[[0,'Class plan'],[1,'Focus runners']]):'')+
+    (partner?'<h3>'+e(partner.name)+' · target priority</h3>'+chips('companyFocus',p.focus,[[0,'Class plan'],[1,duel?.healer?'Focus whistler':'Focus runners'],[2,'Assist captain']],0)+
+      (p.focus===2?'<small>Attack your current target. Urgent healing comes first.</small>':p.focus===1&&duel?.healer?'<small>Target the whistler on interception, runners on patrol.</small>':''):'')+
     (stock||p.linen?'<h3>Linen bandages · '+stock+' stored</h3>'+chips('companyLinen',p.linen,[[0,'None'],[1,'Up to 1'],[4,'Up to 4']])+
-      '<small>Pack '+Math.min(p.linen,stock)+'. Use one before the next pack if the captain is below 70% after resting.</small>':'')+
+      '<small>Pack '+Math.min(p.linen,stock)+'. After resting, treat the hero with the lowest health below 70%. One bandage per break.</small>':'')+
+    (potions.length?'<h3>Shared potions · up to two</h3>'+chips('companyPotion',p.potion,[['','None'],...potions.map(id=>[id,e(G.t(id))+' × '+Math.min(2,G.loose(c,id))])],0)+
+      '<small>Between packs, restore the lowest health or mana below 35% before using bandages. One potion per two minutes.</small>':'')+
+    (prey?'<div class="contract"><b>'+e(G.t(prey[1]))+' · Lv '+prey[3]+'–'+prey[4]+'</b><p>Track this creature for one fight on orders. Win to bring the clue home. The leader waits for a separate trip.</p>'+
+      U.btn('sendCompany','investigate','Track '+e(G.t(prey[1])),'cta')+'</div><h3>Or patrol as usual</h3>':'')+
     (duel?'<div class="contract"><b>'+e(duel.next.q.s.leader)+'</b><p>'+e(duel.clue)+'</p><p>One fight. Engage on arrival within 45 seconds or return safely. Win for quest credit. A defeat ends the trip.</p>'+
       U.btn('sendCompany','story','Intercept '+e(duel.next.q.s.leader),'cta')+'</div><h3>Or patrol as usual</h3>':'')+
     '<h3>Pull size</h3>'+chips('companySize',p.size,[[1,'Singles'],[2,'Pairs']])+
@@ -328,11 +359,17 @@ Object.assign(U.acts,{
   companyStop:v=>{U.f.company.stop=+v;},
   companySize:v=>{U.f.company.size=+v;},
   companyLimit:v=>{U.f.company.limit=+v;},
+  companyCraft:v=>{
+    const [id,skill]=v.split(':');
+    U.f.pw=id;U.f.pr=skill;U.f.rf='all';
+    U.acts.goto('chr:jobs');
+  },
+  companyPotion:v=>{U.f.company.potion=v;},
   companyWorkshop:()=>{U.f.pr=U.f.pw='';U.acts.goto('chr:jobs');},
   companyFocus:v=>{U.f.company.focus=+v;},
   companyLinen:v=>{U.f.company.linen=+v;},
   sendCompany:async v=>{
-    await U.order('start',{company:{...U.f.company,...(v==='story'?{story:true}:{})}});
+    await U.order('start',{company:{...U.f.company,...(v==='story'?{story:true}:v==='investigate'?{investigate:true}:{})}});
     U.f={};U.close();U.tab='adv';U.sub.adv='now';
   }
 });
@@ -346,7 +383,10 @@ const companyAhead=(c,t,p)=>{
 const companyReport=(c,p)=>'<div class="note"><b>'+e(p.reason)+' · '+pn(at(p.stop))+'</b><p>'+p.count+' / '+p.limit+' packs · '+(p.size===2?'Pairs':'Singles')+'</p>'+
   (p.finished?.map(line=>'<p>'+e(line)+'</p>').join('')||'')+
   (p.intercept?'<p>'+e(p.intercept)+'</p>':'')+
-  (p.packed?'<p>Bandages · '+(p.used||0)+' used · '+(p.packed-(p.used||0))+' returned</p>':'')+
+  (p.packed?'<p>Bandages · '+(p.used||0)+' used'+(p.partnerUsed?' ('+p.partnerUsed+' for '+e(p.name)+')':'')+' · '+(p.packed-(p.used||0))+' returned</p>':'')+
+  (p.bottles?'<p>'+e(G.t(p.potion))+' · '+(p.drank||0)+' used'+(p.drinkers?' by '+e(p.drinkers.join(', ')):'')+' · '+(p.bottles-(p.drank||0))+' returned</p>':'')+
+  (p.name&&p.focus?'<p>Priority · '+(p.focus===2?'Assist captain':p.intercept&&G.stories[at(p.stop).z]?.healer?'Focus whistler':'Focus runners')+'</p>':'')+
+  (c.last.discovery?nextInterception(c,G.story(c)):'')+
   (p.name?'<p>'+e(p.name)+' earned '+p.shared+' XP'+(p.healed?' · '+Math.round(p.healed)+' healing':'')+'</p>':'')+
   (p.last?'<small>Last fight · '+e(G.t(p.last.mob))+' · '+p.last.secs+'s · '+Math.round(p.last.hp*100)+'% health'+(p.last.ally!=null?' / '+Math.round(p.last.ally*100)+'%':'')+'</small>':'')+
   '</div>'+(X.parked(c)&&!c.act?U.btn('sheet','company','Review orders','alt'):'');

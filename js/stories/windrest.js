@@ -1,9 +1,9 @@
 globalThis.WI.storyRegion('n_4',{
   title:'The wind knows my children',speaker:'Iri · Schoolmistress of Shadedell',
   home:22,site:24,prey:144,boss:3,
-  runner:'Skyvow whistler',guards:['Skyvow kite guard','Skyvow line keeper'],
+  healer:'Skyvow whistler',
   lead:'Find a Galerunner on the Sky Rampart. The Skyvow tie messages to their legs.',
-  clue:'A whistle code, tied with blue thread. In Tendril Grove the North Wind sends a whistler to fetch two guards. Stop the whistler before the call carries.',
+  clue:'A whistle code, tied with blue thread. In Tendril Grove a whistler sings the North Wind back to strength. Interrupt the 2.5-second Mend, target the whistler first or try to outrun the healing.',
   ending:'At Shadedell the children take roll themselves. When the wind calls a name, the whole class shouts back, “Present!”',
   targets:{6:143,7:154},
   beats:[

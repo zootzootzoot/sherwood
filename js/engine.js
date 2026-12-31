@@ -1301,7 +1301,7 @@ G.advance = (c, sec) => {
   let left = sec, guard = 0; c.st.played += sec; if (c.carry) { left += c.carry; c.carry = 0; }
   while (left > 1e-6 && guard++ < 3e6) {
     if (!c.act && c.trip) G.setAct(c, {t:'road'});
-    if (!c.act) { G.road?.maintain?.(c); G.addRest(c, left); const s = sheetOf(c); c.hp = s.hp; c.mp = s.mana; c.t += left; upkeep(c); G.road?.maintain?.(c); break; }
+    if (!c.act) { G.road?.maintain?.(c); G.addRest(c, left); const s = sheetOf(c); c.hp = s.hp; c.mp = s.mana; c.t += left; upkeep(c); G.road?.maintain?.(c,null,c.t-left); break; }
     const before = c.act, u = RUN[c.act.t](c, c.act, left);
     if (c._drop) finishDrop(c);
     if (u >= left && c.F && c.act && /zone|road/.test(c.act.t) && c.ph && c.ph.k === 'fight' && !c.F.over && c.F.wait) { c.carry = c.F.wait; c.F.wait = 0; c.t += left - c.carry; break; }

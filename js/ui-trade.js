@@ -2,22 +2,33 @@
 {
 const G = globalThis.WI, N = G.net, U = G.ui, e = U.e, n = U.n;
 const COLN = {red:'d4', orange:'d3', yellow:'d2', green:'d1', gray:'d0'};
+const cityOrder=(c,contract)=>{
+  const X=G.road,o=X.customer(c,contract.key);
+  if(!o){
+    if(c.done[contract.key]==='assigned')return '<p class="note">'+e(contract.name)+' · In progress · '+U.money(contract.pay)+' on completion at home.</p>';
+    return '';
+  }
+  const workers=X.workers(G.acct).filter(w=>w.at===c.at&&w.done['made:'+o.r.n]&&w.prof[o.r.p]?.s>=o.r.sk);
+  const inputs=o.inputs.map(x=>x.have+' / '+x.n+' '+e(G.t(x.id))+(x.held?' · keep '+x.held:'')).join('<br>');
+  return '<div class="contract"><b>'+e(o.name)+'</b><p>“'+e(o.line)+'”</p><b>'+o.quantity+' × '+e(G.t(o.r.n))+' · '+U.money(o.pay)+'</b>'+
+    '<p>Stored '+o.stock+' · keep '+o.keep+' · vendor value '+U.money(o.value)+'</p>'+
+    U.btn('supplyCity',o.key,'Deliver from stock','alt',!o.canDeliver)+
+    '<p>'+e(o.r.p)+' · ingredients '+U.money(o.cost)+' · margin '+U.money(o.pay-o.cost)+'<br>'+inputs+'</p>'+
+    (workers.length?workers.map(w=>U.btn('cityBatch',o.key+':'+w.id,e(w.name)+(w.job?' · Busy':' · Make & deliver'),'alt',!!w.job||!o.canMake)).join(''):
+      '<small>Finish one '+e(G.t(o.r.n))+' with a maker in this city to assign the batch.</small>')+'</div>';
+};
 const supplyOrders=c=>{
-  const s=c.stock,o=G.road.customer(c),w=s&&G.acct.chars.find(x=>x.id===s.maker);
-  return (s?'<div class="note"><b>'+e(w?.name||'Unavailable maker')+' · '+e(G.t(G.RECIPES[s.id].n))+'</b><p>Keep '+s.target+' · '+G.count(c,G.RECIPES[s.id].n)+' in stock. Uses stored materials at home. Keeps one of each raw meat for bait.</p>'+
+  const s=c.stock,state=G.road.stockStatus(c),w=state?.w;
+  const orders=G.road.contracts.map(o=>cityOrder(c,o)).join('');
+  return (state?'<div class="note"><b>'+e(w?.name||'Unavailable maker')+' · '+e(G.t(state.r.n))+'</b><p>Keep '+s.target+' · '+G.count(c,state.r.n)+' in stock. '+e(state.status)+'</p><small>Uses stored materials at home. Keeps one of each raw meat for bait.</small>'+
     U.btn('stock',c.id+':'+s.id+':0','Stop replenishing','alt')+'</div>':'')+
-    (o?'<div class="contract"><b>City infirmary · one order</b><p>Six spare linen bandages for '+U.money(o.pay)+'. The cloth is worth '+U.money(78)+'. Keep '+o.keep+' in reserve.</p>'+
-      U.btn('supplyCity','','Deliver six from stock','alt',G.loose(c,'n_4105')<6+o.keep)+
-      '<p>Or assign a maker here to sew and deliver six from your cloth. Finish one bandage first.</p>'+
-      G.road.workers(G.acct).filter(x=>x.at===c.at&&x.done['made:n_4105']).map(x=>
-        U.btn('cityBatch',x.id,e(x.name)+' · Sew six for the infirmary','alt',!!x.job||G.loose(c,'n_3934')<6+Math.max(0,o.keep-G.count(c,'n_4105')))).join('')+'</div>':
-      c.done.clinic==='assigned'?'<p class="note">Infirmary order in progress · 96 copper on completion at home.</p>':'');
+    (orders?'<h3>City work orders</h3><p class="lead">Once per captain across all cities. Assigned batches use stored ingredients only. Margins use vendor values and the shop price for vials. Payment goes straight home.</p>'+orders:'');
 };
 U.views.jobs = c => {
   const alt = G.acct.chars.find(x => x.id === U.f.pw && x !== c); if (alt && alt.prof[U.f.pr]) return job(c, U.f.pr, alt);
   const have = Object.keys(c.prof), main = have.filter(p => G.PROFS[p] !== 'second'), can = Object.keys(G.PROFS).filter(p => !c.prof[p]), p = c.prof[U.f.pr] ? U.f.pr : '';
   if (p) return job(c, p);
-  return `<h2>Skills</h2>${supplyOrders(c)}<p class="lead">Two main professions, plus Cooking, First Aid and Fishing. Gathering ones also pay out while you fight.</p>${working(c)}<div class="list">${[...main, ...have.filter(p => G.PROFS[p] === 'second')].map(p => { const s = c.prof[p], t = G.nextTier(c, p); return `<button type="button" class="row" data-a="own" data-v="${p}"><span class="m"><b>${p}</b>${U.bar(s.s / s.cap, '', `${s.s} / ${s.cap}`)}${t && s.s >= s.cap - 10 ? `<small class="bad"><b>Train ${t.n} to go further</b></small>` : ''}</span><b aria-hidden="true">›</b></button>`; }).join('')}</div>
+  return `<h2>Skills</h2>${U.f.company&&G.road.parked(c)?U.btn('sheet','company','Back to Company patrol','alt'):''}${supplyOrders(c)}<p class="lead">Two main professions, plus Cooking, First Aid and Fishing. Gathering ones also pay out while you fight.</p>${working(c)}<div class="list">${[...main, ...have.filter(p => G.PROFS[p] === 'second')].map(p => { const s = c.prof[p], t = G.nextTier(c, p); return `<button type="button" class="row" data-a="own" data-v="${p}"><span class="m"><b>${p}</b>${U.bar(s.s / s.cap, '', `${s.s} / ${s.cap}`)}${t && s.s >= s.cap - 10 ? `<small class="bad"><b>Train ${t.n} to go further</b></small>` : ''}</span><b aria-hidden="true">›</b></button>`; }).join('')}</div>
   ${main.length < 2 ? `<h3>Learn ${main.length ? 'your second' : 'a'} main profession</h3><div class="list">${can.map(p => `<div class="row"><div class="m"><b>${p}</b><small>${{Alchemy:'Potions, elixirs and flasks from herbs',Blacksmithing:'Mail, plate and weapons from bars',Enchanting:'Breaks down gear, enchants it',Engineering:'Guns, gadgets and a workbench',Leatherworking:'Leather and mail from skins',Tailoring:'Cloth gear and bags',Herbalism:'Herbs for alchemists',Mining:'Ore and stone · Includes a Mining Pick',Skinning:'Leather from beasts · Includes a Skinning Knife'}[p]}</small></div>${U.btn('learn', p, 'Learn', 'alt', G.PROFS[p] === 'craft' && c.lvl < 5)}</div>`).join('')}</div>${c.lvl < 5 ? '<p class="lead">Crafting professions open at level 5.</p>' : ''}` : ''}${others(c)}`;
 };
 // Your other characters craft for you while they wait in a city with an auction house
@@ -36,8 +47,8 @@ U.sheets.rec = (c, v) => { const r = G.RECIPES[+v], it = G.item(r.n), alt = G.ac
 Object.assign(U.acts, {
   learn:(p, c) => { if(G.tools[p]&&!G.road.parked(c))throw Error('Reach an inn first.'); if (G.learnProf(c, p)) { U.f.pr = p; U.toast(`Learned ${p}`); U.save(); } }, train:(p, c) => { G.trainTier(c, p); U.save(); }, node:(i, c) => { const nd = G.NODES[+i], p = U.nodePlace(c, nd.p, nd); if (!p) throw Error('No such place within reach. Travel to another inn first.'); if (c.trip) return U.order('order', {orders:{goal:nd.p}}).then(() => U.order('go', {place:p.i})).then(() => U.acts.goto('adv:now')); U.f.o = {...c.duty, goal:nd.p, place:p.i}; U.f.outv = ''; U.show('out'); }, own:v => { U.f.pr = v; U.f.pw = ''; }, alt:v => { const i = v.indexOf(':'); U.f.pw = v.slice(0, i); U.f.pr = v.slice(i + 1); },
   stock:async v=>{const [crafter,r,target]=v.split(':');await U.order('stock',{crafter,r:+r,target:+target});U.close();U.f.pr='';},
-  cityBatch:async crafter=>{await U.order('cityBatch',{crafter});U.toast('Infirmary order started');},
-  supplyCity:async()=>{await U.order('supplyCity');U.toast('Delivered to the infirmary');},
+  cityBatch:async v=>{const [key,crafter]=v.split(':');await U.order('cityBatch',{crafter,key});U.toast('City order started');},
+  supplyCity:async key=>{await U.order('supplyCity',{key});U.toast('Delivered to the city');},
   make:(v, c) => { const [r, k] = v.split(':').map(Number), alt = G.acct.chars.find(x => x.id === U.f.pw), w = alt && alt.prof[G.RECIPES[r].p] ? alt : c; return U.order('job', {crafter:w.id, r, n:Math.min(200, k)}).then(() => { U.close(); U.toast('Started'); }); },
 });
 

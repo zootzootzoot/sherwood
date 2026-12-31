@@ -4,6 +4,7 @@ globalThis.WI.storyRegion('n_1',{
   lead:'A Redmask Pickpocket was seen in Looking Glass Orchard. Find one there to learn Tom’s route.',
   clue:'A Redmask carried a bell strap. The buckle fits the collar. Tom sends a runner down the lane for two guards.',
   ending:'Nell hangs the bell over the door at Goldenshire. It rings for your company now. The ledger names a buyer in Goldfallow.',
+  supper:['“Bess is setting a table for the families. Ask at a city workshop about her homecoming supper.”','“Bess fed the whole lane. Even the White Wolf got a plate.” Nell has tucked a greasy paw print into the ledger.'],
   home:1,targets:{5:9,6:10,7:20},
   beats:[
     ['“I heard the flock pass my window at midnight. But I’d taken the bell off the lead ewe myself.”','An empty collar lies by Greyjaw’s den. No blood. Someone undid the buckle.'],
