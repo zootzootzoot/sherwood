@@ -701,9 +701,9 @@
           beam(ground,x+(u-x)*j/l,.05,z+(v-z)*j/l,w*.9,.014,.036,slate,r);
       };
       col(ground,0,.049,4,8,8,.048,cobble,32);
-      for(const d of town.doors){
-        let p={town,x:0,z:4};
-        for(const q of G.cities.path(p,d)){street(p.x,p.z,q.x,q.z,3.7);p=q;}
+      for(const {points,width} of G.cities.streets(town))for(let j=1;j<points.length;j++){
+        const p=points[j-1],q=points[j];
+        street(p.x,p.z,q.x,q.z,width);
       }
       for(const d of town.doors){
         beam(ground,d.x,.045,d.z,4,.12,4,cobble);
@@ -714,12 +714,6 @@
           col(ground,x,1.47,z,.22,.32,.62,light);
           pitch(ground,x,1.96,z,.39,.44,trim);
         }
-      }
-      for(const [i] of G.PLACE[town.id].to){
-        const o=road.origin(i),a=Math.atan2(o.x-town.x,o.z+5-town.z);
-        const p={x:44*Math.sin(a),z:44*Math.cos(a)};
-        let prev={town,x:0,z:4};
-        for(const q of G.cities.path(prev,p)){street(prev.x,prev.z,q.x,q.z,5);prev=q;}
       }
       for(let j=0;j<16;j++){
         const a=j*Math.PI/8;

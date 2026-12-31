@@ -17,6 +17,55 @@ const plans=[
   [42,'The Hollows','Lantern Well',[-8,0, 14,0, 0,20, 14,-21, -17,-20],
     [[0,-11,4,4],[-23,5,5,7],[26,10,5,6],[-29,-18,4,4],[1,-31,6,5],[28,-13,4,6]],'crypt']
 ];
+// The main walks are authored. Use the same routes on the guide, atlas,
+// floor and minimap. Adjacent houses give each approach its own skyline.
+const wards={
+  spire:{
+    blocks:[[-34,-27,4,7],[-22,-33,4,4],[-9,20,4,4],[2,21,4,4],[29,23,4,5],[31,-9,4,5],[26,-37,5,4],[-34,18,4,6]],
+    walks:[
+      [[0,4],[0,-11],[-16,-11],[-16,-27],[-9,-27],[-9,-11]],
+      [[0,-11],[21,-11],[21,-29],[9,-29],[9,-11]],
+      [[-16,-11],[-25,-11],[-25,6],[21,6],[21,-11]],
+      [[-25,6],[-15,6],[-15,26],[8,26],[8,6]],
+      [[-25,-11],[-30,-15],[-41,-15]],[[0,4],[0,14],[9,14],[9,21],[13,27]],
+      [[0,-11],[0,-16]],[[21,-23],[20,-23]],[[6,-11],[6,-5]]]},
+  forge:{
+    blocks:[[-31,-20,5,5],[-23,-31,3,4],[29,-19,4,6],[1,17,6,4],[20,24,4,4],[-35,17,3,5],[-5,29,4,4]],
+    walks:[
+      [[0,4],[-10,8],[-18,5],[-20,-4],[-13,-15],[-8,-21],[0,-20],[8,-21],[12,-12],[19,-4],[19,4],[11,11],[0,4]],
+      [[0,4],[0,-4],[-7,-8],[-7,-14],[0,-18],[7,-14],[7,-8],[0,-4]],
+      [[-7,-8],[-13,-15]],[[0,-18],[0,-20]],[[7,-8],[12,-12]],
+      [[-18,5],[-24,16],[-24,25]],[[19,-4],[26,-9],[39,-9]],[[11,11],[11,23],[8,31]]]},
+  grove:{
+    blocks:[[-31,20,3,6],[30,13,4,4],[-34,-25,5,4],[31,-27,4,6],[-10,19,3,4],[17,25,5,4]],
+    walks:[
+      [[0,4],[-7,9],[-17,14],[-21,4],[-18,-5],[-11,-12],[-14,-16],[-22,-21],[-23,-32]],
+      [[-11,-12],[-6,-21],[5,-26],[16,-19],[20,-10],[8,5],[0,4]],
+      [[8,5],[14,15],[4,17],[-7,9]],[[5,-26],[10,-34],[24,-38]],
+      [[0,4],[3,-3],[10,-7],[16,-19]]]},
+  crag:{
+    blocks:[[-14,-11,3,5],[-12,17,3,7],[31,24,5,5],[-27,-32,5,5],[25,-38,5,4],[13,27,5,4],[0,22,3,4]],
+    walks:[
+      [[5,32],[6,20],[11,12],[7,6],[0,4],[2,-5],[11,-6],[17,-12],[13,-21],[10,-29],[1,-32],[0,-44]],
+      [[0,4],[-7,7],[-11,7],[-18,1],[-21,-10],[-14,-19],[-6,-17],[2,-5]],
+      [[-6,-17],[-6,-28],[1,-32]],[[13,-21],[5,-16],[2,-5]],
+      [[11,12],[20,4],[19,-6],[17,-12]]]},
+  bluff:{
+    blocks:[[-28,-24,4,4],[-28,21,4,4],[21,20,5,5],[35,-20,4,6],[-6,-35,3,5],[18,-34,5,3]],
+    walks:[
+      [[0,4],[-12,8],[-16,14],[-21,10],[-16,5],[-12,8]],
+      [[0,4],[7,1],[12,10],[20,9],[21,0],[14,-7],[7,1]],
+      [[7,1],[16,-19],[10,-23],[9,-15],[16,-19],[28,-26]],
+      [[0,4],[-1,-5],[-14,-16],[-22,-16],[-22,-10],[-14,-16],[-19,-31]],
+      [[12,10],[13,22],[21,32]]]},
+  crypt:{
+    blocks:[[-13,19,4,4],[-28,24,4,4],[13,22,4,4],[27,26,5,4],[-15,-34,4,4],[16,-35,5,4],[-34,5,3,4],[0,31,4,3]],
+    walks:[
+      [[0,4],[-12,8],[-16,-3],[-13,-13],[-7,-23],[7,-23],[14,-15],[19,-5],[14,8],[0,14],[-12,8],[0,4]],
+      [[0,4],[0,-4],[-8,-7],[-8,-16],[0,-20],[8,-16],[8,-7],[0,-4]],
+      [[0,-20],[0,-23]],[[8,-7],[8,0],[14,8]],[[-8,-7],[-16,-3]],[[-13,-13],[-17,-14],[-21,-10],[-35,-10]],
+      [[14,-15],[21,-23],[24,-34]],[[14,8],[19,14],[19,28]],[[-12,8],[-19,16],[-19,28]]]}
+};
 const towns=plans.map(([id,ward,square,coords,blocks,style])=>{
   const o=X.origin(id),town={id,x:o.x,z:o.z+5,world:o.world,ward,square,style};
   const doors=names.map((name,i)=>{
@@ -27,7 +76,8 @@ const towns=plans.map(([id,ward,square,coords,blocks,style])=>{
   });
   town.doors=doors;
   town.lots=doors.map(({i,dx,dz})=>({x:coords[2*i],z:coords[2*i+1],a:4,b:4,i,dx,dz}))
-    .concat(blocks.map(([x,z,a,b],j)=>({x,z,a,b,i:5+j})));
+    .concat(blocks.concat(wards[style].blocks).map(([x,z,a,b],j)=>({x,z,a,b,i:5+j})));
+  town.walks=wards[style].walks.map(walk=>walk.map(([x,z])=>({x,z})));
   return town;
 });
 const at=(id,x,z,r=48)=>{
@@ -86,5 +136,42 @@ function path({town,x,z},dest){
     }
   }
 }
-G.cities={towns,at,local,path,step,clear};
+// Clip traffic to real streets instead of painting a straight line
+// through a building. Resolve once when a district is visited.
+function streets(town){
+  if(town.streets)return town.streets;
+  const lines=[];
+  const connect=(targets,width,kind)=>{
+    const points=[targets[0]];
+    for(const dest of targets.slice(1)){
+      const a=points.at(-1);
+      if(clear(town,a.x,a.z,dest.x,dest.z))points.push(dest);
+      else points.push(...path({town,...a},dest));
+    }
+    lines.push({points,width,kind});
+  };
+  for(const walk of town.walks)connect(walk,2.8,'street');
+  // Connect the nearest point along an existing street to each doorway
+  // and to the actual outbound bearing of each world road.
+  function join(p,width,kind){
+    let nearest,d=Infinity;
+    for(const {points,kind} of lines){
+      if(kind!=='street')continue;
+      for(let j=1;j<points.length;j++){
+        const a=points[j-1],b=points[j],dx=b.x-a.x,dz=b.z-a.z;
+        const k=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)));
+        const x=a.x+k*dx,z=a.z+k*dz,l=Math.hypot(x-p.x,z-p.z);
+        if(l<d){d=l;nearest={x,z};}
+      }
+    }
+    if(d>.01)connect([nearest,p],width,kind);
+  }
+  for(const door of town.doors)join(door,2.9,'door');
+  for(const [id] of G.PLACE[town.id].to){
+    const o=X.origin(id),a=Math.atan2(o.x-town.x,o.z+5-town.z);
+    join({x:49*Math.sin(a),z:49*Math.cos(a)},4.3,'road');
+  }
+  return town.streets=lines;
+}
+G.cities={towns,at,local,path,step,clear,streets};
 }

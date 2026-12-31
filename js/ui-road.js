@@ -462,6 +462,12 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   if(!walking){
     const district=G.cities?.local(c,pos);
     if(district){
+      ctx.strokeStyle='#9c825c';
+      for(const {points,width} of G.cities.streets(district.town)){
+        ctx.beginPath();ctx.lineWidth=k*width;
+        for(const p of points)ctx.lineTo((p.x-district.x)*k,(p.z-district.z)*k);
+        ctx.stroke();
+      }
       for(const h of district.town.lots){
         ctx.fillStyle=h.i<5?'#b88e5b':'#685947';
         ctx.fillRect((h.x-h.a-district.x)*k,(h.z-h.b-district.z)*k,h.a*2*k,h.b*2*k);
@@ -560,9 +566,9 @@ U.sheets.district=c=>{
   const here=G.cities.local(c);
   if(!here)return U.head('Outside the city');
   const {town,x,z}=here;
-  const tracks=town.doors.map(d=>G.cities.path({town,x:0,z:4},d));
-  const chart='<svg viewBox="-47 -48 94 86" style="display:block;width:100%;max-height:27dvh;background:#132523;border:1px solid #665737" aria-label="City streets">'+
-    tracks.map((path,i)=>'<polyline stroke="#876e48" stroke-width="3" fill="none" points="0,4 '+path.map(p=>p.x+','+p.z).join(' ')+'"/>').join('')+
+  const tracks=G.cities.streets(town);
+  const chart='<svg viewBox="-51 -51 102 102" style="display:block;width:100%;max-height:27dvh;background:#132523;border:1px solid #665737" aria-label="City streets">'+
+    tracks.map(({points,width})=>'<polyline stroke="#876e48" stroke-width="'+width+'" fill="none" points="'+points.map(p=>p.x+','+p.z).join(' ')+'"/>').join('')+
     town.lots.map(h=>'<rect x="'+(h.x-h.a)+'" y="'+(h.z-h.b)+'" width="'+2*h.a+'" height="'+2*h.b+'" rx="1" fill="'+(h.i<5?'#bd8347':'#514536')+'" stroke="#dfbe78" stroke-width=".3"/>').join('')+
     town.doors.map(d=>'<text x="'+town.lots[d.i].x+'" y="'+(town.lots[d.i].z+1.6)+'" text-anchor="middle" fill="#100f0a" font-size="5" font-weight="bold">'+(d.i+1)+'</text>').join('')+
     '<circle cx="'+x+'" cy="'+z+'" r="1.9" fill="#93ffed" stroke="#10221f" stroke-width=".5"/></svg>';
