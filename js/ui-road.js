@@ -393,6 +393,13 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
       ctx.fillStyle='#aaffba';ctx.fillRect(dx-1.6,dz-1.6,3.2,3.2);
     }
   }
+  if(!walking){
+    const pier=X.pier(c,pos);
+    if(pier){
+      ctx.fillStyle='#6cdbea';
+      ctx.fillRect((pier.x-pos.x)*k-3,(pier.z-pos.z)*k-3,6,6);
+    }
+  }
   // Dots mark sightings. The distance at which a creature attacks is hidden.
   for (const m of senses) {
     const u=(m.x-pos.x)*k, v=(m.z-pos.z)*k;
@@ -501,6 +508,7 @@ U.exploreHUD = c => {
               <small id="fieldGuide"><span>Left drag moves · Right drag looks</span><span>WASD or click to move</span><strong hidden></strong></small>
             </div>
             <div class="fieldBattle" hidden>${fieldVitals()}${fieldVitals()}</div>
+            ${use('board','roam','board','Board ferry')}
             ${use('inn','roam','','')}
             ${use('sign','sheet','waypost','Choose a road')}
             ${use('node','roam','','Gather')}
@@ -545,6 +553,30 @@ U.updateExplore = (c,pos) => {
       b.disabled=!site.trained||!!site.missing||wait>0;
       fieldText(b.firstElementChild,!site.trained?site.name+' · Requires '+site.profession+' '+site.skill:site.missing?'Requires '+site.missing:
         wait>0?(gathering?'Gathering':'Ready in')+' '+wait+'s':(gathering?'Collect ':'Gather ')+site.name);
+    }
+  }
+  const pier=X.pier(c,pos),atPier=pier&&pier.d<14;
+  const title=hud.querySelector('header h2');
+  if(atPier||hud.dataset.pier){
+    fieldText(title,atPier?G.t(at(pier.id).n)+' · Pier':G.t(at(c.trip.at).n));
+    if(atPier)hud.dataset.pier='1';
+    else delete hud.dataset.pier;
+    for(const b of hud.querySelectorAll('.field-sign,.field-scout'))b.style.display=atPier?'none':'';
+  }
+  if(pier){
+    const name=G.t(at(pier.to).n),seconds=Math.ceil((pier.docked?pier.leg.t0:pier.leg.board)-c.t);
+    const row=hud.querySelector('[data-nav=goal]');
+    if(U.fieldPin(c)==null){
+      row.hidden=false;
+      fieldText(row.children[0],bearing(pier.x-pos.x,pier.z-pos.z));
+      fieldText(row.children[1],'Pier · '+(pier.docked?'Leaves in ':'Docks in ')+seconds+'s');
+      fieldText(row.children[2],rangeText(pier.d));
+    }
+    if(pier.d<=1.45){
+      near='board';
+      const b=hud.querySelector('[data-site=board]');
+      b.disabled=!pier.docked;
+      fieldText(b.firstElementChild,(pier.docked?'Board · ':'Waiting · ')+name+' · '+seconds+'s');
     }
   }
   if (c.trip.cue || c.trip.hunted) near='';
@@ -704,7 +736,7 @@ const inn = c => {
   ${c.grave ? `<div class="hunt"><p><b>What you lost is still out there.</b> ${e(c.grave.by)} has it at ${pn(at(c.grave.at))}, for another ${U.dur(c.grave.until - c.t)}.</p>${going || hurt ? '' : `<div class="btns">${U.btn('sheet', 'out:' + c.grave.at, 'Go and get it')}</div>`}</div>` : ''}
   ${ready > 0 ? `<div class="found"><p>${ready} finished piece${ready > 1 ? 's' : ''} from the workshop.</p>${U.btn('jobget', '', 'Collect')}</div>` : ''}
   ${bg ? U.btn('stop', '', 'Leave the battleground', 'alt') : going ? `<div class="btns fill">${U.btn('stay', '', `Stay here<small>${wait > 0 ? `leaving in ${Math.ceil(wait)}s` : 'about to leave'}</small>`, 'alt')}${U.btn('sheet', 'out', 'Change the plan', 'alt')}</div>` : U.btn('sheet', 'out', 'Set out', 'cta', hurt)}
-  ${G.stage?.on && !c.act && !hurt && !c.spoils ? U.btn('roam','depart','Explore on foot','alt') : ''}
+  ${G.stage?.on && !c.act && !hurt && !c.spoils ? U.btn('roam','depart',X.wharf(c.at)?.id===c.at?'Walk to the ferry · Explore on foot':'Explore on foot','alt') : ''}
   ${!c.act&&!hurt&&!c.spoils&&X.localTrail(c).length?U.btn('sheet','starter','Hunting grounds · Levels 1–10','alt'):''}
   ${!c.act&&c.fireLesson&&!(c.campcd>c.t)?U.btn('sheet','firstFire','Light your first campfire','alt'):''}
   ${!going && !bg && !hurt && !c.spoils ? U.btn('partyPlan','','Travel with Eda<small>Warrior & priest · Practice trip</small>', 'alt') : ''}

@@ -488,11 +488,13 @@
       const segments=land.roads.filter(r=>Math.min(r.x,r.bx)<x+43 && Math.max(r.x,r.bx)>x-11 &&
         Math.min(r.z,r.bz)<z+43 && Math.max(r.z,r.bz)>z-11);
       const near=land.sites.filter(s=>Math.abs(s.x-x-16)<46&&Math.abs(s.z-z-16)<46);
+      const w=road.wharf?.(id);
+      const slip=(u,v,pad)=>w&&(u-w.x)*w.side>5-pad&&(u-w.x)*w.side<26+pad&&v-w.z> -38-pad&&v-w.z<12+pad;
       const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2).translate(x+16,0,z+16);
       const a=floor.attributes.position, colors=[], trails=[];
       for(let k=0;k<a.count;k++){
         const u=a.getX(k),v=a.getZ(k),d=distance(u,v,segments);
-        if(!road.onLand(id,u,v))a.setY(k,-.6);
+        if(!road.onLand(id,u,v)||slip(u,v,0))a.setY(k,-.6);
         const n=.79+.42*Math.abs(Math.sin(u*12.9+Math.sin(v*1.93)*4)),p=Math.exp(-d*d/3.2);
         colors.push((.05+.1*p)*n,(.066+.066*p)*n,(.05+.042*p)*n);
         trails.push(d);
@@ -507,7 +509,7 @@
       seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
       for(let k=0;k<420;k++){
         const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
-        if(distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
+        if(slip(u,v,tree?6:2)||distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
         if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
         const p={x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
         if(tree){
@@ -670,13 +672,71 @@
       group.add(g);
       return g;
     }
+    // One reusable jetty and hull per scene. The ship and gangway follow
+    // the same boarding window used by the realm command.
+    let harbor;
+    function buildHarbor(){
+      const root=new T.Group(),planks=block(),lights=block(),hull=block();
+      const oak=[.32,.16,.072],paint=[.52,.055,.029],canvas=[.97,.78,.48];
+      const beam=(b,x,y,z,w,h,d,color)=>b.add(box(w,h,d),[x,y,z],undefined,color);
+      for(let j=0;j<30;j++)beam(planks,2.8+j*.285,-.075,0,.276,.19,3.85,oak);
+      for(const side of [-1,1]){
+        beam(planks,7,-.22,side*1.77,8.8,.35,.22,timber);
+        for(const u of [3.2,5.8,8.4,10.9]){
+          const z=side*1.79;
+          planks.add(cylinder(.14,.2,1.45,8),[u,.12,z],undefined,timber);
+          for(const y of [.5,.59])planks.add(cylinder(.16,.16,.065,8),[u,y,z],undefined,brass);
+          if(u===10.9||u===3.2){
+            beam(planks,u,1.24,z,.12,1.2,.12,timber);
+            beam(lights,u,1.74,z,.26,.42,.26,brass);
+            planks.add(cylinder(.04,.29,.23,4),[u,2.05,z],undefined,slate);
+          }
+        }
+        for(const u of [5.25,25.75]){
+          beam(planks,u,-.27,side*6,.7,.5,11.9,stone);
+          for(const z of [3,7,11])planks.add(cylinder(.21,.24,1,8),[u,.02,z*side],undefined,timber);
+        }
+      }
+
+      root.add(planks.done(solid),lights.done(lamp));
+      for(const [y,w,h,d,col] of [[-.68,2.78,.91,7.45,timber],[-.37,2.65,.44,7,brass]])
+        hull.add(new T.SphereGeometry(1,22,10).scale(w,h,d),[0,y,0],undefined,col);
+      beam(hull,0,-.09,0,4.15,.25,10.2,oak);
+      for(const s of [-1,1]){
+        for(const z of [-4.9,-2.9,2.9,4.9])beam(hull,s*2,.33,z,.18,.72,.18,brass);
+        for(const z of [-3.25,3.25])beam(hull,s*2,.65,z,.18,.14,3.6,timber);
+      }
+      beam(hull,0,3.18,2.42,.25,6.5,.25,timber);
+      for(const y of [1.8,5.65])beam(hull,0,y,2.42,5.3,.14,.14,timber);
+      for(let j=0;j<16;j++){
+        const a=(j+.5)/16;
+        hull.add(box(4.96,.265,.05),[0,1.82+a*3.8,2.42+1.9*a*(1-a)],[Math.atan(.5-a),0,0],canvas);
+      }
+      beam(hull,1,6.08,2.42,2,.52,.08,paint);
+      const ship=hull.done(solid),ramp=new T.Mesh(box(2.15,.1,2.5),new T.MeshStandardMaterial({color:0xad7751}));
+      ramp.position.set(12,.03,0);
+      root.add(ship,ramp);group.add(root);
+      return {root,ship,ramp};
+    }
     let previous='',lastWind,foliage;
     const rays=[],none=new T.Vector4(0,0,0,0);
     const smooth=T.MathUtils.smoothstep;
-    return {group,update({id,pose,eye,focus,lens},has,t){
+    return {group,update({id,pose,eye,focus,lens,clock},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
+      const w=road.wharf?.(id);
+      if(w&&Math.hypot(x-w.x,z-w.z)<115){
+        harbor ||= buildHarbor();
+        const {root,ship,ramp}=harbor,{leg,docked}=road.ferry(w,clock);
+        root.visible=true;root.position.set(w.x,0,w.z);root.scale.x=w.side;
+        const until=leg.board-clock,leaving=until>20;
+        const age=leaving?40-until:until;
+        ship.position.set(14.6,-.05+.04*Math.sin(clock*1.4),docked?0:-age*1.5);
+        ship.rotation.y=leaving?Math.PI:0;
+        ship.visible=age<19;
+        ramp.visible=docked;
+      }else if(harbor)harbor.root.visible=false;
       const i=Math.floor(x/size),j=Math.floor(z/size),key=[o.world,i,j].join('/');
       if(key!==previous){
         previous=key;

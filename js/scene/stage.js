@@ -621,7 +621,7 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   const focus=[pose,...combatants];
   for(const {actor} of inhabitants.values())focus.push(actor.root.position);
   for(const {actor} of travellers.values())focus.push(actor.root.position);
-  W.explore({id:at,pose,eye:lens.position,focus,lens});
+  W.explore({id:at,clock:c.t,pose,eye:lens.position,focus,lens});
   details.update(c,at,pose);
   if(released)Beast.trim();
 };

@@ -26,7 +26,7 @@ function camera(c){
   const a=state||lastCamera;
   return a&&a.id===c?.id&&a.since===c.trip?.since
     ?{cameraYaw:a.cameraYaw,cameraPitch:a.cameraPitch}
-    :{cameraYaw:0,cameraPitch:.56};
+    :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:.56};
 }
 function leaveField(){
   if(!state)return;
@@ -165,7 +165,7 @@ function frame(now){
   if(length>.001 && distance>0){
     const x=s.x+distance*dx/length,z=s.z+distance*dz/length;
     s.yaw=mouse?.buttons&2?Math.PI-s.cameraYaw:Math.atan2(dx,dz);
-    if((x!==s.x||z!==s.z) && Math.hypot(x-c.trip.roam.x,z-c.trip.roam.z)<4.9){
+    if((x!==s.x||z!==s.z) && G.road.dryStep(s.at,s.x,s.z,x,z) && Math.hypot(x-c.trip.roam.x,z-c.trip.roam.z)<4.9){
       s.x=x;s.z=z;s.dirty=s.moving=true;
     }
   }

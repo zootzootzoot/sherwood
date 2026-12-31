@@ -935,6 +935,45 @@ G.road.canSteer=c=>{
   return G.road.watchRoad(c)&&!t.home1&&c.t<t.end&&
     (t.approach?.stop||t.at!==t.to&&c.t-t.from>=(t.approach?.sec||0))&&G.road.land(t.at).wild.length>0;
 };
+// Both shores of the neutral ferry use the atlas. Face the slip away
+// from through roads. Local +u points from the inn towards the water.
+const wharves=new Map([164,77].map(id=>{
+  const o=origins[id],side=id===164?-1:1;
+  return [o.world,{id,side,x:o.x,z:o.z+10,to:id===164?77:164}];
+}));
+G.road.wharf=id=>wharves.get(origins[id]?.world);
+G.road.pier=(c,pos=c.trip?.roam)=>{
+  if(!pos)return null;
+  const o=origins[c.trip.at],w=wharves.get(o.world);
+  if(!w)return null;
+  const x=w.x+10*w.side-o.x,z=w.z-o.z,d=Math.hypot(pos.x-x,pos.z-z);
+  if(d>65)return null;
+  return {...w,x,z,d,...G.road.ferry(w,c.t)};
+};
+G.road.ferry=(w,time)=>{
+  const leg=departure({from:w.id,to:w.to,kind:'boat',sec:100},time);
+  return {leg,docked:time>=leg.board};
+};
+G.road.dryStep=(id,a,b,x,z)=>{
+  const o=origins[id],w=wharves.get(o.world);
+  if(!w)return true;
+  const u=(o.x+x-w.x)*w.side,v=o.z+z-w.z;
+  if(u<0||u>32||v< -44||v>18)return true;
+  // Test the whole movement against the open water, including diagonal
+  // steps around the head of the pier. Allow old saves in the slip out.
+  const wet=(i,j)=>i>5&&i<26&&j> -38&&j<12&&(i>11||Math.abs(j)>1.8);
+  const du=(x-a)*w.side,dv=z-b;
+  if(wet(u-du,v-dv))return true;
+  const cuts=[0,1];
+  if(du)for(const edge of [5,11,26])cuts.push(1+(edge-u)/du);
+  if(dv)for(const edge of [-38,-1.8,1.8,12])cuts.push(1+(edge-v)/dv);
+  cuts.sort((a,b)=>a-b);
+  for(let i=1;i<cuts.length;i++){
+    const t=(cuts[i-1]+cuts[i])/2;
+    if(t>=0&&t<=1&&wet(u-du*t,v-dv*t))return false;
+  }
+  return true;
+};
 const crossGround=(c,r,x,z)=>{
   const t=c.trip,o=origins[t.at],wx=o.x+x,wz=o.z+z;
   if(!G.road.onLand(t.at,wx,wz))return 'You have reached the shore.';
@@ -1217,6 +1256,15 @@ G.road.roam = (c, a) => {
     notice(c,feet.x,feet.z);
     return '';
   }
+  if(op==='board'){
+    const p=G.road.pier(c);
+    if(!p||p.d>1.45||!p.docked||!freeField(c)||c.spoils||c.grief>c.t||r.harvest)
+      return 'Wait at the end of the pier for the ferry.';
+    // Same settlement as entering the adjacent friendly inn. No client
+    // chooses a port, departure or destination, and the clock cannot roll.
+    arrive(c,p.id,'walk');
+    return fly(c,p.to,true);
+  }
   if(op==='depart'){
     if(!G.road.parked(c)||c.act||c.spoils||c.owed>c.t)return 'Finish your current activity first.';
     const start=origins[c.at],land=G.road.land(c.at);
@@ -1229,6 +1277,8 @@ G.road.roam = (c, a) => {
     lookAhead(c,G.ZONE[L[site.id].z]);
     openField(c);
     Object.assign(c.trip.roam,{x:start.x-site.x,z:start.z-site.z+10});
+    const pier=G.road.pier(c);
+    if(pier?.id===c.at)Object.assign(c.trip.roam,{yaw:pier.side*Math.PI/2,z:pier.z});
     return '';
   }
   if (op === 'leave' && r) {
@@ -1255,6 +1305,7 @@ G.road.roam = (c, a) => {
     if(Object.hasOwn(a,'yaw')&&(!Number.isFinite(a.yaw)||Math.abs(a.yaw)>Math.PI))return invalid;
     if (!distance){if(a.yaw!=null)r.yaw=a.yaw;return '';}
     if (distance > budget + 0.00001) return 'You cannot move that far yet.';
+    if(!G.road.dryStep(t.at,r.x,r.z,x,z))return 'Stay on the pier.';
     const oldX=r.x,oldZ=r.z,at=t.at;
     const why=crossGround(c,r,x,z);
     if(why)return why;
