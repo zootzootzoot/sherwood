@@ -707,6 +707,8 @@ G.road.start = (c, {to, pack, orders, party, company} = {}) => {
     if(maker&&!maker.job)replenish(c,maker);
   }
   c.trip = {at:c.at, to:null, phase:'camp', end:c.t, from:c.t, since:c.t, base:c.at, home, sup:K.supplies, warm:0, wild:0, find:null, prize:null, hunted:null, heat:0, kills:0, start:{...bag}, go:to == null ? null : to};
+  if (to != null && to === c.grave?.at) c.trip.reclaim = to;
+  if (to != null) delete c.roadProgress;
   delete c.cityDoor;
   c.gold = 0; c.bag = bag; c.fly = null; G.setAct(c, {t:'road'});
   if (stop) {
@@ -828,7 +830,11 @@ G.road.order = (c, o) => {
   if (Object.hasOwn(o,'relic') && (c.trip || c.fly)) return 'Change relics at an inn.';
   const place = Object.hasOwn(o, 'place') ? o.place : d.place;
   if (o.quarry != null && ((o.goal || d.goal) !== 'hunt' || !G.road.prey(c, L[place]).some(m => m[0] === o.quarry))) return 'That creature cannot be hunted here.';
-  if (o.goal || place !== d.place) d.quarry = null;
+  if (o.goal || place !== d.place) {
+    d.quarry = null;
+    delete c.roadProgress;
+    if (c.trip) delete c.trip.reclaim;
+  }
   if (c.trip && o.goal && o.goal !== d.goal) {
     delete c.trip.gather;
     if (G.road.isGather(o.goal)) delete c.trip.fieldPos;
@@ -842,10 +848,14 @@ G.road.go = (c, i) => {
   if (c.trip?.party) return 'Return to the inn to change the route.';
   const t = c.trip, p = L[i]; if (!p) return 'There is no such place.'; if (!t) return G.road.start(c, {to:i}); if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (busy(c)) { t.then = ['go', i]; return ''; }
   if (c.act && c.act.t === 'inst') G.setAct(c, {t:'road'});
-  if (i === t.at && t.phase !== 'walk') { t.go = i; t.home1 = 0; t.stay = 0; t.phase = p.k === 'wild' ? 'work' : 'camp'; return ''; }
+  const requested = () => {
+    delete c.roadProgress;
+    t.reclaim = i === c.grave?.at ? i : null;
+  };
+  if (i === t.at && t.phase !== 'walk') { requested(); t.go = i; t.home1 = 0; t.stay = 0; t.phase = p.k === 'wild' ? 'work' : 'camp'; return ''; }
   const r = route(c, t.at, i, 1); if (!r) return `There is no way to ${p.n} on foot from here.`;
   delete t.pin; delete t.enterField;
-  t.go = i; t.home1 = 0; if (p.k === 'wild') duty(c).place = i; if (r.legs.length) leg(c, r.legs[0]); else if (t.to !== i) leg(c,{to:i,sec:0}); return '';
+  requested(); t.go = i; t.home1 = 0; if (p.k === 'wild') duty(c).place = i; if (r.legs.length) leg(c, r.legs[0]); else if (t.to !== i) leg(c,{to:i,sec:0}); return '';
 };
 // Join a real segment, not the abstract origin of its travel timer.
 // Projection is clamped at both junctions. Positions here are local metres.
@@ -1059,12 +1069,86 @@ G.road.kit = c => {
   if (!c.eq.rg && /hunter|mage|priest|warlock/.test(c.cls)) c.eq.rg = `g/${c.cls === 'hunter' ? 'ra' : 'wa2'}/-/${L0}/0/0`; c._d = 1;
 };
 // A creature won. In your own starting lands nothing is lost. Elsewhere the haul stays with the body until you come back for it.
-// Two losses to creatures in a row, and the character stops trying the same thing: they leave the lost bag, and work somewhere easier until they get home alive.
+// A failed recovery is another attempt at the same grave. Banking at an inn
+// clears trip losses, but must never reset the guardian, its deadline or retry gate.
 const beaten = c => (c.losses || 0) >= 2;
-const easier = c => { const l = Math.max(1, c.lvl - 2 * Math.min(5, c.losses)), from = c.trip ? c.trip.at : c.at; let b = null; for (const p of L) if (p.k === 'wild' && p.lv <= l && p.lv >= l - 12) { const r = route(c, from, p.i, !!c.trip); if (r && (!b || r.sec < b[0])) b = [r.sec, p]; } return b && b[1]; };
+const hasLoot = g => g.gold > 0 || g.worn.length || Object.keys(g.bag).length;
+const activeGrave = G.road.activeGrave = c => !!(c.grave && c.grave.until>c.t && hasLoot(c.grave));
+const recoveryLevel = G.road.recoveryLevel = g => Math.max(g.lvl - 2, (g.failedAt || 0) + 1);
+const autoRecover = c => {
+  const g = c.grave, o = c.duty;
+  return activeGrave(c) && !beaten(c) && o.again && G.road.mastery(c,L[g.at].z)?.on!==false &&
+    (o.goal === 'quests' || o.place === g.at) && c.lvl >= recoveryLevel(g);
+};
 G.road.slain = (c, m) => {
-  const t = c.trip; c.losses = (c.losses || 0) + 1; if (!G.risky(c, L[t.at].z)) return false; const at = t.at, d = G.road.fall(c, {mob:m}); G.setAct(c, c.act);
-  c.grave = {at, by:m.n, type:m.type, lvl:m.lvl + 1, gold:d.gold, bag:d.bag, worn:d.worn, one:d.one ? 1 : 0, t:c.t, until:c.t + K.graveFor}; return true;
+  const t = c.trip, at = t.at, prior = c.grave;
+  const retry = c.F?.grave && prior?.at === at;
+  c.losses = (c.losses || 0) + 1;
+  if (!G.risky(c, L[at].z)) return false;
+  const d = G.road.fall(c, {mob:m});
+  G.setAct(c, c.act);
+  if (retry) {
+    if (prior.until <= c.t) c.grave = null;
+    else {
+      prior.failedAt = c.lvl;
+      prior.gold += d.gold;
+      merge(prior.bag, d.bag);
+      prior.worn.push(...d.worn);
+    }
+  } else if (hasLoot(d)) {
+    c.grave = {at, by:m.n, type:m.type, lvl:Math.min(63,m.lvl + 1), gold:d.gold, bag:d.bag,
+      worn:d.worn, one:d.one ? 1 : 0, t:c.t, until:c.t + K.graveFor};
+  }
+  return true;
+};
+
+// While rebuilding, use ordinary local creatures in their native level ranges.
+// Never grant patrol mastery or invent XP for a grey creature.
+const practiceMobs = (c,p) => {
+  const max = Math.max(1,c.lvl-1), min = Math.max(1,c.lvl-3);
+  return p.m.filter(m=>!m[5] && m[3]<=max && m[4]>=min)
+    .map(m=>[m[0],m[1],m[2],Math.max(min,m[3]),Math.min(max,m[4])]);
+};
+const practice = (c,goal) => {
+  const from = c.trip?.at ?? c.at, {T} = tree(c,from,true);
+  let best = null;
+  for (const p of L) {
+    if (p.k!=='wild' || T[p.i]>=1e12 || (best && T[p.i]>=T[best.i]) ||
+        !G.zoneOK(c,G.ZONE[p.z]) || G.road.mastery(c,p.z)?.on===false ||
+        G.CONT[p.z]!==G.CONT[L[from].z] || (G.risky(c,p.z) && !G.risky(c,goal.z))) continue;
+    if (practiceMobs(c,p).length) best=p;
+  }
+  return best;
+};
+const roadGoal = c => {
+  if (autoRecover(c)) return L[c.grave.at];
+  const goal = G.road.aim(c);
+  if (!goal || c.duty.goal!=='quests' || c.lvl>=60) return goal;
+  if (c.roadProgress?.level!==c.lvl) delete c.roadProgress;
+  if (beaten(c) || c.roadProgress?.practice) {
+    const w = c.roadProgress ||= {level:c.lvl};
+    if (!L[w.stop] || G.road.mastery(c,L[w.stop].z)?.on===false)
+      w.stop=practice(c,goal)?.i;
+    if (w.stop!=null) return L[w.stop];
+  }
+  return goal;
+};
+// Count actual quest work, excluding travel, manual play and deliberate farms.
+// A new level or new orders end the detour. Keep the watch across short trips.
+const watchProgress = (c,t,used,kills,xp) => {
+  if (c.lvl>=60 || c.duty?.goal!=='quests' || t.party || t.home1 || t.pin || t.roam ||
+      t.enterField || t.reclaim!=null || t.go!=null || manual(c) || t.phase!=='work') return;
+  if (c.roadProgress?.level!==c.lvl) delete c.roadProgress;
+  const w = c.roadProgress ||= {level:c.lvl};
+  if (xp>0) { w.seconds=0; w.kills=0; return; }
+  w.seconds=(w.seconds||0)+used;
+  w.kills=(w.kills||0)+kills;
+  if (!w.practice && (w.seconds>=600 || w.kills>=12)) {
+    w.practice=true;
+    delete w.stop;
+    t.look=0;
+    say(c,'No experience gained. Looking for easier prey until the next level.','camp');
+  }
 };
 const reclaim = c => { const g = c.grave; c.grave = null; c.gold += g.gold; for (const id in g.bag) G.give(c, id, g.bag[id], 1); for (const id of g.worn) { G.give(c, id, 1, 1); const u = G.upgrade(c, id); if (u && u.can && u.pct > 1) G.equip(c, id, u.p); } say(c, `You killed ${g.by} and got back everything you lost.`, 'good', g.gold); };
 
@@ -1105,6 +1189,7 @@ G.road.during = (c, F, d) => {
 const run = F => { F.tired = F.t + 5; if (R() >= K.escape) return false; F.over = 'fled'; F.hp = Math.max(1, F.hp * K.dazed); return true; };
 // After a fight on the road, whoever fought it
 G.road.after = (c, F) => {
+  if (F.grave && F.over!=='win' && c.grave) c.grave.failedAt=c.lvl;
   const t = c.trip; if (!t) return; if (t.pairs && F.over === 'fled' && F.dead.length + F.adds.length) { delete t.pairs; say(c, 'Two at a time was too much. Back to hunting one at a time.', 'warn'); } t.streak = F.over === 'win' && F.played ? Math.min(K.streak, (t.streak || 0) + 1) : 0; if (F.over === 'fled' && t.phase === 'work' && !t.then && !(t.enterField && t.fieldPos) && R() < K.into) { const m = plain(c, G.ZONE[L[t.at].z]); t.ahead = {m:[m], late:1}; t.pick = 2; c.ph = {k:'travel', end:c.t + 3, tot:3}; say(c, `You ran from ${F.m.n} and straight into ${m.n}.`, 'warn'); return; } if (F.over === 'fled') say(c, `You got away from ${F.m.n}.`, 'warn');
   if (F.over === 'win' && F.next === 'mob') { t.ahead = {m:[plain(c, G.ZONE[L[t.at].z])], late:1}; t.pick = 2; const w = Math.max(.5, F.cue.end - F.t); c.ph = {k:'travel', end:c.t + w, tot:w}; } // it was already on its way
   else if (F.next === 'foe' && t.stalk) t.stalk.on = 0;
@@ -1844,8 +1929,8 @@ const decide = c => { // where to go next, following orders. Returns true if it 
   const n = c.t - t.since > (o.hours * H) * .6 ? nearestInn(c, t.at) : null;
   if (!t.home1 && (c.t - t.since + (n ? n.sec : 0) >= o.hours * H || (G.used(c) >= G.slots(c) && !t.find))) { say(c, G.used(c) >= G.slots(c) ? 'Your bags are full. You head home.' : 'Your orders were to be home by now.', 'camp'); if (G.road.bank(c, 'walk')) { t.phase = 'work'; o.hours = Math.min(12, o.hours + 1); return false; } return true; }
   if (t.home1 || t.find || t.roam) return false;
-  const g = c.grave; if (g && g.until < c.t) c.grave = null;
-  const goal = t.go != null ? L[t.go] : c.grave && o.again && !beaten(c) ? L[c.grave.at] : (beaten(c) && easier(c)) || G.road.aim(c); if (!goal) return false; if (goal.i === t.at) return false;
+  if (c.grave && !activeGrave(c)) c.grave = null;
+  const goal = t.go != null ? L[t.go] : roadGoal(c); if (!goal) return false; if (goal.i === t.at) return false;
   const r = route(c, t.at, goal.i, t.pin || t.at !== t.base || !G.isInn(here)); if (!r || !r.legs.length) { t.go = null; return false; }
   if (t.at === t.base && G.road.firstRide(c,goal) && goal.i===G.road.aim(c)?.i) {
     c.st.ride = 1;
@@ -1984,8 +2069,8 @@ G.sim.RUN.road = (c, a, max) => {
     // Complete a queued batch before packing. An alt's commission belongs
     // to the account workshop and still needs explicit collection.
     if (c.job?.by === c.id) G.road.jobTick(c, c.t, c);
-    if (c.grave && c.grave.until < c.t) c.grave = null;
-    const goal = beaten(c) ? easier(c) || G.road.aim(c) : c.grave ? L[c.grave.at] : o.goal !== 'quests' && o.place != null ? L[o.place] : G.road.aim(c); if (!goal) { G.setAct(c, null); return 0; }
+    if (c.grave && !activeGrave(c)) c.grave = null;
+    const goal = roadGoal(c); if (!goal) { G.setAct(c, null); return 0; }
     const r = route(c, c.at, goal.i); if (!r) { G.setAct(c, null); return 0; } if (r.legs.length && r.legs[0].by === 'fly') { fly(c, r.legs[0].to); return 0.01; }
     const stop = gatherDetour(c, goal, r);
     const e = G.road.start(c); if (e) { G.setAct(c, null); return 0; }
@@ -2047,11 +2132,22 @@ G.sim.RUN.road = (c, a, max) => {
   }
   // ---------- work: fight or gather here ----------
   const p = L[t.at]; if (p.k !== 'wild') { t.phase = 'camp'; return .01; }
-  const calm = !c.ph || c.ph.k !== 'fight'; if (calm && (t.look == null || t.look <= c.t)) { t.look = c.t + 30; if (o.goal === 'quests' && t.go === t.at && !t.pin && !t.roam) { const w = G.road.aim(c); if (w && w.i !== t.at && G.nextQuest(c, G.ZONE[w.z])) t.go = null; } if (decide(c)) return .01; if (!c.trip) return 0; }
+  const calm = !c.ph || c.ph.k !== 'fight'; if (calm && (t.look == null || t.look <= c.t)) { t.look = c.t + 30; if (o.goal === 'quests' && t.go === t.at && !t.pin && !t.roam && t.reclaim==null) { const w = G.road.aim(c); if (w && w.i !== t.at && G.nextQuest(c, G.ZONE[w.z])) t.go = null; } if (decide(c)) return .01; if (!c.trip) return 0; }
   const node = G.road.isGather(o.goal) ? nodesAt(c, p, o.goal) : null;
-  if (c.grave && c.grave.at === t.at && calm && !(c.F && c.F.grave && busy(c))) { const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl)); c.ph = {k:'fight'}; c.F = G.startFight(G.cur(c), m, c); c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1; G.road.begin(c, c.F); }
+  if (calm && c.grave && !activeGrave(c)) c.grave=null;
+  if (t.reclaim!=null && !c.grave) delete t.reclaim;
+  if (calm && c.grave?.at===t.at && (t.reclaim===t.at || (!t.roam && !t.pin && autoRecover(c)))) {
+    delete t.reclaim;
+    const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl));
+    c.ph = {k:'fight'};
+    c.F = G.startFight(G.cur(c), m, c);
+    c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1;
+    G.road.begin(c, c.F);
+  }
   const target = o.goal === 'hunt' && o.place === p.i && o.quarry != null && p.m.find(m => !m[5] && m[0] === o.quarry);
-  c.only = target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
+  const training = c.roadProgress?.stop===t.at && c.roadProgress.level===c.lvl &&
+    (beaten(c) || c.roadProgress.practice) && o.goal==='quests' && !t.pin && !t.roam && t.go==null;
+  c.only = training ? practiceMobs(c,p) : target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
   // A chosen detour consumes real travel time before exposing a new pack.
   // The same species can be required by the current hunt or its leader.
   if(t.bypass&&!busy(c)){
@@ -2082,7 +2178,7 @@ G.sim.RUN.road = (c, a, max) => {
   }
   rested(c); const used = earn(c, p, () => {
     if (node && !busy(c)) return gatherStep(c,node,lim);
-    const u = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim); if (target && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true; return u;
+    const u = G.sim.RUN.zone(c, {t:'zone', z:p.z}, lim); if ((target || training) && calm && c.F && !c.F.over && !c.F.grave) c.F.tracking = true; return u;
   }, node);
   if (!c.trip || c.trip !== t) return used; step(c, used); if (t.sent) { t.sent = 0; return used; }
   // Something worth staying for
@@ -2113,7 +2209,7 @@ G.road.goal = c => {
 // Runs some work and pays for it: better for deeper land and longer stays. Sends the character home when the standing orders are met.
 const earn = (c, p, work, node) => {
   const t = c.trip, g0 = c.gold, b0 = {...c.bag}, x0 = c.ses ? c.ses.xp : 0, k0 = c.st.kills, F0 = c.F, used = work(), F = c.F || F0; if (!c.trip || c.trip !== t) return used;
-  if (F && F.grave && F.over === 'win') { if (c._drop) c._drop.recovered = true; F.grave = 0; c.t += used; reclaim(c); c.t -= used; }
+  watchProgress(c,t,used,c.st.kills-k0,(c.ses?.xp||0)-x0);
   if (c.st.kills > k0 || node) {
     t.kills += c.st.kills - k0; t.xp = (t.xp || 0) + (c.ses ? c.ses.xp - x0 : 0); const m = G.road.mult(c, p) - 1;
     if (c.gold > g0) c.gold = Math.max(g0, Math.round(g0 + (c.gold - g0) * (1 + m)));
@@ -2122,6 +2218,14 @@ const earn = (c, p, work, node) => {
     if (c.st.kills > k0 && m > 0 && R() < .022 * m) G.loot(c, G.randomGear(Math.max(4, c.lvl + ri(0, 4)), R() < .05 ? 3 : 2));
     if (c._drop) for (const r of c._drop.rows) if (G.item(r.id).mat) r.n = (c.bag[r.id] || 0) - (b0[r.id] || 0);
     const extra = G.road.lifePct(c); if (extra && c.ses) G.addXP(c, (c.ses.xp - x0) * extra / 100);
+  }
+  // Recovered goods already belonged to the character. Only new drops earn bonuses.
+  if (F?.grave && F.over === 'win') {
+    F.grave=0;
+    if (c.grave && c.grave.until>c.t+used) {
+      if (c._drop) c._drop.recovered=true;
+      c.t+=used; reclaim(c); c.t-=used;
+    } else c.grave=null;
   }
   if (c._drop) {
     G.finishDrop(c); const d = c.drops.log.at(-1), goal = G.road.goal(c);

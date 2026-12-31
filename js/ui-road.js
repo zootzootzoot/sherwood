@@ -1147,12 +1147,21 @@ const out = c => {
   ${U.trail(c)}`;
 };
 const report = c => { const L = c.last; if (!L) return ''; if(L.company)return U.btn('sheet','report','Patrol · '+e(L.company.reason)+'<small>'+L.kills+' kills · '+U.money(L.worth)+' banked</small>','alt'); if (L.party) return U.btn('sheet','report','Last party trip · '+pn(at(L.party.stop))+' ›','alt'); return `<button type="button" class="haul" data-a="sheet" data-v="report"><span>${L.how === 'death' ? `Killed by ${e(L.by)}. Lost` : 'Your last trip brought home'}</span><span style="text-align:right">${U.dur(c.t - L.t)} ago</span><b class="v ${L.how === 'death' ? 'bad' : ''}">${U.money(L.worth)}</b><b class="mul" aria-hidden="true">›</b></button>`; };
+const graveNotice = (c,hurt) => {
+  if (!X.activeGrave(c)) return '';
+  const g=c.grave, level=X.recoveryLevel(g);
+  const wait=X.mastery(c,at(g.at).z)?.on===false ? 'Patrol is off here. Choose when to return.' :
+    level>60 ? 'Automatic recovery paused. You can still challenge the guardian.' :
+    level>c.lvl ? 'Automatic recovery waits until level '+level+'.' : '';
+  return `<div class="hunt"><p><b>Level ${g.lvl} · ${e(G.t(g.by))}</b> guards your belongings at ${pn(at(g.at))} for another ${U.dur(g.until-c.t)}. ${wait}</p>
+    ${hurt ? '' : `<div class="btns">${U.btn('sheet', 'out:'+g.at, 'Go and get it')}</div>`}</div>`;
+};
 const inn = c => {
   const P = at(c.at), wait = X.departAt(c) - c.t, going = c.act && c.act.t === 'road', hurt = c.grief > c.t, jobs = G.acct.chars.filter(x => x.job && x.job.n > x.job.done), ready = jobs.reduce((a, w) => a + (!w.job.autoSettle&&X.parked(w) ? Math.min(w.job.n, Math.floor((c.t - w.job.t0) / w.job.T)) - w.job.done : 0), 0), bg = c.act && c.act.t === 'bg';
   return `<div class="at"><div><h2>${pn(P)}</h2><small>${hurt ? `A healer is patching you up. ${Math.ceil(c.grief - c.t)} seconds.` : bg ? 'Fighting in a battleground' : `${zone(P.z)}. Safe here${c.lvl < 60 && c.rest > G.XP[c.lvl] * .01 ? `, ${Math.round(c.rest / G.XP[c.lvl] * 100)}% rested` : ''}.`}</small></div></div>
   ${going && c.job ? '<p class="lead">You’ll finish your workshop order before heading out.</p>' : ''}
   ${c.spoils ? `<div class="found"><p>You beat <b>${U.nm(c.spoils.n || 'them')}</b>. Take one thing they wore.</p>${U.btn('sheet', 'spoils', 'Choose')}</div>` : ''}
-  ${c.grave ? `<div class="hunt"><p><b>What you lost is still out there.</b> ${e(c.grave.by)} has it at ${pn(at(c.grave.at))}, for another ${U.dur(c.grave.until - c.t)}.</p>${going || hurt ? '' : `<div class="btns">${U.btn('sheet', 'out:' + c.grave.at, 'Go and get it')}</div>`}</div>` : ''}
+  ${graveNotice(c,hurt || bg)}
   ${ready > 0 ? `<div class="found"><p>${ready} finished piece${ready > 1 ? 's' : ''} from the workshop.</p>${U.btn('jobget', '', 'Collect')}</div>` : ''}
   ${bg ? U.btn('stop', '', 'Leave the battleground', 'alt') : going ? `<div class="btns fill">${U.btn('stay', '', `Stay here<small>${wait > 0 ? `leaving in ${Math.ceil(wait)}s` : 'about to leave'}</small>`, 'alt')}${U.btn('sheet', 'out', 'Change the plan', 'alt')}</div>` : U.btn('sheet', 'out', 'Set out', 'cta', hurt)}
   ${G.stage?.on && !c.act && !hurt && !c.spoils ? U.btn('roam','depart',X.wharf(c.at)?.id===c.at?'Walk to the ferry · Explore on foot':P.k==='city'?'Walk the streets · '+G.t(P.n):'Explore on foot','alt') : ''}

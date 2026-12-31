@@ -185,7 +185,7 @@ const draw = () => {
   }
   const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); if(l.by==='fly')g.lineTo(sx(q),sy(q));else roadLine(p,q); g.stroke(); } p = q; } g.setLineDash([]); } }
   const used = [], room = (x, y, w, h) => { const b = [x - w / 2, y - h, x + w / 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); return true; };
-  const quest = desktop()?objective(c)?.points.find(x=>x.role!=='Home')?.p:!c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => desktop()&&p.i===V.pick ? -1 : p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
+  const quest = desktop()?objective(c)?.points.find(x=>x.role!=='Home')?.p:!c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => desktop()&&p.i===V.pick ? -1 : p.i === here ? 0 : quest && p === quest ? 1 : X.activeGrave(c) && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
   // zone names first when far out, places first when close in
   if (k < .062) for (const z in zones) { const l = zones[z], x = l.reduce((a, p) => a + sx(p), 0) / l.length, y = l.reduce((a, p) => a + sy(p), 0) / l.length, Z = G.ZONE[z], s = G.t(z); g.font = '400 16px Spectral,Georgia,serif'; if (x > -40 && x < W + 40 && room(x, y, g.measureText(s).width + 6, 18)) { label(s, x, y, 16, '#f7efd8', 'Spectral,Georgia,serif', 400); if (Z && room(x, y + 15, 50, 14)) label(`${Z.lo} to ${Z.hi}`, x, y + 15, 13, CON[U.con(c, Math.min(Z.hi, Math.max(Z.lo, c.lvl)))]); } }
   for (const p of seen.sort((a, b) => rank(b) - rank(a))) { const x = sx(p), y = sy(p), big = k > .05 ? 1 : .7;
@@ -197,7 +197,7 @@ const draw = () => {
     const p=at(V.pick),x=sx(p),y=sy(p);
     g.beginPath();g.arc(x,y,15,0,Math.PI*2);g.strokeStyle='#88f1de';g.lineWidth=2;g.stroke();
   }
-  if (c.grave && cont(at(c.grave.at).z) === V.w) { const p = at(c.grave.at); label('✝', sx(p) + 13, sy(p) + 5, 18, '#ff8a75'); }
+  if (X.activeGrave(c) && cont(at(c.grave.at).z) === V.w) { const p = at(c.grave.at); label('✝', sx(p) + 13, sy(p) + 5, 18, '#ff8a75'); }
   const target=U.fieldPin(c);
   if (target!=null && cont(at(target).z)===V.w) {
     const p=at(target);
