@@ -147,6 +147,8 @@ G.road.field = (place,resource) => {
     const sites = Array.from({length:24}, (_,i) => ({
       x:(i%6)*34-85+jitter(), y:Math.floor(i/6)*32-48+jitter()
     }));
+    // Fish from the end of the Gemwater pier, using the same shared slot.
+    if(place===2&&resource==='n_4027')sites[14]={x:-17/.9144,y:34/.9144};
     fields.set(key,{key,sites});
   }
   return fields.get(key);
@@ -851,19 +853,22 @@ function projectRoad(r,x,z,bx,bz){
   const jx=x+dx*u,jz=z+dz*u;
   return {x:r.x,z:r.z,jx,jz,u,sec:Math.hypot(jx-r.x,jz-r.z)/5};
 }
-G.road.nearestRoad=(at,r)=>{
+function closestEntry(at,r,routes){
   const a=origins[at];
   let best;
-  for(const p of G.road.land(at).roads){
+  for(const route of routes)for(const p of route.parts){
     const q=projectRoad(r,p.x-a.x,p.z-a.z,p.bx-a.x,p.bz-a.z);
-    if(!best||q.sec<best.sec)best=q;
+    if(best&&q.sec>=best.sec)continue;
+    const u=(p.start+p.length*q.u)/(route.length||1);
+    q.u=route.to===at?1-u:u;
+    best=q;
   }
   return best||projectRoad(r,0,5,0,5);
-};
+}
+G.road.nearestRoad=(at,r)=>closestEntry(at,r,G.road.land(at).routes);
 function roadEntry(t,r,l){
-  const a=origins[t.at],b=origins[l.to];
-  const direct=a.world===b.world&&L[t.at].to.some(([i,d])=>i===l.to&&d<2600);
-  return projectRoad(r,0,5,direct?b.x-a.x:0,direct?5+b.z-a.z:5);
+  const path=G.road.path(t.at,l.to);
+  return closestEntry(t.at,G.hollows?.level(t.at,r.x)?G.hollows.door:r,path?[path]:[]);
 }
 G.road.travelTime=(c,path)=>{
   const t=c.trip,l=path.legs[0],r=t?.roam||t?.fieldPos||(t?.approach?.stop&&G.road.walkPose(c));
@@ -887,8 +892,10 @@ const leg = (c,l,join) => {
   else if(turn){
     // A new destination branches at the last junction. Retrace only the
     // distance already covered on this road, even on repeated changes.
-    const sec=Math.hypot(turn.x,turn.z-5)/Math.max(.01,turn.speed);
+    const distance=turn.edge!=null?G.road.path(t.at,turn.edge).length*turn.progress:Math.hypot(turn.x,turn.z-5);
+    const sec=distance/Math.max(.01,turn.speed);
     t.approach={x:turn.x,z:turn.z,sec};
+    if(turn.edge!=null)Object.assign(t.approach,{returnTo:turn.edge,returnU:turn.progress});
   }else delete t.approach;
   delete t.lift;delete t.roam;delete t.fieldPos;delete t.fieldPack;delete t.gather;
   t.phase='walk';t.to=l.to;t.from=c.t;t.end=c.t+roadTime+back+(t.approach?.sec||0);
@@ -1102,17 +1109,101 @@ G.road.after = (c, F) => {
 // The same coordinate system as the map, converted once from yards to metres.
 // A change of local origin must never change the hero's physical position.
 const origins=L.map(p=>({x:-p.y*.9144,z:-p.x*.9144-5,world:G.CONT[p.z]}));
+// Local surveying coordinates in metres along and across each site axis.
+// Cubic B-spline controls can double back along that axis. Only the two
+// junction aprons are straight. Travel and projection use arc length below.
+const bends={
+  '0-3': [[110,0],[135,64],[238,80],[289,15],[276,-49],[383,-68],[453,34],[516,21],[536,0]],
+  '0-305': [[71,0],[81,-22],[107,-21],[110,0]],
+  // Goldenshire: round the western tooth, descend into the meadow south
+  // of the tors, then turn north and hook back past the eastern gate.
+  '1-2': [[38,0],[45,-31],[78,-37],[103,-16],[95,19],[122,34],
+    [123,68],[174,77],[213,58],[225,29],[199,4],[227,-5],[253,-34],[271,0]],
+  '1-3': [[56,0],[73,49],[152,83],[189,12],[255,23],[312,-61],[373,-42],[378,0]],
+  '1-4': [[65,0],[97,-63],[168,-81],[230,39],[314,76],[370,45],[390,-29],[472,-48],[508,0]],
+  '1-6': [[70,0],[109,65],[196,38],[225,-58],[294,-88],[380,-25],[394,24],[424,0]],
+  '2-4': [[65,0],[95,-59],[180,-48],[196,37],[265,81],[343,47],[371,-18],[414,0]],
+  '2-5': [[88,0],[99,58],[195,74],[243,12],[245,-71],[366,-105],[443,-47],
+    [462,17],[541,86],[618,48],[645,0]],
+  '3-6': [[60,0],[92,-63],[181,-47],[205,45],[272,67],[325,22],[394,-58],[449,0]],
+  '4-5': [[89,0],[122,56],[209,62],[257,-40],[335,-45],[380,74],[450,102],
+    [526,76],[548,-12],[643,-47],[695,0]]
+};
+const paths=new Map();
+G.road.path=(a,b)=>paths.get(a<b?a+'-'+b:b+'-'+a);
+function makePath(from,to,x,z,bx,bz){
+  const key=from+'-'+to,dx=bx-x,dz=bz-z,d=Math.hypot(dx,dz);
+  const route={from,to,x,z,bx,bz,length:0,parts:[]};
+  paths.set(key,route);
+  function line(u,v){
+    const length=Math.hypot(u-x,v-z);
+    route.parts.push({x,z,bx:u,bz:v,start:route.length,length});
+    route.length+=length;
+    x=u;z=v;
+  }
+  if(bends[key]){
+    const first=[from===0?55:23,0],last=[d-20,0];
+    const knots=[first,first,first,...bends[key],last,last,last];
+    const ax=x,az=z;
+    function sample(along,across){
+      line(ax+(dx*along-dz*across)/d,az+(dz*along+dx*across)/d);
+    }
+    sample(...first);
+    for(let i=0;i+3<knots.length;i++){
+      const [a,b,c,e]=knots.slice(i,i+4);
+      // The derivative is a convex combination of the control edges.
+      const span=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
+      const count=Math.ceil(Math.max(span(a,b),span(b,c),span(c,e))/2);
+      for(let j=1;j<=count;j++){
+        const t=j/count,s=1-t;
+        const A=s**3/6,B=(4-6*t*t+3*t**3)/6,C=(4-6*s*s+3*s**3)/6,D=t**3/6;
+        sample(A*a[0]+B*b[0]+C*c[0]+D*e[0],A*a[1]+B*b[1]+C*c[1]+D*e[1]);
+      }
+    }
+  }
+  line(bx,bz);
+  return route;
+}
+// Arc length is shared by both directions. Interpolate the heading at
+// vertices so the walker doesn't snap as each short segment passes.
+G.road.point=(a,b,u)=>{
+  const path=G.road.path(a,b),reverse=a!==path.from,parts=path.parts;
+  const s=clamp(reverse?1-u:u,0,1)*path.length;
+  let lo=0,hi=parts.length;
+  while(hi-lo>1){
+    const m=(lo+hi)>>1;
+    if(parts[m].start<=s)lo=m;else hi=m;
+  }
+  const p=parts[lo],t=(s-p.start)/(p.length||1);
+  const q=parts[lo+(t<.5?-1:1)]||p,k=Math.abs(t-.5);
+  const w=(reverse?-1:1)*(1-k)/(p.length||1),v=(reverse?-1:1)*k/(q.length||1);
+  const yaw=Math.atan2((p.bx-p.x)*w+(q.bx-q.x)*v,(p.bz-p.z)*w+(q.bz-q.z)*v);
+  return {x:p.x+(p.bx-p.x)*t,z:p.z+(p.bz-p.z)*t,yaw};
+};
+G.road.trace=(a,b,u,visit)=>{
+  const path=G.road.path(a,b),forward=path.from===a;
+  const s=(forward?u:1-u)*path.length,parts=path.parts;
+  if(forward){
+    for(const p of parts)if(p.start+p.length>s)visit(p.bx,p.bz);
+  }else{
+    for(let i=parts.length-1;i>=0;i--)if(parts[i].start<s)visit(parts[i].x,parts[i].z);
+  }
+};
 const continents=new Map();
 G.road.origin=id=>origins[id];
 G.road.land=id=>continents.get(origins[id].world);
 for(const p of L){
   const {world,x,z}=origins[p.i];
-  if(!continents.has(world))continents.set(world,{sites:[],roads:[],wild:[]});
+  if(!continents.has(world))continents.set(world,{sites:[],roads:[],routes:[],wild:[]});
   const land=continents.get(world),site={id:p.i,x,z:z+5};
   land.sites.push(site);
   if(p.k==='wild')land.wild.push(site);
   for(const [b,yd] of p.to)if(b>p.i && origins[b].world===world && yd<2600)
-    land.roads.push({x,z:z+5,bx:origins[b].x,bz:origins[b].z+5});
+  {
+    const route=makePath(p.i,b,x,z+5,origins[b].x,origins[b].z+5);
+    land.routes.push(route);
+    land.roads.push(...route.parts);
+  }
 }
 G.road.onLand=(id,x,z)=>{
   const land=G.road.land(id);
@@ -1137,6 +1228,19 @@ G.road.walkPose=(c,time=c.t)=>{
   const dx=(approach||r?.stop?jx:b.x-a.x)-x,dz=(approach||r?.stop?jz:5+b.z-a.z)-z;
   const f=approach?elapsed/sec:Math.min(1,(elapsed-sec)/duration);
   const fraction=approach?0:(r?.u||0)+(1-(r?.u||0))*f;
+  const edge=approach?r.returnTo:t.to,path=!r?.stop&&edge!=null&&G.road.path(t.at,edge);
+  if(path){
+    const progress=approach?r.returnU*(1-f):fraction;
+    const p=G.road.point(t.at,edge,progress);
+    // Old saves may have joined the former straight road. Fade any offset
+    // from the saved approach continuously over the remaining journey.
+    const start=approach?r.returnU:r?.u;
+    const join=start!=null?G.road.point(t.at,edge,start):null;
+    return {at:t.at,edge,progress,x:p.x-a.x+(join?(a.x+x-join.x)*(1-f):0),
+      z:p.z-a.z+(join?(a.z+z-join.z)*(1-f):0),yaw:p.yaw+(approach?Math.PI:0),
+      speed:path.length*(approach?r.returnU:1-(start||0))/duration,
+      moving:true,zone:(progress>=.5?L[edge]:from).z};
+  }
   return {at:t.at,x:x+dx*f,z:z+dz*f,yaw:Math.atan2(dx,dz),speed:Math.hypot(dx,dz)/duration,
     moving:true,zone:(fraction>=.5?to:from).z};
 };
@@ -1173,6 +1277,7 @@ G.road.ferry=(w,time)=>{
   return {leg,docked:time>=leg.board};
 };
 G.road.dryStep=(id,a,b,x,z)=>{
+  if(G.hollows&&!G.hollows.step(id,a,b,x,z))return false;
   const o=origins[id],w=wharves.get(o.world);
   if(!w)return true;
   const u=(o.x+x-w.x)*w.side,v=o.z+z-w.z;
@@ -1194,6 +1299,7 @@ G.road.dryStep=(id,a,b,x,z)=>{
 };
 const crossGround=(c,r,x,z)=>{
   const t=c.trip,o=origins[t.at],wx=o.x+x,wz=o.z+z;
+  if(G.hollows?.level(t.at,r.x)){r.x=x;r.z=z;return '';}
   if(!G.road.onLand(t.at,wx,wz))return 'You have reached the shore.';
   let nearest,dist=Infinity;
   for(const p of G.road.land(t.at).wild){
@@ -1260,7 +1366,9 @@ const resident=(land,world,i,j)=>{
   const roll=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const x=(i+.2+.6*roll())*spacing,z=(j+.2+.6*roll())*spacing;
   let result=null,nearest,dist=Infinity;
-  if(!G.cities?.at(land.sites[0].id,x,z,60)&&!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
+  const H=G.hollows;
+  const flooded=H&&world===H.origin.world&&H.wet(x-H.origin.x,z-H.origin.z,5);
+  if(!flooded&&!G.cities?.at(land.sites[0].id,x,z,60)&&!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
     for(const p of land.wild){
       const d=(x-p.x)**2+(z-p.z)**2;
       if(d<dist){nearest=p.id;dist=d;}
@@ -1276,6 +1384,9 @@ const resident=(land,world,i,j)=>{
       // A road is a reliable line through the wilderness. Creatures can
       // stand close to the verge without covering the center of the path.
       if(!land.roads.some(r=>{
+        const margin=radius+1+Math.max(0,reach);
+        if(x<Math.min(r.x,r.bx)-margin||x>Math.max(r.x,r.bx)+margin||
+           z<Math.min(r.z,r.bz)-margin||z>Math.max(r.z,r.bz)+margin)return false;
         const dx=r.bx-r.x,dz=r.bz-r.z;
         const u=clamp(((x-r.x)*dx+(z-r.z)*dz)/(dx*dx+dz*dz||1),0,1);
         const gap=Math.hypot(x-r.x-u*dx,z-r.z-u*dz)-radius-1;
@@ -1300,6 +1411,8 @@ function patrol(p,time){
 }
 G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos,time=c.t)=>{
   if(!pose||!c.trip)return [];
+  const level=G.hollows?.level(c.trip.at,pose.x);
+  if(level)return G.hollows.residents(level,pose,range);
   const o=origins[c.trip.at],land=G.road.land(c.trip.at),wx=o.x+pose.x,wz=o.z+pose.z,out=[];
   for(let i=Math.floor((wx-range)/spacing);i<=Math.floor((wx+range)/spacing);i++)
     for(let j=Math.floor((wz-range)/spacing);j<=Math.floor((wz+range)/spacing);j++){
@@ -1510,7 +1623,9 @@ G.road.roam = (c, a) => {
     if(pier?.id===c.at)Object.assign(c.trip.roam,{yaw:pier.side*Math.PI/2,z:pier.z});
     return '';
   }
+  if(op==='passage'&&Object.keys(a).length===1&&r&&freeField(c))return G.hollows.use(c);
   if (op === 'leave' && r) {
+    if(G.hollows?.level(t.at,r.x))return 'Follow the lanterns to the surface.';
     const join=G.road.nearestRoad(t.at,r);
     if(join.sec>.1){
       if(!freeField(c))return 'Wait for a quiet moment to return.';
@@ -1535,7 +1650,7 @@ G.road.roam = (c, a) => {
     if (!distance){if(a.yaw!=null)r.yaw=a.yaw;return '';}
     if (distance > budget + 0.00001) return 'You cannot move that far yet.';
     if(G.cities&&!G.cities.step(t.at,r.x,r.z,x,z))return 'Follow the street around the building.';
-    if(!G.road.dryStep(t.at,r.x,r.z,x,z))return 'Stay on the pier.';
+    if(!G.road.dryStep(t.at,r.x,r.z,x,z))return G.hollows?.level(t.at,r.x)?'Follow the tunnel.':'Stay on the bank or pier.';
     const oldX=r.x,oldZ=r.z,at=t.at;
     const why=crossGround(c,r,x,z);
     if(why)return why;
@@ -1683,7 +1798,10 @@ G.road.settlePull = (c, r) => {
         if(r.kills.includes(index))(t.respawns||={})[id]=c.t+30;
     }
     const o=origins[t.at],x=field.x+r.ground?.x*.9144,z=field.z+r.ground?.z*.9144;
-    if(Number.isFinite(x)&&Number.isFinite(z)&&G.road.onLand(t.at,o.x+x,o.z+z))
+    const cave=G.hollows?.level(t.at,field.x);
+    if(Number.isFinite(x)&&Number.isFinite(z)&&(cave?
+      G.hollows.level(t.at,x)===cave&&G.hollows.clearance(cave,x-cave.base,z)>.5:
+      G.road.onLand(t.at,o.x+x,o.z+z)&&G.road.dryStep(t.at,field.x,field.z,x,z)))
       Object.assign(t.fieldPos,{x,z,moved:c.t,reserve:1.5});
   }
   t.pull = null; t.phase = 'work'; c.hp = clamp(Math.round(r.hp * s.hp), 1, s.hp); if (s.mana && r.res != null) c.mp = clamp(r.res, 0, 1) * s.mana;

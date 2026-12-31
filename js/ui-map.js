@@ -20,6 +20,7 @@ const traveler = c => {
   const t=c.trip, pos=t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
   const o=X.origin(t.at);
+  if(G.hollows?.level(t.at,pos.x))return {...at(t.at),x:-(o.z+G.hollows.door.z)/.9144,y:-(o.x+G.hollows.door.x)/.9144};
   return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
 };
 // Map and HUD read the same public objectives as the journal. Looking up a
@@ -171,14 +172,18 @@ const draw = () => {
   // the front line of the weekly war
   const F = desktop()?G.war:X.warTick(c.t), zones = {}; for (const p of P) (zones[p.z] = zones[p.z] || []).push(p);
   if (zones[F.region]) { const z = zones[F.region], x = z.reduce((a, p) => a + sx(p), 0) / z.length, y = z.reduce((a, p) => a + sy(p), 0) / z.length, R = 2100 * k, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, F.front > 0 ? 'rgba(60,120,230,.42)' : 'rgba(220,60,40,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
-  g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); g.lineTo(f, h); g.stroke(); } g.setLineDash([]);
+  function roadLine(p,q){
+    if(!X.path(p.i,q.i))return g.lineTo(sx(q),sy(q));
+    X.trace(p.i,q.i,0,(x,z)=>g.lineTo((x/.9144-V.x)*k+W/2,(z/.9144-V.y)*k+H/2));
+  }
+  g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); roadLine(p,q); g.stroke(); } g.setLineDash([]);
   for(const l of c.fly?.legs||[]){
     const a=at(l.from),b=at(l.to);
     if(l.end<=c.t||cont(a.z)!==V.w||cont(b.z)!==V.w)continue;
     g.strokeStyle=l===leg?'#ffdf91':'#a5cae1';g.lineWidth=2.5;
     g.beginPath();g.moveTo(sx(a),sy(a));g.lineTo(sx(b),sy(b));g.stroke();
   }
-  const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); g.lineTo(sx(q), sy(q)); g.stroke(); } p = q; } g.setLineDash([]); } }
+  const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); if(l.by==='fly')g.lineTo(sx(q),sy(q));else roadLine(p,q); g.stroke(); } p = q; } g.setLineDash([]); } }
   const used = [], room = (x, y, w, h) => { const b = [x - w / 2, y - h, x + w / 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); return true; };
   const quest = desktop()?objective(c)?.points.find(x=>x.role!=='Home')?.p:!c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => desktop()&&p.i===V.pick ? -1 : p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
   // zone names first when far out, places first when close in

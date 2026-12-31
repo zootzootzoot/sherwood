@@ -48,6 +48,21 @@ function bake(place){
 function query(c,pose,range,at,key){
   const o=X.origin(at),result=[];
   if(!o||!pose||!Number.isFinite(range)||range<0)return result;
+  const l=G.hollows?.level(at,pose.x);
+  if(l){
+    if(key!=='nodes')return [];
+    const n=G.NODES.find(n=>n.p==='Mining'),field=X.field(at,n.n);
+    const slot=G.hollows.opportunity(l,c.t,'ore');
+    if(!G.hollows.available(c,slot))return [];
+    for(const [u,z,index] of [l.ore[slot.index]]){
+      const x=u+l.base,distance=Math.hypot(x-pose.x,z-pose.z),id=field.key+'/'+index;
+      if(distance>range)continue;
+      result.push({x,z,distance,place:at,index,id,slot,resource:n.n,profession:n.p,skill:n.s,name:G.t(n.n),seed:hash(index),
+        missing:G.toolNeeded(c,n.p),trained:(c.prof?.[n.p]?.s||0)>=n.s,
+        available:!(c.depleted?.[id]>c.t)&&!c._spent?.has(id)});
+    }
+    return result.sort((a,b)=>a.distance-b.distance);
+  }
   const x=o.x+pose.x,z=o.z+pose.z;
   for(const s of X.land(at).wild){
     if(Math.abs(s.x-x)>range+85||Math.abs(s.z-z)>range+51)continue;
@@ -93,14 +108,16 @@ X.harvest=(c,a)=>{
   // here would roll back the resulting battle on the realm.
   if(X.patrolContact(c))return '';
   const h=r.harvest;
-  if(!h||h.id!==site.id||h.x!==r.x||h.z!==r.z){
+  if(!h||h.id!==site.id||h.x!==r.x||h.z!==r.z||h.cycle!==site.slot?.start){
     if(store.occupied(c,key,now)[site.index]>now)return taken;
     r.harvest={id:site.id,x:r.x,z:r.z,started:now,end:now+channel};
+    if(site.slot)r.harvest.cycle=site.slot.start;
     return '';
   }
   if(now<h.end)return 'Gathering in progress.';
   if(!store.start(c,key,site.index,now,now))return taken;
   if(!store.finish(c,key,site.index,now))throw Error('Gathering claim was lost.');
+  if(site.slot&&!G.hollows.claim(c,site.slot))throw Error('Cave deposit already taken.');
   delete r.harvest;
   // The full interval between payouts equals a normal profession cycle,
   // even if the player held the finished action for a long time.

@@ -584,9 +584,38 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   }
   // Zoom out between settlements, back in as landmarks come into reach.
   const nearby=focus?Math.hypot(focus.x-pos.x,focus.z-pos.z):Infinity;
-  const radius=Math.max(25,Math.min(380,home+8,Math.hypot(pos.x,pos.z-5)+8,nearby*1.5+8)), k=56/radius;
+  const cave=G.hollows?.level(id,pos.x);
+  const radius=cave?46:Math.max(25,Math.min(380,home+8,Math.hypot(pos.x,pos.z-5)+8,nearby*1.5+8)), k=56/radius;
   ctx.setTransform(3,0,0,3,168,168);
-  ctx.fillStyle='#20392f';ctx.fillRect(-56,-56,112,112);
+  ctx.fillStyle=cave?'#13131e':'#20392f';ctx.fillRect(-56,-56,112,112);
+  if(cave){
+    const px=u=>(u+cave.base-pos.x)*k,pz=v=>(v-pos.z)*k;
+    ctx.strokeStyle=ctx.fillStyle='#605151';ctx.lineCap='round';
+    for(const [i,j,r] of cave.links){
+      const [a,b]=cave.rooms[i],[u,v]=cave.rooms[j];
+      ctx.beginPath();ctx.lineWidth=2*r*k;ctx.moveTo(px(a),pz(b));ctx.lineTo(px(u),pz(v));ctx.stroke();
+    }
+    for(const [u,v,r] of cave.rooms){ctx.beginPath();ctx.arc(px(u),pz(v),r*k,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='#80eafa';
+    for(const [u,v] of cave.portals)ctx.fillRect(px(u)-3,pz(v)-3,6,6);
+    const [u,v]=cave.chest;
+    ctx.fillStyle='#ffc150';
+    if(G.hollows.treasure(c,cave))ctx.fillRect(px(u)-2,pz(v)-2,4,4);
+  }else if(G.hollows&&o.world===G.hollows.origin.world){
+    const H=G.hollows,dx=H.origin.x-x,dz=H.origin.z-z;
+    ctx.fillStyle='#357f96';
+    for(let z=76;z<=127;z++){
+      const {x,r}=H.brook(z);
+      ctx.fillRect((dx+x-r)*k,(dz+z-.5)*k,2*r*k,k+.5);
+    }
+    ctx.fillStyle='#ca945f';
+    for(const b of H.bridges)ctx.fillRect((dx+b.x-5)*k,(dz+b.z-1.55)*k,10*k,3.1*k);
+    ctx.fillStyle='#357f96';
+    for(const w of H.water){
+      ctx.beginPath();ctx.ellipse((dx+w.x)*k,(dz+w.z)*k,w.a*k,w.b*k,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#ffd288';ctx.fillRect((dx+H.door.x)*k-3,(dz+H.door.z)*k-3,6,6);
+  }
   ctx.beginPath();
   for (const r of land.roads) {
     if (Math.min(r.x,r.bx)>x+radius || Math.max(r.x,r.bx)<x-radius ||
@@ -603,8 +632,12 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   if (walking && goal) {
     // Follow the same approach to the road as the moving actor.
     ctx.beginPath();ctx.moveTo(0,0);
-    if (approach) ctx.lineTo((jx-pos.x)*k,(jz-pos.z)*k);
-    ctx.lineTo((goal.x-x)*k,(goal.z-z)*k);
+    const line=(u,v)=>ctx.lineTo((u-x)*k,(v-z)*k);
+    if(approach&&join.returnTo!=null)G.road.trace(join.returnTo,id,1-pos.progress,line);
+    else if(approach)line(o.x+jx,o.z+jz);
+    if(!join?.stop&&G.road.path(id,c.trip.to))
+      G.road.trace(id,c.trip.to,approach?join.u||0:pos.progress||0,line);
+    else line(goal.x,goal.z);
     ctx.strokeStyle='#7ffae7';ctx.lineWidth=2.5;ctx.stroke();
   }
   for (const s of land.sites) {
@@ -783,6 +816,7 @@ U.exploreHUD = c => {
             ${use('board','roam','board','Board ferry')}
             ${use('inn','roam','','')}
             ${use('sign','sheet','waypost','Choose a road')}
+            ${use('passage','roam','passage','Enter')}
             ${use('node','roam','','Gather')}
             ${use('scout','roam','scout','Scouting shrine')}
           </div>
@@ -820,7 +854,7 @@ U.updateExplore = (c,pos) => {
     if(site){
       near='node';
       const b=hud.querySelector('[data-site=node]'),h=c.trip.roam.harvest;
-      const gathering=h?.id===site.id,wait=Math.ceil(((gathering?h.end:c.harvestReady)||0)-c.t);
+      const gathering=h?.id===site.id&&h.cycle===site.slot?.start,wait=Math.ceil(((gathering?h.end:c.harvestReady)||0)-c.t);
       b.dataset.v='harvest:'+site.id;
       b.disabled=!site.trained||!!site.missing||wait>0;
       fieldText(b.firstElementChild,!site.trained?site.name+' · Requires '+site.profession+' '+site.skill:site.missing?'Requires '+site.missing:
@@ -881,6 +915,21 @@ U.updateExplore = (c,pos) => {
     fieldText(title,G.t(p.n));
     fieldText(hud.querySelector('header small'),zone(p.z)+(G.risky(c,p.z)?' · Contested':''));
     hud.querySelector('.fieldKey').style.display='';
+  }
+  const cave=G.hollows?.level(c.trip.at,pos.x),action=G.hollows?.action(c,pos);
+  if(cave||hud.dataset.cave){
+    fieldText(title,cave?cave.name:G.t(at(c.trip.at).n));
+    hud.querySelector('.fieldKey').style.display=cave?'none':'';
+    hud.querySelector('[data-v=leave]').hidden=!!cave;
+    if(cave){
+      hud.dataset.cave='1';
+      for(const row of hud.querySelectorAll('[data-nav]'))row.hidden=true;
+      for(const marker of hud.querySelectorAll('[data-point]'))marker.style.display='none';
+    }else delete hud.dataset.cave;
+  }
+  if(action){
+    near='passage';
+    fieldText(hud.querySelector('[data-site=passage] span'),action.label);
   }
   if (c.trip.cue || c.trip.hunted) near='';
   if (hud.dataset.near===near) return;

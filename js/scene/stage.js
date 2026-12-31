@@ -38,11 +38,20 @@ function dressForRoad(c, mode) {
   if (attire.petKind !== pet) { attire.bite = 0; attire.pet(pet); }
   if (!show) attire.clear();
 }
+// Wear places a pet at the owner's elevation. The two can stand on
+// opposite sides of a ridge while the pet chases a target.
+S.groundPet=(wear,at)=>{
+  const pet=wear.petKind&&wear.pets[wear.petKind];
+  if(!pet||!pet.root.visible)return;
+  const p=pet.root.position;
+  p.y=G.terrain.local(at,p.x,p.z);
+};
 function drawClass(dt) {
   if (!attire || !(attire.petKind || silhouette.form || attire.now)) return;
   const target = now==='fight' || now==='dungeon' ? mob?.root.position : null;
   if (!target) attire.bite=0;
   attire.update(dt,me,silhouette,cur.cls,FX,target,true);
+  if(inField)S.groundPet(attire,fieldSite);
   if (attire.now) {
     attire.now.walk = moving ? 1 : 0;
     me.trR.mesh.visible = me.trL.mesh.visible = false;
@@ -68,7 +77,7 @@ S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < 
 
 // ---------- small effects ----------
 const spark = (p, n, c, sp = 4) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), e = rnd(-.3, 1), v = sp * rnd(.3, 1); FX.add(p.x, p.y, p.z, Math.cos(a) * v, e * v, Math.sin(a) * v * .6 + .6, {l:rnd(.18, .5), c, s:rnd(.016, .036), g:9, dr:1.5, glow:3}); } FX.add(p.x, p.y, p.z, 0, 0, 0, {l:.13, c, s:.7, glow:.7}); };
-const dust = (p, n) => { const L = W.look === 'snow' ? [.5, .55, .6] : [.13, .12, .1]; for (let i = 0; i < n; i++) FX.add(p.x + rnd(-.2, .2), .06, p.z + rnd(-.2, .2), rnd(-.7, .7), rnd(.1, .45), rnd(-.4, .4), {l:rnd(.4, 1), c:L, s:rnd(.16, .36), a:.2, gr:1.4, dr:2.5}); };
+const dust = (p, n) => { const L = W.look === 'snow' ? [.5, .55, .6] : [.13, .12, .1]; for (let i = 0; i < n; i++) FX.add(p.x + rnd(-.2, .2), p.y + .06, p.z + rnd(-.2, .2), rnd(-.7, .7), rnd(.1, .45), rnd(-.4, .4), {l:rnd(.4, 1), c:L, s:rnd(.16, .36), a:.2, gr:1.4, dr:2.5}); };
 let bolts = []; const bolt = (from, to, c) => bolts.push({from, to, c, t:0, d:.22});
 const numbers=CombatNumbers(cam,()=>document.getElementById('nums'),()=>S.calm);
 const num=numbers.show, pv=V();
@@ -345,18 +354,18 @@ const placeMark = () => {
   if (!mark.hidden) mark.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
 };
 // A field uses local coordinates. The scrolling Road's z anchor stays frozen
-// until the hero rejoins it. The visible plane and the tap plane coincide.
+// until the hero rejoins it. Pick the visible atlas triangles after rebasing.
 let inField=false, fieldSite=null;
-const ray=new T.Raycaster(), plane=new T.Plane(V(0,1,0),0), hit=V();
+const ray=new T.Raycaster(), hit=V();
 S.groundPoint = (x,y) => {
   if(!inField || S.busy) return null;
   ray.setFromCamera({x:2*x/w-1,y:1-2*y/h},cam);
-  if(!ray.ray.intersectPlane(plane,hit) || markPoint.copy(hit).project(cam).z>1) return null;
+  if(!W.intersect(ray,hit) || markPoint.copy(hit).project(cam).z>1) return null;
   return {x:hit.x,z:hit.z};
 };
 S.fieldScreen = (x,z) => {
   if(!inField || S.busy) return null;
-  hit.set(x,0,z).project(cam);
+  hit.set(x,G.terrain.local(fieldSite,x,z),z).project(cam);
   return hit.z>1 || hit.z < -1 ? null : {x:(1+hit.x)*w/2,y:(1-hit.y)*h/2};
 };
 // Remote appearances use the same skinned bodies and equipment as the hero.
@@ -522,7 +531,11 @@ function releaseBody(key){Beast.give(detachBody(key));}
 // A resident crossing into a fight keeps the very same rig and animation.
 S.claimResident=id=>inhabitants.has(String(id))?detachBody(String(id)):null;
 const mobLabel=V(), allyLabel=V();
-function drawInhabitant(key,p,dt,battle,lens){
+// Sample after interpolation so a moving actor follows the slope between ticks.
+function placeActor(at,pos,x,z){
+  pos.set(x,G.terrain.local(at,x,z),z);
+}
+function drawInhabitant(key,p,dt,battle,lens,at){
   const hero=battle && travellers.get(battle.hero.id);
   if(battle&&!hero){if(inhabitants.has(key))releaseBody(key);return;}
   let entry=inhabitants.get(key);
@@ -532,7 +545,7 @@ function drawInhabitant(key,p,dt,battle,lens){
   }
   if(!entry){
     const actor=takeCreature(p);
-    actor.root.position.set(p.x,0,p.z);
+    placeActor(at,actor.root.position,p.x,p.z);
     actor.root.name='wildlife:'+key;
     actor.dis=actor.disTo=0;
     entry={actor,model,type:p.type};
@@ -552,7 +565,7 @@ function drawInhabitant(key,p,dt,battle,lens){
     // delayed packet, but never let a stalled sample walk in place.
     const u=continuous&&speed&&gap>0?Math.min(1,dt*Math.max(speed/gap,8)):1;
     entry.still=gap>0||!continuous?0:entry.still+dt;
-    pos.set(pos.x+(p.x-pos.x)*u,0,pos.z+(p.z-pos.z)*u);
+    placeActor(at,pos,pos.x+(p.x-pos.x)*u,pos.z+(p.z-pos.z)*u);
     const yaw=Number.isFinite(p.yaw)?p.yaw:phase+.32*Math.sin(actor.c.t*.73+phase);
     const turn=yaw-actor.root.rotation.y;
     actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(continuous?1-Math.exp(-dt*10):1);
@@ -565,7 +578,7 @@ function drawInhabitant(key,p,dt,battle,lens){
   if(!entry.tag)entry.tag=nameplate({name:G.t(p.n)},false);
   const dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz);
   const u=d>9||d<.025?1:Math.min(1,dt*9/d);
-  pos.set(pos.x+dx*u,0,pos.z+dz*u);
+  placeActor(at,pos,pos.x+dx*u,pos.z+dz*u);
   actor.root.rotation.y=p.yaw;
   actor.vel.set(0,0,d>.06?5:0);
   // React to reported health changes only. Never simulate another fight.
@@ -594,7 +607,7 @@ function drawInhabitant(key,p,dt,battle,lens){
   }
   hpLabel(entry.tag,p,false);
 }
-function drawTravellers(c,dt,battles,lens){
+function drawTravellers(c,dt,battles,lens,at){
   const seen=new Set();
   const peers=G.explore.peers(c);
   for(const p of battles.length?[...battles.map(b=>b.hero),...peers]:peers){
@@ -606,7 +619,7 @@ function drawTravellers(c,dt,battles,lens){
     if(t&&t.actor.kind!==kind){releaseTraveller(p.id);t=null;}
     if(!t){
       const actor=new Fighter(kind,scene);
-      actor.root.position.set(p.x,0,p.z);
+      placeActor(at,actor.root.position,p.x,p.z);
       actor.root.name='traveller:'+p.id;
       t={actor,tag:nameplate(p,p.f===c.f),yaw:Math.PI};
       travellers.set(p.id,t);
@@ -621,7 +634,7 @@ function drawTravellers(c,dt,battles,lens){
     actor.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*14);
     const jump=d>9, u=jump||d<.025?1:Math.min(1,dt*7/d);
     if(jump)actor.cape.first=true;
-    pos.set(pos.x+dx*u,0,pos.z+dz*u);
+    placeActor(at,pos,pos.x+dx*u,pos.z+dz*u);
     actor.vel.set(0,0,d>.06&&!jump?5:0);
     actor.u.uNight.value=1-W.day;
     actor.update(dt);
@@ -637,7 +650,18 @@ function drawTravellers(c,dt,battles,lens){
 // north, independent of the direction the character is currently walking.
 // Field combat uses the same heading and eases the framing around both bodies.
 let orbit=null;
-S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0)=>{
+// Raise a low orbit over intervening ridges. Keep the simulation's yaw,
+// pitch and player position intact. A null site is a non-atlas free camera.
+function clearSight(lens,at,x,y,z){
+  const eye=lens.position, dx=eye.x-x, dz=eye.z-z;
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.32));
+  for(let i=1;i<=steps;i++){
+    const t=i/steps;
+    const floor=G.terrain.local(at,x+t*dx,z+t*dz);
+    eye.y=Math.max(eye.y,y+(floor+.32-y)/t);
+  }
+}
+S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0,at=null)=>{
   const aspect=w/h, portrait=Math.min(1,Math.max(0,(1.22-aspect)/.68));
   const dx=foe?foe.x-pose.x:0, dz=foe?foe.z-pose.z:0;
   const u=blend*blend*(3-2*blend), x=pose.x+dx*u*.48, z=pose.z+dz*u*.48;
@@ -658,11 +682,34 @@ S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0)=>{
   const sx=Math.sin(orbit.yaw),sz=-Math.cos(orbit.yaw);
   const across=Math.abs(-sz*dx+sx*dz),along=Math.abs(sx*dx+sz*dz);
   const scale=1+u*(Math.max(.64,(across+2.4)/(aspect*(9+6*portrait)),(along+3)/9)-1);
-  const tilt=orbit.pitch+u*(Math.max(.48,Math.min(.95,orbit.pitch))-orbit.pitch);
+  // Keep the opening desktop pitch through the first combat orbit.
+  const minTilt=G.terrain.desktopPitch(at,w,h)??.48;
+  const tilt=orbit.pitch+u*(Math.max(minTilt,Math.min(.95,orbit.pitch))-orbit.pitch);
   const dist=Math.hypot(height-.58,back+.62)*scale;
   const ahead=.62-u*(1.1+portrait*1.1),offset=ahead-dist*Math.cos(tilt);
-  lens.position.set(x+offset*sx,.58+dist*Math.sin(tilt),z+offset*sz);
-  lens.lookAt(x+ahead*sx,.58,z+ahead*sz);
+  const ground=at==null?0:G.terrain.local(at,pose.x,pose.z);
+  const center=foe&&at!=null?ground+u*.48*(G.terrain.local(at,foe.x,foe.z)-ground):ground;
+  lens.position.set(x+offset*sx,center+.58+dist*Math.sin(tilt),z+offset*sz);
+  const cavern=G.hollows?.level(at,pose.x);
+  if(cavern){
+    // Keep the eye inside the same gallery as the player when orbiting.
+    const eye=lens.position;
+    let f=1;
+    while(f>.13&&!G.hollows.clear(cavern,pose.x,pose.z,pose.x+(eye.x-pose.x)*f,pose.z+(eye.z-pose.z)*f,.26))f-=.05;
+    eye.x=pose.x+(eye.x-pose.x)*f;eye.z=pose.z+(eye.z-pose.z)*f;
+    eye.y=Math.min(ground+6.3,ground+1.85+(eye.y-ground-1.85)*f);
+  }
+  if(at!=null){
+    clearSight(lens,at,pose.x,ground+.48,pose.z);
+    // The opposite wall can hide a ranged target even when the hero is clear.
+    // Release that constraint as the player takes over the combat camera.
+    if(foe&&u>0){
+      const start=lens.position.y;
+      clearSight(lens,at,foe.x,G.terrain.local(at,foe.x,foe.z)+.72,foe.z);
+      lens.position.y=start+u*(lens.position.y-start);
+    }
+  }
+  lens.lookAt(x+ahead*sx,center+.58,z+ahead*sz);
   lens.updateProjectionMatrix();
   lens.updateMatrixWorld();
 };
@@ -682,7 +729,7 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;
     const d=(pose.x-p.x)**2+(pose.z-p.z)**2;
     if(d>35**2)return;
-    bounds.center.set(p.x,1,p.z);
+    bounds.center.set(p.x,1+G.terrain.local(at,p.x,p.z),p.z);
     bounds.radius=inhabitants.has(key)?5:3;
     if(!frustum.intersectsSphere(bounds))return;
     seen.add(key);
@@ -696,9 +743,9 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   }
   let released=false;
   for(const key of inhabitants.keys())if(!seen.has(key)){releaseBody(key);released=true;}
-  if(site)drawTravellers(c,dt,battles,lens);
+  if(site)drawTravellers(c,dt,battles,lens,at);
   else for(const id of travellers.keys())releaseTraveller(id);
-  for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,lens);
+  for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,lens,at);
   const focus=[pose,...combatants];
   for(const {actor} of inhabitants.values())focus.push(actor.root.position);
   for(const {actor} of travellers.values())focus.push(actor.root.position);
@@ -716,14 +763,16 @@ function clearAtlas(){
 // change a travel heading, saved field camera, target or simulation clock.
 const drift=()=>S.watchDrift&&!S.calm;
 const fieldCamera = (pose,c,dt) => {
-  S.atlasCamera(cam,pose,null,0,dt);
+  S.atlasCamera(cam,pose,null,0,dt,c.trip.at);
   if(drift()&&!c.trip?.roam){
     const angle=.36*Math.sin(clock*.12),offset=cam.position;
     const x=offset.x-pose.x,z=offset.z-pose.z;
     offset.x=pose.x+x*Math.cos(angle)-z*Math.sin(angle);
     offset.z=pose.z+x*Math.sin(angle)+z*Math.cos(angle);
     offset.y+=.48*Math.sin(clock*.16);
-    cam.lookAt(pose.x,.72,pose.z);
+    const targetY=me.root.position.y+.72;
+    clearSight(cam,c.trip.at,pose.x,targetY,pose.z);
+    cam.lookAt(pose.x,targetY,pose.z);
     cam.updateMatrixWorld();
   }
   G.shrine?.camera(c,pose,cam,dt);
@@ -740,8 +789,7 @@ const leaveField = field => {
   // pass releases any unclaimed bodies.
   if(!field)clearAtlas();
   frame();
-  me.root.position.x=0;
-  me.root.position.z=z;
+  me.root.position.set(0,0,z);
   me.root.rotation.y=Math.PI;
   me.vel.set(0,0,0);
   me.v.set(0,0,0);
@@ -780,7 +828,7 @@ const draw = dt => {
     me.vel.set(0,0,moving?(pose.speed??5):0);
     if(moving) {
       const foot=Math.floor(me.walk/Math.PI);
-      if(step!==foot){step=foot; dust(V(pose.x,0,pose.z),2); if(S.sound)Sound.play('step');}
+      if(step!==foot){step=foot; dust(V(pose.x,G.terrain.local(fieldSite,pose.x,pose.z),pose.z),2); if(S.sound)Sound.play('step');}
     }
   } else leaveField();
   if (!pose && moving) { me.mode = 'walk'; z -= 1.17 * dt; const s = Math.floor((me.walk + 1.2) / Math.PI); if (s !== step) { step = s; dust(V(0, 0, z - .2), 2); if (S.sound) Sound.play('step'); } } else me.mode = 'guard';
@@ -800,7 +848,7 @@ const draw = dt => {
   me.plant=drive;
   const reach=.31*drive*me.root.scale.x;
   if(pose) {
-    me.root.position.set(pose.x,0,pose.z);
+    placeActor(fieldSite,me.root.position,pose.x,pose.z);
     const turn=pose.yaw-me.root.rotation.y;
     me.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*16);
   } else {
@@ -813,7 +861,7 @@ const draw = dt => {
   }
   for (const b of bolts) { b.t += dt; const u = Math.min(1, b.t / b.d), p = b.from.clone().lerp(b.to, u); for (let i = 0; i < 3; i++) FX.add(p.x + rnd(-.04, .04), p.y + rnd(-.04, .04), p.z, rnd(-.3, .3), rnd(-.3, .3), .4, {l:.28, c:b.c, s:.12, glow:2}); if (u >= 1) { spark(b.to, 12, b.c, 3.4); b.done = 1; } } bolts = bolts.filter(b => !b.done);
   tense += (tenseTo - tense) * Math.min(1, dt * 1.5); U.hurt.value = tense * .3 + (c.hp != null && G.cur(c).hp && c.hp / G.cur(c).hp < .25 ? .25 : 0); U.dark.value = Math.max(0, U.dark.value - dt * 1.6); U.day.value = W.day; U.t.value = clock;
-  const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5, (pose?.z ?? z) + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
+  const lp = me.at('pelvis', [.3, .12, .3]), atHome = now === 'inn' || now === 'camp'; W.lantern.position.set(lp.x + .95, me.root.position.y + (moving ? 1.16+.04*Math.sin(me.walk*2) : 1.5), (pose?.z ?? z) + (moving?.64:-1.25)); W.lantern.intensity = (atHome ? 1 : 4.4) * (1 - W.day * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)); W.burst.intensity *= Math.exp(-dt * 9);
   const k = 1 - Math.exp(-dt * C.k), wob = S.calm ? 0 : 1; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; shake = Math.max(0, shake - dt * 2.4); const q = S.calm ? 0 : shake * shake * .08, wide = Math.max(0, w * (1 - S.cover.x) / h - .75);
   cam.position.set(C.p.x + q * Math.sin(clock * 47) + .04 * wob * Math.sin(clock * .5), C.p.y + q * Math.sin(clock * 53) + .03 * wob * Math.sin(clock * .7) + (moving ? .012 * wob * Math.sin(me.walk * 2) : 0), C.p.z * (1 - Math.min(.12, wide * .12) + S.cover.y * .5) + z); pv.set(C.l.x, C.l.y, C.l.z + z); cam.lookAt(pv); cam.fov = C.f * (1 - Math.min(.16, wide * .16)); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // A lateral shot needs more horizontal space than a narrow dock permits.

@@ -53,6 +53,7 @@ const begin = (C, spec) => {
   const F = C.hunt(a, mobs(spec.mobs), spec.seed, {
     help:mobs(spec.help || []), party:spec.party, ally:spec.ally && C.make(spec.ally.cls, spec.ally)
   });
+  if(spec.field)F.terrainAnchor=spec.field;
   if (spec.field && spec.opening) C.openHunt(F, spec.opening);
   return F;
 };

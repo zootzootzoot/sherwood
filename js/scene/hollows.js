@@ -1,0 +1,614 @@
+// Local meshes are built once, in metres relative to a landing or the lake.
+{
+const G=globalThis.WI,T=globalThis.THREE,H=G.hollows;
+H.build=root=>{
+  const rooms=new Map(),surface=new T.Group(),V=(...v)=>new T.Vector3(...v);
+  let inside,active,deck,pondTime={value:0},outside=false;
+  root.add(surface);
+  const grey=0x6e7077,wood=0x855437,dark=0x422d28,gold=0xe6a34d;
+  const box=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(.5),gem=new T.OctahedronGeometry(.5),
+    cone=new T.ConeGeometry(.5,1,6),post=new T.CylinderGeometry(.46,.5,1,8);
+  const obj=new T.Object3D(),v=V(),color=new T.Color();
+  const matte=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  // Batch static triangles. Keep the lid, lights and moving water separate.
+  function batch(parent,material=matte){
+    const positions=[],colors=[];
+    function vertex(x,y,z,c,k=1){
+      positions.push(x,y,z);color.setHex(c);colors.push(color.r*k,color.g*k,color.b*k);
+    }
+    function part(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
+      obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
+      const a=shape.attributes.position,index=shape.index;
+      for(let i=0;i<(index?index.count:a.count);i++){
+        v.fromBufferAttribute(a,index?index.getX(i):i).applyMatrix4(obj.matrix);
+        vertex(v.x,v.y,v.z,c);
+      }
+    }
+    function done(){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+      const m=new T.Mesh(geo,material);m.receiveShadow=true;parent.add(m);return m;
+    }
+    return {part,vertex,done};
+  }
+  function lamp(b,glow,x,y,z){
+    b.part(post,x,y+.83,z,.14,1.8,.14,dark);
+    for(const dy of [1.44,1.95])b.part(box,x,y+dy,z,.48,.1,.48,wood);
+    glow.part(box,x,y+1.7,z,.31,.44,.31,0xffc365);
+    for(const i of [-1,1])for(const j of [-1,1])b.part(box,x+i*.17,y+1.7,z+j*.17,.04,.5,.04,dark);
+  }
+  function entrance(b,g,x,y,z,yaw){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const add=(shape,u,h,f,w,a,d,col,angle=0)=>b.part(shape,x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle);
+    add(box,0,1.85,-.74,4.4,4.5,.35,0x0d0c15);
+    for(const side of [-1,1]){
+      for(let j=0;j<4;j++)add(stone,side*(2.7-.13*j),.55+j*1.25,-.55,2.4,2.45,3.6,j%2?grey:0x585563,.21*j);
+      add(box,side*1.56,1.88,.49,.36,4.55,.48,wood,-.055*side);
+      add(box,side*1.22,3.18,.53,.22,1.52,.34,dark,side*.8);
+      lamp(b,g,x+side*2*c+1.25*s,y,z-side*2*s+1.25*c);
+    }
+    for(let j=-1;j<=1;j++)add(stone,j*1.62,4.75-.28*Math.abs(j),-.7,2.8,2.5,3.2,grey,.18*j);
+    add(box,0,3.94,.55,4.65,.45,.66,wood,.025);
+    for(let j=0;j<4;j++)add(box,0,.04+j*.085,1.9-j*.55,2.7,.14,.54,0x75645a);
+  }
+  function chamber(l){
+    const group=new T.Group();group.position.x=l.base;root.add(group);
+    const ground=batch(group),b=batch(group),g=batch(group,lit),lights=[];
+    const h=(x,z)=>H.floor(l,x,z),deep=l===H.levels[1];
+const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
+
+    // Clip each floor triangle at the signed wall contour. Its two crossing
+    // points are the bottom edge of the same wall, avoiding seams at forks.
+    function point(x,z){return {x,z,d:H.clearance(l,x,z)}}
+    function triangle(a,c,d){
+      if(a.d<0&&c.d<0&&d.d<0)return;
+      const poly=[],edge=[];
+      for(const [p,q] of [[a,c],[c,d],[d,a]]){
+        if(p.d>=0)poly.push(p);
+        if((p.d<0)!==(q.d<0)){
+          const t=p.d/(p.d-q.d),v={x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t,d:0};
+          poly.push(v);edge.push(v);
+        }
+      }
+      const tone=deep?0x686277:0x937e6c,k=.82+.29*noise(a.x,d.z);
+      for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
+        const {x,z}=p;
+        ground.vertex(x,h(x,z),z,tone,k*(.48+.52*Math.min(1,p.d/3)));
+        b.vertex(x,h(x,z)+9.5+.54*Math.sin(x*.4+z*.32),z,0x302d3a);
+      }
+      if(!edge.length)return;
+      const [p,q]=edge;
+      function wall(pt,j){
+        const {x,z}=pt;
+        const y=[0,.85,2.6,4.4,6.8,8.2,10.2][j],w=j===0?0:Math.sin(y*.8)*.38+.21*noise(x,z);
+        return [x+w*Math.cos(z*.64),h(x,z)+y+(j===0?0:.52*noise(x,z)),z+w*Math.sin(x*.74)];
+      }
+      for(let j=0;j<6;j++){
+        const a=wall(p,j),b0=wall(q,j),c=wall(q,j+1),d=wall(p,j+1);
+        const col=(deep?[0x51435c,0x665c78,0x544f68]:[0x554f58,0x817370,0x6c6466])[j%3];
+        for(const v of [a,b0,c,a,c,d])b.vertex(...v,col,k*(1-j*.075));
+      }
+    }
+    const row=z=>Array.from({length:85},(_,i)=>point(i-46,z));
+    let prev=row(-78);
+    for(let z=-77;z<=10;z++){
+      const next=row(z);
+      for(let i=1;i<next.length;i++){
+        const a=prev[i-1],c=prev[i],d=next[i-1],e=next[i];
+        triangle(a,d,c);triangle(d,e,c);
+        if(a.d>.4&&a.d<1.8){
+          const x=a.x,n=noise(x,z),y=h(x,a.z);
+          b.part(stone,x,y+.14,a.z,.5+n,.35+n*.65,.8,grey,0,n*5);
+          if(n>.68)b.part(cone,x,y+8,a.z,1+n,2+n*3,1+n,0x473e51,Math.PI);
+          if(n<.05)for(let j=-1;j<=1;j++){
+            const size=.5+noise(x+j,z)*1.47;
+            g.part(gem,x+j*.38,y+size*.38,a.z,.43,size,.43,deep?0x7ba7ff:0x57d8ce,0,0,-j*.36);
+          }
+        }
+      }
+      prev=next;
+    }
+    // Timber sleepers and a pair of rusty rails run down the western drift.
+    if(!deep){
+      const line=new T.CatmullRomCurve3(l.rooms.slice(0,7).map(([x,z])=>V(x,0,z)));
+      const path=line.getSpacedPoints(Math.ceil(line.getLength()/1.1));
+      const rails=[[],[]];
+      path.forEach((p,i)=>{
+        const dir=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(0,i-1)]).normalize();
+        const yaw=Math.atan2(dir.x,dir.z);
+        if(i%9!==5)b.part(box,p.x,h(p.x,p.z)+.045,p.z,1.98,.105,.26,wood,0,yaw+.07*Math.sin(i));
+        for(const [j,s] of [-.66,.66].entries()){
+          const x=p.x+dir.z*s,z=p.z-dir.x*s;
+          rails[j].push(V(x,h(x,z)+.15,z));
+        }
+      });
+      for(const rail of rails)b.part(new T.TubeGeometry(new T.CatmullRomCurve3(rail),rail.length,.078,5),
+        0,0,0,1,1,1,0x544237);
+    }
+    for(const [i,[x,z,r]] of l.rooms.entries()){
+      const y=h(x,z),u=x+r*.64;
+      if(i%2===0){
+        lamp(b,g,u,h(u,z),z);lights.push([u,h(u,z)+1.7,z]);
+      }
+      if(!deep&&[1,4,7,10].includes(i)){
+        for(const sign of [-1,1]){
+          b.part(box,x+sign*3.4,y+2.55,z,.4,5.8,.46,wood,0,0,.05*sign);
+          b.part(box,x+sign*2.7,y+4.32,z,.35,2.35,.41,dark,0,0,.83*sign);
+        }
+        b.part(box,x,y+5.13,z,8.1,.44,.56,wood);
+      }
+      if(!deep&&[2,5,8].includes(i)){
+        for(let k=0;k<3;k++){
+          const u=x-r*.58+k*1.12,v=z+2.5,y=h(u,v);
+          b.part(post,u,y+.64,v,1,1.32,1,wood);
+          for(const t of [.16,1.11])b.part(post,u,y+t,v,1.06,.12,1.06,0x4e4140);
+        }
+      }
+      if(deep){
+        // Drapes span the upper half of the room. Cocoon pairs sit to
+        // one side of the walking line and cast a different silhouette.
+        const silk=0xcdd6e6;
+        const strand=(a,c,w)=>{
+          const [i,j,k]=a,[u,v,z]=c,dx=u-i,dy=v-j,len=Math.hypot(dx,dy)||1;
+          const p=[i-w*dy/len,j+w*dx/len,k],q=[u-w*dy/len,v+w*dx/len,z];
+          for(const t of [a,c,p,p,c,q])b.vertex(...t,silk);
+        };
+        for(let k=0;k<3;k++){
+          let last;
+          for(let j=0;j<=16;j++){
+            const f=j/16,t=x+(f-.5)*2*r;
+            const pt=[t,y+8.3-((2.6+k*.47)*Math.sin(f*Math.PI)),z-2+.36*k];
+            if(last)strand(last,pt,.063);
+            if(j%2===0)strand(pt,[t+.12,y+8.9,pt[2]],.027);
+            last=pt;
+          }
+        }
+        for(const s of [-1,1]){
+          const u=x+s*r*.65,v=z-1.5,t=y+3.55+s*.62;
+          strand([u,y+9,v],[u,t,v],.08);
+          b.part(stone,u,t,v,1,2.4,1,0xb0bdd0,.12,0,.07*s);
+          for(let j=0;j<6;j++)b.part(post,u,t-.61+j*.23,v,1.02-.035*(j-2)**2,.117,1.02-.035*(j-2)**2,silk,.08,0,s*.17);
+        }
+      }
+      if(deep&&i%2){
+        // Thin strands radiate from a pin in the side wall.
+        const strand=(u,v)=>[x-r*.71+Math.cos(u)*v*2,y+3.5+Math.sin(u)*v*2,z+.33*v];
+        const thread=(a,c)=>{for(const p of [a,c,[c[0]+.072,c[1]+.058,c[2]]])b.vertex(...p,0xd8e2f2)};
+        for(let j=0;j<10;j++){
+          const a=j*Math.PI/5;
+          thread(strand(a,0),strand(a,1.5));
+          for(let d=.25;d<=1;d+=.25)thread(strand(a,d),strand(a+Math.PI/5,d));
+        }
+      }
+    }
+    const gates=l.portals.map(([x,z])=>{
+      const gate=new T.Group(),frame=batch(gate),glow=batch(gate,lit);
+      entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0);
+      frame.done();glow.done();group.add(gate);
+      return {gate,x,z};
+    });
+    const [x,z]=l.chest,y=h(x,z);
+    const chest=new T.Group();group.add(chest);
+    const body=batch(chest),lock=batch(chest,lit);
+
+    body.part(box,x,y+.38,z,1.6,.73,.95,wood);
+    body.part(box,x,y+.9,z,1.65,.32,1,gold);
+    for(const u of [-.58,0,.58]){
+      body.part(box,x+u,y+.38,z,.12,.77,1,gold);
+      body.part(box,x+u,y+.91,z,.12,.36,1.07,dark);
+    }
+    lock.part(gem,x,y+.63,z+.52,.25,.32,.16,0xffd958);
+    body.done();lock.done();b.done();g.done();
+    return {group,floor:ground.done(),lights,chest,gates};
+  }
+  const crossings=[],ground=(x,z)=>G.terrain.local(H.site,x,z);
+  function watercourse(b,g){
+    const ribbon=[],uv=[];
+    function edge(z,s){
+      const p=H.brook(z);
+      ribbon.push(p.x+s*(p.r+.52),p.y-.008,z);
+      uv.push(s,z);
+    }
+    for(let z=79;z<125;z+=.25){
+      edge(z,-1);edge(z+.25,-1);edge(z,1);
+      edge(z,1);edge(z+.25,-1);edge(z+.25,1);
+      if(z%1||z<84||z>119)continue;
+      const p=H.brook(z),s=Math.sin(z*38)>0?1:-1,x=p.x+s*p.r;
+      if(H.bridge(x,z))continue;
+      b.part(stone,x,p.y+.04,z,.9,.62,.84,0x697674,.15,z);
+      for(let i=1;i<=4;i++){
+        const a=x+s*.19*i,c=z+.33*Math.cos(i*z);
+        b.part(cone,a,ground(a,c)+.24,c,.15,.94,.16,0x94a257,.18*i,0,-s*.1*i);
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    surface.add(new T.Mesh(geo,new T.ShaderMaterial({
+      uniforms:{time:pondTime},
+      vertexShader:`varying vec2 flow;
+        void main(){flow=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 flow;uniform float time;
+        void main(){
+          float x=flow.x,z=flow.y+time*1.45;
+          float a=sin(10.*z+sin(x*14.+z)+sin(4.*x)*2.);
+          float b=sin(4.*z+sin(x*8.))+sin(x*22.+z*.7);
+          vec3 base=mix(vec3(.016,.11,.16),vec3(.045,.29,.25),smoothstep(.05,.82,abs(x)));
+          gl_FragColor=vec4(base+.012*b+.36*smoothstep(2.1,2.9,a+b),1.);
+        }`
+    })));
+    for(const {x,y,z} of H.bridges){
+      const plane=new T.Mesh(new T.PlaneGeometry(10,3.1).rotateX(-Math.PI/2),matte);
+      plane.position.set(x,y,z);plane.visible=false;surface.add(plane);crossings.push(plane);
+      for(let i=0;i<24;i++){
+        const a=x-5+(i+.5)*10/24;
+        b.part(box,a,y-.1,z,.405,.2,3.38+.13*Math.sin(i*7),[wood,0xa66c40,0x96663f][i%3]);
+        for(const s of [-1,1])b.part(post,a,y,z+s*1.29,.074,.035,.074,dark);
+      }
+      for(const s of [-1,1]){
+        const c=z+1.54*s;
+        b.part(box,x,y-.29,c,10,.28,.24,dark);
+        b.part(box,x,y+.85,c,9.2,.13,.15,wood);
+        for(let i=-2;i<=2;i++){
+          const a=x+i*2.22;
+          b.part(post,a,y-.45,c,.26,3.1,.26,dark);
+          for(let j=0;j<3;j++)b.part(post,a,y+.67+j*.061,c,.3,.05,.3,0xd5ae76);
+          if(i<2)b.part(box,a+1.11,y+.43,c,2.33,.1,.1,wood,0,0,.3*(i%2?1:-1));
+        }
+      }
+      lamp(b,g,x-4.55,y,z-1.8);lamp(b,g,x+4.55,y,z+1.8);
+    }
+  }
+
+  // Each scene has its own radius. Rebase against the active road origin
+  // so landmarks stay put when the player changes their nearest site.
+  const scenes=[];
+  function spot(x,z,r,build){scenes.push({x,z,r,build});}
+  function group(parent,x=0,y=0,z=0){
+    const m=new T.Group();m.position.set(x,y,z);parent.add(m);return m;
+  }
+  function scenery(outdoors,x,z,t){
+    for(const s of scenes){
+      const near=outdoors&&(s.x-x)**2+(s.z-z)**2<s.r*s.r;
+      if(near&&!s.node){
+        s.node=group(root);
+        s.tick=s.build(s.node,s.x,s.z,ground(s.x,s.z));
+      }
+      if(!s.node)continue;
+      s.node.visible=near;
+      if(!near)continue;
+      s.node.position.copy(surface.position);
+      s.tick?.(t,x,z);
+    }
+  }
+
+  // An open breach faces the path. Missing courses expose a timber floor.
+  for(const [cx,cz,height] of H.ruins)spot(cx,cz,156,(node,x,z,y)=>{
+    // Cut a sightline only through masonry between the lens and the player.
+    const wall=matte.clone(),target={value:V()};
+    wall.onBeforeCompile=shader=>{
+      shader.uniforms.heroWorld=target;
+      shader.vertexShader='uniform vec3 heroWorld; varying vec3 ruinTarget;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nruinTarget=(viewMatrix*vec4(heroWorld,1.)).xyz;');
+      shader.fragmentShader='varying vec3 ruinTarget;\n'+shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+        vec3 toward=normalize(ruinTarget);
+        float along=dot(-vViewPosition,toward);
+        float radius=length(-vViewPosition-toward*along);
+        float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        if(along<length(ruinTarget)+.35 && smoothstep(1.1,4.4,radius)<noise)discard;`);
+    };
+    const b=batch(node,wall),g=batch(node,lit),n=18;
+    for(let j=0;j<height+2;j++)for(let i=0;i<n;i++){
+      const a=(i+(j%2)*.5)*Math.PI*2/n,u=Math.sin(a),v=Math.cos(a);
+      if(j>height*.68-3*v+1.3*Math.sin(a*3)+Math.sin(i*91)||
+        (v>.8&&Math.abs(u)<.35&&j<6)||(j>=7&&j<=9&&i%5===0))continue;
+      const c=[0x817e74,0x858580,0x656967,0x99917d,0x787775][(i*13+j*7)%5];
+      b.part(box,x+4*u,y+j*.89-1.54,z+4*v,1.46,.87,1.04,j===2?0x62654b:c,0,a);
+      if(j===5)b.part(box,x+4*u,y+3.22,z+4*v,1.51,.24,1.38,0x64615a,0,a);
+      if(j>3&&i%4===1&&j%3===0)for(let k=0;k<5;k++)
+        b.part(stone,x+4.56*u+.18*Math.cos(k),y+j*.89-1.5-.39*k,z+4.56*v,.97-k*.13,.82,.67,k%2?0x617534:0x445628);
+    }
+    for(let i=-2;i<=2;i++)b.part(box,x+i,y+3.36,z-1.5,.31,.34,5+.7*Math.sin(i*7),dark,.08,0,.1);
+    for(let i=0;i<23;i++){
+      const a=i*2.4,u=x+(5+i%3)*Math.sin(a),v=z+(5+i%3)*Math.cos(a);
+      if(Math.abs(u-x)>1.8)b.part(box,u,ground(u,v)+.14,v,1.25,.65,.87,grey,.37,a,.28);
+    }
+    if(height===11){
+      // A faded split pennant on the old freight road.
+      b.part(post,x+3,y+5.8,z+3.88,.14,2.95,.14,dark,0,0,1.57);
+      for(let i=0;i<9;i++){
+        const u=x+2.1+i*.23,h=3.1+.75*Math.abs(i-4)/4;
+        b.part(box,u,y+5.78-h/2,z+3.94+.07*Math.sin(i*2),.24,h,.14,i%8?0x8e302d:0xc19047);
+      }
+      b.part(box,x+3,y+4.31,z+4.12,.81,.81,.07,0xe2ae56,0,0,.785);
+    }
+    lamp(b,g,x+2,y,z+4.6);b.done();g.done();
+    return (t,u,v)=>target.value.set(u+node.position.x,ground(u,v)+1,v+node.position.z);
+  });
+
+  // A broken axle on the pass, and a smaller ore cart by the adit.
+  function cart(node,x,z,y,tip){
+    const frame=group(node,x,y+(tip?1.13:.64),z),b=batch(frame);
+    const wheel=new T.TorusGeometry(.54,.086,5,14);
+    frame.rotation.set(tip?.2:0,tip?-.65:.34,tip?1.95:0);
+    b.part(box,0,0,0,1.72,.21,2.62,dark);
+    for(const s of [-1,1]){
+      for(let j=0;j<3;j++){
+        b.part(box,s*.84,.24+j*.25,0,.1,.21,2.66,wood);
+        b.part(box,0,.24+j*.25,s*1.27,1.63,.21,.1,0xa27047);
+      }
+      b.part(box,s*.63,-.11,2,.12,.13,3.1,wood);
+      for(const c of [-.89,.89]){
+        b.part(box,s*.87,.4,c,.14,1,.14,dark);
+        b.part(wheel,s*1.03,-.06,c,1,1,1,0x433e3a,0,Math.PI/2);
+        for(let i=0;i<5;i++)b.part(box,s*1.03,-.06,c,.09,1.06,.08,wood,i*Math.PI/5);
+        b.part(post,s*1.05,-.06,c,.24,.32,.24,dark,0,0,Math.PI/2);
+      }
+    }
+    wheel.dispose();
+    if(!tip)for(let i=0;i<15;i++)b.part(stone,.48*Math.sin(i*7),.74+.12*Math.cos(i),.95*Math.cos(i*4),.65,.6,.59,i%4?grey:0xca723a);
+    b.done().castShadow=true;
+    const tools=batch(node);
+    for(let i=0;i<3;i++){
+      const a=x+1.9+i*.65,c=z+.7*Math.cos(i*8),h=ground(a,c);
+      tools.part(box,a,h+.32,c,.74,.69,.74,wood,0,i*.32);
+      for(const d of [.13,.54])tools.part(box,a,h+d,c,.78,.07,.78,dark,0,i*.32);
+    }
+    if(!tip){
+      tools.part(post,x+1.36,y+.69,z,.089,1.66,.089,wood,0,0,-.42);
+      tools.part(gem,x+1.68,y+1.4,z,1.06,.26,.19,0x45454a,0,0,.42);
+      tools.part(post,x-1.82,y+.25,z,.86,1.33,.86,wood,0,0,1.57);
+    }
+    tools.done().castShadow=true;
+  }
+  spot(-100,69,74,(...args)=>cart(...args,false));
+  spot(-145,96,74,(...args)=>cart(...args,true));
+
+  function cook(node,x,z,y){
+    const b=batch(node);
+    for(const s of [-1,1]){
+      b.part(post,x+s*1.13,y+.98,z,.13,2.3,.13,dark,0,0,s*.1);
+      b.part(post,x+s*2.36,ground(x+s*2.36,z)+.2,z,.51,2.75,.51,wood,1.57);
+    }
+    b.part(post,x,y+1.94,z,.12,2.8,.12,dark,0,0,1.57);
+    b.part(post,x,y+1.68,z,.05,.6,.05,grey);
+    b.part(stone,x,y+1.12,z,1.14,.86,1.14,0x30313b);
+    b.part(post,x,y+1.34,z,1.09,.12,1.09,grey);
+    b.part(post,x,y+1.4,z,.94,.03,.94,0xb45623);
+    b.done();
+    const flame=batch(node,lit);
+    for(let i=0;i<9;i++){
+      const a=i*.698;
+      flame.part(cone,.36*Math.cos(a),.38,.36*Math.sin(a),.41,.84+.39*Math.sin(3*a),.46,i%2?0xff8327:0xffc542,0,0,.23*Math.sin(a));
+    }
+    const fire=flame.done();fire.position.set(x,y+.09,z);
+    const smoke=new T.InstancedMesh(stone,new T.MeshBasicMaterial({color:0xc1b6ab,transparent:true,opacity:.16,depthWrite:false}),10);
+    smoke.frustumCulled=false;node.add(smoke);
+    return t=>{
+      fire.scale.y=1+.12*Math.sin(t*12)+.07*Math.sin(t*23);
+      fire.rotation.y=.21*Math.sin(t*4);
+      for(let i=0;i<10;i++){
+        const u=(i+t*2.1)%10;
+        obj.position.set(x+.08*u*u+.19*Math.sin(t+u),y+1.55+u*.59,z+.28*Math.cos(2*u+t));
+        obj.rotation.set(u,t*.25,u*.7);obj.scale.setScalar((.34+.24*u)*Math.min(1,10-u));
+        obj.updateMatrix();smoke.setMatrixAt(i,obj.matrix);
+      }
+      smoke.instanceMatrix.needsUpdate=true;
+    };
+  }
+  spot(-86,94.2,73,cook);
+
+  // Walk to the water, pause to look out, and carry the pack back uphill.
+  function walker(node,from,to,z,offset,coat){
+    const actor=group(node),b=batch(actor),legs=[];
+    b.part(post,0,1,0,.63,.73,.47,coat);
+    b.part(post,0,.88,0,.65,.09,.49,dark);
+    b.part(stone,0,1.56,0,.56,.61,.54,coat);
+    b.part(stone,0,1.51,.14,.38,.41,.37,0xb87950);
+    b.part(box,0,1.2,-.3,.56,.68,.36,wood);
+    b.part(post,0,1.56,-.34,.24,.82,.24,0xb8a47d,0,0,1.57);
+    for(const s of [-1,1]){
+      b.part(box,s*.18,1.26,-.49,.07,.72,.06,dark);
+      b.part(post,s*.32,1.07,.1,.17,.61,.17,coat,-.34,0,s*.12);
+      b.part(stone,s*.35,.8,.21,.17,.22,.19,0xb87950);
+      const leg=group(actor,s*.14,.71,0),p=batch(leg);
+      p.part(post,0,-.34,0,.2,.68,.19,dark);
+      p.part(box,0,-.61,.06,.22,.2,.33,0x312623);
+      p.done();legs.push(leg);
+    }
+    b.done().castShadow=true;
+    return t=>{
+      const duration=(to-from)/1.32,u=(t+offset)%(2*duration+10),back=u>=duration+5;
+      const v=back?u-duration-5:u,d=Math.min(v,duration),x=back?to-d*1.32:from+d*1.32;
+      const step=Math.sin(d*6)*Math.min(1,(duration-d)*4,d*4);
+      actor.position.set(x,ground(x,z)+Math.abs(step)*.044,z);
+      actor.rotation.y=(back?1.5:.5)*Math.PI+Math.PI*Math.min(1,Math.max(0,v-duration-4));
+      legs[0].rotation.x=.48*step;legs[1].rotation.x=-.48*step;
+    };
+  }
+  spot(-64,95,82,node=>walker(node,-82,-39,95,22,0x326760));
+  spot(-70,112,73,node=>walker(node,-82,-53,112,5,0xb44d2f));
+
+  function deer(node,x,z,angle,young){
+    const body=group(node,x,ground(x,z),z),neck=group(body,0,.98,.58);
+    body.rotation.y=angle;body.scale.setScalar(young?.74:1.08);
+    const b=batch(body),n=batch(neck),hide=young?0xc88043:0x93552e;
+    b.part(stone,0,.93,0,.69,.76,1.82,hide);
+    b.part(stone,0,.85,-.23,.64,.53,1.29,0xe2b880);
+    b.part(gem,0,1.09,-.8,.25,.46,.21,0xffefc7,.45);
+    n.part(post,0,.34,.17,.39,.93,.38,hide,.46);
+    n.part(stone,0,.77,.48,.45,.49,.73,hide);
+    n.part(stone,0,.68,.83,.22,.18,.16,dark);
+    for(const s of [-1,1]){
+      for(const c of [-1,1]){
+        const a=x+.2*s*Math.cos(angle)+.52*c*Math.sin(angle);
+        const v=z-.2*s*Math.sin(angle)+.52*c*Math.cos(angle);
+        const base=(ground(a,v)-body.position.y)/body.scale.y;
+        b.part(post,s*.2,(.98+base)/2,c*.52,.122,1-base,.15,hide);
+        b.part(post,s*.2,.085+base,c*.52,.132,.19,.17,dark);
+      }
+      n.part(gem,s*.23,.95,.37,.23,.47,.16,hide,0,0,-s*.96);
+      n.part(stone,s*.185,.82,.62,.09,.084,.09,dark);
+      if(!young){
+        n.part(post,s*.19,1.2,.29,.07,.72,.07,0xe3c68f,-.54,0,-s*.4);
+        n.part(post,s*.29,1.36,.31,.056,.42,.056,0xe3c68f,.34);
+      }
+    }
+    b.done().castShadow=n.done().castShadow=true;
+    return t=>{neck.rotation.x=.12+1.63*Math.min(1,Math.max(0,.7+Math.sin(.66*t+x)))+.046*Math.sin(t*5);};
+  }
+
+  // Offset wingbeats within the flock.
+  function wings(node,x,z,y,birds){
+    const count=birds?5:9,flock=new T.InstancedMesh(birds?gem:stone,
+      birds?new T.MeshLambertMaterial({color:0x352c32}):new T.MeshBasicMaterial(),2*count);
+    node.add(flock);
+    flock.frustumCulled=false;
+    if(!birds)for(let i=0;i<count*2;i++)flock.setColorAt(i,color.setHex(i%6<2?0x89ebff:0xffbe36));
+    return t=>{
+      const a=t*(birds?.32:.84)+x;
+      flock.position.set(x+Math.sin(a)*(birds?15:2),y+.34*Math.sin(a*3),z+Math.cos(a)*(birds?10:1));
+      flock.rotation.y=a+Math.PI/2;
+      for(let i=0;i<count;i++){
+        const k=Math.sin((birds?6:17)*t+i)*(birds?.52:1.16),r=birds?.51:.075;
+        for(const s of [-1,1]){
+          obj.position.set(i*.91-3+s*r*Math.cos(k),.38*Math.sin(i*8)+r*Math.sin(k),Math.abs(i-2)*.93);
+          obj.rotation.set(0,0,s*k);
+          if(birds)obj.scale.set(1.22,.16,.54);
+          else obj.scale.set(.16,.036,.21);
+          obj.updateMatrix();flock.setMatrixAt(2*i+(s+1)/2,obj.matrix);
+        }
+      }
+      flock.instanceMatrix.needsUpdate=true;
+    };
+  }
+  for(const [x,z] of [[-19,56],[-147,-6],[-360,340]])spot(x,z,101,(node,a,c,y)=>wings(node,a,c,(a===-19?4.6:y+7),true));
+  for(const [x,z] of H.glades)spot(x,z,72,(node,a,c,y)=>{
+    const b=batch(node);
+    // Split hoof marks lead from the road into the clearing.
+    const [dx,dz]=a===-164?[28,0]:a===-450?[0,-18]:[14,-11];
+    for(let i=0;i<19;i++){
+      const u=x+dx*i/19+.27*(i%2),v=z+dz*i/19+Math.sin(i*.52);
+      for(const s of [-1,1])b.part(stone,u+.055*s,ground(u+.055*s,v)+.012,v,.091,.04,.24,0x51392b,0,Math.atan2(dx,dz)+s*.18);
+    }
+    for(let i=0;i<78;i++){
+      const u=x+Math.sin(i*31)*(3+i%6),v=z+Math.cos(i*31)*(3+i%6),h=ground(u,v);
+      b.part(post,u,h+.17,v,.044,.39,.044,0x657338);
+      b.part(stone,u,h+.39,v,.23,.14,.22,[0xffcf57,0x997ac2,0xffefbe][i%3]);
+    }
+    b.done();
+    const buck=deer(node,x-2,z,-1.12,false),fawn=deer(node,x+1,z-1,1.2,true);
+    const flutter=wings(node,x+2,z+3,y+1.31,false);
+    return t=>{buck(t);fawn(t);flutter(t);};
+  });
+
+  function buildSurface(){
+    const b=batch(surface),g=batch(surface,lit),h=(x,z)=>G.terrain.local(H.site,x,z);
+    const {x,z}=H.door;
+    entrance(b,g,x-2,h(x,z),z,Math.PI/2);
+    // A second canvas tent and an open cooking fire on the camp terrace.
+    const cx=-86,cz=98,y=h(cx,cz);
+    for(const s of [-1,1]){
+      b.part(box,cx+s*1.13,y+1.25,cz,3.6,.12,4.7,0xd6a76a,0,0,-s*.85);
+      b.part(box,cx+s*1.16,y+1.28,cz-2.35,3.66,.16,.19,wood,0,0,-s*.85);
+      b.part(box,cx,y+1.34,cz+s*2.3,.16,2.85,.16,dark);
+      b.part(box,cx+s*1.15,y+.45,cz,1,.62,3.9,0x764536);
+    }
+    b.part(box,cx,y+2.62,cz,.19,.17,5.5,wood);
+    b.part(box,cx,y+.06,cz,4.3,.11,4.7,0x814336);
+    for(let i=0;i<10;i++){
+      const a=i*.628;
+      b.part(stone,cx+Math.sin(a)*.8,y+.17,cz-3.8+.8*Math.cos(a),.65,.49,.65,grey);
+    }
+    watercourse(b,g);
+    for(const w of H.water){
+      const mat=new T.ShaderMaterial({uniforms:{time:pondTime},vertexShader:`
+        varying vec3 p;
+        void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`
+        varying vec3 p;uniform float time;
+        void main(){
+          vec2 uv=p.xz;
+          float wave=sin(uv.y*6.+sin(uv.x*.34+uv.y*.71+time)*1.6+sin(uv.x*1.8+time)+time*1.4)+.52*sin(uv.x*3.-time+uv.y*13.);
+          float broken=sin(uv.x*.8+uv.y*.3+time*.86)+sin(uv.x*3.1+uv.y*.9+time*.2);
+          float glint=smoothstep(1.19,1.5,wave)*smoothstep(.1,1.7,broken);
+          float shade=.78+.2*sin(uv.x*.37+sin(uv.y*.52+wave*.08));
+          float depth=smoothstep(.34,1.,length(uv/vec2(${w.a.toFixed(1)},${w.b.toFixed(1)}))+.026*wave);
+          vec3 col=mix(vec3(.015,.074,.145),vec3(.038,.26,.24),depth);
+          gl_FragColor=vec4(col*shade+vec3(.011*wave)+vec3(.47,.62,.65)*glint,1.);
+        }`});
+      const m=new T.Mesh(new T.PlaneGeometry(w.a*2.28,w.b*2.28).rotateX(-Math.PI/2),mat);
+      m.position.set(w.x,w.y,w.z);surface.add(m);
+      for(let i=0;i<95;i++){
+        const t=i*6.283/95,r=1-.066*Math.sin(t*3+.7)-.05*Math.cos(t*5);
+        const a=w.x+Math.cos(t)*w.a*r,c=w.z+Math.sin(t)*w.b*r;
+        if(Math.abs(a-H.brook(c)?.x)<3.6)continue;
+        if(w.pier&&Math.abs(a+17)<3&&c<50)continue;
+        if(i%7<3)for(let j=0;j<6;j++)
+          b.part(cone,a+.19*j,w.y+.25,c+.32*Math.cos(i+j),.15,1+.46*Math.sin(i*j),.12,0x87964a,.13,0,.11*j-.26);
+        else if(i%4===0)b.part(stone,a,w.y+.05,c,1.65,.82,1.34,grey,.2,t);
+      }
+    }
+    const pier=batch(surface);
+    pier.part(box,-18.05,1.21,39,.67,.45,.8,dark);
+    pier.part(post,-18.05,1.47,39,.53,.12,.53,wood);
+    pier.part(post,-18,1.98,39,.056,3.5,.056,wood,.81);
+    for(let i=0;i<38;i++)pier.part(box,-17,.9,23.25+i*.5,3.2,.18,.485,i%3===0?0xa67549:0x855939);
+    for(const s of [-1,1]){
+      for(let i=0;i<=5;i++){
+        const z=23.4+i*3.6;
+        pier.part(post,-17+1.54*s,.1,z,.26,3.25,.26,dark);
+        for(let j=0;j<3;j++)pier.part(post,-17+1.54*s,1.32+j*.07,z,.31,.055,.31,0xc19965);
+      }
+      lamp(b,g,-17+1.48*s,.99,41.4);
+    }
+    pier.done();b.done();g.done();
+    // One continuous pick surface between planks, clear of lamp posts.
+    deck=new T.Mesh(new T.PlaneGeometry(3.1,19).rotateX(-Math.PI/2),matte);
+    deck.position.set(-17,.99,32.5);deck.visible=false;surface.add(deck);
+  }
+  const lamps=Array.from({length:3},()=>{
+    const light=new T.PointLight(0xff9945,5,13,1.4);root.add(light);return light;
+  });
+  return {
+    get inside(){return inside},
+    update(id,pose,t,eye){
+      const o=G.road.origin(id),l=H.level(id,pose.x);
+      inside=!!l;pondTime.value=t;
+      if(active)active.group.visible=false;
+      surface.position.set(H.origin.x-o.x,0,H.origin.z-o.z);
+      const x=pose.x-surface.position.x,z=pose.z-surface.position.z;
+      surface.visible=!l&&o.world===H.origin.world&&Math.abs(x+47)<169&&Math.abs(z-79)<160;
+      scenery(!l&&o.world===H.origin.world,x,z,t);
+      if(surface.visible&&!outside){buildSurface();outside=true;}
+      for(const light of lamps)light.visible=false;
+      if(!l)return;
+      if(!rooms.has(l))rooms.set(l,chamber(l));
+      active=rooms.get(l);active.group.visible=true;
+      for(const {gate,x,z} of active.gates){
+        const u=pose.x-l.base,v=pose.z,dx=eye.x-pose.x,dz=eye.z-v;
+        const k=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
+        gate.visible=k===0||Math.hypot(x-u-k*dx,z-v-k*dz)>3.3;
+      }
+      active.chest.visible=!!H.treasure(G.ui?.c,l);
+      const distance=([u,y,v])=>(u+l.base-pose.x)**2+(v-pose.z)**2;
+      const near=active.lights.slice().sort((a,b)=>distance(a)-distance(b));
+      lamps.forEach((light,i)=>{
+        const [u,y,v]=near[i];light.visible=true;
+        light.position.set(l.base+u,y,v);
+        light.color.setHex(l===H.levels[1]&&i!==1?0x749eff:0xff9945);
+        light.intensity=19+.8*Math.sin(7*t+i);
+      });
+    },
+    pick(ray,hit){
+      const target=inside?active.floor:surface.visible&&deck;
+      if(!target)return null;
+      const p=inside?ray.intersectObject(target,false)[0]:ray.intersectObjects([deck,...crossings],false)[0];
+      return p?hit.copy(p.point):null;
+    }
+  };
+};
+}

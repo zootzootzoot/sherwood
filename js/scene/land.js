@@ -193,10 +193,11 @@
   function build(scene) {
     scene.fog = new T.FogExp2(FOG, 0.034);
     // sky: moon, thin cloud and a far treeline, all in one shader
+    const vale={value:0};
     const sky = new T.Mesh(new T.SphereGeometry(90, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { uN: noiseTex, m: { value: MOON }, t: wind, f: { value: FOG }, ...SKY, bolt },
+      uniforms: { uN: noiseTex, m: { value: MOON }, t: wind, f: { value: FOG }, ...SKY, vale, bolt },
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
-      fragmentShader: `varying vec3 d;uniform vec3 m,f,top,mid,orb;uniform float t,sun,ridge,cover,bolt;${NOISE}
+      fragmentShader: `varying vec3 d;uniform vec3 m,f,top,mid,orb;uniform float t,sun,ridge,cover,bolt,vale;${NOISE}
       void main(){vec3 n=normalize(d);float e=n.y;float md=dot(n,m);
                 vec3 c=mix(f*1.05,mid,smoothstep(0.,.26,e));c=mix(c,top,smoothstep(.2,.85,e));
         vec2 cu=n.xz/(abs(e)+.22);float cl=fbm(cu*1.25+vec2(t*.012,0.));float cl2=fbm(cu*3.1-vec2(t*.02,1.));
@@ -228,6 +229,41 @@
         float a=atan(n.x,-n.z);float tl=(.045+.05*fbm(vec2(a*7.63944,1.))+.03*vn(vec2(a*71.3014,4.)))*ridge+(1.-ridge)*(.03+.22*pow(fbm(vec2(a*2.54648,2.)),1.6));
         c+=bolt*vec3(.5,.72,.95)*(.25+cloud*1.6)*exp(-dot(n-vec3(-.45,.35,-.8),n-vec3(-.45,.35,-.8))*2.2);c=mix(f*.62,c,smoothstep(tl-.012,tl+.012,e));
         float tl2=.02+.035*fbm(vec2(a*15.2789,9.));c=mix(f*.95,c,smoothstep(-.02,tl2+.03,e));
+        // Far ridges belong to the sky, beyond the streamed walking surface.
+        // The paired summits flank the eastern road. A lower wooded spur
+        // crosses their feet. Using direction keeps both layers fixed in yaw.
+        if(vale>0.){
+          float east=dot(n.xz,vec2(.98137,-.19213));
+          float across=dot(n.xz,vec2(.19213,.98137));
+          float cut=abs(across+.065);
+          float crown=max(.113-.62*cut,.081-.47*abs(across-.072));
+          float shoulder=max(.139-.61*abs(across-.29),.17-.5*abs(across+.48));
+          float crest=.053+.028*sin(7.*a)+.024*sin(13.*a+.7);
+          crest=mix(crest,max(.025,max(crown,shoulder)-.015),smoothstep(.7,.86,east));
+          float split=max(.096-.38*abs(n.x-.065),.138-.81*abs(n.x+.11));
+          crest=mix(crest,max(crest,split),smoothstep(.94,.98,-n.z));
+          float crag=abs(sin(37.*a+.8))*.012+abs(sin(83.*a))*.007;
+          crest+=crag+.006*sin(137.*a);
+          float stoneLight=fbm(n.xz*67.+vec2(e*14.,e*49.));
+          float slope=cos(37.*a+e*18.)+.6*cos(72.*a+e*36.)+stoneLight*2.3-1.13;
+          slope+=.44*sin(a*217.+e*152.+stoneLight*8.);
+          float sunward=smoothstep(-.3,.12,slope-.2);
+          vec3 high=mix(vec3(.069,.089,.16),vec3(.21,.195,.23),sunward);
+          high=mix(high,vec3(.41,.316,.30),.6*smoothstep(.094,.14,e)*sunward);
+          float wood=fbm(n.xz*92.+vec2(e*34.,e*19.));
+          vec3 low=mix(vec3(.039,.082,.093),vec3(.114,.146,.172),wood);
+          high*=.76+.48*stoneLight;
+          float foothill=-.018+.017*sin(9.*a+.4)+.012*sin(19.*a)+.019*wood;
+          high=mix(high,vec3(.21,.245,.32),1.-smoothstep(-.05,.10,e));
+          vec3 mountain=mix(low,high,smoothstep(foothill-.001,foothill+.001,e));
+          mountain*=mix(vec3(.15,.26,.46),vec3(1.),sun);
+          mountain=mix(mountain,f,1.-smoothstep(-.15,.008,e));
+          vec3 air=mix(f,vec3(.31,.48,.65),sun);
+          vec3 skyline=mix(mountain,air,smoothstep(crest-.0015,crest+.0015,e));
+          // Keep the sun and moon visible above the crest.
+          skyline=mix(skyline,c,smoothstep(.993,.998,md)*smoothstep(crest,crest+.01,e));
+          c=mix(c,skyline,vale*(1.-smoothstep(.17,.28,e)));
+        }
         gl_FragColor=vec4(c,1.);}` }));
     sky.renderOrder = 4; sky.frustumCulled = false; scene.add(sky);
 
@@ -353,12 +389,14 @@
       if (now || !cur.top) for (const k in want) cur[k] = Array.isArray(want[k]) ? want[k].slice() : want[k];
     };
     const ease = dt => { const k = 1 - Math.exp(-dt * .9); for (const n of num) cur[n] += (want[n] - cur[n]) * k; for (const n of cols) for (let i = 0; i < 3; i++) cur[n][i] += (want[n][i] - cur[n][i]) * k;
-      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze); scene.fog.color.copy(FOG); scene.fog.density = exploring ? cur.fog * (urban?.26:.58) : cur.fog;
+      SKY.top.value.setRGB(...cur.top); SKY.mid.value.setRGB(...cur.mid); SKY.orb.value.setRGB(...cur.orb); SKY.sun.value = cur.sun; SKY.ridge.value = cur.ridge; SKY.cover.value = cur.cover; FOG.setRGB(...cur.haze);
+      if(clarity)FOG.lerp(valeHaze,.64*clarity*cur.sun);
+      scene.fog.color.copy(FOG); scene.fog.density = exploring ? cur.fog * (1-.64*clarity) * (urban?.26:.58-.15*T.MathUtils.smoothstep(fieldY,5,20)) : cur.fog;
       moon.color.setRGB(...cur.ray); moon.intensity = cur.light; hemi.color.setRGB(...cur.over); hemi.groundColor.setRGB(...cur.under); hemi.intensity = cur.hemi + bolt.value * 3.2;
       gm.color.setRGB(...cur.ground); paint('grass', cur.grass); paint('leaves', cur.leaf); paint('needles', cur.leaf); paint('rock', cur.rock); paint('spire', cur.rock, 1.25); for (const m of mist) m.material.uniforms.c.value.setRGB(...cur.mist); };
     const clear = b => chunks.forEach((c, i) => { const cz = -(b + i - 1) * CH; for (const m of c.children) { const u = m.userData; if (!u.base || !u.list) continue; const a = m.instanceMatrix.array; a.set(u.base); u.list.forEach((l, k) => { if (inRing(l.x, cz + l.z)) for (let q = 0; q < 12; q++) a[k * 16 + q] = 0; }); m.instanceMatrix.needsUpdate = true; } });
     const flake = (FX, z, dt, x=0) => { // weather, a few motes at a time
-      const w = WEATHER[weather]; if (!w) return; let n = w.n * dt; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); while (n--) { const [vx, vy, vz] = w.v; FX.add(x + rr(-4.5, 4.5), w.up ? rr(0, .6) : rr(2.2, 4.4), z + rr(-9, 2.6), vx + rr(-.3, .3), vy * rr(.7, 1.3), vz + rr(-.3, .3), { l: w.l, c: w.c, s: rr(w.s * .6, w.s), a: w.a, glow: w.glow, w: w.w }); } };
+      const w = WEATHER[weather]; if (!w||scene.userData.cavern) return; let n = w.n * dt; n = Math.floor(n) + (R() < n % 1 ? 1 : 0); while (n--) { const [vx, vy, vz] = w.v; FX.add(x + rr(-4.5, 4.5), w.up ? rr(0, .6) : rr(2.2, 4.4), z + rr(-9, 2.6), vx + rr(-.3, .3), vy * rr(.7, 1.3), vz + rr(-.3, .3), { l: w.l, c: w.c, s: rr(w.s * .6, w.s), a: w.a, glow: w.glow, w: w.w }); } };
     setLook('night', 1, true);
     const fw = new T.Vector3(), M = new T.Matrix4();
     const cull = (cam, b) => { cam.getWorldDirection(fw); const cx = cam.position.x, cz = cam.position.z, h = Math.hypot(fw.x, fw.z) || 1, fx = fw.x / h, fz = fw.z / h, side = Math.tan(cam.fov * Math.PI / 360) * Math.max(cam.aspect, .6) * 1.25;
@@ -374,18 +412,28 @@
       for (const c of chunks) for (const m of c.children) if (m.userData.strip !== undefined) { const f = seen(0, c.position.z + m.userData.strip, 8); m.visible = has.grass && f !== -99 && f < 19; } };
     // the wet road mirrors sky, trees and fighters, drawn once more from below at low resolution
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-    let field=null, exploring=false, fieldX=0,urban=false;
+    const valeHaze=new T.Color(.125,.19,.23);
+    let clarity=0,field=null, exploring=false, fieldX=0,fieldY=0,urban=false;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
+      intersect(ray,hit) { return exploring ? field.intersect(ray,hit) : null; },
       explore(context) {
         if (context) {
-          field ||= clearing(scene,gm,woods,parts,site.sites.inn);
+          field ||= clearing(scene,gm,woods,parts,site.sites.inn,vale);
+          clarity=globalThis.WI.terrain.valeWeight(context.id,context.pose.x,context.pose.z);
+          scene.userData.elmwood=vale.value=clarity;
           fieldX=context.pose.x;
+          fieldY=globalThis.WI.terrain.local(context.id,fieldX,context.pose.z);
           const X=globalThis.WI.road,o=X.origin(context.id);
           urban=!!globalThis.WI.cities?.at(context.id,o.x+fieldX,o.z+context.pose.z,62);
+          scene.userData.cavern=!!globalThis.WI.hollows?.level(context.id,fieldX);
           field.update(context,has,wind.value);
         }
         if (exploring === !!context) return;
         exploring=!!context;
+        if(!exploring){
+          scene.userData.cavern=false;
+          scene.userData.elmwood=vale.value=clarity=0;
+        }
         field.group.visible=exploring;
         for(const chunk of chunks)chunk.visible=!exploring;
         if(exploring)for(const w of woods)for(const mesh of [w.plain,w.full,w.echo,w.leaves])mesh.visible=false;
@@ -409,9 +457,14 @@
         const b = Math.floor(-cz / CH); if (b !== seenB) { seenB = b; clear(b); } chunks.forEach((c, i) => { c.position.z = -(b + i - 1) * CH; });
         const along = -cz - b * CH; chunks[0].visible = behind || along < 7; chunks[3].visible = along > 7; for (let i = 0; i < 4; i++) for (const m of chunks[i].children) if (m.count) m.visible = !m.userData.off && !(i === 3 && m.count > 60); cull(cam, b); // skip what is off screen or lost in fog
         }
-        const cx=exploring ? fieldX : 0;
-        moon.target.position.set(cx, 0, cz - 2); moon.position.set(cx+2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
-        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
+        if(scene.userData.cavern){
+          scene.fog.color.setHex(0x182033);scene.fog.density=.046;
+          moon.intensity=.48;hemi.intensity=.92;hemi.color.setHex(0xbedaff);
+          hemi.groundColor.setHex(0x846075);
+        }
+        const cx=exploring ? fieldX : 0, cy=exploring ? fieldY : 0;
+        moon.target.position.set(cx, cy, cz - 2); moon.position.set(cx+2.6, cy+8.8, cz - 17); moon.target.updateMatrixWorld();
+        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, cy+m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = scene.userData.cavern?0:.32 * (1-.74*clarity) * (1 - .66 * cur.sun); }
       } };
   }
 
@@ -449,8 +502,8 @@
     geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g; },
     done(mat) { const m = new T.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; } }; }
 
-  // The playable floor is level so the pointer plane matches dry ground.
-  function clearing(scene,gm,woods,parts,inn) {
+  // Picking and placement share the streamed elevation mesh.
+  function clearing(scene,gm,woods,parts,inn,vale) {
     const saved=seed;
     seed=34931;
     const group=new T.Group(), paths=new T.Group(), shrine=new T.Group();
@@ -462,14 +515,43 @@
     // Positions, surface grain, road distances and plant seeds use atlas
     // metres. Rebasing changes just the group's offset, never its contents.
     const G=globalThis.WI, road=G.road, tiles=new Map(), objects=new Map();
-    const size=32, atlas=gm.clone();
+    const size=32, atlas=gm.clone(),focusXZ={value:new T.Vector2()},atlasOrigin={value:new T.Vector2()};
     atlas.color=gm.color;
     atlas.customProgramCacheKey=()=>'atlas';
     atlas.onBeforeCompile=s=>{
       gm.onBeforeCompile(s);
-      s.vertexShader='attribute float trail; varying float roadDist;\n'+s.vertexShader.replace('vWp=position;','vWp=position; roadDist=trail;');
-      s.fragmentShader='varying float roadDist;\n'+s.fragmentShader.replaceAll('vWp.x*vWp.x','roadDist*roadDist')
-        .replace('abs(vWp.x)','roadDist').replace('abs(vWp.x-drift)','abs(roadDist-drift*.28)');
+      s.uniforms.vale=vale;
+      s.uniforms.focusXZ=focusXZ;
+      s.uniforms.atlasOrigin=atlasOrigin;
+      s.vertexShader='uniform vec2 atlasOrigin; attribute float trail; varying float roadDist,steep;\n'+s.vertexShader.replace('vWp=position;','vWp=position; vWp.xz+=modelMatrix[3].xz+atlasOrigin; roadDist=trail; steep=1.-normal.y;');
+      s.fragmentShader='uniform float vale; uniform vec2 focusXZ; varying float roadDist,steep;\n'+s.fragmentShader.replaceAll('vWp.x*vWp.x','roadDist*roadDist')
+        .replace('abs(vWp.x)','roadDist').replace('abs(vWp.x-drift)','abs(roadDist-drift*.28)')
+        .replace('thread*.65','thread*mix(.65,.07,vale)')
+        .replace('float damp=', `// Tilted beds of pale limestone, dark seams and mossy lips.
+          float exposure=smoothstep(.058,.23,steep+.21*(g1-.5))*smoothstep(2.,4.,roadDist);
+          vec2 rockUV=vec2(vWp.x+.64*vWp.z,vWp.y+.12*vWp.z);
+          float chips=fbm(rockUV*2.1);
+          float layer=mix(vWp.y*.57+dot(vWp.xz,vec2(.072,-.115))+.43*g1+.25*chips,
+            vWp.y*.27+dot(vWp.xz,vec2(.046,-.069))+.16*g1+.12*chips,vale);
+          layer+=vale*.21*floor(vWp.x*.33+vWp.z*.16+.23*g1);
+          float ledge=fract(layer);
+          float seam=smoothstep(.02,.21,ledge)*(1.-smoothstep(.9,1.,ledge));
+          float slab=fract(dot(vec3(rockUV.x,floor(layer),chips),mix(vec3(.42,.22,.32),vec3(.32,.18,.19),vale)));
+          seam*=mix(1.,mix(.78,1.12,smoothstep(.28,.67,slab)),vale);
+          seam*=.55+.45*smoothstep(.02,.11,slab);
+          vec3 stone=mix(vec3(.054,.057,.071),mix(vec3(.24,.215,.18),vec3(.165,.157,.145),vale),.43*chips+.22*seam+.31*fract(floor(layer)*.381));
+          float moss=smoothstep(.48,.67,bed+.19*(1.-seam)-steep*.29);
+          stone=mix(stone,vec3(.068,.108,.033),moss);
+          diffuseColor.rgb=mix(diffuseColor.rgb,stone*mix(.48+.59*seam,.54+.5*seam,vale),exposure);
+          float damp=`)
+        .replace('vec2 gr=nn', `// Catch light on the planes of each exposed shelf.
+          vec3 facet=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+          normal=normalize(mix(normal,facet,exposure*.76));
+          vec2 gr=nn`)
+        .replace('#include <fog_fragment>', `#include <fog_fragment>
+          // Match the far edge to the base of the sky before a tile is released.
+          float edgeDistance=length(focusXZ-vWw.xz);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vale*smoothstep(53.,64.,edgeDistance)*smoothstep(.02,.28,(cameraPosition.y-vWw.y)/max(edgeDistance,1.)));`);
     };
     const sea=new T.Mesh(new T.PlaneGeometry(260,260).rotateX(-Math.PI/2),
       new T.MeshStandardMaterial({color:0x28627a,roughness:.32}));
@@ -483,46 +565,95 @@
       }
       return Math.sqrt(best);
     }
+    const walk=G.terrain.saddleWalk.map(([u,v])=>({
+      x:138.0744+.98137*u+.19213*v,z:8625.078-.19213*u+.98137*v
+    }));
+    const shortcuts=walk.slice(1).map(({x,z},i)=>({...walk[i],bx:x,bz:z}));
+    const elmwoodTrees=[
+      [-42,-15,.71],[-39,-18,.57],[-34,-16,.85],[-31,27,.7],
+      [30,15,.72],[35,17,.58],[69,-17,.77],[75,-16,.63],[78,-19,.89]
+    ];
     function tile(i,j,id,land){
       const x=i*size,z=j*size;
       // distance() saturates at ten metres for texture sampling. Segment
       // selection for whole tiles instead uses expanded bounds.
-      const segments=land.roads.filter(r=>Math.min(r.x,r.bx)<x+43 && Math.max(r.x,r.bx)>x-11 &&
-        Math.min(r.z,r.bz)<z+43 && Math.max(r.z,r.bz)>z-11);
+      const inTile=r=>Math.min(r.x,r.bx)<x+43 && Math.max(r.x,r.bx)>x-11 &&
+        Math.min(r.z,r.bz)<z+43 && Math.max(r.z,r.bz)>z-11;
+      const segments=land.roads.filter(inTile);
+      const paths=road.origin(id).world===0?shortcuts.filter(inTile):[];
+      function tread(u,v){
+        const main=distance(u,v,segments);
+        return paths.length?Math.min(main,.56+1.62*distance(u,v,paths)):main;
+      }
       const near=land.sites.filter(s=>Math.abs(s.x-x-16)<46&&Math.abs(s.z-z-16)<46);
       const w=road.wharf?.(id);
       const slip=(u,v,pad)=>w&&(u-w.x)*w.side>5-pad&&(u-w.x)*w.side<26+pad&&v-w.z> -38-pad&&v-w.z<12+pad;
-      const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2).translate(x+16,0,z+16);
+      const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2);
       const a=floor.attributes.position, colors=[], trails=[];
+      const {grid,stride,step}=G.terrain, heights=grid(id,i,j);
+      const normal=floor.attributes.normal, slope=new T.Vector3();
       for(let k=0;k<a.count;k++){
-        const u=a.getX(k),v=a.getZ(k),d=distance(u,v,segments);
-        if(!road.onLand(id,u,v)||slip(u,v,0))a.setY(k,-.6);
+        const u=x+16+a.getX(k),v=z+16+a.getZ(k),d=tread(u,v);
+        const h=(Math.floor(k/41)+1)*stride+k%41+1;
+        a.setY(k,heights[h]);
+        slope.set(heights[h-1]-heights[h+1],2*step,heights[h-stride]-heights[h+stride]).normalize();
+        normal.setXYZ(k,slope.x,slope.y,slope.z);
         const n=.79+.42*Math.abs(Math.sin(u*12.9+Math.sin(v*1.93)*4)),p=Math.exp(-d*d/3.2);
         colors.push((.05+.1*p)*n,(.066+.066*p)*n,(.05+.042*p)*n);
         trails.push(d);
       }
       floor.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       floor.setAttribute('trail',new T.Float32BufferAttribute(trails,1));
+      // Keep Float32 vertices near zero. Atlas z exceeds 8 km here and
+      // rounding the grid before the raycast moves hits on steep faces.
       const turf=new T.Mesh(floor,atlas);
+      turf.position.set(x+16,0,z+16);
       turf.receiveShadow=true;
       turf.name='atlas:'+i+':'+j;
       group.add(turf);
-      const old=seed,trees=[],plants=[];
+      const old=seed,trees=[],plants=[],eastWorld=road.origin(id).world===0;
       seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
       for(let k=0;k<420;k++){
         const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
-        if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
+        const trail=tread(u,v);
+        const H=G.hollows;
+        if(H&&eastWorld){
+          const a=u-H.origin.x,b=v-H.origin.z;
+          if(H.reserve(a,b,tree)||H.wet(a,b,tree?1.5:.4)||tree&&Math.hypot(a+36,b-13)<8||H.deck(a,b)||Math.hypot(a+104,b-62)<6||Math.hypot(a+86,b-98)<5)continue;
+        }
+        if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||trail<(tree?3:1.65)||!road.onLand(id,u,v))continue;
         if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
-        const p={x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
-        if(tree){
-          obj.position.set(u,-.18,v);
-          obj.rotation.set(0,angle,0);
-          obj.scale.setScalar(scale);
-          obj.updateMatrix();
-          p.matrix=obj.matrix.clone();
-          p.bound=canopy[p.kind].clone().applyMatrix4(p.matrix);
-          trees.push(p);
-        }else plants.push(p);
+        const p={x:u,y:G.terrain.height(id,u,v),z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
+        // Keep upright trunks and flowers off exposed faces.
+        const col=Math.round((u-x)/step),row=Math.round((v-z)/step);
+        const up=normal.getY(row*41+col);
+        // Keep the road framed by small trees below the split skyline.
+        if(tree&&eastWorld){
+          p.scale*=G.terrain.treeScale(u,v,trail);
+          if(!p.scale)continue;
+        }
+        if(up<.82||tree&&p.y>10&&G.terrain.glade(u,v))continue;
+        if(!tree&&p.kind===2&&up<.96)p.scale*=1.75;
+        if(tree)addTree(p);
+        else plants.push(p);
+      }
+      function addTree(p){
+        obj.position.set(p.x,p.y-.18,p.z);
+        obj.rotation.set(0,p.angle,0);
+        obj.scale.setScalar(p.scale);
+        obj.updateMatrix();
+        p.matrix=obj.matrix.clone();
+        p.bound=canopy[p.kind].clone().applyMatrix4(p.matrix);
+        trees.push(p);
+      }
+      // Clumps at the foot of the fins provide a scale cue. The same
+      // absolute coordinates are used on either side of an origin change.
+      if(eastWorld)for(const [along,across,scale] of elmwoodTrees){
+        const u=138.0744+along*.98137+across*.19213;
+        const v=8625.078-along*.19213+across*.98137;
+        if(u<x||u>=x+size||v<z||v>=z+size||tread(u,v)<4)continue;
+        const y=G.terrain.height(id,u,v),kind=Math.abs(along)%woods.length;
+        addTree({x:u,y,z:v,angle:along,scale,kind});
       }
       seed=old;
       return {turf,plants,trees,i,j};
@@ -539,12 +670,13 @@
     // Share the road's bark, wind and foliage shaders, but give the atlas
     // its own per-instance coverage. A fixed screen-door mask writes normal
     // depth, so overlapping leaves and trunks require no sorted alpha pass.
+    const treeLimit=25*10+elmwoodTrees.length;
     function treePool(source){
-      const m=pool(source,250),g=new T.BufferGeometry();
+      const m=pool(source,treeLimit),g=new T.BufferGeometry();
       g.setIndex(source.geometry.index);
       for(const [name,a] of Object.entries(source.geometry.attributes))g.setAttribute(name,a);
       for(const [name,n] of [['treeCover',1],['treeRayA',4],['treeRayB',4]]){
-        g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(250*n),n).setUsage(T.DynamicDrawUsage));
+        g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(treeLimit*n),n).setUsage(T.DynamicDrawUsage));
       }
       m.geometry=g;
       const base=source.material;
@@ -596,7 +728,7 @@
     const frustum=new T.Frustum(),clip=new T.Matrix4(),sphere=new T.Sphere();
     const obj=new T.Object3D();
     function plant(p){
-      obj.position.set(p.x,-.03,p.z);
+      obj.position.set(p.x,p.y-.03,p.z);
       obj.rotation.set(0,p.angle,0);
       obj.scale.setScalar(p.scale*.79);
       if(p.kind===2)obj.scale.y*=.44;
@@ -646,7 +778,8 @@
     crystal.scale.y=1.65;
     crystal.castShadow=false;
     shrine.add(ruin.done(solid),crystal);
-    scene.add(group);
+    const root=new T.Group(),features=G.hollows?.build?.(root);
+    root.add(group);scene.add(root);
     seed=saved;
     // Keep real architecture anchored to its own atlas position even across
     // a change of nearest quest stop. Clones share geometry and materials.
@@ -943,10 +1076,25 @@
     let previous='',lastWind,foliage;
     const rays=[],none=new T.Vector4(0,0,0,0);
     const smooth=T.MathUtils.smoothstep;
-    return {group,update({id,pose,eye,focus,lens,clock},has,t){
+    return {group:root,intersect(ray,hit){
+      if(features?.inside)return features.pick(ray,hit);
+      const hits=[];
+      if(features?.pick(ray,hit))return hit;
+      for(const {turf} of tiles.values())ray.intersectObject(turf,false,hits);
+      return hits.length?hit.copy(hits[0].point):null;
+    },update({id,pose,eye,focus,lens,clock},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
+      features?.update(id,pose,t,eye);
+      group.visible=!features?.inside;
+      if(!group.visible)return;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
+      focusXZ.value.set(pose.x,pose.z);
+      atlasOrigin.value.set(o.x,o.z);
+      // The 640 m land discs cover the whole local mesh this far inland.
+      // Avoid a false line of water behind the hills in high, clear views.
+      sea.visible=!vale.value||
+        !land.sites.some(s=>Math.abs(x-s.x)+Math.abs(z-s.z)<480);
       const w=road.wharf?.(id);
       if(w&&Math.hypot(x-w.x,z-w.z)<115){
         harbor ||= buildHarbor();
@@ -1011,7 +1159,7 @@
       // normalized directions once per frame, shared by trunk and canopy.
       for(let i=0;i<focus.length;i++){
         const f=focus[i],r=rays[i]??=new T.Vector4();
-        r.set(eye.x-f.x,eye.y-1,eye.z-f.z,0);
+        r.set(eye.x-f.x,eye.y-G.terrain.local(id,f.x,f.z)-1,eye.z-f.z,0);
         const length=r.length()||1;
         r.multiplyScalar(1/length);r.w=length;
       }
@@ -1434,10 +1582,11 @@
     Object.assign(U,contacts.u);
     U.skyRay={value:new T.Matrix4()};
     U.airScale={value:1};
+    U.clarity={value:0};
     U.inkWeight.value=.53;
     U.occlusion.value=.45;
     const comp = M(`${Ink.relief(1)}${Ink.strike}
-      uniform float airScale;uniform mat4 skyRay;uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
+      uniform float airScale,clarity;uniform mat4 skyRay;uniform sampler2D s,b1,b2,r;uniform float t,hurt,grey,dark,zoom,ab,as,day;uniform vec3 flash;uniform vec2 c,px;${NOISE}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
         // Keep the paper still as the camera moves. The coarse wash and fine
@@ -1446,7 +1595,7 @@
         vec4 fiber=texture2D(uN,paper);
         float wash=texture2D(uN,paper*.43+fiber.ba*.013).r-.48;
         float tooth=h21(gl_FragCoord.xy)-.5;
-        float depth=distanceAt(u)*airScale;
+        float depth=distanceAt(u)*airScale*(1.-.38*clarity);
         float farPlane=smoothstep(10.,24.,depth);
         vec2 brush=px*clamp(.0016/px.y,1.,2.6);
         vec2 uv=u+(fiber.ba-.5)*brush*(.13+.46*farPlane);
@@ -1483,7 +1632,7 @@
         vec3 sky=mix(vec3(.42,.56,.85),vec3(.89,.60,.58),day);
         float back=smoothstep(12.,44.,depth);
         vec3 tint=mix(mist,sky,back);
-        x=mix(x,tint,.52*air*(1.-.65*value));
+        x=mix(x,tint,(.52-.36*clarity)*air*(1.-.65*value));
         // Project parallel shafts into the haze. Modulate their widths
         // with the same drifting noise as the canopy.
         vec3 rayDir=normalize((skyRay*vec4(u*2.-1.,1.,1.)).xyz);
@@ -1492,7 +1641,7 @@
         float veil=smoothstep(.48,.94,beam)*smoothstep(9.,21.,depth);
         float water=.026+.022*day+farPlane*.045+wash*.14+(fiber.r-.48)*.095;
         x=mix(x,base,clamp(water,0.,.35));
-        x+=base*veil*(.16+.09*day)*(.45+u.y)*(1.-x*.8);
+        x+=base*veil*(1.-.76*clarity)*(.16+.09*day)*(.45+u.y)*(1.-x*.8);
         x*=1.-pool*.115;
         x+=tooth*.022+(fiber.b-fiber.a)*.018;
         vec2 q=(u-.5)*vec2(min(as,1.)*.35+.75,1.);
@@ -1537,6 +1686,7 @@
         if(main.samples!==samples){main.dispose();main.samples=samples;}
         main.setSize(w, h); painting.setSize(w,h); const s = (t, k) => t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); s(a, 4); s(b, 4); s(c, 12); s(d, 12); s(rays, 4); U.as.value = w / h; U.px.value.set(1 / w, 1 / h); },
       render(scene, camera) {
+        U.clarity.value=scene.userData.cavern?1.31:scene.userData.elmwood||0;
         U.airScale.value=camera.userData.airScale || 1;
         U.skyRay.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
         contacts.update(camera,Math.max(1.18,Math.min(2.55,main.height/510)));
@@ -1546,7 +1696,7 @@
         bl(a, b, 1, 0); bl(b, a, 0, 1); bl(a, c, 1, 0); bl(c, d, 0, 1); bl(d, c, 1.6, 0); bl(c, d, 0, 1.6);
         mv.copy(MOON).multiplyScalar(60).add(camera.position).project(camera);
         const vis = mv.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(mv.x, mv.y) - .7) * 1.1) : 0;
-        ray.uniforms.s.value = main.texture; ray.uniforms.m.value.set(mv.x * .5 + .5, mv.y * .5 + .5); ray.uniforms.k.value = vis * .16; pass(ray, rays);
+        ray.uniforms.s.value = main.texture; ray.uniforms.m.value.set(mv.x * .5 + .5, mv.y * .5 + .5); ray.uniforms.k.value = scene.userData.cavern?0:vis * .16 * (1-.6*U.clarity.value); pass(ray, rays);
         U.s.value = main.texture; U.b1.value = a.texture; U.b2.value = d.texture; U.r.value = rays.texture; pass(comp, painting); pass(resolveEdges,null);
       } };
   }

@@ -184,12 +184,12 @@ const roadCache=new WeakMap();
 function verges(land){
   if(roadCache.has(land))return roadCache.get(land);
   const buckets=new Map();
-  for(const r of land.roads){
-    const dx=r.bx-r.x,dz=r.bz-r.z,length=Math.hypot(dx,dz);
-    const sections=Math.floor(length/88);
+  for(const r of land.routes){
+    const sections=Math.floor(r.length/88);
     for(let i=1;i<sections;i++){
       const camp=i%5===3,offset=(i%2?1:-1)*(camp?6.5:3.4);
-      const x=r.x+dx*i/sections-dz*offset/length,z=r.z+dz*i/sections+dx*offset/length;
+      const point=G.road.point(r.from,r.to,i/sections),dx=Math.sin(point.yaw),dz=Math.cos(point.yaw);
+      const x=point.x-dz*offset,z=point.z+dx*offset;
       if(land.sites.some(s=>(x-s.x)**2+(z-s.z)**2<40**2))continue;
       const key=Math.floor(x/80)+'/'+Math.floor(z/80);
       const list=buckets.get(key)||[];
@@ -219,10 +219,11 @@ D.create=scene=>{
   const obj=new T.Object3D();
   let last;
   function place(m){
+    if(m.place===2&&m.profession==='Fishing'&&m.index===14)return; // pier tackle
     const batch=meshes[m.profession||m.kind];
     if(!batch||batch.count>=batch.instanceMatrix.count||!m.available&&m.profession)return;
     const size=Math.min(1,(74-m.distance)/7);
-    obj.position.set(m.x,0,m.z);
+    obj.position.set(m.x,G.terrain.local(last.at,m.x,m.z),m.z);
     obj.rotation.y=m.yaw??(m.seed%1000)*.006283;
     obj.scale.setScalar(Math.max(.001,size));
     obj.updateMatrix();

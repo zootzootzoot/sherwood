@@ -26,7 +26,8 @@ function camera(c){
   const a=state||lastCamera;
   return a&&a.id===c?.id&&a.since===c.trip?.since
     ?{cameraYaw:a.cameraYaw,cameraPitch:a.cameraPitch}
-    :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:G.cities?.local(c) ? .30 : .56};
+    :{cameraYaw:G.road.pier(c)?.side*Math.PI/2||0,cameraPitch:G.cities?.local(c) ? .30 :
+      G.terrain?.desktopPitch(c?.trip?.at,globalThis.innerWidth,globalThis.innerHeight)??.56};
 }
 function leaveField(){
   if(!state)return;
@@ -247,8 +248,15 @@ U.acts.roam=async (value,c)=>{
     cancel();await flush();
     if(U.c?.id!==c.id)return;
     const service=op==='service'&&G.cities.local(U.c)?.door;
-    const harvested=c.trip?.harvested||0;
+    const harvested=c.trip?.harvested||0,oldX=c.trip?.roam?.x,coins=c.gold;
     await U.order('roam',op==='harvest'?{op,id}:(op==='travel'||op==='inn')?{op,place:Number(id)}:{op});
+    if(op==='passage'){
+      const r=U.c.trip?.roam;
+      if(r&&r.x!==oldX){
+        state=null;
+        lastCamera={id:c.id,since:U.c.trip.since,cameraYaw:Math.PI-r.yaw,cameraPitch:.34};
+      }else if(U.c.gold>coins)U.toast('Found '+(U.c.gold-coins)+' copper');
+    }
     if(service){
       if(service.i===4)U.show('fly');
       else if(service.i)U.acts.goto(['','mkt:browse','chr:jobs','mkt:shop'][service.i]);

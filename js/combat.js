@@ -771,7 +771,13 @@ const step = F => {
     if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) weaponShot(F, f, e, hst);
     if (f.petKind && f.petOff <= F.t && !e.stealth && !f.stealth && !f.flee && F.t >= f.pet && !sf) { f.pet = F.t + f.C.pet[0]; hurt(F, f, e, f.C.pet[1] * (f.T.petdmg || 1) * (f.R.petdmg || 1) * mul(f, 'pet') * ({wolf:1, cat:1.25, bear:.75, spellhound:.9, succubus:1.2, voidguard:.7, imp:1}[f.petKind] || 1), 'pet', {direct:false, school:f.petKind === 'imp' ? 'fire' : 'physical'}); }
     if (F.foes && (f.petKind === 'wolf' || f.petKind === 'bear' || f.petKind === 'voidguard') && f.petOff <= F.t && !f.stealth && F.t >= (f.growlAt || 0)) growl(F, f);
+    const anchor=F.terrainAnchor,ground=globalThis.WI?.hollows;
+    const x0=f.x,z0=f.z;
     walk(F, f, e);
+    if(anchor&&ground&&(x0!==f.x||z0!==f.z)&&
+      !ground.step(anchor.at,anchor.x+x0*.9144,anchor.z+z0*.9144,anchor.x+f.x*.9144,anchor.z+f.z*.9144)){
+      f.x=x0;f.z=z0;
+    }
   }
   if (F.foes) return settle(F);
   if (F.a.hp <= 0 || F.b.hp <= 0) { F.over = F.a.hp <= 0 && F.b.hp <= 0 ? 'both' : F.a.hp <= 0 ? 'b' : 'a'; F.how = 'death'; say(F, F.a.hp <= 0 ? F.a : F.b, 'death', {}); }
