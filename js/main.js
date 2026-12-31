@@ -232,13 +232,53 @@ Object.assign(U.acts, {
   impgo:() => { let o; try { o = JSON.parse(decodeURIComponent(escape(atob($('imptext').value.trim())))); } catch (x) {} if (o && o.v === 1) throw Error('That backup is from before the new names, so this version can’t read it.'); if (!good(o) || !o.chars.length) throw Error('That is not a Sherwood Idle backup.'); adopt(o); U.close(); catchUp(); U.save(1); },
 });
 const park = c => { G.setAct(c, null); };
+const advice={
+  warrior:'Approach one enemy. Hold Attack and build rage before pulling another.',
+  rogue:'Circle behind a lone enemy. Let energy recover between strikes.',
+  mage:'Open from range. Back away while your spells slow the pursuit.',
+  hunter:'Shoot from open ground. Keep moving to stay out of reach.',
+  priest:'Open at range. Save enough mana to heal after the pull.',
+  warlock:'Open with a spell and keep some space while damage builds.',
+  druid:'Pull one enemy at a time and keep mana for a heal.',
+  shaman:'Open with a spell, then meet the enemy in melee.',
+  paladin:'Start in melee. Save enough mana to heal between fights.'
+};
+U.sheets.firstFire=c=>U.head('Your first campfire',G.t(U.at(c.at).n))+
+  (c.fireLesson?
+  `<div class="list"><div class="row"><b class="gold">1</b><div class="m"><b>Build a fire</b><small>The inn lends you a basic kit. Make future kits with Cooking.</small></div></div>
+   <div class="row"><b class="gold">2</b><div class="m"><b>Add a First Aid Kit</b><small>You already know First Aid. This feature adds ${G.CAMPFX.sta(c.lvl).sta} Stamina for an hour.</small></div></div></div>
+   <p class="lead">Nearby campers can contribute other features. Lighting a fire starts the normal camp cooldown.</p>
+   ${U.btn('lightLesson','','Light fire with First Aid Kit','cta',c.campcd>c.t)}`:
+   '<p class="good">Your fire is lit. Check Campfire for the remaining time.</p>')+
+  U.btn('sheet','welcome','Back to the trail','alt');
+U.acts.lightLesson=async()=>{
+  await U.order('roam',{op:'firstFire'});
+  U.close();U.show('welcome');
+};
+U.sheets.starter=c=>{
+  const route=X.localTrail(c),step=c.lvl<5?0:c.lvl<7?1:c.lvl<9?2:3;
+  return U.head('Hunting grounds',G.t(route[0]?.z||c.qzone))+
+    `<p class="lead">${advice[c.cls]||''} Return with your Hearthstone in Bags or walk home.</p>
+    <div class="list">${route.map((p,i)=>{
+      const path=X.route(c,c.at,p.i,true);
+      return `<div class="row"><div class="m"><b>${e(G.t(p.n))}</b>
+        <small>Levels ${p.lo}–${p.hi} · ${path?U.dur(path.sec):'Across the sea'}</small>
+        ${i===step?'<small class="good">Suggested for you</small>':''}</div>
+        ${U.btn('trail',p.i,'Go',i===step?'cta':'alt',!path)}</div>`;
+    }).join('')}</div>`+U.btn('sheet','fly','Flight paths & crossings','alt');
+};
+U.acts.trail=async v=>{
+  await U.order('roam',{op:'trail',place:+v});
+  U.close();U.tab='adv';U.sub.adv='now';
+};
 U.sheets.welcome = c => {
   const p = X.aim(c), q = p && G.nextQuest(c,G.ZONE[p.z]);
   if (c.patrols && !c.st.kills && q?.s?.leader) {
     return `<div class="firstLight">
       <small>Welcome to ${e(U.at(c.at).n)}</small>
-      <h2>${e(q.n)}</h2>
-      <p>Hunt <b>${e(q.s.aim[0][1])}</b> to draw out ${e(q.s.leader)}.</p>
+      <h2>${e(G.t(p.n))}</h2>
+      <p>${advice[c.cls]||'Approach one creature at a time.'}</p>
+      ${c.fireLesson&&!(c.campcd>c.t)?U.btn('sheet','firstFire','Light your first campfire','alt'):c.camp?.until>c.t?'<p class="good">Campfire · '+U.fxText(G.CAMPFX.sta(c.lvl))+' · '+U.dur(c.camp.until-c.t)+'</p>':''}
       ${U.btn('firstHunt','','Begin the hunt','cta')}
       <div>${U.btn('close','','Explore the inn','alt')}${U.btn('sheet','out','Plan a trip','alt')}</div>
     </div>`;

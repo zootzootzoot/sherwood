@@ -183,6 +183,25 @@
     for(let i=0;i<4;i++)q.parts.body[0].tube([[-.155,1.16-.055*i,.115,.015],[-.09,1.16-.055*i,.211,.019],[.044,1.19-.055*i,.236,.008]],BONE,null,7);
     return q;
   };
+  // Broad primaries and a heavy, tapered bill distinguish the carriage bird.
+  const raven=c=>{
+    const q=bird(c),bill=[.034,.04,.058];
+    const h=q.parts.head[0]=new Clay().ball([0,0,0],[.155,.155,.17],c)
+      .tube([[0,.032,.09,.082],[0,.034,.18,.079],[0,.018,.29,.051],[0,-.028,.39,.008]],bill,null,12);
+    for(const s of [-1,1]){
+      h.ball([s*.128,.034,.097],.028,[1,.63,.15],.6);
+      for(let j=0;j<4;j++)h.spike([s*.064,.05-j*.038,-.053],[s*.08,-.04-j*.042,-.244],.052,shade(c,.8));
+      const w=q.parts[s>0?'wL':'wR'][0]=new Clay();
+      w.tube([[0,0,0,.105],[s*.39,.025,.05,.15,.092],[s*.74,.02,.1,.089],[s*1.03,0,.04,.012]],c,null,12);
+      for(let j=0;j<12;j++){
+        const x=.045+j*.066,k=j/11;
+        w.tube([[s*x,0,.077,.054,.032],[s*(x+.03),-.019,-.12,.083,.029],
+          [s*(x+.24*k*k),-.029,-.39+.12*k,.068,.019],
+          [s*(x+.43*k*k),-.044,-.52+.22*k,.005]],shade(c,.82+.16*(j%3)),null,7);
+      }
+    }
+    return q;
+  };
   const bat = c => {
     const q=bird(c);
     for (const [n,s] of [['wL',1],['wR',-1]])q.parts[n][0]=wing(s,shade(c,.78),1.02);
@@ -236,7 +255,7 @@
     sheep, felhound: c => quad(c, { L: 1.15, r: .27, h: .55, lr: .085, neck: .06, hr: .19, snout: .2, ear: 0, tail: .5, horn: 1, mane: 'back', spike: .2, maneCol: BONE, hump: .07 }), imp: c => biped(c, { h: .95, w: 1.05, bare: 1, head: .2, horn: 1, ear: 1.3, glow: [1, .75, .2], claw: 1, tailed: 1, legs: .8 }),
     owlbear: c => biped(c, { h: 2.0, w: 1.5, bare: 1, head: .2, belly: .09, nose: .7, ear: .8, claw: 1, arm: 1.5, legs: .75, legR: 1.3, crest: shade(c, 1.5), eye: .24, glow: [1, .85, .3], stoop: .16 }),
     wolf, cat: c => quad(c, { L: 1.1, r: .21, h: .56, lr: .075, neck: .15, hr: .15, snout: .12, ear: .1, round: 1, tail: .95 }), bear: c => quad(c, { L: 1.25, r: .36, h: .62, lr: .125, neck: .14, hr: .2, snout: .2, ear: .12, round: 1, tail: .12, hump: .08 }), boar: c => quad(c, { L: .95, r: .27, h: .42, lr: .07, neck: .02, hr: .19, snout: .26, ear: .09, tail: .25, mane: 'back', tusk: 1, hump: .04 }),
-    spider, bird, raptor, turtle, elem, ghost, treant, dragon, centaur,
+    spider, bird, raven, raptor, turtle, elem, ghost, treant, dragon, centaur,
     finfolk: c => biped(c, { h: 1.25, w: 1.15, bare: 1, head: .23, stoop: .22, belly: .05, eye: .26, eyeX: .62, eyeZ: .62, glow: [1, .8, .2], crest: [.45, .12, .05], claw: 1, weapon: 'spear', legs: .75, arm: .9 }), ogre: c => biped(c, { h: 2.35, w: 1.5, bare: 1, head: .15, belly: .1, tusk: 1, weapon: 'club', cloth: [.12, .07, .04], legs: .8, arm: 1.25, pads: [.12, .08, .05], legR: 1.2 }), gnoll: c => biped(c, { h: 1.75, w: 1.05, head: .14, snout: 1.1, ear: .9, stoop: .24, weapon: 'axe', cloth: [.1, .06, .035], claw: 1, pads: [.15, .1, .06] }), quil: c => biped(c, { h: 1.6, w: 1.15, head: .15, snout: .8, tusk: 2.2, ear: .5, stoop: .22, quills: [.2, .15, .1], weapon: 'spear', cloth: [.13, .06, .035] }),
     troll: c => biped(c, { h: 1.95, w: .92, bare: 1, head: .13, nose: .8, tusk: 2.6, ear: 1.6, crest: [.5, .16, .04], stoop: .24, weapon: 'spear', reach: 1.12, cloth: [.18, .1, .04] }), skel: c => biped(c, { h: 1.7, w: .72, bare: 1, bone: 1, head: .125, eye: .2, glow: [.25, 1, .75], weapon: 'sword', off: 'shield', arm: .55, legR: .5 }), demon: c => biped(c, { h: 2.05, w: 1.15, bare: 1, head: .14, horn: 1, glow: [.6, 1, .2], wings: shade(c, .5), tailed: 1, claw: 1, weapon: 'sword', cloth: [.07, .04, .06] }), naga: c => biped(c, { h: 1.95, w: 1.05, bare: 1, serpent: 1, head: .14, crest: [.5, .28, .1], weapon: 'spear', claw: 1, snout: .5 }),
     human: (c, cl) => biped([.42, .27, .19], { h: 1.75, w: 1, head: .118, hood: 1, weapon: 'sword', cloth: cl || [.16, .05, .045], pads: [.08, .06, .045], eye: .1 }),

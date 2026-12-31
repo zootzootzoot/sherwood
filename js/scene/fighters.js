@@ -575,6 +575,13 @@
           const lower = a.legs * (1 - moving * (a.hold ? 0 : .9)); mix(sampleB, want, p, lower, 0, 7); want.set(sampleB.subarray(0, 7)); mix(sampleB, want, p, lower, 35, NP); want.set(sampleB.subarray(35), 35); mix(sampleB, want, p, 1, 7, 35); want.set(sampleB.subarray(7, 35), 7); } }
       if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / this.fadeT); const u = this.fade; mix(this.cur, this.from, want, u * u * (3 - 2 * u)); } else this.cur.set(want);
       this.kickV.addScaledVector(this.kick, -dt * 210); this.kickV.multiplyScalar(Math.exp(-dt * 13)); this.kick.addScaledVector(this.kickV, dt); this.kick.clampLength(0, .55);
+      if(this.riding){
+        this.cur.set([0,.95,0],0);
+        for(const side of [1,-1]){
+          this.cur.set([side*.4,-.58,.14,side*.62,-.16,.77,0,-.28,.96],side>0?35:44);
+          this.cur.set([-side*.05,-.56,.64,side*.4,-.69,.25],side>0?15:25);
+        }
+      }
       this.solve();
       this.dis += (this.disTo - this.dis) * Math.min(1, dt * 5); this.u.uD.value = this.dis < .01 ? 0 : this.dis; const vis = !!this.demo && this.dis < .97; this.body.visible = this.B.head.visible = vis; this.cape.mesh.visible = vis && this.cloaked; if (this.B.eyes) this.B.eyes.opacity = this.dis > .4 ? 0 : 1;
       this.flash.multiplyScalar(Math.exp(-dt * 11)); this.u.uF.value.copy(this.flash);

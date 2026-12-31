@@ -213,7 +213,7 @@ const pickup = () => {
   }
   if (age>1.7) count=0;
 };
-S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return 'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'scout') return 'walk'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
+S.modeOf = c => { const t = c.trip, p = c.ph || {}; if (c.act && c.act.t === 'inst') return p.k === 'fight' && c.E ? 'dungeon' : 'walk'; if (c.fly) return 'walk'; if (!t) return !c.preview&&G.ui.sheet?.[0]==='welcome'&&c.camp?.until>c.t?'camp':'inn'; if (t.phase === 'walk') return 'walk'; if (t.phase === 'camp') return G.isInn(G.PLACE[t.at]) ? 'inn' : 'camp'; if (t.phase === 'fight') return 'rival'; if (c.F && p.k === 'fight') return 'fight'; if (p.k === 'scout') return 'walk'; if (p.k === 'gather') return 'gather'; if (p.k === 'rest' || p.k === 'ghost') return 'rest'; return t.find || (c.grave && c.grave.at === t.at) ? 'rest' : 'walk'; };
 let resite = false; const cut = () => { z -= 40; mobKey = ""; if (attire) attire.petAt=null; resite = true; if (me) { me.cape.first = true; } U.dark.value = 1; };
 // Release the previous actor before opening a new draft. Its late model
 // callback cannot attach to the new rig. Keep decoded assets reusable.
@@ -656,9 +656,17 @@ const leaveField = field => {
   if(attire) attire.petAt=null;
   if(!field)others(cur,now);
 };
+let passageView;
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
   const t=c.trip;
+  if(c.fly&&!c.preview){
+    leaveField();S.modelStatus(me.demo?null:me);canvas.style.visibility='';
+    U.dark.value=U.hurt.value=0;
+    passageView??=G.makePassageView();
+    passageView(c,me,(s,lens)=>post.render(s,lens),dt,w/h,S.calm);
+    return;
+  }
   // Settlement and the next server tick can be separate frames. Remain at
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&

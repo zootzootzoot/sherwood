@@ -49,17 +49,61 @@ G.depth = (c, p) => depthMemo[c.f][p.i];
 G.road = {judge:null, findFoe:c => G.road.stranger(c), depth:G.depth};
 const speed = c => 1 + G.cur(c).speed / 100;
 const walkSec = (c, a, b, yd) => yd / ((mineLand(c, a.z) && mineLand(c, b.z) ? K.safePace : K.wildPace) * speed(c));
-const flySec = (a, b) => K.passage[0] + (G.CONT[a.z] === G.CONT[b.z] ? far(a, b) / K.passage[1] : 480);
+// Flight masters serve nearby friendly inns. Bridge disconnected clusters
+// on land, and connect continents only at authored ports and towers.
+const networks=new Map(),journeys=new Map();
+function network(c){
+  if(networks.has(c.f))return networks.get(c.f);
+  const nodes=L.filter(p=>G.welcome(c,p)),edges=new Map(nodes.map(p=>[p.i,[]]));
+  function link(a,b,kind='flight'){
+    if(!edges.has(a)||!edges.has(b)||edges.get(a).some(e=>e.to===b))return;
+    const sec=kind==='flight'?Math.ceil(6+far(L[a],L[b])/K.passage[1]):kind==='boat'?100:80;
+    edges.get(a).push({from:a,to:b,kind,sec});
+    edges.get(b).push({from:b,to:a,kind,sec});
+  }
+  for(const world of new Set(nodes.map(p=>G.CONT[p.z]))){
+    const towns=nodes.filter(p=>G.CONT[p.z]===world);
+    for(const a of towns)for(const b of towns.filter(p=>p!==a).sort((u,v)=>far(a,u)-far(a,v)).slice(0,2))link(a.i,b.i);
+    const open=new Set(towns),seen=[towns[0]];open.delete(towns[0]);
+    while(open.size){
+      let x,y,d=Infinity;
+      for(const a of seen)for(const b of open)if(far(a,b)<d){d=far(a,b);x=a;y=b;}
+      link(x.i,y.i);seen.push(y);open.delete(y);
+    }
+  }
+  link(0,7);link(7,108);link(29,36);link(29,76);link(42,125);link(0,164);link(65,16);
+  link(108,65,'boat');link(108,16,'boat');link(164,77,'boat');
+  link(42,29,'zeppelin');link(23,0,'boat');link(23,29,'zeppelin');
+  networks.set(c.f,edges);return edges;
+}
+G.road.passage=(c,to,from=c.at)=>{
+  const graph=network(c);
+  if(!graph.has(from)||!graph.has(to)||from===to)return null;
+  const key=c.f+'/'+from;
+  if(!journeys.has(key)){
+    const open=new Set(graph.keys()),found=new Map([[from,{sec:0,legs:[]}]]);
+    while(open.size){
+      let u,best=Infinity;
+      for(const id of open)if(found.get(id)?.sec<best){best=found.get(id).sec;u=id;}
+      if(u==null)break;
+      open.delete(u);
+      for(const e of graph.get(u))if(best+e.sec<(found.get(e.to)?.sec??Infinity))
+        found.set(e.to,{sec:best+e.sec,legs:[...found.get(u).legs,e]});
+    }
+    journeys.set(key,found);
+  }
+  return journeys.get(key).get(to)||null;
+};
 // Cheapest way from one place to another: on foot, and between friendly inns by flight or ship
 const trees = new Map();
 const tree = (c, from, walkOnly) => { // cheapest times from one place to all others, kept because orders ask again and again
   const key = `${c.f}${from}${walkOnly ? 'w' : 'f'}${Math.round(speed(c) * 20)}`; let t = trees.get(key); if (t) return t;
-  const T = new Array(L.length).fill(1e12), P = [], done = new Uint8Array(L.length), inns = walkOnly ? [] : L.filter(p => G.welcome(c, p)); T[from] = 0;
+  const T = new Array(L.length).fill(1e12), P = [], done = new Uint8Array(L.length), inns = walkOnly ? null : network(c); T[from] = 0;
   for (;;) {
     let u = -1; for (let i = 0; i < L.length; i++) if (!done[i] && T[i] < 1e12 && (u < 0 || T[i] < T[u])) u = i;
     if (u < 0) break; done[u] = 1; const p = L[u];
     for (const [b, yd] of p.to) { const t = T[u] + walkSec(c, p, L[b], yd); if (t < T[b]) { T[b] = t; P[b] = [u, 'walk']; } }
-    if (G.welcome(c, p)) for (const q of inns) if (q.i !== u) { const t = T[u] + flySec(p, q); if (t < T[q.i]) { T[q.i] = t; P[q.i] = [u, 'fly']; } }
+    for(const e of inns?.get(u)||[])if(T[u]+e.sec<T[e.to]){T[e.to]=T[u]+e.sec;P[e.to]=[u,'fly'];}
   }
   if (trees.size > 1500) trees.clear(); trees.set(key, t = {T, P}); return t;
 };
@@ -394,8 +438,30 @@ G.road.first = c => { // the inn a new character starts from
   c.at = inn.i; c.qzone = z; c.life = {on:1, sec:0, began:0}; duty(c); return inn;
 };
 // Existing saves and boosted previews keep their standing orders.
+// Local excursions leave the main hunt untouched. Keep all the stops
+// available so that friends can choose a shorter or harder outing.
+const starts={
+  human:[4,6,2,5],dwarf:[11,9,13,10],gnome:[11,9,12,10],elf:[17,21,18,19],
+  orc:[34,31,32,35],troll:[34,31,33,35],horned:[39,38,41,40],undead:[45,48,49,46],
+  skyhigh:[26,24,27,28],skywild:[26,24,25,28]
+};
+G.road.localTrail=c=>c.lvl<=10?(starts[c.race]||[]).map(i=>L[i]):[];
+G.road.firstFire=c=>{
+  if(!G.road.parked(c)||c.act||!c.fireLesson||c.campcd>c.t||!c.prof['First Aid'])return 'The practice fire is unavailable.';
+  // The inn lends the kit and the first aid feature. Neither enters trade.
+  const trial={...c,bag:{n_4102:1,n_4116:1},log:[]};
+  const why=G.makeCamp(trial,'n_4116');
+  if(why)return why;
+  c.camp=trial.camp;c.campcd=trial.campcd;c._d=1;delete c.fireLesson;
+  say(c,'You light your first campfire. The first aid kit grants Stamina.','camp');
+  return '';
+};
 G.road.debut = c => {
-  const inn = G.road.first(c);
+  let inn = G.road.first(c);
+  if(c.lvl===1){
+    if(c.race==='orc'||c.race==='troll'){c.at=30;inn=L[30];}
+    c.fireLesson=1;
+  }
   if (c.lvl === 1) { c.patrols = {}; c.relicLesson = 'locked'; c.duty.again = 0; }
   return inn;
 };
@@ -1098,6 +1164,14 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
+  if(op==='firstFire'&&Object.keys(a).length===1)return G.road.firstFire(c);
+  if(op==='trail'){
+    if(Object.keys(a).length!==2||!G.road.parked(c)||c.act||c.spoils||c.owed>c.t||
+       !G.road.localTrail(c).some(p=>p.i===place)||!route(c,c.at,place,true))return 'Choose a local trail at the inn.';
+    const why=G.road.start(c,{to:place,orders:{goal:'quests',again:0}});
+    if(!why){c.trip.pin=1;c.trip.enterField=1;}
+    return why;
+  }
   if(op==='harvest'){
     if(Object.keys(a).length!==2||typeof a.id!=='string'||!r||!freeField(c))return invalid;
     return G.road.harvest(c,a);
@@ -1360,8 +1434,8 @@ const decide = c => { // where to go next, following orders. Returns true if it 
   if (t.home1 || t.find || t.roam) return false;
   const g = c.grave; if (g && g.until < c.t) c.grave = null;
   const goal = t.go != null ? L[t.go] : c.grave && o.again && !beaten(c) ? L[c.grave.at] : (beaten(c) && easier(c)) || G.road.aim(c); if (!goal) return false; if (goal.i === t.at) return false;
-  const r = route(c, t.at, goal.i, t.at !== t.base || !G.isInn(here)); if (!r || !r.legs.length) { t.go = null; return false; }
-  if (t.at === t.base && G.road.firstRide(c,goal)) {
+  const r = route(c, t.at, goal.i, t.pin || t.at !== t.base || !G.isInn(here)); if (!r || !r.legs.length) { t.go = null; return false; }
+  if (t.at === t.base && G.road.firstRide(c,goal) && goal.i===G.road.aim(c)?.i) {
     c.st.ride = 1;
     t.go = goal.i;
     leg(c,{to:goal.i,sec:5});t.lift=1;
@@ -1370,9 +1444,30 @@ const decide = c => { // where to go next, following orders. Returns true if it 
   }
   const l = r.legs[0]; if (l.by === 'fly') { arrive(c, t.at, 'walk'); fly(c, l.to); return true; } leg(c, l); return true;
 };
-const fly = (c, to) => { const s = flySec(L[c.at], L[to]); c.fly = {from:c.at, to, t0:c.t, end:c.t + s}; G.setAct(c, {t:'road'}); say(c, `You leave ${L[c.at].n} for ${L[to].n}.`, 'quest'); };
-G.road.fly = (c, to) => { const p = L[to]; if (c.trip) return 'Get back to an inn first.'; if (!p || !G.welcome(c, p)) return 'They would not let you in there.'; if (to === c.at) return 'You are already there.'; fly(c, to); return ''; };
-G.road.flySec = (c, to) => flySec(L[c.at], L[to]);
+const fly = (c,to,manual=false) => {
+  const path=G.road.passage(c,to);
+  if(!path)return 'No passage from here.';
+  let time=c.t;
+  const legs=path.legs.map(e=>({...e,t0:time,end:time+=e.sec}));
+  if(c.job&&c.job.n>c.job.done)c.job.left??=c.t;
+  c.fly={from:c.at,to,t0:c.t,end:time,legs,manual};
+  G.setAct(c,{t:'road'});
+  say(c,`You leave ${L[c.at].n} for ${L[to].n}.`,'quest');
+  return '';
+};
+G.road.transit=c=>{
+  const f=c.fly;
+  if(!f)return null;
+  return f.legs?.find(l=>l.end>c.t)||f.legs?.at(-1)||{...f,kind:G.CONT[L[f.from].z]===G.CONT[L[f.to].z]?'flight':'boat'};
+};
+G.road.fly = (c,to) => {
+  if(c.fly)return 'Land first.';
+  if(!G.road.parked(c)||c.spoils||c.grief>c.t||c.act)return 'Finish your activity at the inn first.';
+  if(to===c.at)return 'You are already there.';
+  return fly(c,to,true);
+};
+G.road.flySec = (c,to) => G.road.passage(c,to)?.sec??Infinity;
+
 
 // On the next repeat, stop short of the lost site if the usual approach
 // already passes the same resource. Keep the selected inn and return budget.
@@ -1402,7 +1497,14 @@ G.road.departAt = c => Math.max(c.wake || 0, c.grief || 0, c.job ? c.job.t0 + c.
 G.sim.RUN.road = (c, a, max) => {
   if (c.trip?.party) return partyStep(c, max);
   const o = duty(c);
-  if (c.fly) { const left = c.fly.end - c.t; if (left > max) return max; c.at = c.fly.to; c.fly = null; c.wake = c.t + Math.max(0, left) + K.rest; return Math.max(.01, left); }
+  if(c.fly){
+    const {end,to,manual}=c.fly,left=end-c.t;
+    if(left>max)return max;
+    c.at=to;c.fly=null;c.wake=end+K.rest;
+    G.road.resume(c,end);
+    if(manual)G.setAct(c,null);
+    return Math.max(.01,left);
+  }
   if (!c.trip) { // at an inn with orders to keep going
     if (!o.again) { G.setAct(c, null); return 0; }
     G.road.resume(c);
@@ -1564,7 +1666,7 @@ G.road.doorOf = n => L.find(p => p.d.includes(n));
 { const inst = G.sim.RUN.inst; G.sim.RUN.inst = (c, a, max) => { const u = inst(c, a, max); if (c.trip) { step(c, u); c.trip.wild -= G.risky(c, L[c.trip.at].z) && c.trip.phase !== 'camp' ? u : 0; } return u; }; }
 G.road.camp = c => {
   if (c.trip?.party) return 'Return to the inn to change the route.'; const t = c.trip; if (!t) return 'You are at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (t.phase === 'walk') return 'You are on the move.'; if (busy(c)) { t.then = ['camp', 0]; return ''; } G.forfeitTrial(c); delete t.enterField; closeField(t); t.stay = t.stay ? 0 : 1; t.phase = t.stay ? 'camp' : L[t.at].k === 'wild' ? 'work' : 'camp'; c.ph = c.F = null; return ''; };
-G.road.away = c => { if (c.trip?.party) return partyHome(c); if (c.trip && c.trip.phase !== 'fight') { arrive(c, c.trip.base, 'orders'); } G.setAct(c, null); }; // the twelve hours are up: they see themselves home
+G.road.away = c => { if (c.trip?.party) return partyHome(c); if(c.fly){c.at=c.fly.to;c.fly=null;G.road.resume(c);} if (c.trip && c.trip.phase !== 'fight') { arrive(c, c.trip.base, 'orders'); } G.setAct(c, null); }; // the twelve hours are up: they see themselves home
 
 // ---------- the weekly war ----------
 // One contested region a week. `front` runs from -100 (the second faction holds it) to 100 (the first). Results move it, less the further it has gone.
@@ -1606,7 +1708,7 @@ G.road.jobTick = (w, t, to) => {
 G.road.collect = (A, c, t = c.t) => { let k = 0; if (!G.road.parked(c)) return 0; for (const w of A.chars) if (w.job && (w === c || G.road.parked(w))) k += G.road.jobTick(w, t, c); return k; };
 { const s = G.road.start; G.road.start = (c, o) => { if (c.job && c.job.n > c.job.done) return s(c, o) || (c.job.left = c.t, ''); return s(c, o); }; }
 // Work stops while its crafter is on the road and picks up when they are back in town
-G.road.resume = c => { if (c.job?.left != null && G.road.parked(c)) { c.job.t0 += c.t - c.job.left; delete c.job.left; } };
+G.road.resume = (c,now=c.t) => { if (c.job?.left != null && G.road.parked(c)) { c.job.t0 += now - c.job.left; delete c.job.left; } };
 
 // Post between your own characters: both have to be at an inn
 G.road.mail = (from, to, {bag = {}, gold = 0}) => {

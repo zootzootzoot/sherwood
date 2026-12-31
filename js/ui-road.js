@@ -705,11 +705,13 @@ const inn = c => {
   ${ready > 0 ? `<div class="found"><p>${ready} finished piece${ready > 1 ? 's' : ''} from the workshop.</p>${U.btn('jobget', '', 'Collect')}</div>` : ''}
   ${bg ? U.btn('stop', '', 'Leave the battleground', 'alt') : going ? `<div class="btns fill">${U.btn('stay', '', `Stay here<small>${wait > 0 ? `leaving in ${Math.ceil(wait)}s` : 'about to leave'}</small>`, 'alt')}${U.btn('sheet', 'out', 'Change the plan', 'alt')}</div>` : U.btn('sheet', 'out', 'Set out', 'cta', hurt)}
   ${G.stage?.on && !c.act && !hurt && !c.spoils ? U.btn('roam','depart','Explore on foot','alt') : ''}
+  ${!c.act&&!hurt&&!c.spoils&&X.localTrail(c).length?U.btn('sheet','starter','Hunting grounds · Levels 1–10','alt'):''}
+  ${!c.act&&c.fireLesson&&!(c.campcd>c.t)?U.btn('sheet','firstFire','Light your first campfire','alt'):''}
   ${!going && !bg && !hurt && !c.spoils ? U.btn('partyPlan','','Travel with Eda<small>Warrior & priest · Practice trip</small>', 'alt') : ''}
   ${report(c)}${U.trail(c)}
-  <div class="tiles">${tile('sheet', 'fly', I.fly, 'Travel', 'Flights and ships')}${tile('goto', 'chr:jobs', I.forge, 'Workshop', jobs.length ? `${jobs.length} job${jobs.length > 1 ? 's' : ''} running` : 'Make things here')}${tile('sheet', 'garr', I.flag, 'Garrison', 'Give gear for Honor')}${G.acct.chars.length > 1 ? tile('sheet', 'post2', I.post, 'Post', 'To your own characters') : tile('goto', 'chr:bags', I.bag, 'Your chest', `${G.used(c)} of ${G.slots(c)} slots`)}</div>`;
+  <div class="tiles">${tile('sheet', 'fly', I.fly, 'Travel', 'Flights, boats & zeppelins')}${tile('goto', 'chr:jobs', I.forge, 'Workshop', jobs.length ? `${jobs.length} job${jobs.length > 1 ? 's' : ''} running` : 'Make things here')}${tile('sheet', 'garr', I.flag, 'Garrison', 'Give gear for Honor')}${G.acct.chars.length > 1 ? tile('sheet', 'post2', I.post, 'Post', 'To your own characters') : tile('goto', 'chr:bags', I.bag, 'Your chest', `${G.used(c)} of ${G.slots(c)} slots`)}</div>`;
 };
-U.views.now = c => c.fly ? `<div class="at"><div><h2>On the way to ${pn(at(c.fly.to))}</h2><small>${zone(at(c.fly.to).z)}. Nobody can reach you up here.</small></div></div>${way('way', 'Arriving in')}<p class="quip">${G.quip('loading', Math.floor(c.fly.t0))}</p>${report(c)}` : c.trip ? out(c) : inn(c);
+U.views.now = c => c.fly ? aboard(c) : c.trip ? out(c) : inn(c);
 
 // ---------- setting out ----------
 const nodePlace = U.nodePlace = (c, k, nd) => { let b = null; for (const p of G.PLACE) if (p.k === 'wild' && X.nodeAt(c, p, k) === nd && p.lv <= c.lvl + 3) { const r = X.route(c, c.trip ? c.trip.at : c.at, p.i, !!c.trip); if (r && (!b || r.sec < b[0])) b = [r.sec, p]; } return b && b[1]; };
@@ -759,7 +761,7 @@ Object.assign(U.acts, {
     return U.order('pull');
   },
   pull:chapter => U.order('pull',chapter ? {chapter} : {}), more:() => U.order('more'), skip:() => U.order('skip'), flee:() => U.order('flee'), face:sd => U.order('face', {side:sd == null || sd === '' ? undefined : +sd}), bank:how => U.order('bank', {how}), camp:() => U.order('camp'), stand:(v, c) => U.order('go', {place:c.duty.place != null && c.duty.goal !== 'quests' ? c.duty.place : c.trip.at}), leave:(v, c) => U.order('go', {place:c.trip.at}), stay:() => U.order('order', {orders:{again:0}}), jobget:() => U.order('collect'),
-  choose:id => U.order('choose', {item:id}).then(() => U.close()), gohere:v => U.order('go', {place:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }), flyto:v => U.order('fly', {to:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }),
+  choose:id => U.order('choose', {item:id}).then(() => U.close()), gohere:v => U.order('go', {place:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; }), flyto:v => U.order('fly', {to:+v}).then(() => { U.close(); U.tab = 'adv'; U.sub.adv = 'now'; U.stage(); }),
   stop:(v, c) => { G.setAct(c, null); U.save(); },
 });
 
@@ -786,7 +788,32 @@ U.sheets.life = c => { const L = c.life || {}, p = X.lifePct(c), nx = K.lifeEver
 const wears = eq => `<div class="bags">${Object.values(eq).filter(id => G.item(id)).sort((a, b) => G.item(b).q - G.item(a).q || G.item(b).il - G.item(a).il).map(id => U.ico(id)).join('')}</div>`;
 U.sheets.foe = c => { const h = c.trip && c.trip.hunted; if (!h) return U.head('They are gone') + U.btn('close', '', 'Good'); const f = h.foe, r = G.myRate(c), row = (t, a, b) => `<div><b>${t}</b>${U.bar(a / Math.max(a, b), 'You', n(a))}${U.bar(b / Math.max(a, b), 'Them', n(b), 'linear-gradient(#c9402f,#6d1810)')}</div>`; return U.head(U.nm(f.n), cls(f)) + `<p>${oddsLine(X.odds(c, f))}. Playing it yourself can turn that around.</p>${row('Damage a second', Math.max(r.dps, r.hps * .35), Math.max(f.rate.dps, (f.rate.hps || 0) * .35))}${row('Toughness', r.ehp, f.rate.ehp)}<h3>${f.one ? 'They wear, and you would take' : 'They wear, and you would pick one'}</h3>${wears(f.eq)}${f.gold || Object.keys(f.bag || {}).length ? `<p class="lead">They seem to be carrying a good haul too.</p>` : ''}<p>${f.one ? 'This is their one life. Win and you get everything that survives.' : 'Win and you take their haul and choose one of three pieces they wear.'}</p>${U.btn('close', '', 'Back')}`; };
 U.sheets.spoils = c => { const s = c.spoils; return s ? U.head('Take one', `What ${U.nm(s.n || 'they')} wore`) + `<div class="list">${s.ids.map(id => { const it = G.item(id), u = G.upgrade(c, id), can = u && u.can && u.pct > 1; return `<div class="row">${U.ico(id, 0, can)}<div class="m">${U.link(id)}<small>${e(it.kind)}, item level ${it.il}${can ? `. <b class="good">${Math.round(u.pct)}% better than yours</b>` : ''}</small></div>${U.btn('choose', id, 'Take', can ? '' : 'alt')}</div>`; }).join('')}</div>` : U.head('Already chosen') + U.btn('close', '', 'Close'); };
-U.sheets.fly = c => { const q = X.aim(c), l = G.PLACE.filter(p => G.welcome(c, p) && p.i !== c.at).map(p => ({p, s:X.flySec(c, p.i)})).sort((a, b) => (q && b.p.z === q.z) - (q && a.p.z === q.z) || a.s - b.s), s = (U.f.flyq || '').trim().toLowerCase(), hit = l.filter(x => !s || (G.t(x.p.n) + ' ' + G.t(x.p.z)).toLowerCase().includes(s)); return U.head('Travel', 'By griffin, wind rider or ship, from inn to inn') + (c.trip ? '<p>Get back to an inn first.</p>' : `<input type="text" id="flyq" placeholder="Search towns" aria-label="Search towns" value="${e(U.f.flyq || '')}" autocomplete="off" data-c="noop"><div class="list">${hit.slice(0, 30).map(({p, s}) => `<div class="row"><div class="m"><b>${pn(p)}</b><small>${zone(p.z)}, ${U.dur(s)}${G.hasAH(p) ? '. Has an auction house' : ''}${q && p.z === q.z ? '. <b class="good">Near your quests</b>' : ''}</small></div>${U.btn('flyto', p.i, 'Go', 'alt')}</div>`).join('') || '<p style="padding:12px 0">No town by that name.</p>'}</div>`); };
+const travelName={flight:'Raven flight',boat:'Boat',zeppelin:'Zeppelin'};
+const itinerary=legs=>legs.map(l=>travelName[l.kind]+' to '+G.t(at(l.to).n)).join(' · ');
+U.sheets.fly = c => {
+  if(!X.parked(c))return U.head('Travel')+'<p>Reach an inn first.</p>';
+  const list=G.PLACE.filter(p=>G.welcome(c,p)&&p.i!==c.at).map(p=>({p,path:X.passage(c,p.i)}))
+    .filter(o=>o.path).sort((a,b)=>a.path.sec-b.path.sec);
+  const q=(U.f.flyq||'').trim().toLowerCase();
+  const hit=list.filter(({p})=>!q||(G.t(p.n)+' '+G.t(p.z)).toLowerCase().includes(q));
+  const local=hit.filter(o=>o.path.legs.length===1);
+  const row=({p,path})=>`<div class="row"><div class="m"><b>${pn(p)}</b><small>${zone(p.z)} · ${U.dur(path.sec)}</small>
+    <small>${path.legs.length===1?travelName[path.legs[0].kind]:e(itinerary(path.legs))}</small></div>
+    ${U.btn('flyto',p.i,'Board','alt')}</div>`;
+  return U.head('Flight paths & crossings','From '+G.t(at(c.at).n))+
+    `<input type="search" id="flyq" placeholder="Search towns or zones" aria-label="Search towns" value="${e(U.f.flyq||'')}" data-c="noop">`+
+    (!hit.length?'<p>No matching destination.</p>':'')+
+    '<h3>Direct departures</h3><div class="list">'+local.map(row).join('')+'</div>'+
+    '<h3>Connections</h3><p class="lead">One booking covers every transfer. You keep travelling if you leave.</p><div class="list">'+
+    hit.filter(o=>o.path.legs.length>1).map(row).join('')+'</div>';
+};
+const aboard=c=>{
+  const l=X.transit(c),later=c.fly.legs?.filter(q=>q.t0>=l.end)||[];
+  return `<div class="at"><div><small>${travelName[l.kind]} · ${pn(at(l.from))}</small><h2>${pn(at(l.to))}</h2>
+  <small>${later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small></div></div>`+
+    way('way','Total time left');
+};
+
 
 // ---------- garrison and post ----------
 const spare = c => Object.keys(c.bag).filter(id => { const it = G.item(id); if (!it || !it.slot || G.loose(c, id) < 1) return false; const u = G.upgrade(c, id); return !u || !u.can || u.pct <= 1; });

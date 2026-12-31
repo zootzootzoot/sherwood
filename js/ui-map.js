@@ -11,6 +11,12 @@ const sx = p => (-p.y - V.x) * V.k + W / 2, sy = p => (-p.x - V.y) * V.k + H / 2
 // Atlas axes are in yards. Reconstruct the world position across wild-site
 // rebases, including the five metres between a stop and its field origin.
 const traveler = c => {
+  const leg=X.transit(c);
+  if(leg){
+    const a=at(leg.from),b=at(leg.to),u=Math.max(0,Math.min(1,(c.t-leg.t0)/(leg.end-leg.t0)));
+    if(cont(a.z)!==cont(b.z))return u<.5?a:b;
+    return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z};
+  }
   const t=c.trip, pos=t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
   const o=X.origin(t.at);
@@ -46,12 +52,18 @@ const dot = (x, y, r, fill, line) => { g.beginPath(); g.arc(x, y, r, 0, 6.29); g
 const label = (s, x, y, size, col, font = '"Source Sans 3",sans-serif', w = 700) => { g.font = `${w} ${size}px ${font}`; g.textAlign = 'center'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = 'rgba(4,12,15,.85)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
 const draw = () => {
   const c = U.c; if (!c || !cv.isConnected) return; const r = cv.parentNode.getBoundingClientRect(), pr = Math.min(3, devicePixelRatio || 1); if (r.width !== W || r.height !== H || cv.width !== Math.round(r.width * pr)) { W = r.width; H = r.height; cv.width = Math.round(W * pr); cv.height = Math.round(H * pr); }
-  const here = c.fly ? c.fly.to : c.trip ? c.trip.at : c.at; if (!V.w) home(c); const P = inWorld(V.w), B = paintBase(V.w), k = V.k; g.setTransform(pr, 0, 0, pr, 0, 0);
+  const leg=X.transit(c),here = leg ? leg.to : c.trip ? c.trip.at : c.at; if (!V.w) home(c); const P = inWorld(V.w), B = paintBase(V.w), k = V.k; g.setTransform(pr, 0, 0, pr, 0, 0);
   g.fillStyle = '#071820'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(B.c, (B.x0 - V.x) * k + W / 2, (B.y0 - V.y) * k + H / 2, B.c.width / B.k * k, B.c.height / B.k * k);
   // the front line of the weekly war
   const F = X.warTick(c.t), zones = {}; for (const p of P) (zones[p.z] = zones[p.z] || []).push(p);
   if (zones[F.region]) { const z = zones[F.region], x = z.reduce((a, p) => a + sx(p), 0) / z.length, y = z.reduce((a, p) => a + sy(p), 0) / z.length, R = 2100 * k, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, F.front > 0 ? 'rgba(60,120,230,.42)' : 'rgba(220,60,40,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
   g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); g.lineTo(f, h); g.stroke(); } g.setLineDash([]);
+  for(const l of c.fly?.legs||[]){
+    const a=at(l.from),b=at(l.to);
+    if(l.end<=c.t||cont(a.z)!==V.w||cont(b.z)!==V.w)continue;
+    g.strokeStyle=l===leg?'#ffdf91':'#a5cae1';g.lineWidth=2.5;
+    g.beginPath();g.moveTo(sx(a),sy(a));g.lineTo(sx(b),sy(b));g.stroke();
+  }
   const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); g.lineTo(sx(q), sy(q)); g.stroke(); } p = q; } g.setLineDash([]); } }
   const used = [], room = (x, y, w, h) => { const b = [x - w / 2, y - h, x + w / 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); return true; };
   const quest = !c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
@@ -68,7 +80,7 @@ const draw = () => {
     const p=at(target);
     g.strokeStyle='#7ffae7'; g.lineWidth=2; g.beginPath(); g.arc(sx(p),sy(p),12,0,Math.PI*2); g.stroke();
   }
-  { const p = c.fly ? at(here) : traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = c.fly ? [at(c.fly.from), at(c.fly.to), (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)] : t && t.phase === 'walk' && !X.walkPose(c) ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
+  { const p = traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = t && t.phase === 'walk' && !X.walkPose(c) ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
   if (k >= .045) for (const p of seen.sort((a, b) => rank(a) - rank(b))) { if (k < .062 && rank(p) > 2) continue; const s = G.t(p.n), x = sx(p), y = sy(p) + 22; g.font = '700 14px "Source Sans 3",sans-serif'; if (room(x, y, g.measureText(s).width + 4, 15)) label(s, x, y, 14, G.isInn(p) ? G.welcome(c, p) ? '#ffe0a0' : '#e08a7a' : '#e3ebe4'); }
 };
 const home = c => { const p = traveler(c); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };
