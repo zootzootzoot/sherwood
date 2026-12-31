@@ -6,7 +6,7 @@ const directions={KeyW:[0,-1],KeyA:[-1,0],KeyS:[0,1],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]};
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const keys=new Set();
-let orbitFinger=null, mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
+let orbitPointer=null, mouse=null, handoff=null, state=null, pointer=null, goal=null, frameId=0, acting=false;
 const stick=document.createElement('div'), flag=document.createElement('div');
 stick.id='fieldStick';stick.append(document.createElement('i'));flag.id='fieldGoal';
 stick.hidden=flag.hidden=true;
@@ -17,7 +17,7 @@ const free=c=>open(c)&&!G.shrine?.active&&!acting&&!U.sheet&&!document.hidden&&!
   !document.querySelector('dialog[open],#kit.open');
 const same=(s,c)=>s && c?.id===s.id && c.trip?.at===s.at && c.trip.since===s.since && c.trip.roam;
 function cancel(){
-  keys.clear();orbitFinger=mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
+  keys.clear();orbitPointer=mouse=pointer=goal=null;stick.hidden=flag.hidden=true;
   if(state){state.moving=false;state.target=null;}
 }
 // Keep only the camera between field modes. Movement and target orders expire.
@@ -94,9 +94,10 @@ function watch(c){
   U.updateWalk?.(c,G.road.walkPose(c));
   if(!frameId)frameId=requestAnimationFrame(frame);
 }
-const steerable=()=>!acting&&!U.sheet&&!document.hidden&&!U.tailor&&!U.fighting&&U.dock()&&
+const roadVisible=()=>!acting&&!U.sheet&&!document.hidden&&!U.tailor&&!U.fighting&&U.dock()&&
   document.getElementById('roadPad')&&!document.querySelector('dialog[open],#kit.open')&&
-  G.road.canSteer(U.c);
+  G.road.watchRoad(U.c);
+const steerable=()=>roadVisible()&&G.road.canSteer(U.c);
 // Hold only the gesture, never a destination. If a key or thumb is lifted
 // before the realm confirms the handoff, the hero stays where they stopped.
 async function takeOver(h){
@@ -271,7 +272,19 @@ function exits(c,physical=false){
     return [{place,distance,angle,dir:['N','NE','E','SE','S','SW','W','NW'][oct],arrow:'↑↗→↘↓↙←↖'[oct]}];
   }).sort((a,b)=>a.angle-b.angle);
 }
-G.explore={camera,view,sync,exits,peers:c=>c._nearby||[]};
+function sharedCamera(c){
+  leaveField();
+  return lastCamera={id:c.id,since:c.trip.since,...camera(c)};
+}
+function dragCamera(s,m,e){
+  const dx=e.clientX-m.x,dy=e.clientY-m.y;
+  if(!m.drag&&Math.hypot(dx,dy)<3)return false;
+  m.drag=true;m.x=e.clientX;m.y=e.clientY;
+  s.cameraYaw+=dx*.006;
+  s.cameraPitch=clamp(s.cameraPitch+dy*.004,.13,1.35);
+  return true;
+}
+G.explore={camera,sharedCamera,dragCamera,view,sync,exits,peers:c=>c._nearby||[]};
 window.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||
       e.target.closest?.('input,textarea,select,[contenteditable]'))return;
@@ -320,19 +333,15 @@ function mouseButtons(e){
 window.addEventListener('mousedown',mouseButtons,true);
 window.addEventListener('mouseup',mouseButtons,true);
 window.addEventListener('contextmenu',e=>{
-  if(mouse||e.target.closest?.('#fieldPad,#roadPad,#fieldHUD'))e.preventDefault();
+  if(mouse||orbitPointer?.mouseLook||e.target.closest?.('#fieldPad,#roadPad,#fieldHUD'))e.preventDefault();
 },true);
 function look(e){
   const m=mouse,s=state;
   if(!m||!s||m.id!==e.pointerId)return;
   mouseButtons(e);
   if(!m.buttons)return;
-  const dx=e.clientX-m.x,dy=e.clientY-m.y;
-  if(!m.drag&&Math.hypot(dx,dy)<3)return;
+  if(!dragCamera(s,m,e))return;
   goal=null;flag.hidden=true;
-  m.drag=true;m.x=e.clientX;m.y=e.clientY;
-  s.cameraYaw+=dx*.006;
-  s.cameraPitch=clamp(s.cameraPitch+dy*.004,.13,1.35);
   if(m.buttons&2){s.yaw=Math.PI-s.cameraYaw;s.dirty=true;}
 }
 function groundClick(e){
@@ -347,11 +356,15 @@ function groundClick(e){
   if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))goal={x:hit.x,z:hit.z};
 }
 document.addEventListener('pointerdown',e=>{
-  // Each thumb owns its side until release, even if it crosses the middle.
-  if(e.pointerType==='touch'&&e.clientX>=innerWidth/2&&free(U.c)&&e.target.closest?.('#fieldPad')){
-    if(orbitFinger||mouse||handoff)return;
+  // Road look never requests steering, even on a leg without a handoff.
+  const road=e.target.closest?.('#roadPad')&&roadVisible();
+  const thumb=e.pointerType==='touch'&&e.clientX>=innerWidth/2;
+  const mouseLook=road&&e.pointerType==='mouse'&&[0,2].includes(e.button);
+  if(mouseLook||thumb&&(road||free(U.c)&&e.target.closest?.('#fieldPad'))){
+    if(orbitPointer||mouse||handoff)return;
     e.preventDefault();
-    orbitFinger={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+    const pose=road?sharedCamera(U.c):state;
+    orbitPointer={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false,road,mouseLook,pose};
     document.body.setPointerCapture(e.pointerId);
     return;
   }
@@ -365,7 +378,7 @@ document.addEventListener('pointerdown',e=>{
     return;
   }
   if(e.button!==0)return;
-  const auto=e.target.closest?.('#roadPad')&&steerable();
+  const auto=road&&G.road.canSteer(U.c);
   if(!auto&&(!free(U.c)||!e.target.closest?.('#fieldPad')))return;
   e.preventDefault();
   if(auto)cancel();
@@ -377,14 +390,17 @@ document.addEventListener('pointerdown',e=>{
   document.body.setPointerCapture(e.pointerId);
 });
 window.addEventListener('pointermove',e=>{
-  if(orbitFinger?.id===e.pointerId){
-    const p=orbitFinger;
-    if(!state||!free(U.c)){orbitFinger=null;return;}
+  if(orbitPointer?.id===e.pointerId){
+    const p=orbitPointer;
+    const s=p.pose;
+    if(p.road ? !roadVisible()||s!==lastCamera||s.id!==U.c.id||s.since!==U.c.trip.since
+              : !s||s!==state||!free(U.c)){orbitPointer=null;return;}
+    if(p.mouseLook)return dragCamera(s,p,e);
     const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(!p.drag&&Math.hypot(dx,dy)<8)return;
     p.drag=true;p.x=e.clientX;p.y=e.clientY;
-    state.cameraYaw+=dx*Math.PI/Math.max(300,Math.min(innerWidth,540));
-    state.cameraPitch=clamp(state.cameraPitch+dy*.004,.13,1.35);
+    s.cameraYaw+=dx*Math.PI/Math.max(300,Math.min(innerWidth,540));
+    s.cameraPitch=clamp(s.cameraPitch+dy*.004,.13,1.35);
     return;
   }
   if(mouse)return look(e);
@@ -402,9 +418,9 @@ window.addEventListener('pointermove',e=>{
   if(len<7)p.dx=p.dz=0;
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
-  if(orbitFinger?.id===e.pointerId){
-    const p=orbitFinger;orbitFinger=null;
-    if(name==='pointerup'&&!p.drag&&!pointer&&free(U.c))groundClick(e);
+  if(orbitPointer?.id===e.pointerId){
+    const p=orbitPointer;orbitPointer=null;
+    if(name==='pointerup'&&!p.road&&!p.drag&&!pointer&&free(U.c))groundClick(e);
     return;
   }
   if(mouse?.id===e.pointerId){
@@ -419,7 +435,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addE
     return;
   }
   if(!pointer||e.pointerId!==pointer.id)return;
-  if(name==='pointerup'&&!pointer.drag&&!orbitFinger&&free(U.c)){
+  if(name==='pointerup'&&!pointer.drag&&!orbitPointer&&free(U.c)){
     groundClick(e);
   }
   pointer=null;stick.hidden=true;

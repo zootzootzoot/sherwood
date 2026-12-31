@@ -332,14 +332,15 @@ body:has(#shade:not([hidden]) .firstLight) #app{visibility:hidden}
  #sheet .firstLight .btn.cta{min-height:44px;font-size:19px}
 }
 
-/* Keep drags inside the game. Scrollable lists own their gestures, and
-   name, chat and save fields keep the system selection handles. */
+/* Repeated clicks and camera drags must never select the HUD, including
+   on wide desktop Safari. Keep native editing in name, chat and save fields. */
+html,body{-webkit-user-select:none;user-select:none}
+body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
+ -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
+}
 @media (any-pointer:coarse), (max-width:899px){
  html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
- body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
- body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
-   -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
- }
+ body{-webkit-touch-callout:none;touch-action:manipulation}
  #view,#flat,#app[data-field] #roadMark,#roadcue,.firstTrack [data-a=pull]{touch-action:none}
  :is(#panel,#sheet,#creation,#settings,#loot,#roadQuests,.missions){overscroll-behavior:contain}
 }

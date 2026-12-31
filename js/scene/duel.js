@@ -85,7 +85,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // The field uses real atlas metres. The ordinary duel keeps its legacy
   // staging scale. Both map actors, cues and thrown items through this frame.
   const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
-  const fieldCamera=field&&G.explore.camera(G.ui.c);
+  const fieldCamera=field&&G.explore.sharedCamera(G.ui.c);
+  let freeCamera=null, mouse=null;
+  if(matchMedia('(pointer:fine)').matches)$('thumb').textContent='Drag to look · WASD to move';
   if(field)root.classList.add('fieldDuel');
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
@@ -412,7 +414,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
         else arriving.set(f,arriving.get(f)+dt);
       }else f.root.rotation.y=yaw;
       if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
-    if (field || ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
+    if (field || freeCamera || ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
     // With several, look at the one you aim at but lean towards the others who are close
     let x = 0, z = 0; for (const r of recs) { if (r.dead) continue; const dx = r.at.x - mp.x, dz = r.at.z - mp.z, l = Math.hypot(dx, dz) || 1, w = (r === aimed ? 2.2 : l < 14 ? 1 : .2) / l; x += dx * w; z += dz * w; } if (Math.hypot(x, z) > .3) viewTo = Math.atan2(-x, -z); };
   // Frame the entire pair and their threats along the road. The pilot and
@@ -442,14 +444,17 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // Begin and end on the walking lens. Track a target change without
   // snapping the midpoint or magnifying a single frame of network jitter.
   const focus=V();
-  let releaseAt=null;
+  let releaseAt=null, framing=0;
   const fieldTerrain=(dt=0)=>{
     if(!dt||calm)focus.copy(fp);
     else focus.lerp(fp,1-Math.exp(-14*dt));
     if(ended&&releaseAt===null)releaseAt=clock;
     const approach=Math.min(1,clock/.48);
     const release=releaseAt===null?1:Math.max(0,1-(clock-releaseAt)/.72);
-    S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},focus,calm?1:approach*release);
+    // Ease out of automatic framing once the player takes the camera.
+    if(freeCamera)framing=calm?0:Math.max(0,framing-dt/.24);
+    else framing=calm?1:approach*release;
+    S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},focus,framing,dt);
     S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at),engaged,M.t||0);
   };
   if(field){
@@ -581,9 +586,51 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   if (pack) for (const r of recs) chipFor(r);
   const growled = v => v.auras && v.auras.find(a => a.id === 'growl' && a.left > 0);
   const packHud = () => { const to = {}; for (const x of active().slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); c.classList.toggle('calling', v.call > 0); const em = v.call > 0 ? 'Calling · ' + v.call.toFixed(1) + 's' : k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ally && v.aim === 'p' ? 'On ' + ally.name : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
-  on(root, 'pointerdown', e => { if (!live() || !controls() || stick.id !== null || e.target.closest('button')) return; stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
+  // Mouse look owns its gesture independently of movement and button holds.
+  on(root,'contextmenu',e=>e.preventDefault());
+  on(root,'pointerdown',e=>{
+    if(!live()||e.target.closest('button'))return;
+    if(e.pointerType==='mouse'){
+      if(e.button!==0&&e.button!==2)return;
+      mouse={id:e.pointerId,x:e.clientX,y:e.clientY,at:clock,buttons:e.buttons&3,heading:view,drag:false};
+      root.setPointerCapture(e.pointerId);
+      $('thumb').classList.add('off');
+      return;
+    }
+    if(!controls()||stick.id!==null)return;
+    stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
   on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; if (M.live && live()) steerStick(); });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(root, n, e => { if (e.pointerId !== stick.id) return; const quick = n === 'pointerup' && clock - stick.at < .3 && !stick.far; if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && quick && e.button===0) { const r = hitBody(e.clientX,e.clientY); if (r) {
+  function mouseButtons({buttons}){
+    if(!mouse)return;
+    buttons&=3;
+    if(buttons===mouse.buttons)return;
+    const running=mouse.buttons===3;
+    mouse.buttons=buttons;
+    if(buttons)mouse.drag=true;
+    if(buttons===1)mouse.heading=view;
+    if((running||buttons===3)&&live()&&controls()){
+      hands=true;stick.up=clock;steer();
+    }
+  }
+  on(window,'mousedown',mouseButtons,true);
+  on(window,'mouseup',mouseButtons,true);
+  on(root,'pointermove',e=>{
+    if(mouse?.id!==e.pointerId||!live())return;
+    mouseButtons(e);
+    const pose=freeCamera||fieldCamera||{cameraYaw:-view,cameraPitch:.56};
+    if(mouse.buttons&&G.explore.dragCamera(pose,mouse,e)){
+      freeCamera=pose;
+      view=viewTo=-pose.cameraYaw;
+    }
+  });
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])on(root,n,e=>{
+    const looking=mouse?.id===e.pointerId;
+    if(!looking&&e.pointerId!==stick.id)return;
+    const quick=n==='pointerup'&&controls()&&(looking
+      ? e.button===0&&!mouse.drag&&clock-mouse.at<.3
+      : !stick.far&&clock-stick.at<.3);
+    if(looking){mouseButtons({buttons:0});mouse=null;}
+    if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && quick && e.button===0) { const r = hitBody(e.clientX,e.clientY); if (r) {
       // A tap on the selected creature is one ordinary press. A different
       // creature still only changes target. Drags and warning cues take priority.
       if (r === aimed && !ally && !barred(aimed) && aimed.V.type !== 'player') {
@@ -598,7 +645,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
         }
       }
       else pick(r);
-    } } stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
+    } }
+    if(looking)return;
+    stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
   const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } if (M.live && live()) steerStick(); };
   on(window, 'keydown', e => { if (e.repeat || !live()) return; if (ally && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.code === 'KeyE' && !cue) { e.preventDefault(); selectPilot(spec.party?.fixed ? spec.party.selected : M.F.selected === 'a' ? 'p' : 'a'); return; }
@@ -618,7 +667,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   }
   const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
   const resetInput = (send = true) => {
-    releaseAttack(); held.clear(); stick.id = null; stick.up = clock;
+    releaseAttack(); held.clear(); mouse=null; stick.id = null; stick.up = clock;
     stick.x = stick.y = 0; knob.className = ''; pressed = -9;
     if (send && live() && controls()) M.move(0, 0);
   };
@@ -715,16 +764,19 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // The live socket and fixed simulation ticks must agree on which way
   // the thumb moved. The combat engine expects target-relative input.
   function steerStick(){
-    const manual=M.live && (stick.id!==null || held.size>0);
-    if(!ally&&!field)return M.move(-stick.x,-stick.y,manual);
+    const running=mouse?.buttons===3;
+    const manual=M.live && (stick.id!==null || held.size>0 || running);
+    if(!ally&&!field&&!freeCamera&&!running)return M.move(-stick.x,-stick.y,manual);
     const v=active();
-    const yaw=(B0.x===undefined?v.yaw:Math.atan2(B0.x-v.x,B0.z-v.z))-view;
+    const heading=mouse?.buttons===1?mouse.heading:view;
+    const yaw=(B0.x===undefined?v.yaw:Math.atan2(B0.x-v.x,B0.z-v.z))-heading;
+    if(running)return M.move(Math.sin(yaw),-Math.cos(yaw),manual);
     return M.move(stick.x*Math.cos(yaw)-stick.y*Math.sin(yaw),
       stick.y*Math.cos(yaw)+stick.x*Math.sin(yaw),manual);
   }
   const feet = () => {
     if (!controls()) return;
-    if (hands && stick.id === null && !held.size && clock - stick.up > .8) hands = false;
+    if (hands && mouse?.buttons!==3 && stick.id === null && !held.size && clock - stick.up > .8) hands = false;
     if (hands) return steerStick();
     const v = active(), far = v === A0 ? rangedHero : true, d = B0.stealth || B0.x === undefined ? 0 : Math.hypot(v.x - B0.x, v.z - B0.z); M.move(0, v.away || v.busy || fled || clock - pressed > 3 || (pack && recs.some(r => !r.dead && crushing(r.V))) || (B0.cc && /turnsheep|incap|blind|sleep/.test(B0.cc.kind) && far) ? 0 : d > (far ? 26 : 2.4) ? 1 : 0); };
   const rules = dt => {
@@ -775,7 +827,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     // camera
     trauma=Math.max(0,trauma-real*1.9);
     const tr=calm?0:trauma*trauma;
-    if(!field){
+    if(!field&&freeCamera&&live()){
+      S.atlasCamera(cam,{x:mp.x,z:mp.z,...freeCamera},null,0,real);
+    }else if(!field){
     const k = 1 - Math.exp(-real * C.k); C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; if (live()) { const o = Math.abs(lerpA(view, viewTo, 1) - view); view = lerpA(view, viewTo, 1 - Math.exp(-real * (4 + Math.min(14, o * 12)))); } // swings faster the further they get round you
     const wob = calm ? 0 : 1; sh.set(Math.sin(clock * 71) + Math.sin(clock * 43), Math.sin(clock * 63 + 2) + Math.sin(clock * 37), 0).multiplyScalar(tr * .055);
     const wide = Math.max(0, cam.aspect - .75), near = 1 - Math.min(.16, wide * .16); off.set(C.p.x + sh.x + .035 * wob * Math.sin(clock * .6), C.p.y + sh.y + .025 * wob * Math.sin(clock * .83), C.p.z * near).applyAxisAngle(UP, view); cam.position.copy(off).add(mp);

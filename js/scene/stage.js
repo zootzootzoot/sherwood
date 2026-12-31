@@ -672,7 +672,9 @@ const draw = dt => {
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&
     !G.road.busy(c) && G.ui.dock() && c.ph?.k!=='ghost';
-  const pose=roadPose(c) || G.explore?.view(c) || (recovering?{...t.fieldPos,...G.explore?.camera(c),yaw:me.root.rotation.y,moving:false}:null);
+  const road=roadPose(c);
+  if(road)Object.assign(road,{id:c.id},G.explore?.camera(c));
+  const pose=road || G.explore?.view(c) || (recovering?{...t.fieldPos,...G.explore?.camera(c),yaw:me.root.rotation.y,moving:false}:null);
   if(pose) {
     if(!inField||fieldSite!==c.trip.at){
       fieldSite=c.trip.at;
