@@ -7,6 +7,7 @@
 .ic.up:after{filter:drop-shadow(0 1px 2px #000)}
 .head>.ic{width:62px;height:62px}
 #loot{--trim:#b6945c;position:fixed;z-index:3;bottom:36px;right:calc(clamp(420px,38vw,600px) + 22px);width:min(310px,32vw);max-height:calc(100dvh - 144px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--trim);border-radius:8px;background:linear-gradient(120deg,#201e1c,#0a1016 55%);box-shadow:0 0 0 2px #100e0c,0 0 0 3px #c1a57880,0 12px 32px #0009,inset 0 0 12px #000b;animation:dropIn .22s ease-out}
+@media(prefers-reduced-motion:no-preference){#loot.fading{opacity:0;transition:opacity .35s}}
 #loot[data-quality="2"]{--trim:#83bc67}
 #loot[data-quality="3"]{--trim:#62afff}
 #loot[data-quality="4"]{--trim:#c78af5}

@@ -443,14 +443,21 @@ function groundClick(e){
     else selectTarget(mob);
     return;
   }
+  // A second finger can target without setting a walking destination.
+  if(pointer&&pointer.id!==e.pointerId)return;
   if(state?.target&&!state.target.site)selectTarget(null);
   const hit=G.stage.groundPoint?.(e.clientX,e.clientY);
   if(hit&&Number.isFinite(hit.x)&&Number.isFinite(hit.z))goal={x:hit.x,z:hit.z};
 }
+// The pads use pointer events exclusively. Suppress Safari's native follow-up
+// gesture here without swallowing menu clicks, text editing or scrolling.
+document.addEventListener('touchend',e=>{
+  if(e.cancelable&&e.target.closest?.('#fieldPad,#roadPad,#duel')&&!e.target.closest('button,input,select,textarea,a'))e.preventDefault();
+},{passive:false});
 document.addEventListener('pointerdown',e=>{
   // Road look never requests steering, even on a leg without a handoff.
   const road=e.target.closest?.('#roadPad')&&roadVisible();
-  const thumb=e.pointerType==='touch'&&e.clientX>=innerWidth/2;
+  const thumb=e.pointerType==='touch'&&(pointer||e.clientX>=innerWidth/2);
   const mouseLook=road&&e.pointerType==='mouse'&&[0,2].includes(e.button);
   if(mouseLook||thumb&&(road||free(U.c)&&e.target.closest?.('#fieldPad'))){
     if(orbitPointer||mouse||handoff)return;
@@ -500,7 +507,7 @@ window.addEventListener('pointermove',e=>{
   if(!p||e.pointerId!==p.id)return;
   p.dx=e.clientX-p.x;p.dz=e.clientY-p.y;
   const len=Math.hypot(p.dx,p.dz);
-  if(len>9){p.drag=true;if(state&&!state.target?.site)state.target=null;}
+  if(len>9)p.drag=true;
   if(!p.drag)return;
   if(handoff){takeOver(handoff);return;}
   stick.hidden=false;
@@ -512,7 +519,7 @@ window.addEventListener('pointermove',e=>{
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
   if(orbitPointer?.id===e.pointerId){
     const p=orbitPointer;orbitPointer=null;
-    if(name==='pointerup'&&!p.road&&!p.drag&&!pointer&&free(U.c))groundClick(e);
+    if(name==='pointerup'&&!p.road&&!p.drag&&free(U.c))groundClick(e);
     return;
   }
   if(mouse?.id===e.pointerId){

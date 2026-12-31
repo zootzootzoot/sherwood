@@ -157,7 +157,8 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // ---------- camera: offsets are from you, turned by `view` (the line from the enemy to you) ----------
   const C = {p:V(), l:V(), f:50, tp:V(), tl:V(), tf:50, k:3}, shot = (p, l, f, k = 3, cut) => { C.tp.set(...p); C.tl.set(...l); C.tf = f; C.k = k; if (cut) { C.p.copy(C.tp); C.l.copy(C.tl); C.f = f; } };
   let level = Math.min(2, LEVELS.length - 1); const size = () => { const w = innerWidth, h = innerHeight, pr = SceneScale(w,h,devicePixelRatio,LEVELS[level],S.resolution); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); W.size(w * pr, h * pr); cam.aspect = w / h; FX.m.uniforms.h.value = h * pr * .9; };
-  on(window, 'resize', size); if (M.onclose) M.onclose(() => close());
+  let resizePending=false;
+  on(window, 'resize', () => { resizePending=true; }); if (M.onclose) M.onclose(() => close());
 
   // ---------- words and numbers ----------
   const numbers=CombatNumbers(cam,()=>$('nums'),()=>calm);
@@ -521,7 +522,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       const button = el(k);
       if (button) { button.dataset.pending = ''; pending.set(button, {n, until:clock + .7}); }
     }
-    if (tip === 'atk') taught('atk');
+    if (tip === 'atk' && !know.atk) {
+      // Resume normal combat immediately, but leave the explanation readable.
+      know.atk=1; keep('sherwood.taught',know); slowTo=1; unhint();
+      if(clock-tipAt>=4)drop();
+    }
   }, buzz = n => { if (navigator.vibrate) navigator.vibrate(n); };
   // Repeat ordinary presses on the fight clock, never on a browser timer.
   // Leave the entire input buffer to a manually selected ability.
@@ -590,6 +595,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const packHud = () => { const to = {}; for (const x of active().slots) if (x && x.can) { const r = second(x.id); if (r && !to[r.id]) to[r.id] = x.id; } for (const r of recs) { const c = r.chip, v = r.V; if (r.dead) continue; c.classList.toggle('on', r === aimed); c.classList.toggle('behind', !(r.sx > 0)); const k = v.cast || v.windup, st = v.cc && v.cc.left > 0 ? v.cc.id : v.running || r.runs && v.running !== false ? 'run' : ''; c.children[1].firstChild.style.transform = `scaleX(${r.show})`; c.classList.toggle('casting', !!k && r !== aimed); c.classList.toggle('held', !!v.cc); c.classList.toggle('runs', st === 'run'); c.classList.toggle('calling', v.call > 0); const em = v.call > 0 ? 'Calling · ' + v.call.toFixed(1) + 's' : k?.ab === 'mheal' ? Slots.name(k.ab) + ' · ' + k.left.toFixed(1) + 's' : k ? (crushing(v) ? 'Crush ' + Math.ceil(k.left) + 's' : Slots.name(k.ab)) : v.cc ? `${Slots.KIND[v.cc.kind] || ''} ${Math.ceil(v.cc.left)}` : st === 'run' ? 'Running' : growled(v) ? 'On your pet' : ally && v.aim === 'p' ? 'On ' + ally.name : ''; if (c.children[2].textContent !== em) c.children[2].textContent = em; const m = to[r.id] || ''; if (c.dataset.m !== m) { c.dataset.m = m; c.children[3].innerHTML = m ? Slots.svg(m) : ''; } } };
   // Mouse look owns its gesture independently of movement and button holds.
   on(root,'contextmenu',e=>e.preventDefault());
+  let secondTap=null;
   on(root,'pointerdown',e=>{
     if(!live()||e.target.closest('button'))return;
     if(e.pointerType==='mouse'){
@@ -599,7 +605,14 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       $('thumb').classList.add('off');
       return;
     }
-    if(!controls()||stick.id!==null)return;
+    if(!controls()||secondTap)return;
+    if(stick.id!==null){
+      if(pack){
+        secondTap={id:e.pointerId,x:e.clientX,y:e.clientY,at:clock};
+        root.setPointerCapture(e.pointerId);
+      }
+      return;
+    }
     stick.id = e.pointerId; stick.at = clock; stick.far = false; stick.ox = e.clientX; stick.oy = e.clientY; hands = true; try { root.setPointerCapture(e.pointerId); } catch (x) {} knob.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; knob.firstChild.style.transform = ''; knob.className = 'on'; $('thumb').classList.add('off'); });
   on(root, 'pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 44, y = (e.clientY - stick.oy) / 44; const l = Math.hypot(x, y); if (l > .25) stick.far = true; if (l > 1) { stick.ox += x * 44 * (1 - 1 / l); stick.oy += y * 44 * (1 - 1 / l); x /= l; y /= l; knob.style.transform = `translate(${stick.ox}px,${stick.oy}px)`; } knob.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; if (l < .22) x = y = 0; stick.x = x; stick.y = y; if (M.live && live()) steerStick(); });
   function mouseButtons({buttons}){
@@ -617,6 +630,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   on(window,'mousedown',mouseButtons,true);
   on(window,'mouseup',mouseButtons,true);
   on(root,'pointermove',e=>{
+    if(secondTap?.id===e.pointerId&&Math.hypot(e.clientX-secondTap.x,e.clientY-secondTap.y)>11)secondTap=null;
     if(mouse?.id!==e.pointerId||!live())return;
     mouseButtons(e);
     const pose=freeCamera||fieldCamera||{cameraYaw:-view,cameraPitch:.56};
@@ -627,10 +641,12 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   });
   for(const n of ['pointerup','pointercancel','lostpointercapture'])on(root,n,e=>{
     const looking=mouse?.id===e.pointerId;
-    if(!looking&&e.pointerId!==stick.id)return;
+    const tap=secondTap?.id===e.pointerId?secondTap:null;
+    if(tap)secondTap=null;
+    if(!looking&&!tap&&e.pointerId!==stick.id)return;
     const quick=n==='pointerup'&&controls()&&(looking
       ? e.button===0&&!mouse.drag&&clock-mouse.at<.3
-      : !stick.far&&clock-stick.at<.3);
+      : tap ? clock-tap.at<.3 : !stick.far&&clock-stick.at<.3);
     if(looking){mouseButtons({buttons:0});mouse=null;}
     if (quick && cue && !cue.faced && (e.clientX - innerWidth / 2) * cue.side > 0) face(); else if (pack && quick && e.button===0) { const r = hitBody(e.clientX,e.clientY); if (r) {
       // A tap on the selected creature is one ordinary press. A different
@@ -648,7 +664,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       }
       else pick(r);
     } }
-    if(looking)return;
+    if(looking||tap)return;
     stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
   const KEY = code=>{
     if(code==='KeyJ'||code==='Space')return 'attack';
@@ -820,12 +836,13 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // ---------- every frame ----------
   const sh = V(), off = V(), look = V(), UP = V(0, 1, 0);
   const frame = real => {
+    if(resizePending){resizePending=false;size();}
     const waiting=!me.demo?me:ally && !ally.f.demo?ally.f:
       recs.find(r=>r.f instanceof Fighter && !r.f.demo)?.f;
     S.modelStatus(waiting);
     real = Math.min(real, .05); clock += real; let dt; slow += (slowTo - slow) * Math.min(1, real * 9); if (stop > 0) { stop -= real; dt = real * .02; } else dt = real * slow; if (M.live && mode === 'fight' && !over) { dt = real; slow = 1; } if (ended === 2) endAt += real;
     for (let i = 0; i < q.length; i++) if ((q[i].t -= dt) <= 0) { const f = q.splice(i--, 1)[0].f; f(); if (dead) return; }
-    if (tip && clock - tipAt > (tip === 'atk' ? 8 : 3.2)) drop(); // the moment has passed
+    if (tip && clock - tipAt > (tip === 'atk' ? (know.atk ? 4 : 8) : 3.2)) drop(); // the moment has passed
     if (live()) { rules(dt); if (live()) hud(real); }
     for (const [button, p] of pending) if (M.ack >= p.n || clock >= p.until || !live()) {
       delete button.dataset.pending;
@@ -909,7 +926,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const api = G.fights.now = {get F() { return M.F; }, M, recs, frame, use, el, wearA, wearB, ally, select:selectPilot, get active() { return active(); }, get a() { return A0; }, get b() { return B0; }, stick, spec, get mode() { return mode; }, get ended() { return ended; }, get cue() { return cue; }, get view() { return view; }, set hands(v) { hands = v; }, me, foe, mp, fp, cam, R, W, close}; // for tests
   if(!field){ const l = level; level = 0; size(); const hid = [nade, me.trR.mesh, me.trL.mesh, foe.trR.mesh, foe.trL.mesh], d = [me.dis, foe.dis]; hid.push(shade); hid.forEach(o => { o.visible = true; }); foe.dis = .5; foe.update(0); for (const b of ready) { b.root.visible = true; b.root.position.copy(fp); } U.zoom.value = .1; wearA.warm(true); wearB.warm(true); if (wet) W.reflect(R, cam); post.render(scene, cam); hid.forEach(o => { o.visible = false; }); U.zoom.value = 0; wearA.warm(false); wearB.warm(false); [me.dis, foe.dis] = d; for (const b of ready) Beast.give(b); level = l; size(); } // draw everything once, so nothing has to be prepared mid-fight
   else frame(0);
-  let then = 0, soft = 1 / 60, rest = 0; const ts = [], pace = Pace(LEVELS, level, l => { level = l; size(); rest = 15; });
+  let then = 0, soft = 1 / 60, rest = 0; const ts = [], pace = Pace(LEVELS, level, l => { level = l; resizePending=true; rest = 15; });
   const loop = t => { if (dead) return; requestAnimationFrame(loop); if (G.fights.step) return; const d = (t - then) / 1000; then = t; if (d > .5 && !M.live || d <= 0) return; soft += (Math.min(d, .05) - soft) * .2; frame(Math.abs(d - soft) < .006 ? soft : d); // steady steps hide small timing wobble
     if (rest > 0) { rest--; return; } ts.push(d * 1000); if (ts.length === 40) { ts.sort((a, b) => a - b); pace.judge(ts[20], mode !== 'fight'); ts.length = 0; } };
   requestAnimationFrame(loop);

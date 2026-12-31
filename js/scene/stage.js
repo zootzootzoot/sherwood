@@ -70,8 +70,11 @@ const shot = (n, cut) => { if (shotName === n && !cut) return; shotName = n; con
 
 // ---------- quality: as sharp as stays smooth ----------
 const LEVELS = [1, 1.3, 1.6, 2, 2.5]; let level = 2, w = 1, h = 1;
-const pace = Pace(LEVELS, level, l => { level = l; size(); });
-const size = S.resize = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = SceneScale(w,h,devicePixelRatio,LEVELS[level],S.resolution); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
+// Resizing clears WebGL. Apply changes only when we can draw the replacement.
+let resizePending=false;
+const requestSize=S.resize=()=>{resizePending=true;};
+const pace = Pace(LEVELS, level, l => { level = l; requestSize(); });
+const size = () => { w = canvas.clientWidth || innerWidth; h = canvas.clientHeight || innerHeight; const pr = SceneScale(w,h,devicePixelRatio,LEVELS[level],S.resolution); R.setPixelRatio(pr); R.setSize(w, h, false); post.size(Math.round(w * pr), Math.round(h * pr)); FX.m.uniforms.h.value = h * pr * .9; frame(); };
 const frame = () => { const {x, y} = S.cover; cam.aspect = w / h; cam.setViewOffset(w, h, w * x / 2, h * y / 2, w, h); }; // slides the picture out from under the panel
 S.framing = (x, y) => { if (Math.abs(x - S.cover.x) + Math.abs(y - S.cover.y) < .004) return; S.cover = {x, y}; frame(); };
 
@@ -806,6 +809,7 @@ const leaveField = field => {
 let passageView;
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
+  if(resizePending){resizePending=false;size();}
   const t=c.trip;
   if(c.fly&&!c.preview){
     innCompany(c,dt);
@@ -1091,7 +1095,7 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
 S.lend = (v,field) => { if(v) leaveField(field); else if(field)clearAtlas(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
-  if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = field ? 0 : 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; size(); if (cur) S.look(cur); };
-S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', size); size(); requestAnimationFrame(loop);
+  if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = field ? 0 : 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; requestSize(); if (cur) S.look(cur); };
+S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', requestSize); size(); requestAnimationFrame(loop);
 }
 }

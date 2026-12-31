@@ -36,27 +36,18 @@ const contents = (d,history=false) => `
 const recent = c => c.drops?.log || [];
 const find = d => d.relic || d.rows.some(r=>!r.lost && G.item(r.id)?.slot);
 const best = d => d.relic ? 4 : Math.max(0,...d.rows.map(r => r.lost ? 0 : G.item(r.id)?.q || 0));
-// The full encounter receipt and the pinned gear notice have separate
-// lifetimes. Ordinary loot never replaces an undismissed find.
-const pin=document.getElementById('fieldFind');
-let pinned;
-U.acts.hideFind=()=>{pinned=null;pin.hidden=true;};
-function pinFind(c,d){
-  const rows=d.rows.filter(r=>!r.lost && (r.outcome==='Equipped'||G.item(r.id)?.q>=3));
-  if(!rows.length)return;
-  const row=rows.find(r=>r.outcome==='Equipped')||rows[0],item=G.item(row.id);
-  pinned={id:c.id,since:c.trip.since};
-  U.put(pin,`<button type="button" data-a="sheet" data-v="drops" class="fieldReceipt" title="Open loot history">
-    <span class="ic q${item.q}">${G.icon(item)}</span>
-    <span class="fieldPrize"><span class="q${item.q}">${e(item.n)}</span>${rows.length>1?' +'+(rows.length-1):''}</span>
-    <span class="fieldPay">${row.outcome==='Equipped'?'Auto-equipped':quality[item.q]}<span>Loot history ›</span></span>
-  </button><button type="button" data-a="hideFind" aria-label="Dismiss recent loot">×</button>`);
-}
-let mode = 'all', seen = '', pending = '', started = 0, until = 0;
+// Secondary touches may never produce a click while another finger steers.
+popup.addEventListener('pointerup',event=>{
+  if(event.pointerType==='touch'&&!event.isPrimary&&event.target.closest('[data-a=hideLoot]')){
+    event.preventDefault();
+    U.acts.hideLoot();
+  }
+});
+let mode = 'all', seen = '', pending = '', until = 0;
 try { mode = localStorage.getItem('sherwood.loot') || mode; } catch {}
 U.acts.hideLoot = () => { pending = ''; until = 0; popup.hidden = true; };
 U.acts.lootMode = v => {
-  mode = v; U.acts.hideLoot(); U.acts.hideFind();
+  mode = v; U.acts.hideLoot();
   try { localStorage.setItem('sherwood.loot',v); } catch {}
 };
 // Present the lesson once per character on this device. The sheet stays
@@ -82,7 +73,6 @@ U.paintLoot = c => {
   const active = current && U.dock() && !U.fighting && !c.trip.hunted && !document.hidden && !U.sheet;
   const key = c.id + ':' + d?.t;
   const field = !!(c.trip?.roam||c.trip?.enterField&&c.trip?.fieldPos);
-  if(pinned&&(pinned.id!==c.id||pinned.since!==c.trip?.since))U.acts.hideFind();
   if (key !== seen) {
     seen = key; until = 0; popup.hidden = true;
     // On the realm the reward can arrive before the fight overlay closes.
@@ -94,9 +84,10 @@ U.paintLoot = c => {
   const changed = active && until>Date.now() && popup.hasAttribute('data-foot')!==field;
   if (first || changed) {
     pending = '';
-    if (first) started = Date.now();
-    until=field ? Infinity : started+(find(d)||d.boss?12500:5800);
-    if(field)pinFind(c,d);
+    if(first){
+      const epic=d.rows.some(r=>!r.lost&&G.item(r.id)?.q>=4);
+      until=epic?Infinity:Date.now()+6000;
+    }
     popup.toggleAttribute('data-foot',field);
     popup.dataset.quality = best(d);
     popup.dataset.challenge = d.challenge || '';
@@ -114,7 +105,7 @@ U.paintLoot = c => {
         <span class="ic q${it.q}">${G.icon(it)}</span><small>${e(r.outcome)}</small><b>${e(it.n)}</b>
       </button>`; }).join('')}
     </div>` : '';
-    const rows=d.rows.filter(r=>!r.lost&&G.item(r.id)).sort((a,b)=>Number(b.outcome==='Equipped')-Number(a.outcome==='Equipped')||G.item(b.id).q-G.item(a.id).q);
+    const rows=d.rows.filter(r=>!r.lost&&G.item(r.id)).sort((a,b)=>G.item(b.id).q-G.item(a.id).q||Number(b.outcome==='Equipped')-Number(a.outcome==='Equipped'));
     const row=rows[0],it=row&&G.item(row.id);
     const icon=it||{g:'coin',v:d.gold};
     const title=d.relic?G.RELICS[d.relic].n:it?it.n:d.name;
@@ -128,9 +119,9 @@ U.paintLoot = c => {
     popup.scrollTop = 0;
     if (first && G.stage?.sound) Sound.play(best(d) >= 3 ? 'glint' : find(d) ? 'loot' : 'coins');
   }
-  pin.hidden=!(pinned&&active&&c.trip.roam);
-  const inspecting = popup.matches(':hover') && matchMedia('(hover:hover)').matches || popup.contains(document.activeElement);
-  popup.hidden = !active || !until || (Date.now() > until && !inspecting);
+  const remaining=until-Date.now();
+  popup.hidden=!active||remaining<=0;
+  popup.classList.toggle('fading',remaining>0&&remaining<=450);
 };
 U.autoEquip = c => `<label class="tog"><input type="checkbox" data-c="autoEquip" ${c.set.auto !== 0 ? 'checked' : ''}>Equip upgrades automatically</label>`;
 U.acts.autoEquip = (on,c) => { c.set.auto = on ? 1 : 0; U.save(); };

@@ -48,13 +48,11 @@
 #app #loot[data-foot] .dropTitle{font-size:16px}
 #app #loot[data-foot] .dropRow{min-height:40px;padding-block:4px}
 #app #loot[data-foot] .dropFoot{min-height:32px}
-#app[data-field]:has(#fieldTarget:not([hidden])) #fieldFind{visibility:hidden}
 @media(max-height:540px){
  #app[data-field] #loot[data-foot]{
   inset:calc(var(--t) + 8px) auto auto 33%;width:min(39vw,260px);
   max-height:calc(100dvh - 130px - var(--b) - var(--t))
  }
- #app[data-field]:has(#loot[data-foot]:not([hidden])) #fieldFind{visibility:hidden}
 }
 /* Keep gains clear of the controls while the character is on foot. */
 #app[data-field]:has(#fieldPad)~#xpTrack span{bottom:calc(145px + env(safe-area-inset-bottom,0px))}
@@ -62,7 +60,7 @@
  #fieldHUD:not(.autoRoad){animation:fieldArrive .22s ease-out}
 }
 
-.surveying #app[data-field] :is(#fieldHUD,#loot,#fieldFind){visibility:hidden}
+.surveying #app[data-field] :is(#fieldHUD,#loot){visibility:hidden}
 [data-kit] svg{width:38px;height:38px;display:block}
 #loot .dropMini{display:none}
 #app[data-field] #loot[data-foot] .dropFoot{display:flex}
@@ -76,7 +74,7 @@
  #app[data-field]:has([data-a=clearTrack]:not([hidden])) #loot[data-quality][data-foot]{top:calc(var(--t) + 166px)}
  #app[data-field] #loot[data-quality] :is(.dropList,.dropTitle>span,.dropLink,.pairPrizes){display:none}
  #app[data-field] #loot[data-quality] .dropTitle{padding:0;background:none;border:0}
- #app[data-field] #loot[data-quality] .dropTitle button{width:40px;height:48px;font-size:21px}
+ #app[data-field] #loot[data-quality] .dropTitle button{width:44px;height:48px;font-size:21px}
  #app[data-field] #loot[data-quality][data-receipt] .dropFoot{display:block;flex:1;min-width:0;padding:0 0 0 5px;text-align:left;height:48px;border:0;background:none}
  #loot .dropFoot .dropMini{display:flex;align-items:center;gap:6px}
  #loot .dropMini>.ic{height:29px;width:29px;flex:none}
