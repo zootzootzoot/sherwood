@@ -374,12 +374,14 @@
       for (const c of chunks) for (const m of c.children) if (m.userData.strip !== undefined) { const f = seen(0, c.position.z + m.userData.strip, 8); m.visible = has.grass && f !== -99 && f < 19; } };
     // the wet road mirrors sky, trees and fighters, drawn once more from below at low resolution
     const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), rc = new T.PerspectiveCamera(); rc.layers.set(1); wet.ref.value = ref.texture; const rl = new T.Vector3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-    let field=null, exploring=false, fieldX=0,urban=false;
+    let field=null, exploring=false, fieldX=0,fieldY=0,urban=false;
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
+      intersect(ray,hit) { return exploring ? field.intersect(ray,hit) : null; },
       explore(context) {
         if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn);
           fieldX=context.pose.x;
+          fieldY=globalThis.WI.terrain.local(context.id,fieldX,context.pose.z);
           const X=globalThis.WI.road,o=X.origin(context.id);
           urban=!!globalThis.WI.cities?.at(context.id,o.x+fieldX,o.z+context.pose.z,62);
           field.update(context,has,wind.value);
@@ -409,9 +411,9 @@
         const b = Math.floor(-cz / CH); if (b !== seenB) { seenB = b; clear(b); } chunks.forEach((c, i) => { c.position.z = -(b + i - 1) * CH; });
         const along = -cz - b * CH; chunks[0].visible = behind || along < 7; chunks[3].visible = along > 7; for (let i = 0; i < 4; i++) for (const m of chunks[i].children) if (m.count) m.visible = !m.userData.off && !(i === 3 && m.count > 60); cull(cam, b); // skip what is off screen or lost in fog
         }
-        const cx=exploring ? fieldX : 0;
-        moon.target.position.set(cx, 0, cz - 2); moon.position.set(cx+2.6, 8.8, cz - 17); moon.target.updateMatrixWorld();
-        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
+        const cx=exploring ? fieldX : 0, cy=exploring ? fieldY : 0;
+        moon.target.position.set(cx, cy, cz - 2); moon.position.set(cx+2.6, cy+8.8, cz - 17); moon.target.updateMatrixWorld();
+        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, cy+m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = .32 * (1 - .66 * cur.sun); }
       } };
   }
 
@@ -449,7 +451,7 @@
     geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g; },
     done(mat) { const m = new T.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; } }; }
 
-  // The playable floor is level so the pointer plane matches dry ground.
+  // Picking and placement share the streamed elevation mesh.
   function clearing(scene,gm,woods,parts,inn) {
     const saved=seed;
     seed=34931;
@@ -494,9 +496,14 @@
       const slip=(u,v,pad)=>w&&(u-w.x)*w.side>5-pad&&(u-w.x)*w.side<26+pad&&v-w.z> -38-pad&&v-w.z<12+pad;
       const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2).translate(x+16,0,z+16);
       const a=floor.attributes.position, colors=[], trails=[];
+      const {grid,stride,step}=G.terrain, heights=grid(id,i,j);
+      const normal=floor.attributes.normal, slope=new T.Vector3();
       for(let k=0;k<a.count;k++){
         const u=a.getX(k),v=a.getZ(k),d=distance(u,v,segments);
-        if(!road.onLand(id,u,v)||slip(u,v,0))a.setY(k,-.6);
+        const h=(Math.floor(k/41)+1)*stride+k%41+1;
+        a.setY(k,heights[h]);
+        slope.set(heights[h-1]-heights[h+1],2*step,heights[h-stride]-heights[h+stride]).normalize();
+        normal.setXYZ(k,slope.x,slope.y,slope.z);
         const n=.79+.42*Math.abs(Math.sin(u*12.9+Math.sin(v*1.93)*4)),p=Math.exp(-d*d/3.2);
         colors.push((.05+.1*p)*n,(.066+.066*p)*n,(.05+.042*p)*n);
         trails.push(d);
@@ -513,9 +520,9 @@
         const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
         if(G.cities?.at(id,u,v,tree?50:43)||slip(u,v,tree?6:2)||distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
         if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
-        const p={x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
+        const p={x:u,y:G.terrain.height(id,u,v),z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
         if(tree){
-          obj.position.set(u,-.18,v);
+          obj.position.set(u,p.y-.18,v);
           obj.rotation.set(0,angle,0);
           obj.scale.setScalar(scale);
           obj.updateMatrix();
@@ -596,7 +603,7 @@
     const frustum=new T.Frustum(),clip=new T.Matrix4(),sphere=new T.Sphere();
     const obj=new T.Object3D();
     function plant(p){
-      obj.position.set(p.x,-.03,p.z);
+      obj.position.set(p.x,p.y-.03,p.z);
       obj.rotation.set(0,p.angle,0);
       obj.scale.setScalar(p.scale*.79);
       if(p.kind===2)obj.scale.y*=.44;
@@ -943,7 +950,11 @@
     let previous='',lastWind,foliage;
     const rays=[],none=new T.Vector4(0,0,0,0);
     const smooth=T.MathUtils.smoothstep;
-    return {group,update({id,pose,eye,focus,lens,clock},has,t){
+    return {group,intersect(ray,hit){
+      const hits=[];
+      for(const {turf} of tiles.values())ray.intersectObject(turf,false,hits);
+      return hits.length?hit.copy(hits[0].point):null;
+    },update({id,pose,eye,focus,lens,clock},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
@@ -1011,7 +1022,7 @@
       // normalized directions once per frame, shared by trunk and canopy.
       for(let i=0;i<focus.length;i++){
         const f=focus[i],r=rays[i]??=new T.Vector4();
-        r.set(eye.x-f.x,eye.y-1,eye.z-f.z,0);
+        r.set(eye.x-f.x,eye.y-G.terrain.local(id,f.x,f.z)-1,eye.z-f.z,0);
         const length=r.length()||1;
         r.multiplyScalar(1/length);r.w=length;
       }

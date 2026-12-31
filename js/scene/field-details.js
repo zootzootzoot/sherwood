@@ -222,7 +222,7 @@ D.create=scene=>{
     const batch=meshes[m.profession||m.kind];
     if(!batch||batch.count>=batch.instanceMatrix.count||!m.available&&m.profession)return;
     const size=Math.min(1,(74-m.distance)/7);
-    obj.position.set(m.x,0,m.z);
+    obj.position.set(m.x,G.terrain.local(last.at,m.x,m.z),m.z);
     obj.rotation.y=m.yaw??(m.seed%1000)*.006283;
     obj.scale.setScalar(Math.max(.001,size));
     obj.updateMatrix();

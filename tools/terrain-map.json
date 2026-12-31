@@ -1,0 +1,7317 @@
+[
+  {
+    "id": "MAP-n_1",
+    "zone": "n_1",
+    "name": "Elmwood Vale",
+    "look": "forest",
+    "world": 0,
+    "levels": [
+      1,
+      10
+    ],
+    "evidence": "js/data-world.js:6, js/data-names.js:6, js/data-map.js:750, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 0,
+        "name": "Stormcrown",
+        "kind": "city",
+        "x": -612.648,
+        "z": 8107.0704,
+        "evidence": "js/data-map.js:6",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 1,
+        "name": "Goldenshire",
+        "kind": "inn",
+        "x": -13.716,
+        "z": 8654.796,
+        "evidence": "js/data-map.js:7"
+      },
+      {
+        "id": 2,
+        "name": "Gemwater Lake",
+        "kind": "wild",
+        "x": 289.8648,
+        "z": 8595.36,
+        "evidence": "js/data-map.js:8"
+      },
+      {
+        "id": 3,
+        "name": "Looking Glass Orchard",
+        "kind": "wild",
+        "x": -442.5696,
+        "z": 8671.2552,
+        "evidence": "js/data-map.js:9"
+      },
+      {
+        "id": 4,
+        "name": "Northbrook Vale",
+        "kind": "wild",
+        "x": 243.2304,
+        "z": 8123.5296,
+        "evidence": "js/data-map.js:10"
+      },
+      {
+        "id": 5,
+        "name": "The Heroes' Watch",
+        "kind": "wild",
+        "x": 960.12,
+        "z": 8351.2152,
+        "evidence": "js/data-map.js:11"
+      },
+      {
+        "id": 6,
+        "name": "Deepfathom Pit",
+        "kind": "wild",
+        "x": -182.88,
+        "z": 9098.28,
+        "evidence": "js/data-map.js:12"
+      },
+      {
+        "id": 305,
+        "name": "The Old Gaol",
+        "kind": "door",
+        "x": -742.4928,
+        "z": 8053.1208,
+        "evidence": "js/data-map.js:311",
+        "doors": [
+          "The Old Gaol"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-0-3",
+        "from": 0,
+        "to": 3,
+        "yards": 644,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:337"
+      },
+      {
+        "id": "road-0-305",
+        "from": 0,
+        "to": 305,
+        "yards": 154,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:338"
+      },
+      {
+        "id": "road-1-2",
+        "from": 1,
+        "to": 2,
+        "yards": 338,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:339"
+      },
+      {
+        "id": "road-1-3",
+        "from": 1,
+        "to": 3,
+        "yards": 469,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:340"
+      },
+      {
+        "id": "road-1-4",
+        "from": 1,
+        "to": 4,
+        "yards": 645,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:341"
+      },
+      {
+        "id": "road-1-6",
+        "from": 1,
+        "to": 6,
+        "yards": 519,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:342"
+      },
+      {
+        "id": "road-2-4",
+        "from": 2,
+        "to": 4,
+        "yards": 519,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:343"
+      },
+      {
+        "id": "road-2-5",
+        "from": 2,
+        "to": 5,
+        "yards": 780,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:344"
+      },
+      {
+        "id": "road-3-6",
+        "from": 3,
+        "to": 6,
+        "yards": 547,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:345"
+      },
+      {
+        "id": "road-3-57",
+        "from": 3,
+        "to": 57,
+        "yards": 854,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:346"
+      },
+      {
+        "id": "road-4-5",
+        "from": 4,
+        "to": 5,
+        "yards": 823,
+        "atlas": true,
+        "destination": "MAP-n_1",
+        "evidence": "js/data-map.js:347"
+      },
+      {
+        "id": "road-5-84",
+        "from": 5,
+        "to": 84,
+        "yards": 1408,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:348"
+      },
+      {
+        "id": "road-6-118",
+        "from": 6,
+        "to": 118,
+        "yards": 497,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:349"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_8",
+      "MAP-n_13",
+      "MAP-n_17"
+    ]
+  },
+  {
+    "id": "MAP-n_2",
+    "zone": "n_2",
+    "name": "Snowmoor",
+    "look": "snow",
+    "world": 0,
+    "levels": [
+      1,
+      11
+    ],
+    "evidence": "js/data-world.js:7, js/data-names.js:7, js/data-map.js:751, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 7,
+        "name": "Ironhall",
+        "kind": "city",
+        "x": 787.2984,
+        "z": 4426.6104,
+        "evidence": "js/data-map.js:13",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 8,
+        "name": "Cairnhollow",
+        "kind": "inn",
+        "x": 486.4608,
+        "z": 5121.5544,
+        "evidence": "js/data-map.js:14"
+      },
+      {
+        "id": 9,
+        "name": "Cold Breeze Vale",
+        "kind": "wild",
+        "x": 45.72,
+        "z": 5074.92,
+        "evidence": "js/data-map.js:15"
+      },
+      {
+        "id": 10,
+        "name": "Goldbeard Quarry",
+        "kind": "wild",
+        "x": 1447.4952,
+        "z": 5287.9752,
+        "evidence": "js/data-map.js:16"
+      },
+      {
+        "id": 11,
+        "name": "Coldcomb Vale",
+        "kind": "wild",
+        "x": -457.2,
+        "z": 5746.0896,
+        "evidence": "js/data-map.js:17"
+      },
+      {
+        "id": 12,
+        "name": "Gnomeworks",
+        "kind": "wild",
+        "x": -442.5696,
+        "z": 4709.16,
+        "evidence": "js/data-map.js:18"
+      },
+      {
+        "id": 13,
+        "name": "Fogpine Refuge",
+        "kind": "wild",
+        "x": 960.12,
+        "z": 4846.32,
+        "evidence": "js/data-map.js:19"
+      },
+      {
+        "id": 299,
+        "name": "The Thanes' Rest",
+        "kind": "door",
+        "x": 852.2208,
+        "z": 4408.3224,
+        "evidence": "js/data-map.js:305",
+        "doors": [
+          "Thanes' Rest"
+        ]
+      },
+      {
+        "id": 308,
+        "name": "Gnomeworks",
+        "kind": "door",
+        "x": -553.212,
+        "z": 4740.2496,
+        "evidence": "js/data-map.js:314",
+        "doors": [
+          "Gnomeworks"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-7-13",
+        "from": 7,
+        "to": 13,
+        "yards": 496,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:350"
+      },
+      {
+        "id": "road-7-299",
+        "from": 7,
+        "to": 299,
+        "yards": 120,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:351"
+      },
+      {
+        "id": "road-8-9",
+        "from": 8,
+        "to": 9,
+        "yards": 485,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:352"
+      },
+      {
+        "id": "road-8-13",
+        "from": 8,
+        "to": 13,
+        "yards": 599,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:353"
+      },
+      {
+        "id": "road-9-11",
+        "from": 9,
+        "to": 11,
+        "yards": 917,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:354"
+      },
+      {
+        "id": "road-9-12",
+        "from": 9,
+        "to": 12,
+        "yards": 667,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:355"
+      },
+      {
+        "id": "road-10-13",
+        "from": 10,
+        "to": 13,
+        "yards": 719,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:356"
+      },
+      {
+        "id": "road-10-58",
+        "from": 10,
+        "to": 58,
+        "yards": 1455,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:357"
+      },
+      {
+        "id": "road-12-308",
+        "from": 12,
+        "to": 308,
+        "yards": 126,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:358"
+      },
+      {
+        "id": "road-13-299",
+        "from": 13,
+        "to": 299,
+        "yards": 493,
+        "atlas": true,
+        "destination": "MAP-n_2",
+        "evidence": "js/data-map.js:359"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_9"
+    ]
+  },
+  {
+    "id": "MAP-n_3",
+    "zone": "n_3",
+    "name": "Tallbough",
+    "look": "night",
+    "world": 1,
+    "levels": [
+      1,
+      11
+    ],
+    "evidence": "js/data-world.js:8, js/data-names.js:8, js/data-map.js:752, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 14,
+        "name": "Dawnmoss",
+        "kind": "city",
+        "x": -2034.54,
+        "z": -9261.0432,
+        "evidence": "js/data-map.js:20",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 15,
+        "name": "Dolmen Rest",
+        "kind": "inn",
+        "x": -895.1976,
+        "z": -8965.692,
+        "evidence": "js/data-map.js:21"
+      },
+      {
+        "id": 16,
+        "name": "Rootharbor",
+        "kind": "inn",
+        "x": -769.0104,
+        "z": -7904.0736,
+        "evidence": "js/data-map.js:22"
+      },
+      {
+        "id": 17,
+        "name": "The Split",
+        "kind": "wild",
+        "x": -1188.72,
+        "z": -9478.6704,
+        "evidence": "js/data-map.js:23"
+      },
+      {
+        "id": 18,
+        "name": "Elmeth Lake",
+        "kind": "wild",
+        "x": -884.2248,
+        "z": -8655.7104,
+        "evidence": "js/data-map.js:24"
+      },
+      {
+        "id": 19,
+        "name": "The Seer's Glade",
+        "kind": "wild",
+        "x": -1798.6248,
+        "z": -9829.8,
+        "evidence": "js/data-map.js:25"
+      },
+      {
+        "id": 20,
+        "name": "Knotpine Hold",
+        "kind": "wild",
+        "x": -1631.2896,
+        "z": -8396.9352,
+        "evidence": "js/data-map.js:26"
+      },
+      {
+        "id": 21,
+        "name": "Starwhisper Village",
+        "kind": "wild",
+        "x": -426.1104,
+        "z": -9006.84,
+        "evidence": "js/data-map.js:27"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-14-19",
+        "from": 14,
+        "to": 19,
+        "yards": 673,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:360"
+      },
+      {
+        "id": "road-15-17",
+        "from": 15,
+        "to": 17,
+        "yards": 646,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:361"
+      },
+      {
+        "id": "road-15-18",
+        "from": 15,
+        "to": 18,
+        "yards": 339,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:362"
+      },
+      {
+        "id": "road-15-20",
+        "from": 15,
+        "to": 20,
+        "yards": 1017,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:363"
+      },
+      {
+        "id": "road-15-21",
+        "from": 15,
+        "to": 21,
+        "yards": 515,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:364"
+      },
+      {
+        "id": "road-16-18",
+        "from": 16,
+        "to": 18,
+        "yards": 832,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:365"
+      },
+      {
+        "id": "road-16-20",
+        "from": 16,
+        "to": 20,
+        "yards": 1086,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:366"
+      },
+      {
+        "id": "road-16-67",
+        "from": 16,
+        "to": 67,
+        "yards": 2186,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:367"
+      },
+      {
+        "id": "road-17-19",
+        "from": 17,
+        "to": 19,
+        "yards": 770,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:368"
+      },
+      {
+        "id": "road-18-20",
+        "from": 18,
+        "to": 20,
+        "yards": 865,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:369"
+      },
+      {
+        "id": "road-18-21",
+        "from": 18,
+        "to": 21,
+        "yards": 631,
+        "atlas": true,
+        "destination": "MAP-n_3",
+        "evidence": "js/data-map.js:370"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_10"
+    ]
+  },
+  {
+    "id": "MAP-n_4",
+    "zone": "n_4",
+    "name": "Windrest Isle",
+    "look": "sky",
+    "world": 2991,
+    "levels": [
+      1,
+      12
+    ],
+    "evidence": "js/data-world.js:9, js/data-names.js:9, js/data-map.js:753, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 22,
+        "name": "Shadedell Village",
+        "kind": "inn",
+        "x": -1681.5816,
+        "z": -3066.8976,
+        "evidence": "js/data-map.js:28"
+      },
+      {
+        "id": 23,
+        "name": "Vale of Anar",
+        "kind": "inn",
+        "x": -705.0024,
+        "z": -2070.2016,
+        "evidence": "js/data-map.js:29"
+      },
+      {
+        "id": 24,
+        "name": "The Sky Rampart",
+        "kind": "wild",
+        "x": -1218.8952,
+        "z": -2926.08,
+        "evidence": "js/data-map.js:30"
+      },
+      {
+        "id": 25,
+        "name": "Gustberry Hollows",
+        "kind": "wild",
+        "x": -1097.28,
+        "z": -2088.4896,
+        "evidence": "js/data-map.js:31"
+      },
+      {
+        "id": 26,
+        "name": "Tendril Grove",
+        "kind": "wild",
+        "x": -1681.5816,
+        "z": -3657.6,
+        "evidence": "js/data-map.js:32"
+      },
+      {
+        "id": 27,
+        "name": "The Western Pylon",
+        "kind": "wild",
+        "x": -1858.9752,
+        "z": -2347.2648,
+        "evidence": "js/data-map.js:33"
+      },
+      {
+        "id": 28,
+        "name": "The Windward Spires",
+        "kind": "wild",
+        "x": -197.5104,
+        "z": -2758.7448,
+        "evidence": "js/data-map.js:34"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-22-24",
+        "from": 22,
+        "to": 24,
+        "yards": 529,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:371"
+      },
+      {
+        "id": "road-22-26",
+        "from": 22,
+        "to": 26,
+        "yards": 646,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:372"
+      },
+      {
+        "id": "road-22-27",
+        "from": 22,
+        "to": 27,
+        "yards": 811,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:373"
+      },
+      {
+        "id": "road-23-25",
+        "from": 23,
+        "to": 25,
+        "yards": 429,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:374"
+      },
+      {
+        "id": "road-23-28",
+        "from": 23,
+        "to": 28,
+        "yards": 935,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:375"
+      },
+      {
+        "id": "road-24-28",
+        "from": 24,
+        "to": 28,
+        "yards": 1132,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:376"
+      },
+      {
+        "id": "road-25-27",
+        "from": 25,
+        "to": 27,
+        "yards": 880,
+        "atlas": true,
+        "destination": "MAP-n_4",
+        "evidence": "js/data-map.js:377"
+      }
+    ],
+    "neighbors": []
+  },
+  {
+    "id": "MAP-n_5",
+    "zone": "n_5",
+    "name": "Dustmarch",
+    "look": "desert",
+    "world": 1,
+    "levels": [
+      1,
+      10
+    ],
+    "evidence": "js/data-world.js:10, js/data-names.js:10, js/data-map.js:754, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 29,
+        "name": "Orchammer",
+        "kind": "city",
+        "x": 4059.0216,
+        "z": -1492.3008,
+        "evidence": "js/data-map.js:35",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 30,
+        "name": "Razorback Hill",
+        "kind": "inn",
+        "x": 4284.8784,
+        "z": -309.0672,
+        "evidence": "js/data-map.js:36"
+      },
+      {
+        "id": 31,
+        "name": "Quillmane Camp",
+        "kind": "wild",
+        "x": 4008.7296,
+        "z": -122.5296,
+        "evidence": "js/data-map.js:37"
+      },
+      {
+        "id": 32,
+        "name": "Drywash Ravine",
+        "kind": "wild",
+        "x": 4343.4,
+        "z": -884.2248,
+        "evidence": "js/data-map.js:38"
+      },
+      {
+        "id": 33,
+        "name": "Gloomspear Strand",
+        "kind": "wild",
+        "x": 4801.5144,
+        "z": 576.9864,
+        "evidence": "js/data-map.js:39"
+      },
+      {
+        "id": 34,
+        "name": "The Proving Valley",
+        "kind": "wild",
+        "x": 3898.0872,
+        "z": 541.3248,
+        "evidence": "js/data-map.js:40"
+      },
+      {
+        "id": 35,
+        "name": "Rumbling Ridge",
+        "kind": "wild",
+        "x": 3779.2152,
+        "z": -761.6952,
+        "evidence": "js/data-map.js:41"
+      },
+      {
+        "id": 298,
+        "name": "Firewrath Rift",
+        "kind": "door",
+        "x": 4039.8192,
+        "z": -1659.636,
+        "evidence": "js/data-map.js:304",
+        "doors": [
+          "Firewrath Rift"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-29-32",
+        "from": 29,
+        "to": 32,
+        "yards": 734,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:378"
+      },
+      {
+        "id": "road-29-298",
+        "from": 29,
+        "to": 298,
+        "yards": 184,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:379"
+      },
+      {
+        "id": "road-30-31",
+        "from": 30,
+        "to": 31,
+        "yards": 364,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:380"
+      },
+      {
+        "id": "road-30-32",
+        "from": 30,
+        "to": 32,
+        "yards": 632,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:381"
+      },
+      {
+        "id": "road-30-33",
+        "from": 30,
+        "to": 33,
+        "yards": 1122,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:382"
+      },
+      {
+        "id": "road-30-35",
+        "from": 30,
+        "to": 35,
+        "yards": 742,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:383"
+      },
+      {
+        "id": "road-31-34",
+        "from": 31,
+        "to": 34,
+        "yards": 736,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:384"
+      },
+      {
+        "id": "road-32-35",
+        "from": 32,
+        "to": 35,
+        "yards": 631,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:385"
+      },
+      {
+        "id": "road-33-34",
+        "from": 33,
+        "to": 34,
+        "yards": 989,
+        "atlas": true,
+        "destination": "MAP-n_5",
+        "evidence": "js/data-map.js:386"
+      },
+      {
+        "id": "road-35-83",
+        "from": 35,
+        "to": 83,
+        "yards": 752,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:387"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_12"
+    ]
+  },
+  {
+    "id": "MAP-n_6",
+    "zone": "n_6",
+    "name": "Bullgrass",
+    "look": "plains",
+    "world": 1,
+    "levels": [
+      1,
+      10
+    ],
+    "evidence": "js/data-world.js:11, js/data-names.js:11, js/data-map.js:755, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 36,
+        "name": "Thunder Mesa",
+        "kind": "city",
+        "x": -36.576,
+        "z": 1187.8056,
+        "evidence": "js/data-map.js:42",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 37,
+        "name": "Redhoof Village",
+        "kind": "inn",
+        "x": 316.3824,
+        "z": 2160.7272,
+        "evidence": "js/data-map.js:43"
+      },
+      {
+        "id": 38,
+        "name": "Stormhorn Well",
+        "kind": "wild",
+        "x": 228.6,
+        "z": 1645.92,
+        "evidence": "js/data-map.js:44"
+      },
+      {
+        "id": 39,
+        "name": "Thunderox Rock",
+        "kind": "wild",
+        "x": 664.7688,
+        "z": 2712.1104,
+        "evidence": "js/data-map.js:45"
+      },
+      {
+        "id": 40,
+        "name": "Galerage Ridge",
+        "kind": "wild",
+        "x": 548.64,
+        "z": 534.0096,
+        "evidence": "js/data-map.js:46"
+      },
+      {
+        "id": 41,
+        "name": "The Fortune Co. Mine",
+        "kind": "wild",
+        "x": 975.6648,
+        "z": 1797.7104,
+        "evidence": "js/data-map.js:47"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-36-38",
+        "from": 36,
+        "to": 38,
+        "yards": 579,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:388"
+      },
+      {
+        "id": "road-36-40",
+        "from": 36,
+        "to": 40,
+        "yards": 960,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:389"
+      },
+      {
+        "id": "road-36-158",
+        "from": 36,
+        "to": 158,
+        "yards": 1420,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:390"
+      },
+      {
+        "id": "road-37-38",
+        "from": 37,
+        "to": 38,
+        "yards": 571,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:391"
+      },
+      {
+        "id": "road-37-39",
+        "from": 37,
+        "to": 39,
+        "yards": 713,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:392"
+      },
+      {
+        "id": "road-37-41",
+        "from": 37,
+        "to": 41,
+        "yards": 823,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:393"
+      },
+      {
+        "id": "road-37-172",
+        "from": 37,
+        "to": 172,
+        "yards": 1019,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:394"
+      },
+      {
+        "id": "road-38-40",
+        "from": 38,
+        "to": 40,
+        "yards": 1265,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:395"
+      },
+      {
+        "id": "road-38-41",
+        "from": 38,
+        "to": 41,
+        "yards": 834,
+        "atlas": true,
+        "destination": "MAP-n_6",
+        "evidence": "js/data-map.js:396"
+      },
+      {
+        "id": "road-40-94",
+        "from": 40,
+        "to": 94,
+        "yards": 575,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:397"
+      },
+      {
+        "id": "road-41-78",
+        "from": 41,
+        "to": 78,
+        "yards": 1066,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:398"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_22",
+      "MAP-n_24",
+      "MAP-n_14",
+      "MAP-n_12"
+    ]
+  },
+  {
+    "id": "MAP-n_7",
+    "zone": "n_7",
+    "name": "Tearfall Dells",
+    "look": "gloom",
+    "world": 0,
+    "levels": [
+      1,
+      11
+    ],
+    "evidence": "js/data-world.js:12, js/data-names.js:12, js/data-map.js:756, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 42,
+        "name": "Underkeep",
+        "kind": "city",
+        "x": -204.8256,
+        "z": -1494.1296,
+        "evidence": "js/data-map.js:48",
+        "district": "js/cities.js:6-19"
+      },
+      {
+        "id": 43,
+        "name": "Brindle",
+        "kind": "inn",
+        "x": -224.028,
+        "z": -2073.8592,
+        "evidence": "js/data-map.js:49"
+      },
+      {
+        "id": 44,
+        "name": "Warren's Haunt",
+        "kind": "wild",
+        "x": -248.7168,
+        "z": -2410.3584,
+        "evidence": "js/data-map.js:50"
+      },
+      {
+        "id": 45,
+        "name": "Nightweb Hollow",
+        "kind": "wild",
+        "x": -1583.7408,
+        "z": -1875.4344,
+        "evidence": "js/data-map.js:51"
+      },
+      {
+        "id": 46,
+        "name": "Crusader's Rest",
+        "kind": "wild",
+        "x": 465.4296,
+        "z": -1919.3256,
+        "evidence": "js/data-map.js:52"
+      },
+      {
+        "id": 47,
+        "name": "Dimvale",
+        "kind": "wild",
+        "x": -2223.8208,
+        "z": -1709.928,
+        "evidence": "js/data-map.js:53"
+      },
+      {
+        "id": 48,
+        "name": "Quietwater Pond",
+        "kind": "wild",
+        "x": -943.6608,
+        "z": -2046.4272,
+        "evidence": "js/data-map.js:54"
+      },
+      {
+        "id": 49,
+        "name": "The Agamont Crypt",
+        "kind": "wild",
+        "x": -617.22,
+        "z": -2762.4024,
+        "evidence": "js/data-map.js:55"
+      },
+      {
+        "id": 50,
+        "name": "The Murmuring Gardens",
+        "kind": "wild",
+        "x": 685.8,
+        "z": -2560.32,
+        "evidence": "js/data-map.js:56"
+      },
+      {
+        "id": 51,
+        "name": "The Fall of Kings",
+        "kind": "wild",
+        "x": -397.764,
+        "z": -1760.22,
+        "evidence": "js/data-map.js:57"
+      },
+      {
+        "id": 300,
+        "name": "The Fall of Kings",
+        "kind": "door",
+        "x": -163.6776,
+        "z": -1650.492,
+        "evidence": "js/data-map.js:306",
+        "doors": [
+          "The Fall of Kings"
+        ]
+      },
+      {
+        "id": 310,
+        "name": "Crimson Abbey",
+        "kind": "door",
+        "x": 639.1656,
+        "z": -2578.608,
+        "evidence": "js/data-map.js:316",
+        "doors": [
+          "Crimson Abbey Graveyard",
+          "Crimson Abbey Library",
+          "Crimson Abbey Armory",
+          "Crimson Abbey Cathedral"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-42-51",
+        "from": 42,
+        "to": 51,
+        "yards": 359,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:399"
+      },
+      {
+        "id": "road-42-72",
+        "from": 42,
+        "to": 72,
+        "yards": 882,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:400"
+      },
+      {
+        "id": "road-42-141",
+        "from": 42,
+        "to": 141,
+        "yards": 861,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:401"
+      },
+      {
+        "id": "road-42-300",
+        "from": 42,
+        "to": 300,
+        "yards": 177,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:402"
+      },
+      {
+        "id": "road-43-44",
+        "from": 43,
+        "to": 44,
+        "yards": 369,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:403"
+      },
+      {
+        "id": "road-43-51",
+        "from": 43,
+        "to": 51,
+        "yards": 392,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:404"
+      },
+      {
+        "id": "road-44-49",
+        "from": 44,
+        "to": 49,
+        "yards": 557,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:405"
+      },
+      {
+        "id": "road-45-47",
+        "from": 45,
+        "to": 47,
+        "yards": 723,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:406"
+      },
+      {
+        "id": "road-45-48",
+        "from": 45,
+        "to": 48,
+        "yards": 725,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:407"
+      },
+      {
+        "id": "road-46-50",
+        "from": 46,
+        "to": 50,
+        "yards": 741,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:408"
+      },
+      {
+        "id": "road-46-269",
+        "from": 46,
+        "to": 269,
+        "yards": 1057,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:409"
+      },
+      {
+        "id": "road-46-300",
+        "from": 46,
+        "to": 300,
+        "yards": 748,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:410"
+      },
+      {
+        "id": "road-48-51",
+        "from": 48,
+        "to": 51,
+        "yards": 674,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:411"
+      },
+      {
+        "id": "road-50-310",
+        "from": 50,
+        "to": 310,
+        "yards": 120,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:412"
+      },
+      {
+        "id": "road-51-300",
+        "from": 51,
+        "to": 300,
+        "yards": 283,
+        "atlas": true,
+        "destination": "MAP-n_7",
+        "evidence": "js/data-map.js:413"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_11",
+      "MAP-n_20",
+      "MAP-n_38"
+    ]
+  },
+  {
+    "id": "MAP-n_8",
+    "zone": "n_8",
+    "name": "Goldfallow",
+    "look": "plains",
+    "world": 0,
+    "levels": [
+      10,
+      18
+    ],
+    "evidence": "js/data-world.js:13, js/data-names.js:13, js/data-map.js:757, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 52,
+        "name": "Watchman's Hill",
+        "kind": "inn",
+        "x": -1068.9336,
+        "z": 9739.2744,
+        "evidence": "js/data-map.js:58"
+      },
+      {
+        "id": 53,
+        "name": "The Molson Fields",
+        "kind": "wild",
+        "x": -1311.2496,
+        "z": 9372.6,
+        "evidence": "js/data-map.js:59"
+      },
+      {
+        "id": 54,
+        "name": "Alexander's Farmstead",
+        "kind": "wild",
+        "x": -1631.2896,
+        "z": 9769.4496,
+        "evidence": "js/data-map.js:60"
+      },
+      {
+        "id": 55,
+        "name": "Longstrand",
+        "kind": "wild",
+        "x": -1555.3944,
+        "z": 10392.156,
+        "evidence": "js/data-map.js:61"
+      },
+      {
+        "id": 56,
+        "name": "Deadman's Acre",
+        "kind": "wild",
+        "x": -746.1504,
+        "z": 9860.8896,
+        "evidence": "js/data-map.js:62"
+      },
+      {
+        "id": 57,
+        "name": "Furrowbrow's Pumpkin Patch",
+        "kind": "wild",
+        "x": -1128.3696,
+        "z": 9037.9296,
+        "evidence": "js/data-map.js:63"
+      },
+      {
+        "id": 302,
+        "name": "Dead Man's Mine",
+        "kind": "door",
+        "x": -1399.032,
+        "z": 10125.1512,
+        "evidence": "js/data-map.js:308",
+        "doors": [
+          "Dead Man's Mine"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-52-53",
+        "from": 52,
+        "to": 53,
+        "yards": 481,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:414"
+      },
+      {
+        "id": "road-52-56",
+        "from": 52,
+        "to": 56,
+        "yards": 377,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:415"
+      },
+      {
+        "id": "road-52-302",
+        "from": 52,
+        "to": 302,
+        "yards": 555,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:416"
+      },
+      {
+        "id": "road-53-54",
+        "from": 53,
+        "to": 54,
+        "yards": 558,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:417"
+      },
+      {
+        "id": "road-53-57",
+        "from": 53,
+        "to": 57,
+        "yards": 417,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:418"
+      },
+      {
+        "id": "road-54-302",
+        "from": 54,
+        "to": 302,
+        "yards": 465,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:419"
+      },
+      {
+        "id": "road-55-170",
+        "from": 55,
+        "to": 170,
+        "yards": 1652,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:420"
+      },
+      {
+        "id": "road-55-302",
+        "from": 55,
+        "to": 302,
+        "yards": 338,
+        "atlas": true,
+        "destination": "MAP-n_8",
+        "evidence": "js/data-map.js:421"
+      },
+      {
+        "id": "road-56-118",
+        "from": 56,
+        "to": 118,
+        "yards": 736,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:422"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_1",
+      "MAP-n_23",
+      "MAP-n_17"
+    ]
+  },
+  {
+    "id": "MAP-n_9",
+    "zone": "n_9",
+    "name": "Highdam Loch",
+    "look": "forest",
+    "world": 0,
+    "levels": [
+      10,
+      18
+    ],
+    "evidence": "js/data-world.js:14, js/data-names.js:14, js/data-map.js:758, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 58,
+        "name": "Thistlemere",
+        "kind": "inn",
+        "x": 2718.5112,
+        "z": 4917.6432,
+        "evidence": "js/data-map.js:64"
+      },
+      {
+        "id": 59,
+        "name": "Grizzled Ridge",
+        "kind": "wild",
+        "x": 2865.7296,
+        "z": 5227.6248,
+        "evidence": "js/data-map.js:65"
+      },
+      {
+        "id": 60,
+        "name": "Allgate Station",
+        "kind": "wild",
+        "x": 2438.7048,
+        "z": 4389.12,
+        "evidence": "js/data-map.js:66"
+      },
+      {
+        "id": 61,
+        "name": "Ironbeard's Dig",
+        "kind": "wild",
+        "x": 3520.44,
+        "z": 5257.8,
+        "evidence": "js/data-map.js:67"
+      },
+      {
+        "id": 62,
+        "name": "Moorgrave Stronghold",
+        "kind": "wild",
+        "x": 3626.5104,
+        "z": 4511.6496,
+        "evidence": "js/data-map.js:68"
+      },
+      {
+        "id": 63,
+        "name": "The Stoneworks Dam",
+        "kind": "wild",
+        "x": 3104.388,
+        "z": 4387.2912,
+        "evidence": "js/data-map.js:69"
+      },
+      {
+        "id": 64,
+        "name": "Shalebreaker Valley",
+        "kind": "wild",
+        "x": 2637.1296,
+        "z": 5486.4,
+        "evidence": "js/data-map.js:70"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-58-59",
+        "from": 58,
+        "to": 59,
+        "yards": 375,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:423"
+      },
+      {
+        "id": "road-58-60",
+        "from": 58,
+        "to": 60,
+        "yards": 654,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:424"
+      },
+      {
+        "id": "road-58-63",
+        "from": 58,
+        "to": 63,
+        "yards": 717,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:425"
+      },
+      {
+        "id": "road-59-61",
+        "from": 59,
+        "to": 61,
+        "yards": 717,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:426"
+      },
+      {
+        "id": "road-59-64",
+        "from": 59,
+        "to": 64,
+        "yards": 378,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:427"
+      },
+      {
+        "id": "road-59-208",
+        "from": 59,
+        "to": 208,
+        "yards": 661,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:428"
+      },
+      {
+        "id": "road-60-63",
+        "from": 60,
+        "to": 63,
+        "yards": 728,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:429"
+      },
+      {
+        "id": "road-60-112",
+        "from": 60,
+        "to": 112,
+        "yards": 801,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:430"
+      },
+      {
+        "id": "road-61-62",
+        "from": 61,
+        "to": 62,
+        "yards": 824,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:431"
+      },
+      {
+        "id": "road-62-63",
+        "from": 62,
+        "to": 63,
+        "yards": 587,
+        "atlas": true,
+        "destination": "MAP-n_9",
+        "evidence": "js/data-map.js:432"
+      },
+      {
+        "id": "road-64-231",
+        "from": 64,
+        "to": 231,
+        "yards": 1752,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:433"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_2",
+      "MAP-n_28",
+      "MAP-n_16",
+      "MAP-n_32"
+    ]
+  },
+  {
+    "id": "MAP-n_10",
+    "zone": "n_10",
+    "name": "Gloomshore",
+    "look": "night",
+    "world": 1,
+    "levels": [
+      11,
+      20
+    ],
+    "evidence": "js/data-world.js:15, js/data-names.js:15, js/data-map.js:759, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 65,
+        "name": "Amberdine",
+        "kind": "inn",
+        "x": -473.6592,
+        "z": -5854.9032,
+        "evidence": "js/data-map.js:71"
+      },
+      {
+        "id": 66,
+        "name": "Amethyst Ruins",
+        "kind": "wild",
+        "x": -76.8096,
+        "z": -5226.7104,
+        "evidence": "js/data-map.js:72"
+      },
+      {
+        "id": 67,
+        "name": "Cliffwater River",
+        "kind": "wild",
+        "x": 426.1104,
+        "z": -6506.8704,
+        "evidence": "js/data-map.js:73"
+      },
+      {
+        "id": 68,
+        "name": "The Elder Grove",
+        "kind": "wild",
+        "x": -91.44,
+        "z": -4496.1048,
+        "evidence": "js/data-map.js:74"
+      },
+      {
+        "id": 69,
+        "name": "Dusk Shore",
+        "kind": "wild",
+        "x": -899.7696,
+        "z": -4632.3504,
+        "evidence": "js/data-map.js:75"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-65-66",
+        "from": 65,
+        "to": 66,
+        "yards": 813,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:434"
+      },
+      {
+        "id": "road-65-67",
+        "from": 65,
+        "to": 67,
+        "yards": 1215,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:435"
+      },
+      {
+        "id": "road-66-67",
+        "from": 66,
+        "to": 67,
+        "yards": 1504,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:436"
+      },
+      {
+        "id": "road-66-68",
+        "from": 66,
+        "to": 68,
+        "yards": 799,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:437"
+      },
+      {
+        "id": "road-66-69",
+        "from": 66,
+        "to": 69,
+        "yards": 1110,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:438"
+      },
+      {
+        "id": "road-68-69",
+        "from": 68,
+        "to": 69,
+        "yards": 896,
+        "atlas": true,
+        "destination": "MAP-n_10",
+        "evidence": "js/data-map.js:439"
+      },
+      {
+        "id": "road-69-100",
+        "from": 69,
+        "to": 100,
+        "yards": 1692,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:440"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_3",
+      "MAP-n_15"
+    ]
+  },
+  {
+    "id": "MAP-n_11",
+    "zone": "n_11",
+    "name": "Greypine Woods",
+    "look": "gloom",
+    "world": 0,
+    "levels": [
+      10,
+      20
+    ],
+    "evidence": "js/data-world.js:16, js/data-names.js:16, js/data-map.js:760, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 70,
+        "name": "The Tombyard",
+        "kind": "inn",
+        "x": -1495.9584,
+        "z": -466.344,
+        "evidence": "js/data-map.js:76"
+      },
+      {
+        "id": 71,
+        "name": "The Rotting Ferry",
+        "kind": "wild",
+        "x": -1065.276,
+        "z": -747.9792,
+        "evidence": "js/data-map.js:77"
+      },
+      {
+        "id": 72,
+        "name": "The Sunrise Isles",
+        "kind": "wild",
+        "x": -316.3824,
+        "z": -696.7728,
+        "evidence": "js/data-map.js:78"
+      },
+      {
+        "id": 73,
+        "name": "Pyrewatch Village",
+        "kind": "wild",
+        "x": -1342.3392,
+        "z": 278.892,
+        "evidence": "js/data-map.js:79"
+      },
+      {
+        "id": 74,
+        "name": "The Scuttling Dark",
+        "kind": "wild",
+        "x": -1645.0056,
+        "z": -1096.3656,
+        "evidence": "js/data-map.js:80"
+      },
+      {
+        "id": 75,
+        "name": "Olson's Acres",
+        "kind": "wild",
+        "x": -1303.9344,
+        "z": -213.0552,
+        "evidence": "js/data-map.js:81"
+      },
+      {
+        "id": 303,
+        "name": "Wolfshade Keep",
+        "kind": "door",
+        "x": -1433.7792,
+        "z": 211.2264,
+        "evidence": "js/data-map.js:309",
+        "doors": [
+          "Wolfshade Keep"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-70-71",
+        "from": 70,
+        "to": 71,
+        "yards": 563,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:441"
+      },
+      {
+        "id": "road-70-74",
+        "from": 70,
+        "to": 74,
+        "yards": 708,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:442"
+      },
+      {
+        "id": "road-70-75",
+        "from": 70,
+        "to": 75,
+        "yards": 348,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:443"
+      },
+      {
+        "id": "road-71-72",
+        "from": 71,
+        "to": 72,
+        "yards": 821,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:444"
+      },
+      {
+        "id": "road-71-74",
+        "from": 71,
+        "to": 74,
+        "yards": 740,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:445"
+      },
+      {
+        "id": "road-71-75",
+        "from": 71,
+        "to": 75,
+        "yards": 641,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:446"
+      },
+      {
+        "id": "road-72-143",
+        "from": 72,
+        "to": 143,
+        "yards": 232,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:447"
+      },
+      {
+        "id": "road-73-130",
+        "from": 73,
+        "to": 130,
+        "yards": 1270,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:448"
+      },
+      {
+        "id": "road-73-303",
+        "from": 73,
+        "to": 303,
+        "yards": 124,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:449"
+      },
+      {
+        "id": "road-75-303",
+        "from": 75,
+        "to": 303,
+        "yards": 485,
+        "atlas": true,
+        "destination": "MAP-n_11",
+        "evidence": "js/data-map.js:450"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_7",
+      "MAP-n_20",
+      "MAP-n_18"
+    ]
+  },
+  {
+    "id": "MAP-n_12",
+    "zone": "n_12",
+    "name": "The Drylands",
+    "look": "plains",
+    "world": 1,
+    "levels": [
+      10,
+      25
+    ],
+    "evidence": "js/data-world.js:17, js/data-names.js:17, js/data-map.js:761, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 76,
+        "name": "The Fourways",
+        "kind": "inn",
+        "x": 2419.5024,
+        "z": 373.0752,
+        "evidence": "js/data-map.js:82"
+      },
+      {
+        "id": 77,
+        "name": "Cogwheel Port",
+        "kind": "inn",
+        "x": 3355.848,
+        "z": 959.2056,
+        "evidence": "js/data-map.js:83",
+        "wharf": {
+          "side": 1,
+          "z": 964.2056,
+          "evidence": "js/road.js:1158-1162"
+        }
+      },
+      {
+        "id": 78,
+        "name": "Taurfolk Camp",
+        "kind": "inn",
+        "x": 1826.9712,
+        "z": 2170.7856,
+        "evidence": "js/data-map.js:84"
+      },
+      {
+        "id": 79,
+        "name": "Lushspring Oasis",
+        "kind": "wild",
+        "x": 1934.8704,
+        "z": 960.12,
+        "evidence": "js/data-map.js:85"
+      },
+      {
+        "id": 80,
+        "name": "Dread Peak",
+        "kind": "wild",
+        "x": 2086.6608,
+        "z": -182.88,
+        "evidence": "js/data-map.js:86"
+      },
+      {
+        "id": 81,
+        "name": "Blackbriar Ridge",
+        "kind": "wild",
+        "x": 1854.4032,
+        "z": 3671.316,
+        "evidence": "js/data-map.js:87"
+      },
+      {
+        "id": 82,
+        "name": "South Drylands",
+        "kind": "wild",
+        "x": 2864.8152,
+        "z": 1664.208,
+        "evidence": "js/data-map.js:88"
+      },
+      {
+        "id": 83,
+        "name": "Farwatch",
+        "kind": "wild",
+        "x": 3337.56,
+        "z": -243.2304,
+        "evidence": "js/data-map.js:89"
+      },
+      {
+        "id": 301,
+        "name": "Howling Hollows",
+        "kind": "door",
+        "x": 1863.5472,
+        "z": 780.8976,
+        "evidence": "js/data-map.js:307",
+        "doors": [
+          "Howling Hollows"
+        ]
+      },
+      {
+        "id": 309,
+        "name": "Razorbriar Warren",
+        "kind": "door",
+        "x": 1576.4256,
+        "z": 4098.3408,
+        "evidence": "js/data-map.js:315",
+        "doors": [
+          "Razorbriar Warren"
+        ]
+      },
+      {
+        "id": 312,
+        "name": "Razorbriar Barrows",
+        "kind": "door",
+        "x": 2141.5248,
+        "z": 4326.9408,
+        "evidence": "js/data-map.js:318",
+        "doors": [
+          "Razorbriar Barrows"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-76-77",
+        "from": 76,
+        "to": 77,
+        "yards": 1208,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:451"
+      },
+      {
+        "id": "road-76-80",
+        "from": 76,
+        "to": 80,
+        "yards": 709,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:452"
+      },
+      {
+        "id": "road-76-83",
+        "from": 76,
+        "to": 83,
+        "yards": 1209,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:453"
+      },
+      {
+        "id": "road-76-301",
+        "from": 76,
+        "to": 301,
+        "yards": 754,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:454"
+      },
+      {
+        "id": "road-77-82",
+        "from": 77,
+        "to": 82,
+        "yards": 940,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:455"
+      },
+      {
+        "id": "road-77-83",
+        "from": 77,
+        "to": 83,
+        "yards": 1315,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:456"
+      },
+      {
+        "id": "road-78-79",
+        "from": 78,
+        "to": 79,
+        "yards": 1329,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:457"
+      },
+      {
+        "id": "road-78-81",
+        "from": 78,
+        "to": 81,
+        "yards": 1641,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:458"
+      },
+      {
+        "id": "road-78-82",
+        "from": 78,
+        "to": 82,
+        "yards": 1263,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:459"
+      },
+      {
+        "id": "road-79-301",
+        "from": 79,
+        "to": 301,
+        "yards": 211,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:460"
+      },
+      {
+        "id": "road-80-94",
+        "from": 80,
+        "to": 94,
+        "yards": 2045,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:461"
+      },
+      {
+        "id": "road-80-99",
+        "from": 80,
+        "to": 99,
+        "yards": 2188,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:462"
+      },
+      {
+        "id": "road-81-132",
+        "from": 81,
+        "to": 132,
+        "yards": 1058,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:463"
+      },
+      {
+        "id": "road-81-186",
+        "from": 81,
+        "to": 186,
+        "yards": 1198,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:464"
+      },
+      {
+        "id": "road-81-309",
+        "from": 81,
+        "to": 309,
+        "yards": 557,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:465"
+      },
+      {
+        "id": "road-309-312",
+        "from": 309,
+        "to": 312,
+        "yards": 667,
+        "atlas": true,
+        "destination": "MAP-n_12",
+        "evidence": "js/data-map.js:746"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_5",
+      "MAP-n_6",
+      "MAP-n_14",
+      "MAP-n_15",
+      "MAP-n_19",
+      "MAP-n_26"
+    ]
+  },
+  {
+    "id": "MAP-n_13",
+    "zone": "n_13",
+    "name": "Rustridge Peaks",
+    "look": "forest",
+    "world": 0,
+    "levels": [
+      15,
+      24
+    ],
+    "evidence": "js/data-world.js:18, js/data-names.js:18, js/data-map.js:762, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 84,
+        "name": "Lakeside",
+        "kind": "inn",
+        "x": 1974.1896,
+        "z": 8435.34,
+        "evidence": "js/data-map.js:90"
+      },
+      {
+        "id": 85,
+        "name": "The Stone Watch",
+        "kind": "wild",
+        "x": 2773.3752,
+        "z": 8503.92,
+        "evidence": "js/data-map.js:91"
+      },
+      {
+        "id": 86,
+        "name": "Rustridge Canyons",
+        "kind": "wild",
+        "x": 2011.68,
+        "z": 8183.88,
+        "evidence": "js/data-map.js:92"
+      },
+      {
+        "id": 87,
+        "name": "Lakeside Highway",
+        "kind": "wild",
+        "x": 2240.28,
+        "z": 8900.7696,
+        "evidence": "js/data-map.js:93"
+      },
+      {
+        "id": 88,
+        "name": "Alder's Mill",
+        "kind": "wild",
+        "x": 2317.0896,
+        "z": 8360.3592,
+        "evidence": "js/data-map.js:94"
+      },
+      {
+        "id": 89,
+        "name": "The Everstill",
+        "kind": "wild",
+        "x": 2136.9528,
+        "z": 8591.7024,
+        "evidence": "js/data-map.js:95"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-84-86",
+        "from": 84,
+        "to": 86,
+        "yards": 278,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:466"
+      },
+      {
+        "id": "road-84-88",
+        "from": 84,
+        "to": 88,
+        "yards": 384,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:467"
+      },
+      {
+        "id": "road-84-89",
+        "from": 84,
+        "to": 89,
+        "yards": 247,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:468"
+      },
+      {
+        "id": "road-85-88",
+        "from": 85,
+        "to": 88,
+        "yards": 523,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:469"
+      },
+      {
+        "id": "road-85-89",
+        "from": 85,
+        "to": 89,
+        "yards": 703,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:470"
+      },
+      {
+        "id": "road-85-180",
+        "from": 85,
+        "to": 180,
+        "yards": 1230,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:471"
+      },
+      {
+        "id": "road-85-198",
+        "from": 85,
+        "to": 198,
+        "yards": 1116,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:472"
+      },
+      {
+        "id": "road-86-88",
+        "from": 86,
+        "to": 88,
+        "yards": 386,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:473"
+      },
+      {
+        "id": "road-86-262",
+        "from": 86,
+        "to": 262,
+        "yards": 811,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:474"
+      },
+      {
+        "id": "road-87-89",
+        "from": 87,
+        "to": 89,
+        "yards": 356,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:475"
+      },
+      {
+        "id": "road-87-123",
+        "from": 87,
+        "to": 123,
+        "yards": 1266,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:476"
+      },
+      {
+        "id": "road-88-89",
+        "from": 88,
+        "to": 89,
+        "yards": 321,
+        "atlas": true,
+        "destination": "MAP-n_13",
+        "evidence": "js/data-map.js:477"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_1",
+      "MAP-n_25",
+      "MAP-n_27",
+      "MAP-n_37",
+      "MAP-n_17"
+    ]
+  },
+  {
+    "id": "MAP-n_14",
+    "zone": "n_14",
+    "name": "Clawstone Peaks",
+    "look": "forest",
+    "world": 1,
+    "levels": [
+      17,
+      26
+    ],
+    "evidence": "js/data-world.js:19, js/data-names.js:19, js/data-map.js:763, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 90,
+        "name": "Sunstone Retreat",
+        "kind": "inn",
+        "x": -848.5632,
+        "z": -817.4736,
+        "evidence": "js/data-map.js:96"
+      },
+      {
+        "id": 91,
+        "name": "Clawstone Summit",
+        "kind": "inn",
+        "x": -1369.7712,
+        "z": -2496.312,
+        "evidence": "js/data-map.js:97"
+      },
+      {
+        "id": 92,
+        "name": "Windshorn Crag",
+        "kind": "wild",
+        "x": 106.9848,
+        "z": -1036.9296,
+        "evidence": "js/data-map.js:98"
+      },
+      {
+        "id": 93,
+        "name": "The Burned Vale",
+        "kind": "wild",
+        "x": -1508.76,
+        "z": -671.1696,
+        "evidence": "js/data-map.js:99"
+      },
+      {
+        "id": 94,
+        "name": "Mallow Junction",
+        "kind": "wild",
+        "x": 274.32,
+        "z": 151.7904,
+        "evidence": "js/data-map.js:100"
+      },
+      {
+        "id": 95,
+        "name": "Murkfall Lake",
+        "kind": "wild",
+        "x": -747.0648,
+        "z": -1463.04,
+        "evidence": "js/data-map.js:101"
+      },
+      {
+        "id": 96,
+        "name": "Spinner's Path",
+        "kind": "wild",
+        "x": -288.9504,
+        "z": -548.64,
+        "evidence": "js/data-map.js:102"
+      },
+      {
+        "id": 97,
+        "name": "The Talon Burrow",
+        "kind": "wild",
+        "x": -1614.8304,
+        "z": -2240.28,
+        "evidence": "js/data-map.js:103"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-90-93",
+        "from": 90,
+        "to": 93,
+        "yards": 740,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:478"
+      },
+      {
+        "id": "road-90-95",
+        "from": 90,
+        "to": 95,
+        "yards": 715,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:479"
+      },
+      {
+        "id": "road-90-96",
+        "from": 90,
+        "to": 96,
+        "yards": 679,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:480"
+      },
+      {
+        "id": "road-91-97",
+        "from": 91,
+        "to": 97,
+        "yards": 388,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:481"
+      },
+      {
+        "id": "road-92-94",
+        "from": 92,
+        "to": 94,
+        "yards": 1313,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:482"
+      },
+      {
+        "id": "road-92-96",
+        "from": 92,
+        "to": 96,
+        "yards": 687,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:483"
+      },
+      {
+        "id": "road-92-101",
+        "from": 92,
+        "to": 101,
+        "yards": 1823,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:484"
+      },
+      {
+        "id": "road-93-153",
+        "from": 93,
+        "to": 153,
+        "yards": 951,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:485"
+      },
+      {
+        "id": "road-94-96",
+        "from": 94,
+        "to": 96,
+        "yards": 983,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:486"
+      },
+      {
+        "id": "road-95-97",
+        "from": 95,
+        "to": 97,
+        "yards": 1274,
+        "atlas": true,
+        "destination": "MAP-n_14",
+        "evidence": "js/data-map.js:487"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_6",
+      "MAP-n_12",
+      "MAP-n_15",
+      "MAP-n_22"
+    ]
+  },
+  {
+    "id": "MAP-n_15",
+    "zone": "n_15",
+    "name": "Ashwood Vale",
+    "look": "night",
+    "world": 1,
+    "levels": [
+      20,
+      30
+    ],
+    "evidence": "js/data-world.js:20, js/data-names.js:20, js/data-map.js:764, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 98,
+        "name": "Astral Mere",
+        "kind": "inn",
+        "x": 396.8496,
+        "z": -2540.2032,
+        "evidence": "js/data-map.js:104"
+      },
+      {
+        "id": 99,
+        "name": "Broken Tree Post",
+        "kind": "inn",
+        "x": 2347.2648,
+        "z": -2139.696,
+        "evidence": "js/data-map.js:105"
+      },
+      {
+        "id": 100,
+        "name": "Zoring Outpost",
+        "kind": "inn",
+        "x": -911.6568,
+        "z": -3086.1,
+        "evidence": "js/data-map.js:106"
+      },
+      {
+        "id": 101,
+        "name": "Greenfoot Village",
+        "kind": "wild",
+        "x": 1401.7752,
+        "z": -2042.7696,
+        "evidence": "js/data-map.js:107"
+      },
+      {
+        "id": 102,
+        "name": "Banefire Hill",
+        "kind": "wild",
+        "x": 2863.9008,
+        "z": -1960.4736,
+        "evidence": "js/data-map.js:108"
+      },
+      {
+        "id": 103,
+        "name": "The Maestro's Post",
+        "kind": "wild",
+        "x": -106.0704,
+        "z": -2911.4496,
+        "evidence": "js/data-map.js:109"
+      },
+      {
+        "id": 104,
+        "name": "The Zoring Shore",
+        "kind": "wild",
+        "x": -1600.2,
+        "z": -3291.84,
+        "evidence": "js/data-map.js:110"
+      },
+      {
+        "id": 105,
+        "name": "Firescar Altar",
+        "kind": "wild",
+        "x": -228.6,
+        "z": -2072.9448,
+        "evidence": "js/data-map.js:111"
+      },
+      {
+        "id": 106,
+        "name": "The Night Trail",
+        "kind": "wild",
+        "x": 2057.4,
+        "z": -2483.5104,
+        "evidence": "js/data-map.js:112"
+      },
+      {
+        "id": 107,
+        "name": "The Baying Vale",
+        "kind": "wild",
+        "x": 1111.9104,
+        "z": -2895.9048,
+        "evidence": "js/data-map.js:113"
+      },
+      {
+        "id": 304,
+        "name": "Darkwater Fathoms",
+        "kind": "door",
+        "x": -790.0416,
+        "z": -3773.7288,
+        "evidence": "js/data-map.js:310",
+        "doors": [
+          "Darkwater Fathoms"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-98-103",
+        "from": 98,
+        "to": 103,
+        "yards": 684,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:488"
+      },
+      {
+        "id": "road-98-105",
+        "from": 98,
+        "to": 105,
+        "yards": 854,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:489"
+      },
+      {
+        "id": "road-98-107",
+        "from": 98,
+        "to": 107,
+        "yards": 873,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:490"
+      },
+      {
+        "id": "road-99-102",
+        "from": 99,
+        "to": 102,
+        "yards": 598,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:491"
+      },
+      {
+        "id": "road-99-106",
+        "from": 99,
+        "to": 106,
+        "yards": 492,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:492"
+      },
+      {
+        "id": "road-100-103",
+        "from": 100,
+        "to": 103,
+        "yards": 901,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:493"
+      },
+      {
+        "id": "road-100-104",
+        "from": 100,
+        "to": 104,
+        "yards": 786,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:494"
+      },
+      {
+        "id": "road-100-304",
+        "from": 100,
+        "to": 304,
+        "yards": 764,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:495"
+      },
+      {
+        "id": "road-101-106",
+        "from": 101,
+        "to": 106,
+        "yards": 864,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:496"
+      },
+      {
+        "id": "road-101-107",
+        "from": 101,
+        "to": 107,
+        "yards": 985,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:497"
+      },
+      {
+        "id": "road-102-235",
+        "from": 102,
+        "to": 235,
+        "yards": 1060,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:498"
+      },
+      {
+        "id": "road-103-105",
+        "from": 103,
+        "to": 105,
+        "yards": 927,
+        "atlas": true,
+        "destination": "MAP-n_15",
+        "evidence": "js/data-map.js:499"
+      },
+      {
+        "id": "road-107-259",
+        "from": 107,
+        "to": 259,
+        "yards": 983,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:500"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_10",
+      "MAP-n_12",
+      "MAP-n_14",
+      "MAP-n_33",
+      "MAP-n_36"
+    ]
+  },
+  {
+    "id": "MAP-n_16",
+    "zone": "n_16",
+    "name": "Low Fens",
+    "look": "swamp",
+    "world": 0,
+    "levels": [
+      21,
+      31
+    ],
+    "evidence": "js/data-world.js:21, js/data-names.js:21, js/data-map.js:765, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 108,
+        "name": "Mournhill Harbor",
+        "kind": "inn",
+        "x": 760.7808,
+        "z": 3496.6656,
+        "evidence": "js/data-map.js:114"
+      },
+      {
+        "id": 109,
+        "name": "The Green Girdle",
+        "kind": "wild",
+        "x": 2549.3472,
+        "z": 3136.392,
+        "evidence": "js/data-map.js:115"
+      },
+      {
+        "id": 110,
+        "name": "Sunset Marsh",
+        "kind": "wild",
+        "x": 1340.5104,
+        "z": 2757.8304,
+        "evidence": "js/data-map.js:116"
+      },
+      {
+        "id": 111,
+        "name": "The Low Fens Dig",
+        "kind": "wild",
+        "x": 1843.4304,
+        "z": 3490.2648,
+        "evidence": "js/data-map.js:117"
+      },
+      {
+        "id": 112,
+        "name": "Fort Allgate",
+        "kind": "wild",
+        "x": 2285.0856,
+        "z": 3690.5184,
+        "evidence": "js/data-map.js:118"
+      },
+      {
+        "id": 113,
+        "name": "Fort Mudder",
+        "kind": "wild",
+        "x": 2285.0856,
+        "z": 2495.3976,
+        "evidence": "js/data-map.js:119"
+      },
+      {
+        "id": 114,
+        "name": "Blackwater Marsh",
+        "kind": "wild",
+        "x": 1204.2648,
+        "z": 3353.1048,
+        "evidence": "js/data-map.js:120"
+      },
+      {
+        "id": 306,
+        "name": "The Low Fens Dig",
+        "kind": "door",
+        "x": 1869.0336,
+        "z": 2846.5272,
+        "evidence": "js/data-map.js:312",
+        "doors": [
+          "The Low Fens Dig"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-108-114",
+        "from": 108,
+        "to": 114,
+        "yards": 510,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:501"
+      },
+      {
+        "id": "road-109-112",
+        "from": 109,
+        "to": 112,
+        "yards": 671,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:502"
+      },
+      {
+        "id": "road-109-113",
+        "from": 109,
+        "to": 113,
+        "yards": 758,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:503"
+      },
+      {
+        "id": "road-110-114",
+        "from": 110,
+        "to": 114,
+        "yards": 668,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:504"
+      },
+      {
+        "id": "road-110-129",
+        "from": 110,
+        "to": 129,
+        "yards": 2121,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:505"
+      },
+      {
+        "id": "road-110-306",
+        "from": 110,
+        "to": 306,
+        "yards": 586,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:506"
+      },
+      {
+        "id": "road-111-112",
+        "from": 111,
+        "to": 112,
+        "yards": 530,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:507"
+      },
+      {
+        "id": "road-111-306",
+        "from": 111,
+        "to": 306,
+        "yards": 705,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:508"
+      },
+      {
+        "id": "road-113-148",
+        "from": 113,
+        "to": 148,
+        "yards": 1197,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:509"
+      },
+      {
+        "id": "road-113-306",
+        "from": 113,
+        "to": 306,
+        "yards": 595,
+        "atlas": true,
+        "destination": "MAP-n_16",
+        "evidence": "js/data-map.js:510"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_9",
+      "MAP-n_18",
+      "MAP-n_21"
+    ]
+  },
+  {
+    "id": "MAP-n_17",
+    "zone": "n_17",
+    "name": "Dimwood",
+    "look": "gloom",
+    "world": 0,
+    "levels": [
+      22,
+      31
+    ],
+    "evidence": "js/data-world.js:22, js/data-names.js:22, js/data-map.js:766, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 115,
+        "name": "Darkmoor",
+        "kind": "inn",
+        "x": 1062.5328,
+        "z": 9615.8304,
+        "evidence": "js/data-map.js:121"
+      },
+      {
+        "id": 116,
+        "name": "The Morgen Farmstead",
+        "kind": "wild",
+        "x": 398.6784,
+        "z": 10212.9336,
+        "evidence": "js/data-map.js:122"
+      },
+      {
+        "id": 117,
+        "name": "Gloaming Grove",
+        "kind": "wild",
+        "x": 411.48,
+        "z": 9555.48,
+        "evidence": "js/data-map.js:123"
+      },
+      {
+        "id": 118,
+        "name": "Ravenmoor Cemetery",
+        "kind": "wild",
+        "x": -243.2304,
+        "z": 9524.3904,
+        "evidence": "js/data-map.js:124"
+      },
+      {
+        "id": 119,
+        "name": "The Spoiled Orchard",
+        "kind": "wild",
+        "x": 704.088,
+        "z": 10040.112,
+        "evidence": "js/data-map.js:125"
+      },
+      {
+        "id": 120,
+        "name": "Brightleaf Grove",
+        "kind": "wild",
+        "x": 791.8704,
+        "z": 9540.8496,
+        "evidence": "js/data-map.js:126"
+      },
+      {
+        "id": 121,
+        "name": "The Vulgar Mound",
+        "kind": "wild",
+        "x": 137.16,
+        "z": 10089.4896,
+        "evidence": "js/data-map.js:127"
+      },
+      {
+        "id": 122,
+        "name": "Stillgarden Cemetery",
+        "kind": "wild",
+        "x": 1203.3504,
+        "z": 10058.4,
+        "evidence": "js/data-map.js:128"
+      },
+      {
+        "id": 123,
+        "name": "Beggar's Rest",
+        "kind": "wild",
+        "x": 1341.4248,
+        "z": 9494.2152,
+        "evidence": "js/data-map.js:129"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-115-120",
+        "from": 115,
+        "to": 120,
+        "yards": 307,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:511"
+      },
+      {
+        "id": "road-115-122",
+        "from": 115,
+        "to": 122,
+        "yards": 508,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:512"
+      },
+      {
+        "id": "road-115-123",
+        "from": 115,
+        "to": 123,
+        "yards": 333,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:513"
+      },
+      {
+        "id": "road-116-119",
+        "from": 116,
+        "to": 119,
+        "yards": 384,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:514"
+      },
+      {
+        "id": "road-116-121",
+        "from": 116,
+        "to": 121,
+        "yards": 316,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:515"
+      },
+      {
+        "id": "road-116-168",
+        "from": 116,
+        "to": 168,
+        "yards": 519,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:516"
+      },
+      {
+        "id": "road-117-118",
+        "from": 117,
+        "to": 118,
+        "yards": 717,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:517"
+      },
+      {
+        "id": "road-117-120",
+        "from": 117,
+        "to": 120,
+        "yards": 416,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:518"
+      },
+      {
+        "id": "road-118-121",
+        "from": 118,
+        "to": 121,
+        "yards": 745,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:519"
+      },
+      {
+        "id": "road-119-122",
+        "from": 119,
+        "to": 122,
+        "yards": 546,
+        "atlas": true,
+        "destination": "MAP-n_17",
+        "evidence": "js/data-map.js:520"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_1",
+      "MAP-n_8",
+      "MAP-n_13",
+      "MAP-n_23"
+    ]
+  },
+  {
+    "id": "MAP-n_18",
+    "zone": "n_18",
+    "name": "Brookhill Downs",
+    "look": "forest",
+    "world": 0,
+    "levels": [
+      23,
+      33
+    ],
+    "evidence": "js/data-world.js:23, js/data-names.js:23, js/data-map.js:767, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 124,
+        "name": "Southstrand",
+        "kind": "inn",
+        "x": 523.0368,
+        "z": 783.6408,
+        "evidence": "js/data-map.js:130"
+      },
+      {
+        "id": 125,
+        "name": "Tarn Mill",
+        "kind": "inn",
+        "x": 859.536,
+        "z": 4.572,
+        "evidence": "js/data-map.js:131"
+      },
+      {
+        "id": 126,
+        "name": "Netherby Stead",
+        "kind": "wild",
+        "x": 899.7696,
+        "z": 854.0496,
+        "evidence": "js/data-map.js:132"
+      },
+      {
+        "id": 127,
+        "name": "Harrow Hill",
+        "kind": "wild",
+        "x": 426.1104,
+        "z": 258.7752,
+        "evidence": "js/data-map.js:133"
+      },
+      {
+        "id": 128,
+        "name": "The Thane's Wall",
+        "kind": "wild",
+        "x": 1520.6472,
+        "z": 658.368,
+        "evidence": "js/data-map.js:134"
+      },
+      {
+        "id": 129,
+        "name": "The East Strand",
+        "kind": "wild",
+        "x": 552.2976,
+        "z": 985.7232,
+        "evidence": "js/data-map.js:135"
+      },
+      {
+        "id": 130,
+        "name": "Azure Lode",
+        "kind": "wild",
+        "x": -249.6312,
+        "z": 672.084,
+        "evidence": "js/data-map.js:136"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-124-126",
+        "from": 124,
+        "to": 126,
+        "yards": 419,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:521"
+      },
+      {
+        "id": "road-124-127",
+        "from": 124,
+        "to": 127,
+        "yards": 584,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:522"
+      },
+      {
+        "id": "road-124-129",
+        "from": 124,
+        "to": 129,
+        "yards": 223,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:523"
+      },
+      {
+        "id": "road-124-130",
+        "from": 124,
+        "to": 130,
+        "yards": 854,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:524"
+      },
+      {
+        "id": "road-125-127",
+        "from": 125,
+        "to": 127,
+        "yards": 550,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:525"
+      },
+      {
+        "id": "road-126-128",
+        "from": 126,
+        "to": 128,
+        "yards": 712,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:526"
+      },
+      {
+        "id": "road-126-129",
+        "from": 126,
+        "to": 129,
+        "yards": 406,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:527"
+      },
+      {
+        "id": "road-127-130",
+        "from": 127,
+        "to": 130,
+        "yards": 866,
+        "atlas": true,
+        "destination": "MAP-n_18",
+        "evidence": "js/data-map.js:528"
+      },
+      {
+        "id": "road-127-139",
+        "from": 127,
+        "to": 139,
+        "yards": 462,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:529"
+      },
+      {
+        "id": "road-128-146",
+        "from": 128,
+        "to": 146,
+        "yards": 675,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:530"
+      },
+      {
+        "id": "road-128-217",
+        "from": 128,
+        "to": 217,
+        "yards": 1205,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:531"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_11",
+      "MAP-n_16",
+      "MAP-n_20",
+      "MAP-n_21",
+      "MAP-n_30"
+    ]
+  },
+  {
+    "id": "MAP-n_19",
+    "zone": "n_19",
+    "name": "Hundred Spires",
+    "look": "desert",
+    "world": 1,
+    "levels": [
+      26,
+      36
+    ],
+    "evidence": "js/data-world.js:24, js/data-names.js:24, js/data-map.js:768, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 131,
+        "name": "Freewind Mesa",
+        "kind": "inn",
+        "x": 2246.6808,
+        "z": 5005.4256,
+        "evidence": "js/data-map.js:137"
+      },
+      {
+        "id": 132,
+        "name": "Cleft Hoof Crag",
+        "kind": "wild",
+        "x": 2103.12,
+        "z": 4603.0896,
+        "evidence": "js/data-map.js:138"
+      },
+      {
+        "id": 133,
+        "name": "The Mirage Racetrack",
+        "kind": "wild",
+        "x": 3357.6768,
+        "z": 5319.9792,
+        "evidence": "js/data-map.js:139"
+      },
+      {
+        "id": 134,
+        "name": "Whitereed Post",
+        "kind": "wild",
+        "x": 1249.0704,
+        "z": 4511.6496,
+        "evidence": "js/data-map.js:140"
+      },
+      {
+        "id": 135,
+        "name": "The Rustclub Dig",
+        "kind": "wild",
+        "x": 3220.5168,
+        "z": 5823.8136,
+        "evidence": "js/data-map.js:141"
+      },
+      {
+        "id": 136,
+        "name": "The Shrieking Canyon",
+        "kind": "wild",
+        "x": 1538.9352,
+        "z": 4952.3904,
+        "evidence": "js/data-map.js:142"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-131-132",
+        "from": 131,
+        "to": 132,
+        "yards": 467,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:532"
+      },
+      {
+        "id": "road-131-133",
+        "from": 131,
+        "to": 133,
+        "yards": 1263,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:533"
+      },
+      {
+        "id": "road-132-136",
+        "from": 132,
+        "to": 136,
+        "yards": 726,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:534"
+      },
+      {
+        "id": "road-133-135",
+        "from": 133,
+        "to": 135,
+        "yards": 571,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:535"
+      },
+      {
+        "id": "road-134-136",
+        "from": 134,
+        "to": 136,
+        "yards": 577,
+        "atlas": true,
+        "destination": "MAP-n_19",
+        "evidence": "js/data-map.js:536"
+      },
+      {
+        "id": "road-134-211",
+        "from": 134,
+        "to": 211,
+        "yards": 737,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:537"
+      },
+      {
+        "id": "road-135-223",
+        "from": 135,
+        "to": 223,
+        "yards": 854,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:538"
+      },
+      {
+        "id": "road-136-249",
+        "from": 136,
+        "to": 249,
+        "yards": 883,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:539"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_12",
+      "MAP-n_29",
+      "MAP-n_31",
+      "MAP-n_35"
+    ]
+  },
+  {
+    "id": "MAP-n_20",
+    "zone": "n_20",
+    "name": "Alderpeak Range",
+    "look": "snow",
+    "world": 0,
+    "levels": [
+      28,
+      40
+    ],
+    "evidence": "js/data-world.js:25, js/data-names.js:25, js/data-map.js:769, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 137,
+        "name": "Dalereach",
+        "kind": "inn",
+        "x": -250.5456,
+        "z": -235.0008,
+        "evidence": "js/data-map.js:143"
+      },
+      {
+        "id": 138,
+        "name": "Breakridge Hold",
+        "kind": "wild",
+        "x": 579.7296,
+        "z": -640.08,
+        "evidence": "js/data-map.js:144"
+      },
+      {
+        "id": 139,
+        "name": "Corran's Knife",
+        "kind": "wild",
+        "x": 397.764,
+        "z": 72.2376,
+        "evidence": "js/data-map.js:145"
+      },
+      {
+        "id": 140,
+        "name": "Growling Cave",
+        "kind": "wild",
+        "x": 288.9504,
+        "z": -198.4248,
+        "evidence": "js/data-map.js:146"
+      },
+      {
+        "id": 141,
+        "name": "The High Moors",
+        "kind": "wild",
+        "x": 233.172,
+        "z": -859.536,
+        "evidence": "js/data-map.js:147"
+      },
+      {
+        "id": 142,
+        "name": "Lakemoor Prison Camp",
+        "kind": "wild",
+        "x": -320.04,
+        "z": 151.7904,
+        "evidence": "js/data-map.js:148"
+      },
+      {
+        "id": 143,
+        "name": "Old Dalereach",
+        "kind": "wild",
+        "x": -219.456,
+        "z": -512.9784,
+        "evidence": "js/data-map.js:149"
+      },
+      {
+        "id": 307,
+        "name": "The Dome of Dalereach",
+        "kind": "door",
+        "x": -498.348,
+        "z": -361.188,
+        "evidence": "js/data-map.js:313",
+        "doors": [
+          "The Dome of Dalereach"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-137-140",
+        "from": 137,
+        "to": 140,
+        "yards": 591,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:540"
+      },
+      {
+        "id": "road-137-142",
+        "from": 137,
+        "to": 142,
+        "yards": 430,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:541"
+      },
+      {
+        "id": "road-137-143",
+        "from": 137,
+        "to": 143,
+        "yards": 306,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:542"
+      },
+      {
+        "id": "road-137-307",
+        "from": 137,
+        "to": 307,
+        "yards": 304,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:543"
+      },
+      {
+        "id": "road-138-140",
+        "from": 138,
+        "to": 140,
+        "yards": 578,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:544"
+      },
+      {
+        "id": "road-138-141",
+        "from": 138,
+        "to": 141,
+        "yards": 449,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:545"
+      },
+      {
+        "id": "road-138-268",
+        "from": 138,
+        "to": 268,
+        "yards": 936,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:546"
+      },
+      {
+        "id": "road-139-140",
+        "from": 139,
+        "to": 140,
+        "yards": 319,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:547"
+      },
+      {
+        "id": "road-141-143",
+        "from": 141,
+        "to": 143,
+        "yards": 623,
+        "atlas": true,
+        "destination": "MAP-n_20",
+        "evidence": "js/data-map.js:548"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_7",
+      "MAP-n_11",
+      "MAP-n_18",
+      "MAP-n_38"
+    ]
+  },
+  {
+    "id": "MAP-n_21",
+    "zone": "n_21",
+    "name": "Arrowheath Uplands",
+    "look": "plains",
+    "world": 0,
+    "levels": [
+      30,
+      40
+    ],
+    "evidence": "js/data-world.js:26, js/data-names.js:26, js/data-map.js:770, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 144,
+        "name": "Hammer's Rest",
+        "kind": "inn",
+        "x": 3225.0888,
+        "z": 839.4192,
+        "evidence": "js/data-map.js:150"
+      },
+      {
+        "id": 145,
+        "name": "Haven Point",
+        "kind": "inn",
+        "x": 2299.716,
+        "z": 1134.7704,
+        "evidence": "js/data-map.js:151"
+      },
+      {
+        "id": 146,
+        "name": "Boulderscar",
+        "kind": "wild",
+        "x": 1934.8704,
+        "z": 1082.6496,
+        "evidence": "js/data-map.js:152"
+      },
+      {
+        "id": 147,
+        "name": "Goshawk Farm",
+        "kind": "wild",
+        "x": 2652.6744,
+        "z": 1452.0672,
+        "evidence": "js/data-map.js:153"
+      },
+      {
+        "id": 148,
+        "name": "Dryhusk Village",
+        "kind": "wild",
+        "x": 2971.8,
+        "z": 1645.92,
+        "evidence": "js/data-map.js:154"
+      },
+      {
+        "id": 149,
+        "name": "Fowler's Cove",
+        "kind": "wild",
+        "x": 1467.612,
+        "z": 1943.1,
+        "evidence": "js/data-map.js:155"
+      },
+      {
+        "id": 150,
+        "name": "Sootwhisker Gorge",
+        "kind": "wild",
+        "x": 3460.0896,
+        "z": 945.4896,
+        "evidence": "js/data-map.js:156"
+      },
+      {
+        "id": 151,
+        "name": "Dabney's Farmstead",
+        "kind": "wild",
+        "x": 2737.7136,
+        "z": 1021.3848,
+        "evidence": "js/data-map.js:157"
+      },
+      {
+        "id": 152,
+        "name": "Stormguard Castle",
+        "kind": "wild",
+        "x": 1539.8496,
+        "z": 1524.3048,
+        "evidence": "js/data-map.js:158"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-144-150",
+        "from": 144,
+        "to": 150,
+        "yards": 282,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:549"
+      },
+      {
+        "id": "road-144-151",
+        "from": 144,
+        "to": 151,
+        "yards": 569,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:550"
+      },
+      {
+        "id": "road-145-146",
+        "from": 145,
+        "to": 146,
+        "yards": 403,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:551"
+      },
+      {
+        "id": "road-145-151",
+        "from": 145,
+        "to": 151,
+        "yards": 495,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:552"
+      },
+      {
+        "id": "road-146-152",
+        "from": 146,
+        "to": 152,
+        "yards": 648,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:553"
+      },
+      {
+        "id": "road-147-148",
+        "from": 147,
+        "to": 148,
+        "yards": 408,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:554"
+      },
+      {
+        "id": "road-147-151",
+        "from": 147,
+        "to": 151,
+        "yards": 480,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:555"
+      },
+      {
+        "id": "road-149-152",
+        "from": 149,
+        "to": 152,
+        "yards": 465,
+        "atlas": true,
+        "destination": "MAP-n_21",
+        "evidence": "js/data-map.js:556"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_16",
+      "MAP-n_18"
+    ]
+  },
+  {
+    "id": "MAP-n_22",
+    "zone": "n_22",
+    "name": "The Desolate",
+    "look": "desert",
+    "world": 1,
+    "levels": [
+      30,
+      40
+    ],
+    "evidence": "js/data-world.js:27, js/data-names.js:27, js/data-map.js:771, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 153,
+        "name": "Nigel's Point",
+        "kind": "inn",
+        "x": -1146.6576,
+        "z": -234.0864,
+        "evidence": "js/data-map.js:159"
+      },
+      {
+        "id": 154,
+        "name": "Dimhunt Village",
+        "kind": "inn",
+        "x": -2880.36,
+        "z": 1458.468,
+        "evidence": "js/data-map.js:160"
+      },
+      {
+        "id": 155,
+        "name": "Cormac's Hut",
+        "kind": "wild",
+        "x": -1340.5104,
+        "z": 654.7104,
+        "evidence": "js/data-map.js:161"
+      },
+      {
+        "id": 156,
+        "name": "Palehoof Village",
+        "kind": "wild",
+        "x": -2317.0896,
+        "z": 1951.3296,
+        "evidence": "js/data-map.js:162"
+      },
+      {
+        "id": 157,
+        "name": "Grimhoof Village",
+        "kind": "wild",
+        "x": -929.0304,
+        "z": 1660.5504,
+        "evidence": "js/data-map.js:163"
+      },
+      {
+        "id": 158,
+        "name": "Sargasso Waste",
+        "kind": "wild",
+        "x": -761.6952,
+        "z": 122.5296,
+        "evidence": "js/data-map.js:164"
+      },
+      {
+        "id": 159,
+        "name": "Saltheart Strand",
+        "kind": "wild",
+        "x": -2468.88,
+        "z": 731.52,
+        "evidence": "js/data-map.js:165"
+      },
+      {
+        "id": 160,
+        "name": "The Manrock Coven",
+        "kind": "wild",
+        "x": -1751.9904,
+        "z": 1751.9904,
+        "evidence": "js/data-map.js:166"
+      },
+      {
+        "id": 161,
+        "name": "Rainjar Isle",
+        "kind": "wild",
+        "x": -2681.9352,
+        "z": -182.88,
+        "evidence": "js/data-map.js:167"
+      },
+      {
+        "id": 162,
+        "name": "Spiritwalk Post",
+        "kind": "wild",
+        "x": -1645.92,
+        "z": 1128.3696,
+        "evidence": "js/data-map.js:168"
+      },
+      {
+        "id": 316,
+        "name": "Marrowdeep",
+        "kind": "door",
+        "x": -2674.62,
+        "z": 1300.2768,
+        "evidence": "js/data-map.js:322",
+        "doors": [
+          "Marrowdeep"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-153-158",
+        "from": 153,
+        "to": 158,
+        "yards": 574,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:557"
+      },
+      {
+        "id": "road-154-159",
+        "from": 154,
+        "to": 159,
+        "yards": 914,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:558"
+      },
+      {
+        "id": "road-154-316",
+        "from": 154,
+        "to": 316,
+        "yards": 284,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:559"
+      },
+      {
+        "id": "road-155-158",
+        "from": 155,
+        "to": 158,
+        "yards": 860,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:560"
+      },
+      {
+        "id": "road-155-162",
+        "from": 155,
+        "to": 162,
+        "yards": 616,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:561"
+      },
+      {
+        "id": "road-156-160",
+        "from": 156,
+        "to": 160,
+        "yards": 655,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:562"
+      },
+      {
+        "id": "road-156-213",
+        "from": 156,
+        "to": 213,
+        "yards": 1261,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:563"
+      },
+      {
+        "id": "road-156-316",
+        "from": 156,
+        "to": 316,
+        "yards": 812,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:564"
+      },
+      {
+        "id": "road-157-160",
+        "from": 157,
+        "to": 160,
+        "yards": 906,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:565"
+      },
+      {
+        "id": "road-157-162",
+        "from": 157,
+        "to": 162,
+        "yards": 976,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:566"
+      },
+      {
+        "id": "road-157-171",
+        "from": 157,
+        "to": 171,
+        "yards": 644,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:567"
+      },
+      {
+        "id": "road-159-161",
+        "from": 159,
+        "to": 161,
+        "yards": 1027,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:568"
+      },
+      {
+        "id": "road-159-316",
+        "from": 159,
+        "to": 316,
+        "yards": 661,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:569"
+      },
+      {
+        "id": "road-160-162",
+        "from": 160,
+        "to": 162,
+        "yards": 692,
+        "atlas": true,
+        "destination": "MAP-n_22",
+        "evidence": "js/data-map.js:570"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_6",
+      "MAP-n_14",
+      "MAP-n_29",
+      "MAP-n_24"
+    ]
+  },
+  {
+    "id": "MAP-n_23",
+    "zone": "n_23",
+    "name": "Throttlevine Jungle",
+    "look": "jungle",
+    "world": 0,
+    "levels": [
+      31,
+      45
+    ],
+    "evidence": "js/data-world.js:28, js/data-names.js:28, js/data-map.js:772, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 163,
+        "name": "Grimgully Camp",
+        "kind": "inn",
+        "x": -192.9384,
+        "z": 11367.8208,
+        "evidence": "js/data-map.js:169"
+      },
+      {
+        "id": 164,
+        "name": "Plunder Bay",
+        "kind": "ah",
+        "x": -449.8848,
+        "z": 13219.4808,
+        "evidence": "js/data-map.js:170",
+        "wharf": {
+          "side": -1,
+          "z": 13224.4808,
+          "evidence": "js/road.js:1158-1162"
+        }
+      },
+      {
+        "id": 165,
+        "name": "The Tuskashy Ruins",
+        "kind": "wild",
+        "x": -76.8096,
+        "z": 10804.5504,
+        "evidence": "js/data-map.js:171"
+      },
+      {
+        "id": 166,
+        "name": "Crystal Lode",
+        "kind": "wild",
+        "x": 365.76,
+        "z": 12161.52,
+        "evidence": "js/data-map.js:172"
+      },
+      {
+        "id": 167,
+        "name": "The Wild Coast",
+        "kind": "wild",
+        "x": 15.5448,
+        "z": 13487.4,
+        "evidence": "js/data-map.js:173"
+      },
+      {
+        "id": 168,
+        "name": "Harker's Compound",
+        "kind": "wild",
+        "x": 670.2552,
+        "z": 10561.32,
+        "evidence": "js/data-map.js:174"
+      },
+      {
+        "id": 169,
+        "name": "Fogdale",
+        "kind": "wild",
+        "x": -91.44,
+        "z": 12801.6,
+        "evidence": "js/data-map.js:175"
+      },
+      {
+        "id": 170,
+        "name": "The Rank Reef",
+        "kind": "wild",
+        "x": -624.5352,
+        "z": 11371.4784,
+        "evidence": "js/data-map.js:176"
+      },
+      {
+        "id": 311,
+        "name": "The Tidelost Ruin",
+        "kind": "door",
+        "x": -793.6992,
+        "z": 11294.6688,
+        "evidence": "js/data-map.js:317",
+        "doors": [
+          "The Tidelost Ruin"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-163-165",
+        "from": 163,
+        "to": 165,
+        "yards": 629,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:571"
+      },
+      {
+        "id": "road-163-166",
+        "from": 163,
+        "to": 166,
+        "yards": 1061,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:572"
+      },
+      {
+        "id": "road-163-170",
+        "from": 163,
+        "to": 170,
+        "yards": 472,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:573"
+      },
+      {
+        "id": "road-164-167",
+        "from": 164,
+        "to": 167,
+        "yards": 587,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:574"
+      },
+      {
+        "id": "road-164-169",
+        "from": 164,
+        "to": 169,
+        "yards": 602,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:575"
+      },
+      {
+        "id": "road-165-168",
+        "from": 165,
+        "to": 168,
+        "yards": 859,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:576"
+      },
+      {
+        "id": "road-166-169",
+        "from": 166,
+        "to": 169,
+        "yards": 860,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:577"
+      },
+      {
+        "id": "road-167-169",
+        "from": 167,
+        "to": 169,
+        "yards": 759,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:578"
+      },
+      {
+        "id": "road-170-311",
+        "from": 170,
+        "to": 311,
+        "yards": 203,
+        "atlas": true,
+        "destination": "MAP-n_23",
+        "evidence": "js/data-map.js:579"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_8",
+      "MAP-n_17"
+    ]
+  },
+  {
+    "id": "MAP-n_24",
+    "zone": "n_24",
+    "name": "Shade Dells",
+    "look": "jungle",
+    "world": 1,
+    "levels": [
+      33,
+      42
+    ],
+    "evidence": "js/data-world.js:29, js/data-names.js:29, js/data-map.js:773, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 171,
+        "name": "The Bone Valley",
+        "kind": "wild",
+        "x": -1051.56,
+        "z": 2057.4,
+        "evidence": "js/data-map.js:177"
+      },
+      {
+        "id": 172,
+        "name": "Thornback Refuge",
+        "kind": "wild",
+        "x": -594.36,
+        "z": 2072.0304,
+        "evidence": "js/data-map.js:178"
+      },
+      {
+        "id": 173,
+        "name": "The Grimhoof Line",
+        "kind": "wild",
+        "x": -716.8896,
+        "z": 2408.5296,
+        "evidence": "js/data-map.js:179"
+      },
+      {
+        "id": 174,
+        "name": "The Lost Gardens",
+        "kind": "wild",
+        "x": -564.1848,
+        "z": 2620.6704,
+        "evidence": "js/data-map.js:180"
+      },
+      {
+        "id": 175,
+        "name": "The Exile's Hideaway",
+        "kind": "wild",
+        "x": -1218.8952,
+        "z": 2666.3904,
+        "evidence": "js/data-map.js:181"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-171-172",
+        "from": 171,
+        "to": 172,
+        "yards": 500,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:580"
+      },
+      {
+        "id": "road-171-173",
+        "from": 171,
+        "to": 173,
+        "yards": 530,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:581"
+      },
+      {
+        "id": "road-171-175",
+        "from": 171,
+        "to": 175,
+        "yards": 691,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:582"
+      },
+      {
+        "id": "road-172-173",
+        "from": 172,
+        "to": 173,
+        "yards": 392,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:583"
+      },
+      {
+        "id": "road-173-174",
+        "from": 173,
+        "to": 174,
+        "yards": 286,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:584"
+      },
+      {
+        "id": "road-173-175",
+        "from": 173,
+        "to": 175,
+        "yards": 617,
+        "atlas": true,
+        "destination": "MAP-n_24",
+        "evidence": "js/data-map.js:585"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_6",
+      "MAP-n_22"
+    ]
+  },
+  {
+    "id": "MAP-n_25",
+    "zone": "n_25",
+    "name": "The Reedwaters",
+    "look": "swamp",
+    "world": 0,
+    "levels": [
+      35,
+      45
+    ],
+    "evidence": "js/data-world.js:30, js/data-names.js:30, js/data-map.js:774, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 176,
+        "name": "Fusepowder Port",
+        "kind": "inn",
+        "x": 5223.9672,
+        "z": 7509.9672,
+        "evidence": "js/data-map.js:182"
+      },
+      {
+        "id": 177,
+        "name": "Roguemire",
+        "kind": "inn",
+        "x": 4302.252,
+        "z": 7246.62,
+        "evidence": "js/data-map.js:183"
+      },
+      {
+        "id": 178,
+        "name": "Longhold Castle",
+        "kind": "inn",
+        "x": 4594.86,
+        "z": 8399.6784,
+        "evidence": "js/data-map.js:184"
+      },
+      {
+        "id": 179,
+        "name": "Terrence's Watch",
+        "kind": "wild",
+        "x": 4389.12,
+        "z": 7832.7504,
+        "evidence": "js/data-map.js:185"
+      },
+      {
+        "id": 180,
+        "name": "Turnbull's Logging Camp",
+        "kind": "wild",
+        "x": 3460.0896,
+        "z": 7742.2248,
+        "evidence": "js/data-map.js:186"
+      },
+      {
+        "id": 181,
+        "name": "Windmoor",
+        "kind": "wild",
+        "x": 5074.92,
+        "z": 6964.0704,
+        "evidence": "js/data-map.js:187"
+      },
+      {
+        "id": 182,
+        "name": "Crooktusk Hold",
+        "kind": "wild",
+        "x": 3357.6768,
+        "z": 7167.0672,
+        "evidence": "js/data-map.js:188"
+      },
+      {
+        "id": 183,
+        "name": "Brookmeadow",
+        "kind": "wild",
+        "x": 3703.32,
+        "z": 8289.9504,
+        "evidence": "js/data-map.js:189"
+      },
+      {
+        "id": 184,
+        "name": "Boulderock",
+        "kind": "wild",
+        "x": 4617.72,
+        "z": 6431.8896,
+        "evidence": "js/data-map.js:190"
+      },
+      {
+        "id": 313,
+        "name": "Crooktusk Hold",
+        "kind": "door",
+        "x": 3388.7664,
+        "z": 7016.1912,
+        "evidence": "js/data-map.js:319",
+        "doors": [
+          "Crooktusk Hold"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-176-181",
+        "from": 176,
+        "to": 181,
+        "yards": 619,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:586"
+      },
+      {
+        "id": "road-177-179",
+        "from": 177,
+        "to": 179,
+        "yards": 648,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:587"
+      },
+      {
+        "id": "road-177-181",
+        "from": 177,
+        "to": 181,
+        "yards": 900,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:588"
+      },
+      {
+        "id": "road-177-184",
+        "from": 177,
+        "to": 184,
+        "yards": 955,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:589"
+      },
+      {
+        "id": "road-178-179",
+        "from": 178,
+        "to": 179,
+        "yards": 660,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:590"
+      },
+      {
+        "id": "road-179-183",
+        "from": 179,
+        "to": 183,
+        "yards": 901,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:591"
+      },
+      {
+        "id": "road-180-182",
+        "from": 180,
+        "to": 182,
+        "yards": 639,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:592"
+      },
+      {
+        "id": "road-180-183",
+        "from": 180,
+        "to": 183,
+        "yards": 655,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:593"
+      },
+      {
+        "id": "road-180-262",
+        "from": 180,
+        "to": 262,
+        "yards": 1351,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:594"
+      },
+      {
+        "id": "road-181-184",
+        "from": 181,
+        "to": 184,
+        "yards": 767,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:595"
+      },
+      {
+        "id": "road-182-205",
+        "from": 182,
+        "to": 205,
+        "yards": 902,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:596"
+      },
+      {
+        "id": "road-182-313",
+        "from": 182,
+        "to": 313,
+        "yards": 168,
+        "atlas": true,
+        "destination": "MAP-n_25",
+        "evidence": "js/data-map.js:597"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_13",
+      "MAP-n_37",
+      "MAP-n_28"
+    ]
+  },
+  {
+    "id": "MAP-n_26",
+    "zone": "n_26",
+    "name": "Duskmire Fen",
+    "look": "swamp",
+    "world": 1,
+    "levels": [
+      35,
+      45
+    ],
+    "evidence": "js/data-world.js:31, js/data-names.js:31, js/data-map.js:775, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 185,
+        "name": "Thornmoor Isle",
+        "kind": "inn",
+        "x": 4089.1968,
+        "z": 3305.556,
+        "evidence": "js/data-map.js:191"
+      },
+      {
+        "id": 186,
+        "name": "Brackenwall Hold",
+        "kind": "inn",
+        "x": 2598.7248,
+        "z": 2877.6168,
+        "evidence": "js/data-map.js:192"
+      },
+      {
+        "id": 187,
+        "name": "The Sinking Mire",
+        "kind": "wild",
+        "x": 3002.8896,
+        "z": 3489.3504,
+        "evidence": "js/data-map.js:193"
+      },
+      {
+        "id": 188,
+        "name": "Marshlight Manor",
+        "kind": "wild",
+        "x": 3581.7048,
+        "z": 2697.48,
+        "evidence": "js/data-map.js:194"
+      },
+      {
+        "id": 189,
+        "name": "Tidewrath Cove",
+        "kind": "wild",
+        "x": 3642.9696,
+        "z": 3916.3752,
+        "evidence": "js/data-map.js:195"
+      },
+      {
+        "id": 190,
+        "name": "The Drakemurk",
+        "kind": "wild",
+        "x": 2819.0952,
+        "z": 4160.52,
+        "evidence": "js/data-map.js:196"
+      },
+      {
+        "id": 191,
+        "name": "Palefog Cavern",
+        "kind": "wild",
+        "x": 2560.32,
+        "z": 2545.6896,
+        "evidence": "js/data-map.js:197"
+      },
+      {
+        "id": 317,
+        "name": "Saltcage Gaol",
+        "kind": "door",
+        "x": 4506.1632,
+        "z": 2309.7744,
+        "evidence": "js/data-map.js:323",
+        "doors": [
+          "Saltcage Gaol"
+        ]
+      },
+      {
+        "id": 328,
+        "name": "Onyxwing's Den",
+        "kind": "door",
+        "x": 3416.1984,
+        "z": 4316.8824,
+        "evidence": "js/data-map.js:334",
+        "doors": [
+          "Onyxwing's Den"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-185-188",
+        "from": 185,
+        "to": 188,
+        "yards": 866,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:598"
+      },
+      {
+        "id": "road-185-189",
+        "from": 185,
+        "to": 189,
+        "yards": 827,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:599"
+      },
+      {
+        "id": "road-186-187",
+        "from": 186,
+        "to": 187,
+        "yards": 802,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:600"
+      },
+      {
+        "id": "road-186-191",
+        "from": 186,
+        "to": 191,
+        "yards": 365,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:601"
+      },
+      {
+        "id": "road-187-188",
+        "from": 187,
+        "to": 188,
+        "yards": 1073,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:602"
+      },
+      {
+        "id": "road-187-190",
+        "from": 187,
+        "to": 190,
+        "yards": 761,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:603"
+      },
+      {
+        "id": "road-188-317",
+        "from": 188,
+        "to": 317,
+        "yards": 1096,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:604"
+      },
+      {
+        "id": "road-189-328",
+        "from": 189,
+        "to": 328,
+        "yards": 503,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:605"
+      },
+      {
+        "id": "road-190-328",
+        "from": 190,
+        "to": 328,
+        "yards": 675,
+        "atlas": true,
+        "destination": "MAP-n_26",
+        "evidence": "js/data-map.js:606"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_12"
+    ]
+  },
+  {
+    "id": "MAP-n_27",
+    "zone": "n_27",
+    "name": "The Weeping Mire",
+    "look": "swamp",
+    "world": 0,
+    "levels": [
+      35,
+      45
+    ],
+    "evidence": "js/data-world.js:32, js/data-names.js:32, js/data-map.js:776, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 192,
+        "name": "Stoneward",
+        "kind": "inn",
+        "x": 2978.2008,
+        "z": 9587.484,
+        "evidence": "js/data-map.js:198"
+      },
+      {
+        "id": 193,
+        "name": "The Moving Mire",
+        "kind": "wild",
+        "x": 3169.3104,
+        "z": 9359.7984,
+        "evidence": "js/data-map.js:199"
+      },
+      {
+        "id": 194,
+        "name": "The Sorrowmere",
+        "kind": "wild",
+        "x": 3689.604,
+        "z": 9485.0712,
+        "evidence": "js/data-map.js:200"
+      },
+      {
+        "id": 195,
+        "name": "The Safe Haven",
+        "kind": "wild",
+        "x": 2574.9504,
+        "z": 9235.44,
+        "evidence": "js/data-map.js:201"
+      },
+      {
+        "id": 196,
+        "name": "Foggy Reed Post",
+        "kind": "wild",
+        "x": 3733.4952,
+        "z": 9935.8704,
+        "evidence": "js/data-map.js:202"
+      },
+      {
+        "id": 197,
+        "name": "The Weeping Pool",
+        "kind": "wild",
+        "x": 3324.7584,
+        "z": 9531.7056,
+        "evidence": "js/data-map.js:203"
+      },
+      {
+        "id": 198,
+        "name": "The Fallow Refuge",
+        "kind": "wild",
+        "x": 3383.28,
+        "z": 9071.7624,
+        "evidence": "js/data-map.js:204"
+      },
+      {
+        "id": 199,
+        "name": "The Dreamer's Cave",
+        "kind": "wild",
+        "x": 2225.6496,
+        "z": 9688.9824,
+        "evidence": "js/data-map.js:205"
+      },
+      {
+        "id": 200,
+        "name": "Foggy Hollow",
+        "kind": "wild",
+        "x": 2271.3696,
+        "z": 9266.5296,
+        "evidence": "js/data-map.js:206"
+      },
+      {
+        "id": 318,
+        "name": "The Temple of the Blood God",
+        "kind": "door",
+        "x": 3499.4088,
+        "z": 9545.4216,
+        "evidence": "js/data-map.js:324",
+        "doors": [
+          "The Flooded Shrine"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-192-193",
+        "from": 192,
+        "to": 193,
+        "yards": 325,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:607"
+      },
+      {
+        "id": "road-192-195",
+        "from": 192,
+        "to": 195,
+        "yards": 585,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:608"
+      },
+      {
+        "id": "road-192-197",
+        "from": 192,
+        "to": 197,
+        "yards": 384,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:609"
+      },
+      {
+        "id": "road-192-246",
+        "from": 192,
+        "to": 246,
+        "yards": 685,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:610"
+      },
+      {
+        "id": "road-193-197",
+        "from": 193,
+        "to": 197,
+        "yards": 253,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:611"
+      },
+      {
+        "id": "road-193-198",
+        "from": 193,
+        "to": 198,
+        "yards": 392,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:612"
+      },
+      {
+        "id": "road-194-196",
+        "from": 194,
+        "to": 196,
+        "yards": 495,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:613"
+      },
+      {
+        "id": "road-194-318",
+        "from": 194,
+        "to": 318,
+        "yards": 218,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:614"
+      },
+      {
+        "id": "road-195-199",
+        "from": 195,
+        "to": 199,
+        "yards": 626,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:615"
+      },
+      {
+        "id": "road-195-200",
+        "from": 195,
+        "to": 200,
+        "yards": 334,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:616"
+      },
+      {
+        "id": "road-197-198",
+        "from": 197,
+        "to": 198,
+        "yards": 507,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:617"
+      },
+      {
+        "id": "road-197-318",
+        "from": 197,
+        "to": 318,
+        "yards": 192,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:618"
+      },
+      {
+        "id": "road-199-200",
+        "from": 199,
+        "to": 200,
+        "yards": 465,
+        "atlas": true,
+        "destination": "MAP-n_27",
+        "evidence": "js/data-map.js:619"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_13",
+      "MAP-n_34"
+    ]
+  },
+  {
+    "id": "MAP-n_28",
+    "zone": "n_28",
+    "name": "Cracklands",
+    "look": "desert",
+    "world": 0,
+    "levels": [
+      36,
+      45
+    ],
+    "evidence": "js/data-world.js:33, js/data-names.js:33, js/data-map.js:777, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 201,
+        "name": "Cairngarth",
+        "kind": "inn",
+        "x": 1966.8744,
+        "z": 6082.5888,
+        "evidence": "js/data-map.js:207"
+      },
+      {
+        "id": 202,
+        "name": "The Fang Valley",
+        "kind": "wild",
+        "x": 3018.4344,
+        "z": 6100.8768,
+        "evidence": "js/data-map.js:208"
+      },
+      {
+        "id": 203,
+        "name": "Camp Cudgel",
+        "kind": "wild",
+        "x": 2125.98,
+        "z": 6494.0688,
+        "evidence": "js/data-map.js:209"
+      },
+      {
+        "id": 204,
+        "name": "Camp War",
+        "kind": "wild",
+        "x": 2574.9504,
+        "z": 6232.5504,
+        "evidence": "js/data-map.js:210"
+      },
+      {
+        "id": 205,
+        "name": "Camp Buff",
+        "kind": "wild",
+        "x": 3306.4704,
+        "z": 6431.8896,
+        "evidence": "js/data-map.js:211"
+      },
+      {
+        "id": 206,
+        "name": "Lethe Ravine",
+        "kind": "wild",
+        "x": 3717.9504,
+        "z": 6141.1104,
+        "evidence": "js/data-map.js:212"
+      },
+      {
+        "id": 207,
+        "name": "The Dust Hollow",
+        "kind": "wild",
+        "x": 2226.564,
+        "z": 6215.1768,
+        "evidence": "js/data-map.js:213"
+      },
+      {
+        "id": 208,
+        "name": "Hammerfoot's Dig",
+        "kind": "wild",
+        "x": 3018.4344,
+        "z": 5793.6384,
+        "evidence": "js/data-map.js:214"
+      },
+      {
+        "id": 314,
+        "name": "Oldmason Vault",
+        "kind": "door",
+        "x": 2916.0216,
+        "z": 5569.6104,
+        "evidence": "js/data-map.js:320",
+        "doors": [
+          "Oldmason Vault"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-201-207",
+        "from": 201,
+        "to": 207,
+        "yards": 319,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:620"
+      },
+      {
+        "id": "road-202-204",
+        "from": 202,
+        "to": 204,
+        "yards": 506,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:621"
+      },
+      {
+        "id": "road-202-205",
+        "from": 202,
+        "to": 205,
+        "yards": 480,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:622"
+      },
+      {
+        "id": "road-202-206",
+        "from": 202,
+        "to": 206,
+        "yards": 766,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:623"
+      },
+      {
+        "id": "road-202-208",
+        "from": 202,
+        "to": 208,
+        "yards": 336,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:624"
+      },
+      {
+        "id": "road-203-207",
+        "from": 203,
+        "to": 207,
+        "yards": 324,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:625"
+      },
+      {
+        "id": "road-203-231",
+        "from": 203,
+        "to": 231,
+        "yards": 739,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:626"
+      },
+      {
+        "id": "road-204-207",
+        "from": 204,
+        "to": 207,
+        "yards": 381,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:627"
+      },
+      {
+        "id": "road-205-206",
+        "from": 205,
+        "to": 206,
+        "yards": 551,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:628"
+      },
+      {
+        "id": "road-208-314",
+        "from": 208,
+        "to": 314,
+        "yards": 269,
+        "atlas": true,
+        "destination": "MAP-n_28",
+        "evidence": "js/data-map.js:629"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_9",
+      "MAP-n_25",
+      "MAP-n_32"
+    ]
+  },
+  {
+    "id": "MAP-n_29",
+    "zone": "n_29",
+    "name": "Feral Wilds",
+    "look": "jungle",
+    "world": 1,
+    "levels": [
+      41,
+      50
+    ],
+    "evidence": "js/data-world.js:34, js/data-names.js:34, js/data-map.js:778, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 209,
+        "name": "Moonplume Stronghold",
+        "kind": "inn",
+        "x": -3005.6328,
+        "z": 4003.2432,
+        "evidence": "js/data-map.js:215"
+      },
+      {
+        "id": 210,
+        "name": "Camp Mohawk",
+        "kind": "inn",
+        "x": -222.1992,
+        "z": 4074.5664,
+        "evidence": "js/data-map.js:216"
+      },
+      {
+        "id": 211,
+        "name": "Thistle Lanar",
+        "kind": "inn",
+        "x": 709.5744,
+        "z": 4107.4848,
+        "evidence": "js/data-map.js:217"
+      },
+      {
+        "id": 212,
+        "name": "Oakpaw Burrow",
+        "kind": "wild",
+        "x": -792.7848,
+        "z": 4389.12,
+        "evidence": "js/data-map.js:218"
+      },
+      {
+        "id": 213,
+        "name": "The Two Colossi",
+        "kind": "wild",
+        "x": -2117.7504,
+        "z": 3048.6096,
+        "evidence": "js/data-map.js:219"
+      },
+      {
+        "id": 214,
+        "name": "The Ruins of Solace",
+        "kind": "wild",
+        "x": -3185.7696,
+        "z": 4419.2952,
+        "evidence": "js/data-map.js:220"
+      },
+      {
+        "id": 215,
+        "name": "Wildscar Vale",
+        "kind": "wild",
+        "x": -1508.76,
+        "z": 4540.9104,
+        "evidence": "js/data-map.js:221"
+      },
+      {
+        "id": 216,
+        "name": "Gorefist Outpost",
+        "kind": "wild",
+        "x": -45.72,
+        "z": 3490.2648,
+        "evidence": "js/data-map.js:222"
+      },
+      {
+        "id": 320,
+        "name": "Dreadhall",
+        "kind": "door",
+        "x": -1214.3232,
+        "z": 4074.5664,
+        "evidence": "js/data-map.js:326",
+        "doors": [
+          "Dreadhall East",
+          "Dreadhall West",
+          "Dreadhall North"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-209-213",
+        "from": 209,
+        "to": 213,
+        "yards": 1426,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:630"
+      },
+      {
+        "id": "road-209-214",
+        "from": 209,
+        "to": 214,
+        "yards": 496,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:631"
+      },
+      {
+        "id": "road-210-211",
+        "from": 210,
+        "to": 211,
+        "yards": 1020,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:632"
+      },
+      {
+        "id": "road-210-212",
+        "from": 210,
+        "to": 212,
+        "yards": 713,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:633"
+      },
+      {
+        "id": "road-210-216",
+        "from": 210,
+        "to": 216,
+        "yards": 668,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:634"
+      },
+      {
+        "id": "road-211-216",
+        "from": 211,
+        "to": 216,
+        "yards": 1067,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:635"
+      },
+      {
+        "id": "road-212-215",
+        "from": 212,
+        "to": 215,
+        "yards": 800,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:636"
+      },
+      {
+        "id": "road-212-320",
+        "from": 212,
+        "to": 320,
+        "yards": 575,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:637"
+      },
+      {
+        "id": "road-213-320",
+        "from": 213,
+        "to": 320,
+        "yards": 1495,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:638"
+      },
+      {
+        "id": "road-215-320",
+        "from": 215,
+        "to": 320,
+        "yards": 603,
+        "atlas": true,
+        "destination": "MAP-n_29",
+        "evidence": "js/data-map.js:639"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_19",
+      "MAP-n_22"
+    ]
+  },
+  {
+    "id": "MAP-n_30",
+    "zone": "n_30",
+    "name": "The High Timbers",
+    "look": "forest",
+    "world": 0,
+    "levels": [
+      41,
+      50
+    ],
+    "evidence": "js/data-world.js:35, js/data-names.js:35, js/data-map.js:779, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 217,
+        "name": "Eyrie Summit",
+        "kind": "inn",
+        "x": 1917.4968,
+        "z": -361.188,
+        "evidence": "js/data-map.js:223"
+      },
+      {
+        "id": 218,
+        "name": "Reedtusk Village",
+        "kind": "inn",
+        "x": 4189.7808,
+        "z": 566.928,
+        "evidence": "js/data-map.js:224"
+      },
+      {
+        "id": 219,
+        "name": "Lurker's Rock",
+        "kind": "wild",
+        "x": 3352.1904,
+        "z": -334.6704,
+        "evidence": "js/data-map.js:225"
+      },
+      {
+        "id": 220,
+        "name": "Quell Danell Lodge",
+        "kind": "wild",
+        "x": 2524.6584,
+        "z": -123.444,
+        "evidence": "js/data-map.js:226"
+      },
+      {
+        "id": 221,
+        "name": "The Lookout Cliffs",
+        "kind": "wild",
+        "x": 3904.488,
+        "z": 158.1912,
+        "evidence": "js/data-map.js:227"
+      },
+      {
+        "id": 222,
+        "name": "The Shadow Altar",
+        "kind": "wild",
+        "x": 2894.076,
+        "z": 177.3936,
+        "evidence": "js/data-map.js:228"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-217-220",
+        "from": 217,
+        "to": 220,
+        "yards": 713,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:640"
+      },
+      {
+        "id": "road-217-272",
+        "from": 217,
+        "to": 272,
+        "yards": 1135,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:641"
+      },
+      {
+        "id": "road-218-221",
+        "from": 218,
+        "to": 221,
+        "yards": 545,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:642"
+      },
+      {
+        "id": "road-219-221",
+        "from": 219,
+        "to": 221,
+        "yards": 810,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:643"
+      },
+      {
+        "id": "road-219-222",
+        "from": 219,
+        "to": 222,
+        "yards": 751,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:644"
+      },
+      {
+        "id": "road-220-222",
+        "from": 220,
+        "to": 222,
+        "yards": 521,
+        "atlas": true,
+        "destination": "MAP-n_30",
+        "evidence": "js/data-map.js:645"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_18",
+      "MAP-n_38"
+    ]
+  },
+  {
+    "id": "MAP-n_31",
+    "zone": "n_31",
+    "name": "Tawny Sands",
+    "look": "desert",
+    "world": 1,
+    "levels": [
+      41,
+      51
+    ],
+    "evidence": "js/data-world.js:36, js/data-names.js:36, js/data-map.js:780, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 223,
+        "name": "Gearsand",
+        "kind": "ah",
+        "x": 3505.8096,
+        "z": 6545.2752,
+        "evidence": "js/data-map.js:229"
+      },
+      {
+        "id": 224,
+        "name": "The Moonrise Ruins",
+        "kind": "wild",
+        "x": 3077.8704,
+        "z": 8046.72,
+        "evidence": "js/data-map.js:230"
+      },
+      {
+        "id": 225,
+        "name": "The Split Pillar",
+        "kind": "wild",
+        "x": 3651.1992,
+        "z": 7101.2304,
+        "evidence": "js/data-map.js:231"
+      },
+      {
+        "id": 226,
+        "name": "The Poison Lair",
+        "kind": "wild",
+        "x": 2317.0896,
+        "z": 7178.04,
+        "evidence": "js/data-map.js:232"
+      },
+      {
+        "id": 227,
+        "name": "Lost Rigging Cove",
+        "kind": "wild",
+        "x": 4846.32,
+        "z": 7346.2896,
+        "evidence": "js/data-map.js:233"
+      },
+      {
+        "id": 228,
+        "name": "Burrbush Valley",
+        "kind": "wild",
+        "x": 1997.0496,
+        "z": 8183.88,
+        "evidence": "js/data-map.js:234"
+      },
+      {
+        "id": 315,
+        "name": "Sulfur Rock",
+        "kind": "door",
+        "x": 2641.7016,
+        "z": 6217.92,
+        "evidence": "js/data-map.js:321",
+        "doors": [
+          "Sulfur Rock"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-223-225",
+        "from": 223,
+        "to": 225,
+        "yards": 628,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:646"
+      },
+      {
+        "id": "road-223-227",
+        "from": 223,
+        "to": 227,
+        "yards": 1708,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:647"
+      },
+      {
+        "id": "road-223-315",
+        "from": 223,
+        "to": 315,
+        "yards": 1011,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:648"
+      },
+      {
+        "id": "road-224-225",
+        "from": 224,
+        "to": 225,
+        "yards": 1209,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:649"
+      },
+      {
+        "id": "road-224-228",
+        "from": 224,
+        "to": 228,
+        "yards": 1191,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:650"
+      },
+      {
+        "id": "road-225-227",
+        "from": 225,
+        "to": 227,
+        "yards": 1334,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:651"
+      },
+      {
+        "id": "road-226-228",
+        "from": 226,
+        "to": 228,
+        "yards": 1154,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:652"
+      },
+      {
+        "id": "road-226-254",
+        "from": 226,
+        "to": 254,
+        "yards": 813,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:653"
+      },
+      {
+        "id": "road-226-315",
+        "from": 226,
+        "to": 315,
+        "yards": 1108,
+        "atlas": true,
+        "destination": "MAP-n_31",
+        "evidence": "js/data-map.js:654"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_19",
+      "MAP-n_35"
+    ]
+  },
+  {
+    "id": "MAP-n_32",
+    "zone": "n_32",
+    "name": "Cinder Gorge",
+    "look": "fire",
+    "world": 0,
+    "levels": [
+      44,
+      51
+    ],
+    "evidence": "js/data-world.js:37, js/data-names.js:37, js/data-map.js:781, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 229,
+        "name": "Thorite Point",
+        "kind": "inn",
+        "x": 1068.0192,
+        "z": 5992.0632,
+        "evidence": "js/data-map.js:235"
+      },
+      {
+        "id": 230,
+        "name": "The Great Kettle",
+        "kind": "wild",
+        "x": 1025.9568,
+        "z": 6218.8344,
+        "evidence": "js/data-map.js:236"
+      },
+      {
+        "id": 231,
+        "name": "Grimesoot Dig",
+        "kind": "wild",
+        "x": 1525.2192,
+        "z": 6517.8432,
+        "evidence": "js/data-map.js:237"
+      },
+      {
+        "id": 232,
+        "name": "Coalrock Mountain",
+        "kind": "wild",
+        "x": 989.3808,
+        "z": 6584.5944,
+        "evidence": "js/data-map.js:238"
+      },
+      {
+        "id": 233,
+        "name": "The Cinder Sea",
+        "kind": "pass",
+        "x": 1486.8144,
+        "z": 6761.0736,
+        "evidence": "js/data-map.js:239"
+      },
+      {
+        "id": 319,
+        "name": "Coalrock Deeps",
+        "kind": "door",
+        "x": 1004.9256,
+        "z": 6738.2136,
+        "evidence": "js/data-map.js:325",
+        "doors": [
+          "Coalrock Deeps"
+        ]
+      },
+      {
+        "id": 321,
+        "name": "Coalrock Tower",
+        "kind": "door",
+        "x": 1004.9256,
+        "z": 6738.2136,
+        "evidence": "js/data-map.js:327",
+        "doors": [
+          "Lower Coalrock Tower",
+          "Upper Coalrock Tower"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-229-230",
+        "from": 229,
+        "to": 230,
+        "yards": 252,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:655"
+      },
+      {
+        "id": "road-230-232",
+        "from": 230,
+        "to": 232,
+        "yards": 402,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:656"
+      },
+      {
+        "id": "road-231-233",
+        "from": 231,
+        "to": 233,
+        "yards": 269,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:657"
+      },
+      {
+        "id": "road-232-267",
+        "from": 232,
+        "to": 267,
+        "yards": 622,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:658"
+      },
+      {
+        "id": "road-232-319",
+        "from": 232,
+        "to": 319,
+        "yards": 169,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:659"
+      },
+      {
+        "id": "road-233-319",
+        "from": 233,
+        "to": 319,
+        "yards": 528,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:660"
+      },
+      {
+        "id": "road-319-321",
+        "from": 319,
+        "to": 321,
+        "yards": 120,
+        "atlas": true,
+        "destination": "MAP-n_32",
+        "evidence": "js/data-map.js:747"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_9",
+      "MAP-n_28",
+      "MAP-n_37"
+    ]
+  },
+  {
+    "id": "MAP-n_33",
+    "zone": "n_33",
+    "name": "Azure Shore",
+    "look": "autumn",
+    "world": 1,
+    "levels": [
+      46,
+      56
+    ],
+    "evidence": "js/data-world.js:38, js/data-names.js:38, js/data-map.js:782, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 234,
+        "name": "Valor Mark",
+        "kind": "inn",
+        "x": 4014.216,
+        "z": -3348.5328,
+        "evidence": "js/data-map.js:240"
+      },
+      {
+        "id": 235,
+        "name": "Tallreed Point",
+        "kind": "inn",
+        "x": 3548.7864,
+        "z": -2488.9968,
+        "evidence": "js/data-map.js:241"
+      },
+      {
+        "id": 236,
+        "name": "Highsun Vanguard Camp",
+        "kind": "wild",
+        "x": 6172.2,
+        "z": -3977.64,
+        "evidence": "js/data-map.js:242"
+      },
+      {
+        "id": 237,
+        "name": "The Ruins of Elderwreath",
+        "kind": "wild",
+        "x": 4897.5264,
+        "z": -3687.7752,
+        "evidence": "js/data-map.js:243"
+      },
+      {
+        "id": 238,
+        "name": "Hollowhorn Camp",
+        "kind": "wild",
+        "x": 4113.8856,
+        "z": -3041.2944,
+        "evidence": "js/data-map.js:244"
+      },
+      {
+        "id": 239,
+        "name": "The Raven Monument",
+        "kind": "wild",
+        "x": 6232.5504,
+        "z": -2240.28,
+        "evidence": "js/data-map.js:245"
+      },
+      {
+        "id": 240,
+        "name": "Hester's Clutch",
+        "kind": "wild",
+        "x": 5607.1008,
+        "z": -3032.1504,
+        "evidence": "js/data-map.js:246"
+      },
+      {
+        "id": 241,
+        "name": "The Elder Tower",
+        "kind": "wild",
+        "x": 7178.04,
+        "z": -3855.1104,
+        "evidence": "js/data-map.js:247"
+      },
+      {
+        "id": 242,
+        "name": "Highsun Base Camp",
+        "kind": "wild",
+        "x": 5563.2096,
+        "z": -4038.9048,
+        "evidence": "js/data-map.js:248"
+      },
+      {
+        "id": 243,
+        "name": "Lonely Ridge",
+        "kind": "wild",
+        "x": 4693.6152,
+        "z": -2785.2624,
+        "evidence": "js/data-map.js:249"
+      },
+      {
+        "id": 322,
+        "name": "Grimjaw Hold",
+        "kind": "door",
+        "x": 4785.9696,
+        "z": -3857.8536,
+        "evidence": "js/data-map.js:328",
+        "doors": [
+          "Grimjaw Hold"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-234-235",
+        "from": 234,
+        "to": 235,
+        "yards": 1069,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:661"
+      },
+      {
+        "id": "road-234-238",
+        "from": 234,
+        "to": 238,
+        "yards": 353,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:662"
+      },
+      {
+        "id": "road-234-243",
+        "from": 234,
+        "to": 243,
+        "yards": 965,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:663"
+      },
+      {
+        "id": "road-234-322",
+        "from": 234,
+        "to": 322,
+        "yards": 1011,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:664"
+      },
+      {
+        "id": "road-235-238",
+        "from": 235,
+        "to": 238,
+        "yards": 864,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:665"
+      },
+      {
+        "id": "road-236-241",
+        "from": 236,
+        "to": 241,
+        "yards": 1108,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:666"
+      },
+      {
+        "id": "road-236-242",
+        "from": 236,
+        "to": 242,
+        "yards": 669,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:667"
+      },
+      {
+        "id": "road-237-240",
+        "from": 237,
+        "to": 240,
+        "yards": 1057,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:668"
+      },
+      {
+        "id": "road-237-242",
+        "from": 237,
+        "to": 242,
+        "yards": 823,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:669"
+      },
+      {
+        "id": "road-237-275",
+        "from": 237,
+        "to": 275,
+        "yards": 1881,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:670"
+      },
+      {
+        "id": "road-237-322",
+        "from": 237,
+        "to": 322,
+        "yards": 222,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:671"
+      },
+      {
+        "id": "road-238-243",
+        "from": 238,
+        "to": 243,
+        "yards": 693,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:672"
+      },
+      {
+        "id": "road-239-240",
+        "from": 239,
+        "to": 240,
+        "yards": 1104,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:673"
+      },
+      {
+        "id": "road-240-243",
+        "from": 240,
+        "to": 243,
+        "yards": 1035,
+        "atlas": true,
+        "destination": "MAP-n_33",
+        "evidence": "js/data-map.js:674"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_15",
+      "MAP-n_39"
+    ]
+  },
+  {
+    "id": "MAP-n_34",
+    "zone": "n_34",
+    "name": "Blastwaste",
+    "look": "fire",
+    "world": 0,
+    "levels": [
+      47,
+      57
+    ],
+    "evidence": "js/data-world.js:39, js/data-names.js:39, js/data-map.js:783, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 244,
+        "name": "Nethergard Castle",
+        "kind": "inn",
+        "x": 3141.8784,
+        "z": 10160.8128,
+        "evidence": "js/data-map.js:250"
+      },
+      {
+        "id": 245,
+        "name": "The Defiler's Rise",
+        "kind": "wild",
+        "x": 2743.2,
+        "z": 10329.9768,
+        "evidence": "js/data-map.js:251"
+      },
+      {
+        "id": 246,
+        "name": "Dreadclub Hold",
+        "kind": "wild",
+        "x": 2530.1448,
+        "z": 10012.68,
+        "evidence": "js/data-map.js:252"
+      },
+      {
+        "id": 247,
+        "name": "The Black Gate",
+        "kind": "wild",
+        "x": 2911.4496,
+        "z": 10789.92,
+        "evidence": "js/data-map.js:253"
+      },
+      {
+        "id": 248,
+        "name": "The Foul Scar",
+        "kind": "pass",
+        "x": 2300.6304,
+        "z": 11078.8704,
+        "evidence": "js/data-map.js:254"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-244-245",
+        "from": 244,
+        "to": 245,
+        "yards": 474,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:675"
+      },
+      {
+        "id": "road-244-247",
+        "from": 244,
+        "to": 247,
+        "yards": 733,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:676"
+      },
+      {
+        "id": "road-245-246",
+        "from": 245,
+        "to": 246,
+        "yards": 418,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:677"
+      },
+      {
+        "id": "road-245-247",
+        "from": 245,
+        "to": 247,
+        "yards": 536,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:678"
+      },
+      {
+        "id": "road-245-248",
+        "from": 245,
+        "to": 248,
+        "yards": 951,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:679"
+      },
+      {
+        "id": "road-247-248",
+        "from": 247,
+        "to": 248,
+        "yards": 739,
+        "atlas": true,
+        "destination": "MAP-n_34",
+        "evidence": "js/data-map.js:680"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_27"
+    ]
+  },
+  {
+    "id": "MAP-n_35",
+    "zone": "n_35",
+    "name": "Oldgrowth Crater",
+    "look": "jungle",
+    "world": 1,
+    "levels": [
+      48,
+      55
+    ],
+    "evidence": "js/data-world.js:40, js/data-names.js:40, js/data-map.js:784, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 249,
+        "name": "The Marshal's Haven",
+        "kind": "inn",
+        "x": 1045.1592,
+        "z": 5590.6416,
+        "evidence": "js/data-map.js:255"
+      },
+      {
+        "id": 250,
+        "name": "Firecrown Ridge",
+        "kind": "wild",
+        "x": 1214.3232,
+        "z": 6795.8208,
+        "evidence": "js/data-map.js:256"
+      },
+      {
+        "id": 251,
+        "name": "The Crawling Scar",
+        "kind": "wild",
+        "x": 1234.44,
+        "z": 7360.92,
+        "evidence": "js/data-map.js:257"
+      },
+      {
+        "id": 252,
+        "name": "The Black Tar Pits",
+        "kind": "wild",
+        "x": 1613.0016,
+        "z": 6227.064,
+        "evidence": "js/data-map.js:258"
+      },
+      {
+        "id": 253,
+        "name": "The Gurgling Springs",
+        "kind": "wild",
+        "x": 621.792,
+        "z": 6462.0648,
+        "evidence": "js/data-map.js:259"
+      },
+      {
+        "id": 254,
+        "name": "The Low Marshes",
+        "kind": "wild",
+        "x": 2347.2648,
+        "z": 6462.0648,
+        "evidence": "js/data-map.js:260"
+      },
+      {
+        "id": 325,
+        "name": "The Makers' Garden",
+        "kind": "door",
+        "x": 1136.5992,
+        "z": 5591.556,
+        "evidence": "js/data-map.js:331",
+        "doors": [
+          "The Makers' Garden"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-249-291",
+        "from": 249,
+        "to": 291,
+        "yards": 1367,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:681"
+      },
+      {
+        "id": "road-249-325",
+        "from": 249,
+        "to": 325,
+        "yards": 120,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:682"
+      },
+      {
+        "id": "road-250-251",
+        "from": 250,
+        "to": 251,
+        "yards": 618,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:683"
+      },
+      {
+        "id": "road-250-252",
+        "from": 250,
+        "to": 252,
+        "yards": 760,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:684"
+      },
+      {
+        "id": "road-250-253",
+        "from": 250,
+        "to": 253,
+        "yards": 744,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:685"
+      },
+      {
+        "id": "road-252-254",
+        "from": 252,
+        "to": 254,
+        "yards": 843,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:686"
+      },
+      {
+        "id": "road-252-325",
+        "from": 252,
+        "to": 325,
+        "yards": 869,
+        "atlas": true,
+        "destination": "MAP-n_35",
+        "evidence": "js/data-map.js:687"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_19",
+      "MAP-n_31",
+      "MAP-n_41"
+    ]
+  },
+  {
+    "id": "MAP-n_36",
+    "zone": "n_36",
+    "name": "Banewood",
+    "look": "swamp",
+    "world": 1,
+    "levels": [
+      48,
+      56
+    ],
+    "evidence": "js/data-world.js:41, js/data-names.js:41, js/data-map.js:785, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 255,
+        "name": "Redvenom Post",
+        "kind": "inn",
+        "x": 308.1528,
+        "z": -4634.1792,
+        "evidence": "js/data-map.js:261"
+      },
+      {
+        "id": 256,
+        "name": "Clawbranch Glade",
+        "kind": "inn",
+        "x": 1783.08,
+        "z": -5674.7664,
+        "evidence": "js/data-map.js:262"
+      },
+      {
+        "id": 257,
+        "name": "Redvenom Falls",
+        "kind": "wild",
+        "x": 702.2592,
+        "z": -4755.7944,
+        "evidence": "js/data-map.js:263"
+      },
+      {
+        "id": 258,
+        "name": "Ironbough Cavern",
+        "kind": "wild",
+        "x": 1432.8648,
+        "z": -5885.0784,
+        "evidence": "js/data-map.js:264"
+      },
+      {
+        "id": 259,
+        "name": "Rotbark Village",
+        "kind": "wild",
+        "x": 1012.2408,
+        "z": -3504.8952,
+        "evidence": "js/data-map.js:265"
+      },
+      {
+        "id": 260,
+        "name": "The Constellation Ruins",
+        "kind": "wild",
+        "x": 442.5696,
+        "z": -4100.1696,
+        "evidence": "js/data-map.js:266"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-255-257",
+        "from": 255,
+        "to": 257,
+        "yards": 451,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:688"
+      },
+      {
+        "id": "road-255-260",
+        "from": 255,
+        "to": 260,
+        "yards": 602,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:689"
+      },
+      {
+        "id": "road-256-258",
+        "from": 256,
+        "to": 258,
+        "yards": 447,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:690"
+      },
+      {
+        "id": "road-256-277",
+        "from": 256,
+        "to": 277,
+        "yards": 1157,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:691"
+      },
+      {
+        "id": "road-257-258",
+        "from": 257,
+        "to": 258,
+        "yards": 1471,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:692"
+      },
+      {
+        "id": "road-257-260",
+        "from": 257,
+        "to": 260,
+        "yards": 771,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:693"
+      },
+      {
+        "id": "road-259-260",
+        "from": 259,
+        "to": 260,
+        "yards": 901,
+        "atlas": true,
+        "destination": "MAP-n_36",
+        "evidence": "js/data-map.js:694"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_15",
+      "MAP-n_39"
+    ]
+  },
+  {
+    "id": "MAP-n_37",
+    "zone": "n_37",
+    "name": "Ember Steppes",
+    "look": "fire",
+    "world": 0,
+    "levels": [
+      50,
+      58
+    ],
+    "evidence": "js/data-world.js:42, js/data-names.js:42, js/data-map.js:786, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 261,
+        "name": "Firecrest",
+        "kind": "inn",
+        "x": 2000.7072,
+        "z": 6861.6576,
+        "evidence": "js/data-map.js:267"
+      },
+      {
+        "id": 262,
+        "name": "Morgana's Watch",
+        "kind": "inn",
+        "x": 2503.6272,
+        "z": 7648.956,
+        "evidence": "js/data-map.js:268"
+      },
+      {
+        "id": 263,
+        "name": "The Ash Pillar",
+        "kind": "wild",
+        "x": 1614.8304,
+        "z": 7285.9392,
+        "evidence": "js/data-map.js:269"
+      },
+      {
+        "id": 264,
+        "name": "The Ruins of Ashcrown",
+        "kind": "wild",
+        "x": 2158.8984,
+        "z": 7200.9,
+        "evidence": "js/data-map.js:270"
+      },
+      {
+        "id": 265,
+        "name": "Drake's Door",
+        "kind": "wild",
+        "x": 808.3296,
+        "z": 7483.4496,
+        "evidence": "js/data-map.js:271"
+      },
+      {
+        "id": 266,
+        "name": "Serpent Rock",
+        "kind": "wild",
+        "x": 2683.764,
+        "z": 7004.304,
+        "evidence": "js/data-map.js:272"
+      },
+      {
+        "id": 267,
+        "name": "Coalrock Stronghold",
+        "kind": "wild",
+        "x": 1294.7904,
+        "z": 7026.2496,
+        "evidence": "js/data-map.js:273"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-261-264",
+        "from": 261,
+        "to": 264,
+        "yards": 409,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:695"
+      },
+      {
+        "id": "road-262-264",
+        "from": 262,
+        "to": 264,
+        "yards": 618,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:696"
+      },
+      {
+        "id": "road-262-266",
+        "from": 262,
+        "to": 266,
+        "yards": 732,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:697"
+      },
+      {
+        "id": "road-263-264",
+        "from": 263,
+        "to": 264,
+        "yards": 602,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:698"
+      },
+      {
+        "id": "road-263-265",
+        "from": 263,
+        "to": 265,
+        "yards": 908,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:699"
+      },
+      {
+        "id": "road-263-267",
+        "from": 263,
+        "to": 267,
+        "yards": 451,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:700"
+      },
+      {
+        "id": "road-264-266",
+        "from": 264,
+        "to": 266,
+        "yards": 613,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:701"
+      },
+      {
+        "id": "road-265-267",
+        "from": 265,
+        "to": 267,
+        "yards": 730,
+        "atlas": true,
+        "destination": "MAP-n_37",
+        "evidence": "js/data-map.js:702"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_13",
+      "MAP-n_25",
+      "MAP-n_32"
+    ]
+  },
+  {
+    "id": "MAP-n_38",
+    "zone": "n_38",
+    "name": "The West Blight",
+    "look": "gloom",
+    "world": 0,
+    "levels": [
+      51,
+      58
+    ],
+    "evidence": "js/data-world.js:43, js/data-names.js:43, js/data-map.js:787, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 268,
+        "name": "Chillgale Camp",
+        "kind": "inn",
+        "x": 1307.592,
+        "z": -851.3064,
+        "evidence": "js/data-map.js:274"
+      },
+      {
+        "id": 269,
+        "name": "The Ruins of Anders Hall",
+        "kind": "wild",
+        "x": 1258.2144,
+        "z": -1518.8184,
+        "evidence": "js/data-map.js:275"
+      },
+      {
+        "id": 270,
+        "name": "The Sobbing Cave",
+        "kind": "wild",
+        "x": 2115.9216,
+        "z": -1799.5392,
+        "evidence": "js/data-map.js:276"
+      },
+      {
+        "id": 271,
+        "name": "Northbank Lumber Camp",
+        "kind": "wild",
+        "x": 1707.1848,
+        "z": -2435.9616,
+        "evidence": "js/data-map.js:277"
+      },
+      {
+        "id": 272,
+        "name": "The Paladin's Tomb",
+        "kind": "wild",
+        "x": 1677.0096,
+        "z": -929.0304,
+        "evidence": "js/data-map.js:278"
+      },
+      {
+        "id": 324,
+        "name": "Scholar's Manse",
+        "kind": "door",
+        "x": 2359.152,
+        "z": -1159.4592,
+        "evidence": "js/data-map.js:330",
+        "doors": [
+          "Scholar's Manse"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-268-269",
+        "from": 268,
+        "to": 269,
+        "yards": 732,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:703"
+      },
+      {
+        "id": "road-268-272",
+        "from": 268,
+        "to": 272,
+        "yards": 413,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:704"
+      },
+      {
+        "id": "road-269-271",
+        "from": 269,
+        "to": 271,
+        "yards": 1117,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:705"
+      },
+      {
+        "id": "road-269-272",
+        "from": 269,
+        "to": 272,
+        "yards": 791,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:706"
+      },
+      {
+        "id": "road-270-271",
+        "from": 270,
+        "to": 271,
+        "yards": 827,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:707"
+      },
+      {
+        "id": "road-270-284",
+        "from": 270,
+        "to": 284,
+        "yards": 791,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:708"
+      },
+      {
+        "id": "road-270-324",
+        "from": 270,
+        "to": 324,
+        "yards": 749,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:709"
+      },
+      {
+        "id": "road-272-324",
+        "from": 272,
+        "to": 324,
+        "yards": 787,
+        "atlas": true,
+        "destination": "MAP-n_38",
+        "evidence": "js/data-map.js:710"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_7",
+      "MAP-n_20",
+      "MAP-n_30",
+      "MAP-n_40"
+    ]
+  },
+  {
+    "id": "MAP-n_39",
+    "zone": "n_39",
+    "name": "Frostspring",
+    "look": "snow",
+    "world": 1,
+    "levels": [
+      53,
+      60
+    ],
+    "evidence": "js/data-world.js:44, js/data-names.js:44, js/data-map.js:788, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 273,
+        "name": "Everwatch",
+        "kind": "ah",
+        "x": 4269.3336,
+        "z": -6119.1648,
+        "evidence": "js/data-map.js:279"
+      },
+      {
+        "id": 274,
+        "name": "Fallenstar Village",
+        "kind": "wild",
+        "x": 3685.032,
+        "z": -6291.9864,
+        "evidence": "js/data-map.js:280"
+      },
+      {
+        "id": 275,
+        "name": "Owlwing Copse",
+        "kind": "wild",
+        "x": 4535.424,
+        "z": -5331.8664,
+        "evidence": "js/data-map.js:281"
+      },
+      {
+        "id": 276,
+        "name": "Snowfang Rock",
+        "kind": "wild",
+        "x": 3642.9696,
+        "z": -7223.76,
+        "evidence": "js/data-map.js:282"
+      },
+      {
+        "id": 277,
+        "name": "The Frostfire Springs",
+        "kind": "wild",
+        "x": 2107.692,
+        "z": -6110.9352,
+        "evidence": "js/data-map.js:283"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-273-274",
+        "from": 273,
+        "to": 274,
+        "yards": 666,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:711"
+      },
+      {
+        "id": "road-273-275",
+        "from": 273,
+        "to": 275,
+        "yards": 909,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:712"
+      },
+      {
+        "id": "road-273-276",
+        "from": 273,
+        "to": 276,
+        "yards": 1389,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:713"
+      },
+      {
+        "id": "road-274-276",
+        "from": 274,
+        "to": 276,
+        "yards": 1020,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:714"
+      },
+      {
+        "id": "road-274-277",
+        "from": 274,
+        "to": 277,
+        "yards": 1736,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:715"
+      },
+      {
+        "id": "road-275-292",
+        "from": 275,
+        "to": 292,
+        "yards": 1746,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:716"
+      },
+      {
+        "id": "road-276-277",
+        "from": 276,
+        "to": 277,
+        "yards": 2074,
+        "atlas": true,
+        "destination": "MAP-n_39",
+        "evidence": "js/data-map.js:717"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_33",
+      "MAP-n_36",
+      "MAP-n_42"
+    ]
+  },
+  {
+    "id": "MAP-n_40",
+    "zone": "n_40",
+    "name": "The East Blight",
+    "look": "gloom",
+    "world": 0,
+    "levels": [
+      53,
+      60
+    ],
+    "evidence": "js/data-world.js:45, js/data-names.js:45, js/data-map.js:789, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 278,
+        "name": "The Chapel of Last Light",
+        "kind": "inn",
+        "x": 4887.468,
+        "z": -2104.0344,
+        "evidence": "js/data-map.js:284"
+      },
+      {
+        "id": 279,
+        "name": "Corbin's Crossing",
+        "kind": "wild",
+        "x": 4230.9288,
+        "z": -2012.5944,
+        "evidence": "js/data-map.js:285"
+      },
+      {
+        "id": 280,
+        "name": "Darkgrove Lake",
+        "kind": "wild",
+        "x": 3672.2304,
+        "z": -2421.3312,
+        "evidence": "js/data-map.js:286"
+      },
+      {
+        "id": 281,
+        "name": "Arrowshire",
+        "kind": "wild",
+        "x": 3412.5408,
+        "z": -1553.5656,
+        "evidence": "js/data-map.js:287"
+      },
+      {
+        "id": 282,
+        "name": "Cinderholme",
+        "kind": "wild",
+        "x": 3227.832,
+        "z": -2926.9944,
+        "evidence": "js/data-map.js:288"
+      },
+      {
+        "id": 283,
+        "name": "Northfield",
+        "kind": "wild",
+        "x": 4586.6304,
+        "z": -2743.2,
+        "evidence": "js/data-map.js:289"
+      },
+      {
+        "id": 284,
+        "name": "Dreadweb Tunnel",
+        "kind": "wild",
+        "x": 2255.8248,
+        "z": -2502.7128,
+        "evidence": "js/data-map.js:290"
+      },
+      {
+        "id": 323,
+        "name": "Cinderholme",
+        "kind": "door",
+        "x": 3105.3024,
+        "z": -3103.4736,
+        "evidence": "js/data-map.js:329",
+        "doors": [
+          "Cinderholme"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-278-279",
+        "from": 278,
+        "to": 279,
+        "yards": 725,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:718"
+      },
+      {
+        "id": "road-278-283",
+        "from": 278,
+        "to": 283,
+        "yards": 773,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:719"
+      },
+      {
+        "id": "road-279-280",
+        "from": 279,
+        "to": 280,
+        "yards": 757,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:720"
+      },
+      {
+        "id": "road-279-281",
+        "from": 279,
+        "to": 281,
+        "yards": 1026,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:721"
+      },
+      {
+        "id": "road-279-283",
+        "from": 279,
+        "to": 283,
+        "yards": 889,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:722"
+      },
+      {
+        "id": "road-280-281",
+        "from": 280,
+        "to": 281,
+        "yards": 991,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:723"
+      },
+      {
+        "id": "road-280-282",
+        "from": 280,
+        "to": 282,
+        "yards": 736,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:724"
+      },
+      {
+        "id": "road-282-284",
+        "from": 282,
+        "to": 284,
+        "yards": 1160,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:725"
+      },
+      {
+        "id": "road-282-323",
+        "from": 282,
+        "to": 323,
+        "yards": 235,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:726"
+      },
+      {
+        "id": "road-284-323",
+        "from": 284,
+        "to": 323,
+        "yards": 1138,
+        "atlas": true,
+        "destination": "MAP-n_40",
+        "evidence": "js/data-map.js:727"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_38"
+    ]
+  },
+  {
+    "id": "MAP-n_41",
+    "zone": "n_41",
+    "name": "Siltreach",
+    "look": "desert",
+    "world": 1,
+    "levels": [
+      55,
+      60
+    ],
+    "evidence": "js/data-world.js:46, js/data-names.js:46, js/data-map.js:790, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 285,
+        "name": "Greenwood Hold",
+        "kind": "inn",
+        "x": -667.512,
+        "z": 6282.8424,
+        "evidence": "js/data-map.js:291"
+      },
+      {
+        "id": 286,
+        "name": "The Bones of the Crag God",
+        "kind": "wild",
+        "x": -808.3296,
+        "z": 6629.4,
+        "evidence": "js/data-map.js:292"
+      },
+      {
+        "id": 287,
+        "name": "Copperbeard Camp",
+        "kind": "wild",
+        "x": -1021.3848,
+        "z": 7346.2896,
+        "evidence": "js/data-map.js:293"
+      },
+      {
+        "id": 288,
+        "name": "Hive Sorrow",
+        "kind": "wild",
+        "x": -1508.76,
+        "z": 6659.5752,
+        "evidence": "js/data-map.js:294"
+      },
+      {
+        "id": 289,
+        "name": "Southgale Village",
+        "kind": "wild",
+        "x": -305.4096,
+        "z": 6552.5904,
+        "evidence": "js/data-map.js:295"
+      },
+      {
+        "id": 290,
+        "name": "The Glass Vale",
+        "kind": "wild",
+        "x": -1554.48,
+        "z": 5730.5448,
+        "evidence": "js/data-map.js:296"
+      },
+      {
+        "id": 291,
+        "name": "Stagantler Point",
+        "kind": "wild",
+        "x": -167.3352,
+        "z": 5883.2496,
+        "evidence": "js/data-map.js:297"
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-285-286",
+        "from": 285,
+        "to": 286,
+        "yards": 409,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:728"
+      },
+      {
+        "id": "road-285-289",
+        "from": 285,
+        "to": 289,
+        "yards": 494,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:729"
+      },
+      {
+        "id": "road-285-290",
+        "from": 285,
+        "to": 290,
+        "yards": 1143,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:730"
+      },
+      {
+        "id": "road-285-291",
+        "from": 285,
+        "to": 291,
+        "yards": 700,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:731"
+      },
+      {
+        "id": "road-286-287",
+        "from": 286,
+        "to": 287,
+        "yards": 818,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:732"
+      },
+      {
+        "id": "road-286-288",
+        "from": 286,
+        "to": 288,
+        "yards": 767,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:733"
+      },
+      {
+        "id": "road-286-289",
+        "from": 286,
+        "to": 289,
+        "yards": 556,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:734"
+      },
+      {
+        "id": "road-287-288",
+        "from": 287,
+        "to": 288,
+        "yards": 921,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:735"
+      },
+      {
+        "id": "road-288-290",
+        "from": 288,
+        "to": 290,
+        "yards": 1017,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:736"
+      },
+      {
+        "id": "road-289-291",
+        "from": 289,
+        "to": 291,
+        "yards": 747,
+        "atlas": true,
+        "destination": "MAP-n_41",
+        "evidence": "js/data-map.js:737"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_35"
+    ]
+  },
+  {
+    "id": "MAP-n_42",
+    "zone": "n_42",
+    "name": "Mount Highveil",
+    "look": "hyjal",
+    "world": 1,
+    "levels": [
+      57,
+      60
+    ],
+    "evidence": "js/data-world.js:47, js/data-names.js:47, js/data-map.js:791, js/road.js:1104-1125",
+    "sites": [
+      {
+        "id": 292,
+        "name": "Eternity's Peak",
+        "kind": "inn",
+        "x": 3023.9208,
+        "z": -4830.7752,
+        "evidence": "js/data-map.js:298"
+      },
+      {
+        "id": 293,
+        "name": "The Fouled Foothills",
+        "kind": "inn",
+        "x": 2593.2384,
+        "z": -4017.8736,
+        "evidence": "js/data-map.js:299"
+      },
+      {
+        "id": 294,
+        "name": "The Shrine of Ravens",
+        "kind": "wild",
+        "x": 2454.2496,
+        "z": -4526.28,
+        "evidence": "js/data-map.js:300"
+      },
+      {
+        "id": 295,
+        "name": "Mourner's Rest",
+        "kind": "wild",
+        "x": 1645.92,
+        "z": -4603.0896,
+        "evidence": "js/data-map.js:301"
+      },
+      {
+        "id": 296,
+        "name": "Daggun",
+        "kind": "wild",
+        "x": 2651.76,
+        "z": -4952.3904,
+        "evidence": "js/data-map.js:302"
+      },
+      {
+        "id": 297,
+        "name": "Banescar",
+        "kind": "wild",
+        "x": 2286,
+        "z": -4191.6096,
+        "evidence": "js/data-map.js:303"
+      },
+      {
+        "id": 326,
+        "name": "The Dreaming Barrows",
+        "kind": "door",
+        "x": 3032.1504,
+        "z": -4443.984,
+        "evidence": "js/data-map.js:332",
+        "doors": [
+          "The Dreaming Barrows"
+        ]
+      },
+      {
+        "id": 327,
+        "name": "The Highveil Crown",
+        "kind": "door",
+        "x": 3692.3472,
+        "z": -5074.92,
+        "evidence": "js/data-map.js:333",
+        "doors": [
+          "The Highveil Crown"
+        ]
+      }
+    ],
+    "roads": [
+      {
+        "id": "road-292-296",
+        "from": 292,
+        "to": 296,
+        "yards": 428,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:738"
+      },
+      {
+        "id": "road-292-326",
+        "from": 292,
+        "to": 326,
+        "yards": 423,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:739"
+      },
+      {
+        "id": "road-292-327",
+        "from": 292,
+        "to": 327,
+        "yards": 778,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:740"
+      },
+      {
+        "id": "road-293-297",
+        "from": 293,
+        "to": 297,
+        "yards": 386,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:741"
+      },
+      {
+        "id": "road-294-295",
+        "from": 294,
+        "to": 295,
+        "yards": 888,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:742"
+      },
+      {
+        "id": "road-294-296",
+        "from": 294,
+        "to": 296,
+        "yards": 514,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:743"
+      },
+      {
+        "id": "road-294-297",
+        "from": 294,
+        "to": 297,
+        "yards": 410,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:744"
+      },
+      {
+        "id": "road-295-297",
+        "from": 295,
+        "to": 297,
+        "yards": 832,
+        "atlas": true,
+        "destination": "MAP-n_42",
+        "evidence": "js/data-map.js:745"
+      }
+    ],
+    "neighbors": [
+      "MAP-n_39"
+    ]
+  }
+]
