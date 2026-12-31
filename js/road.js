@@ -87,7 +87,7 @@ const placeFor = (z, s, c) => {
   const l = s ? s.lvl : c.lvl; return w.reduce((a, p) => Math.abs(p.lv - l) < Math.abs(a.lv - l) ? p : a);
 };
 G.road.questPlace = (c, z) => { const q = G.nextQuest(c, G.ZONE[z]); return q ? {q, p:placeFor(z, q.s, c)} : null; };
-const nodesAt = (c, p, k) => { const s = c.prof[k]; return s && p.lv ? G.NODES.filter(n => n.p === k && n.s <= s.s && n.lv <= p.lv + 5).pop() : null; };
+const nodesAt = (c, p, k) => { const s = c.prof[k]; return s && !G.toolNeeded(c,k) && p.lv ? G.NODES.filter(n => n.p === k && n.s <= s.s && n.lv <= p.lv + 5).pop() : null; };
 G.road.nodeAt = nodesAt;
 G.road.isGather = goal => goal === 'Mining' || goal === 'Herbalism' || goal === 'Fishing';
 // Stable local coordinates in yards. A field has multiple approaches, not
@@ -115,7 +115,7 @@ G.road.gatherPosition = c => {
   const b = sites[g.next], f = g.progress || 0;
   return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f};
 };
-const localDeposits = {
+const localDeposits = G.road.localDeposits = {
   occupied(c,key,at) {
     const used = c.depleted ||= {};
     for (const k in used) if (used[k] <= at) delete used[k];
@@ -419,6 +419,8 @@ G.road.start = (c, {to, pack, orders, party} = {}) => {
     stop = G.road.partyStop(c);
     if (!stop) return 'There is no road from this inn.';
   }
+  const needed=G.toolNeeded(c,orders?.goal??c.duty?.goal);
+  if(needed)return 'Pack your '+needed+' in Bags first.';
   if (orders) { const e = G.road.order(c, orders); if (e) return e; }
   if (to != null && !L[to]) return 'There is no such place.';
   if (to != null) { duty(c).place = to; if (duty(c).goal === 'quests' && L[to].k !== 'wild') duty(c).place = to; }
@@ -536,6 +538,7 @@ G.road.order = (c, o) => {
     goal:v => ['quests', 'hunt', 'Mining', 'Herbalism', 'Fishing'].includes(v), foe:v => ['hunt', 'fight', 'even', 'avoid'].includes(v), pace:v => typeof v === 'string' && Object.hasOwn(K.flee, v), hours:v => Number.isInteger(v) && v >= 1 && v <= 12, again:v => v === 0 || v === 1, place:v => v === null || (Number.isInteger(v) && !!L[v])};
   for (const k in o) if (!Object.hasOwn(ok, k) || !ok[k](o[k])) return 'Those orders are not valid.';
   if (G.road.isGather(o.goal) && !c.prof[o.goal]) return `You have not learned ${o.goal}.`;
+  if(G.toolNeeded(c,o.goal))return 'Pack your '+G.tools[o.goal]+' in Bags first.';
   if (Object.hasOwn(o,'relic') && (c.trip || c.fly)) return 'Change relics at an inn.';
   const place = Object.hasOwn(o, 'place') ? o.place : d.place;
   if (o.quarry != null && ((o.goal || d.goal) !== 'hunt' || !G.road.prey(c, L[place]).some(m => m[0] === o.quarry))) return 'That creature cannot be hunted here.';
@@ -558,13 +561,47 @@ G.road.go = (c, i) => {
   delete t.pin; delete t.enterField;
   t.go = i; t.home1 = 0; if (p.k === 'wild') duty(c).place = i; if (r.legs.length) leg(c, r.legs[0]); else if (t.to !== i) leg(c,{to:i,sec:0}); return '';
 };
-const leg = (c,l) => {
+// Join a real segment, not the abstract origin of its travel timer.
+// Projection is clamped at both junctions. Positions here are local metres.
+function projectRoad(r,x,z,bx,bz){
+  const dx=bx-x,dz=bz-z;
+  const u=clamp(((r.x-x)*dx+(r.z-z)*dz)/(dx*dx+dz*dz||1),0,1);
+  const jx=x+dx*u,jz=z+dz*u;
+  return {x:r.x,z:r.z,jx,jz,u,sec:Math.hypot(jx-r.x,jz-r.z)/5};
+}
+G.road.nearestRoad=(at,r)=>{
+  const a=origins[at];
+  let best;
+  for(const p of G.road.land(at).roads){
+    const q=projectRoad(r,p.x-a.x,p.z-a.z,p.bx-a.x,p.bz-a.z);
+    if(!best||q.sec<best.sec)best=q;
+  }
+  return best||projectRoad(r,0,5,0,5);
+};
+function roadEntry(t,r,l){
+  const a=origins[t.at],b=origins[l.to];
+  const direct=a.world===b.world&&L[t.at].to.some(([i,d])=>i===l.to&&d<2600);
+  return projectRoad(r,0,5,direct?b.x-a.x:0,direct?5+b.z-a.z:5);
+}
+G.road.travelTime=(c,path)=>{
+  const t=c.trip,l=path.legs[0],r=t?.roam||t?.fieldPos||(t?.approach?.stop&&G.road.walkPose(c));
+  if(!r||!l||l.by==='fly')return path.sec;
+  const entry=roadEntry(t,r,l);
+  return path.sec+entry.sec-entry.u*l.sec;
+};
+const leg = (c,l,join) => {
   const t=c.trip;
   if(t.phase==='walk' && t.to===l.to)return;
-  const turn=G.road.walkPose(c), r=t.roam||t.fieldPos;
+  const turn=G.road.walkPose(c), r=t.roam||t.fieldPos||(t.approach?.stop?turn:null);
   const back=t.phase==='walk'&&!turn?Math.max(0,c.t-t.from):0;
   // Account for the approach from open ground before joining this road.
-  if(r)t.approach={x:r.x,z:r.z,sec:Math.hypot(r.x,r.z-5)/5};
+  let roadTime=l.sec;
+  delete t.bypass;
+  if(join)t.approach={...join,stop:true};
+  else if(r){
+    t.approach=roadEntry(t,r,l);
+    roadTime*=1-t.approach.u;
+  }
   else if(turn){
     // A new destination branches at the last junction. Retrace only the
     // distance already covered on this road, even on repeated changes.
@@ -572,7 +609,7 @@ const leg = (c,l) => {
     t.approach={x:turn.x,z:turn.z,sec};
   }else delete t.approach;
   delete t.lift;delete t.roam;delete t.fieldPos;delete t.fieldPack;delete t.gather;
-  t.phase='walk';t.to=l.to;t.from=c.t;t.end=c.t+l.sec+back+(t.approach?.sec||0);
+  t.phase='walk';t.to=l.to;t.from=c.t;t.end=c.t+roadTime+back+(t.approach?.sec||0);
   if(!t.party)G.forfeitTrial(c);
   c.ph=c.F=t.ahead=null;t.pick=0;
 };
@@ -580,6 +617,7 @@ G.road.bank = (c, how) => {
   if (c.trip?.party) return partyReturn(c);
   const t = c.trip; if (!t) return 'You are already at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.';
   if (how === 'hearth') {
+    if(c.kit?.Hearthstone!==1)return 'You need a Hearthstone in your bag.';
     if (c.hearth > c.t) return 'Your hearthstone is still recharging.'; if (t.prize) return `${t.prize.n} is too big for a hearthstone. It has to be carried home.`; if (t.relics?.some(k => G.road.relicTiming(c,k).roadOnly)) return 'The relic is too strong for a hearthstone. It has to go home by road.'; if (t.hunted && t.hunted.until - c.t < 60) return 'They are too close. The hearthstone takes too long.'; if (busy(c)) { t.then = ['bank', 'hearth']; return ''; }
     c.hearth = c.t + K.hearth; arrive(c, t.base, 'hearth'); return '';
   }
@@ -810,10 +848,13 @@ G.road.walkPose=(c,time=c.t)=>{
   if(!from||!to||a.world!==b.world||t.at!==t.to&&!from.to.some(([i])=>i===t.to))return null;
   const r=t.approach,sec=r?.sec||0,elapsed=Math.max(0,time-t.from);
   const approach=elapsed<sec, duration=approach?sec:Math.max(.001,t.end-t.from-sec);
-  const dx=approach?-r.x:b.x-a.x,dz=approach?5-r.z:b.z-a.z;
-  const f=approach?elapsed/sec-1:Math.min(1,(elapsed-sec)/duration);
-  return {at:t.at,x:dx*f,z:5+dz*f,yaw:Math.atan2(dx,dz),speed:Math.hypot(dx,dz)/duration,
-    moving:true,zone:(!approach&&f>=.5?to:from).z};
+  const jx=r?.jx??0,jz=r?.jz??5;
+  const x=approach?r.x:jx,z=approach?r.z:jz;
+  const dx=(approach||r?.stop?jx:b.x-a.x)-x,dz=(approach||r?.stop?jz:5+b.z-a.z)-z;
+  const f=approach?elapsed/sec:Math.min(1,(elapsed-sec)/duration);
+  const fraction=approach?0:(r?.u||0)+(1-(r?.u||0))*f;
+  return {at:t.at,x:x+dx*f,z:z+dz*f,yaw:Math.atan2(dx,dz),speed:Math.hypot(dx,dz)/duration,
+    moving:true,zone:(fraction>=.5?to:from).z};
 };
 G.road.watchRoad=c=>{
   const t=c?.trip;
@@ -825,8 +866,8 @@ G.road.watchRoad=c=>{
 };
 G.road.canSteer=c=>{
   const t=c?.trip;
-  return G.road.watchRoad(c)&&!t.home1&&t.at!==t.to&&c.t<t.end&&
-    c.t-t.from>=(t.approach?.sec||0)&&G.road.land(t.at).wild.length>0;
+  return G.road.watchRoad(c)&&!t.home1&&c.t<t.end&&
+    (t.approach?.stop||t.at!==t.to&&c.t-t.from>=(t.approach?.sec||0))&&G.road.land(t.at).wild.length>0;
 };
 const crossGround=(c,r,x,z)=>{
   const t=c.trip,o=origins[t.at],wx=o.x+x,wz=o.z+z;
@@ -872,7 +913,7 @@ G.road.canRoam = c => freeField(c) && !c.trip.roam;
 // Switching controls or meeting an ambusher does not move a hero.
 // Keep the same position and distance budget until the next road leg.
 const closeField = t => {
-  if (t.roam) t.fieldPos = t.roam;
+  if (t.roam) {delete t.roam.harvest;t.fieldPos = t.roam;}
   delete t.roam;
 };
 const openField = c => {
@@ -1057,6 +1098,10 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
+  if(op==='harvest'){
+    if(Object.keys(a).length!==2||typeof a.id!=='string'||!r||!freeField(c))return invalid;
+    return G.road.harvest(c,a);
+  }
   if(op==='shoot'){
     if(Object.keys(a).length!==5||!r||!freeField(c))return invalid;
     const v=G.road.fieldTarget(c,a.id,a.index);
@@ -1073,14 +1118,16 @@ G.road.roam = (c, a) => {
     if(!why)c.trip.enterField=1;
     return why;
   }
-  if(op==='steer'){
+  if(op==='steer'||op==='enter'&&t?.approach?.stop){
     if(!G.road.canSteer(c))return 'Wait for a quiet stretch of road.';
     const {at,x,z,yaw}=G.road.walkPose(c),o=origins[at];
     if(!G.road.onLand(at,o.x+x,o.z+z))return 'Stay on the road here.';
     Object.assign(t,{go:at,pin:1,phase:'work',to:null,from:c.t,end:c.t});
+    const joining=t.approach?.stop&&t.approach;
     delete t.approach;delete t.enterField;delete t.gather;
     openField(c);
     const feet=t.roam;feet.yaw=yaw;
+    if(joining){feet.reserve=joining.reserve;feet.moved=c.t;}
     crossGround(c,feet,x,z);
     if(at===t.at){
       c.only=local(c,L[at]);
@@ -1104,10 +1151,13 @@ G.road.roam = (c, a) => {
     return '';
   }
   if (op === 'leave' && r) {
-    if(Math.hypot(r.x,r.z-5)>28){
+    const join=G.road.nearestRoad(t.at,r);
+    if(join.sec>.1){
       if(!freeField(c))return 'Wait for a quiet moment to return.';
-      leg(c,{to:t.at,sec:0});
-      t.go=t.at;
+      const ahead=t.ahead;
+      join.reserve=r.reserve;
+      leg(c,{to:t.at,sec:0},join);
+      t.ahead=ahead;t.go=t.at;
     }else closeField(t);
     return '';
   }
@@ -1128,7 +1178,7 @@ G.road.roam = (c, a) => {
     const why=crossGround(c,r,x,z);
     if(why)return why;
     if(a.yaw!=null)r.yaw=a.yaw;
-    delete r.recovering;
+    delete r.harvest;delete r.recovering;
     Object.assign(r,{moved:c.t,reserve:Math.max(0,budget-distance)});
     if(at!==t.at){
       delete r.withdrew;
@@ -1165,7 +1215,13 @@ G.road.roam = (c, a) => {
 // What the player can do about it
 const calmAt = c => c.trip?.roam ? 'Return to the road or approach the quarry.' : !c.trip ? 'You are not on the road.' : c.trip.phase !== 'work' || c.act?.t !== 'road' || busy(c) || !c.trip.ahead ? 'There is nothing in front of you right now.' : '';
 G.road.skip = c => {
-  if (c.trip?.party) return 'Return to the inn to change the route.'; const e = calmAt(c); if (e) return e; rested(c); c.trip.ahead = null; if (c.ph?.k !== 'rest') c.ph = {k:'travel', end:c.t + 6, tot:6}; return ''; };
+  if (c.trip?.party) return 'Return to the inn to change the route.'; const e = calmAt(c); if (e) return e; rested(c);
+  const t=c.trip;
+  t.bypass={end:c.t+6,name:t.ahead.m[0].n};
+  t.ahead=null;
+  if(c.ph?.k!=='rest')c.ph={k:'travel',end:c.t+6,tot:6};
+  return '';
+};
 G.road.more = c => {
   if (c.trip?.party) return 'Return to the inn to change the route.'; const e = calmAt(c), a = !e && c.trip.ahead; if (e) return e; if (a.m.length >= K.maxFoes) return 'Five is already too many.'; if (a.m[0].trait) return 'This one fights alone.'; a.m.push(plain(c, G.ZONE[L[c.trip.at].z])); if (c.ph?.k !== 'rest') { const end = Math.max(c.ph ? c.ph.end : 0, c.t + 5); c.ph = {k:'travel', end, tot:end - c.t}; } return ''; };
 G.road.flee = c => { if (!c.trip || !busy(c)) return 'You are not fighting.'; if (c.F.tired > c.F.t) return 'They are too close. Try again in a moment.'; return run(c.F) ? '' : 'They cut you off.'; };
@@ -1405,6 +1461,10 @@ G.sim.RUN.road = (c, a, max) => {
     }
     if (roadDanger(c, Math.min(lim, t.end - c.t))) return 0;
     const left = t.end - c.t; G.sim.recover(c, Math.min(lim, Math.max(0, left))); if (left > lim) { step(c, lim); return lim; }
+    if(t.approach?.stop){
+      const {jx:x,jz:z}=t.approach;
+      t.fieldPos={x,z,moved:c.t+left,reserve:1.5};
+    }
     step(c, Math.max(0, left)); delete t.approach; delete t.lift; t.at = t.to; t.to = null; t.from = c.t; const p = L[t.at], u = Math.max(.01, left);
     if (G.welcome(c, p) && (t.at !== t.base || t.home1 || t.go === t.at)) { c.t += u; arrive(c, t.at, 'walk'); c.t -= u; return u; }
     if (t.go === t.at) { if (p.k === 'wild' && o.goal === 'quests') t.go = t.at; t.phase = p.k === 'wild' ? 'work' : 'camp'; if (p.k === 'door') t.stay = 1; }
@@ -1418,6 +1478,21 @@ G.sim.RUN.road = (c, a, max) => {
   if (c.grave && c.grave.at === t.at && calm && !(c.F && c.F.grave && busy(c))) { const m = G.newMob(c.grave.by, c.grave.type, Math.max(1, c.grave.lvl)); c.ph = {k:'fight'}; c.F = G.startFight(G.cur(c), m, c); c.F.now0 = c.t; c.F.live = G.live; c.F.grave = 1; G.road.begin(c, c.F); }
   const target = o.goal === 'hunt' && o.place === p.i && o.quarry != null && p.m.find(m => !m[5] && m[0] === o.quarry);
   c.only = target ? [target] : o.goal === 'quests' && G.nextQuest(c, G.ZONE[p.z]) && (G.road.questPlace(c, p.z) || {}).p === p ? null : local(c, p);
+  // A chosen detour consumes real travel time before exposing a new pack.
+  // The same species can be required by the current hunt or its leader.
+  if(t.bypass&&!busy(c)){
+    if(!node&&t.bypass.end>c.t+1e-6){
+      const u=Math.min(lim,t.bypass.end-c.t);
+      G.sim.recover(c,u);step(c,u);
+      if(t.bypass?.end<=c.t+u+1e-6){
+        delete t.bypass;
+        if(c.ph?.k==='travel')c.ph=null;
+        if(!t.ahead)lookAhead(c,G.ZONE[p.z]);
+      }
+      return u;
+    }
+    delete t.bypass;
+  }
   if (!node && !busy(c) && !t.ahead) lookAhead(c, G.ZONE[p.z]);
   // A passing warning can delay entry. A takeover or change of orders
   // cancels it, so a failed arrival never blocks subsequent orders.

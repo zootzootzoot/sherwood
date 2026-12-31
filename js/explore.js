@@ -13,7 +13,7 @@ stick.hidden=flag.hidden=true;
 document.body.append(stick,flag);
 const open=c=>c?.trip?.roam && c.trip.phase==='work' && c.act?.t==='road' &&
   !G.road.busy(c) && U.dock() && !U.fighting && !U.tailor && !document.getElementById('app').hidden;
-const free=c=>open(c)&&!acting&&!U.sheet&&!document.hidden&&!c.trip.cue&&!c.trip.hunted&&
+const free=c=>open(c)&&!G.shrine?.active&&!acting&&!U.sheet&&!document.hidden&&!c.trip.cue&&!c.trip.hunted&&
   !document.querySelector('dialog[open],#kit.open');
 const same=(s,c)=>s && c?.id===s.id && c.trip?.at===s.at && c.trip.since===s.since && c.trip.roam;
 function cancel(){
@@ -234,8 +234,10 @@ U.acts.roam=async (value,c)=>{
   try{
     cancel();await flush();
     if(U.c?.id!==c.id)return;
-    await U.order('roam',(op==='travel'||op==='inn')?{op,place:Number(id)}:{op});
-    if(op==='scout')U.show('scout');
+    const harvested=c.trip?.harvested||0;
+    await U.order('roam',op==='harvest'?{op,id}:(op==='travel'||op==='inn')?{op,place:Number(id)}:{op});
+    if(op==='harvest'&&U.c.trip?.harvested>harvested)U.toast('Gathered '+G.t(id.split('/')[1]));
+    if(op==='scout')G.shrine.open(U.c);
     else if(op==='travel')U.close();
     U.stage();
   }finally{acting=false;}

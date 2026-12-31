@@ -115,6 +115,7 @@ const roadTools = c => '<span class="roadTools">'+
 const ahead = (c,tools='') => {
   const t = c.trip, F = c.F; if (!t || t.phase === 'camp' || t.phase === 'fight' || c.act?.t !== 'road') return tools?'<div class="ahead"><div>'+tools+'</div></div>':''; const place = mood(c, at(t.at)), k = t.streak || 0, run = k ? `<span class="streak">${k} in a row <b>+${k * 10}%</b></span>` : '', then = t.then ? `<small>${{bank:'Heading home', go:'Moving on', camp:'Making camp'}[t.then[0]]} when this is over</small>` : '';
   if (X.busy(c)) return `<div class="ahead fighting"><div>${place}${run}${tools}</div><p>${F.adds.length ? `<b class="bad">${F.adds.length + 1} of them.</b> ${F.adds.map(m => e(m.n)).join(', ')} ${F.adds.length > 1 ? 'are' : 'is'} on you too.` : F.m.strikeAt && !F.m.struck ? '<b class="bad">It is winding up a heavy blow!</b>' : F.m.ran && !F.m.told ? `<b class="bad">${e(F.m.n)} is running for help!</b>` : `Fighting ${e(F.m.n)}`}</p>${then}${U.btn('flee', '', 'Run', 'alt')}</div>`;
+  if(t.bypass)return `<div class="ahead"><div>${place}${tools}</div><p>Walking around ${e(G.t(t.bypass.name))} · <b id="bypassTime">${Math.ceil(t.bypass.end-c.t)}s</b></p></div>`;
   const a = t.phase === 'work' && t.ahead; if (!a?.m?.length) return `<div class="ahead"><div>${place}${run}${tools}</div>${then}</div>`;
   const patrol = X.mastery(c);
   const status = !patrol ? '' : patrol.done < patrol.need
@@ -357,10 +358,14 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
   ctx.lineWidth=4;ctx.strokeStyle='#725836';ctx.stroke();
   ctx.lineWidth=2;ctx.strokeStyle='#d6b577';ctx.stroke();
   const approach=walking && c.trip.approach && c.t<c.trip.from+c.trip.approach.sec;
+  const join=walking&&c.trip.approach,jx=join?.jx??0,jz=join?.jz??5;
+  if(join?.stop){
+    goal={id,x:o.x+jx,z:o.z+jz};away=Math.hypot(goal.x-x,goal.z-z);
+  }
   if (walking && goal) {
     // Follow the same approach to the road as the moving actor.
     ctx.beginPath();ctx.moveTo(0,0);
-    if (approach) ctx.lineTo(-pos.x*k,(5-pos.z)*k);
+    if (approach) ctx.lineTo((jx-pos.x)*k,(jz-pos.z)*k);
     ctx.lineTo((goal.x-x)*k,(goal.z-z)*k);
     ctx.strokeStyle='#7ffae7';ctx.lineWidth=2.5;ctx.stroke();
   }
@@ -373,6 +378,20 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
       ctx.beginPath();ctx.moveTo(u-5,v+4);ctx.lineTo(u-5,v-2);ctx.lineTo(u,v-6);
       ctx.lineTo(u+5,v-2);ctx.lineTo(u+5,v+4);ctx.fill();
     } else { ctx.fillStyle='#ebe2c4';ctx.fillRect(u-2,v-2,4,4); }
+  }
+  if(!walking){
+    const tracked=G.shrine.target(c,pos),b=hud.querySelector('[data-a=clearTrack]');
+    b.hidden=!tracked;
+    if(tracked){
+      const dx=tracked.x-pos.x,dz=tracked.z-pos.z;
+      fieldText(b,bearing(dx,dz)+' '+tracked.name.split(' · ')[0]+' · '+rangeText(Math.hypot(dx,dz))+' ×');
+      const scale=Math.min(k,48/Math.max(.01,Math.hypot(dx,dz)));
+      ctx.beginPath();ctx.arc(dx*scale,dz*scale,5,0,Math.PI*2);ctx.strokeStyle='#fff399';ctx.lineWidth=2;ctx.stroke();
+    }
+    for(const site of G.fieldDetails.nodes(c,pos,Math.min(65,radius)))if(site.available){
+      const dx=(site.x-pos.x)*k,dz=(site.z-pos.z)*k;
+      ctx.fillStyle='#aaffba';ctx.fillRect(dx-1.6,dz-1.6,3.2,3.2);
+    }
   }
   // Dots mark sightings. The distance at which a creature attacks is hidden.
   for (const m of senses) {
@@ -399,10 +418,10 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
     if (walking && type==='inn') continue;
     row.hidden=!s || !walking && type==='goal' && s===inn;
     if (row.hidden) continue;
-    const dx=approach?-pos.x:s.x-x, dz=approach?5-pos.z:s.z-z;
-    const metres=approach?Math.hypot(dx,dz)+Math.hypot(s.x-o.x,s.z-o.z-5):d;
+    const dx=approach?jx-pos.x:s.x-x, dz=approach?jz-pos.z:s.z-z;
+    const metres=approach?Math.hypot(dx,dz)+Math.hypot(s.x-o.x-jx,s.z-o.z-jz):d;
     fieldText(row.children[0],bearing(dx,dz));
-    fieldText(row.children[1],(walking?'':type==='inn'?'Inn · ':pin!=null?'Pin · ':'')+G.t(at(s.id).n));
+    fieldText(row.children[1],join?.stop?'Nearest road':(walking?'':type==='inn'?'Inn · ':pin!=null?'Pin · ':'')+G.t(at(s.id).n));
     fieldText(row.children[2],rangeText(metres));
     const angle=Math.atan2(s.x-x,z-s.z), r=Math.min(48,d*k);
     ctx.save();ctx.rotate(angle);ctx.translate(0,-r);
@@ -456,13 +475,14 @@ function updateThreat(c,hud,{focus,mob,extra,battle,gap,threat,safe,returns}) {
 }
 U.exploreHUD = c => {
   const t=c.trip, p=at(t.at), points=X.roamPoints(c);
-  const names={sign:'Signpost',scout:t.roam.scouted?'Scouted':'Shrine',quarry:''};
+  const names={sign:'Signpost',scout:'Shrine',quarry:''};
   const use=(kind,a,v,label)=>`<button type="button" class="btn cta" data-site="${kind}" data-a="${a}" data-v="${v}" hidden>
     <span>${label}</span>${U.shortcuts?'<kbd>E</kbd>':''}</button>`;
   return `<div id="fieldPad" aria-hidden="true"></div>
     <div id="fieldHUD">
       <header><small>${e(zone(p.z))}${G.risky(c,p.z)?' · Contested':''}</small><h2>${pn(p)}</h2>
         <div class="fieldLife"><i id="mehp"></i><b id="currentHP"></b></div>
+        <button type="button" data-a="clearTrack" aria-label="Stop tracking" hidden></button>
         <div class="fieldNav"><div data-nav="inn"><b></b><span></span><b></b></div><div data-nav="goal"><b></b><span></span><b></b></div></div>
       </header>
       ${roamMini(points)}
@@ -483,7 +503,8 @@ U.exploreHUD = c => {
             <div class="fieldBattle" hidden>${fieldVitals()}${fieldVitals()}</div>
             ${use('inn','roam','','')}
             ${use('sign','sheet','waypost','Choose a road')}
-            ${use('scout','roam','scout',t.roam.scouted?'Read scouting report':'Scout the area')}
+            ${use('node','roam','','Gather')}
+            ${use('scout','roam','scout','Scouting shrine')}
           </div>
         </div>
       </div>
@@ -514,6 +535,18 @@ U.updateExplore = (c,pos) => {
     b.dataset.v='inn:'+inn.id;
     fieldText(b.firstElementChild,'Enter '+G.t(at(inn.id).n));
   }
+  if(!near){
+    const site=G.fieldDetails.nodes(c,pos,3).find(s=>s.available&&s.place===c.trip.at);
+    if(site){
+      near='node';
+      const b=hud.querySelector('[data-site=node]'),h=c.trip.roam.harvest;
+      const gathering=h?.id===site.id,wait=Math.ceil(((gathering?h.end:c.harvestReady)||0)-c.t);
+      b.dataset.v='harvest:'+site.id;
+      b.disabled=!site.trained||!!site.missing||wait>0;
+      fieldText(b.firstElementChild,!site.trained?site.name+' · Requires '+site.profession+' '+site.skill:site.missing?'Requires '+site.missing:
+        wait>0?(gathering?'Gathering':'Ready in')+' '+wait+'s':(gathering?'Collect ':'Gather ')+site.name);
+    }
+  }
   if (c.trip.cue || c.trip.hunted) near='';
   if (hud.dataset.near===near) return;
   hud.dataset.near=near;
@@ -530,7 +563,7 @@ const walkHUD = c => {
   return `<div id="roadPad" aria-hidden="true"></div>
     <div id="fieldHUD" class="autoRoad">
       <header>
-        <small>${t.home1?'Walking home':'Auto travel'} · <span id="walkZone"></span></small>
+        <small>${t.approach?.stop?'Joining road':t.home1?'Walking home':'Auto travel'} · <span id="walkZone"></span></small>
         <div class="fieldNav"><div data-nav="goal"><b></b><span></span><b></b></div></div>
         <div class="roadTime"><div class="bar way"><i id="way"></i></div><b id="wayt"></b></div>
         ${via?'<div class="roadFinal">Destination · '+pn(at(t.go))+'</div>':''}
@@ -574,7 +607,7 @@ U.sheets.waypost = c => {
       <span class="m"><b>${pn(q)}</b>
         <small>${e(zone(q.z))} · ${G.isInn(q)?'Inn · Bank haul':'Levels '+q.lo+'–'+q.hi}</small>
         ${risk?'<small class="bad">Contested ground</small>':''}
-      </span><b class="gold">${U.dur(r.sec)} ›<small>${n(Math.round(distance))} yd</small></b></button>`;
+      </span><b class="gold">${U.dur(X.travelTime(c,r))} ›<small>${n(Math.round(distance))} yd</small></b></button>`;
   }).join('');
   return U.head('Choose a road',pn(p))+
     (rows ? '<p class="lead">Walk automatically to a clearing or an inn. Creatures can attack along the way.</p><div class="list">'+rows+'</div>' : '<p>No nearby routes are open.</p>')+
@@ -589,7 +622,7 @@ U.sheets.scout = c => {
     : returns ? respawn(c,returns) : 'No quarry in sight.';
   return U.head('Scouting report',pn(p)+' · '+(G.risky(c,p.z)?'Contested':'Home territory'))+
     '<h3>On the trail</h3>'+(pack.length?'<div class="list">'+pack.map((m,i)=>`<div class="row"><span class="m"><b class="${U.con(c,m.lvl)}">${e(G.t(m.n))}</b>
-      <small>${e(m.type)} · Level ${m.lvl}${m.trait?' · Leader':m.elite?' · Elite':''} · Detects you within ${senses[i].radius}m</small></span></div>`).join('')+'</div>':'<p>'+status+'</p>')+
+      <small>${e(m.type)} · Level ${m.lvl}${m.trait?' · Leader':m.elite?' · Elite':''}</small></span></div>`).join('')+'</div>':'<p>'+status+'</p>')+
     (hunt?`<p>${e(hunt.q.n)} · ${hunt.progress} / ${hunt.q.s.need} tracks to ${e(hunt.q.s.leader)}</p>`:'')+
     (resources.length?'<h3>Within your skill</h3><p>'+resources.map(r=>e(G.t(r.n))).join(' · ')+'</p>':'')+
     (home?`<h3>Nearest inn</h3><p>${pn(at(home.i))} · ${U.dur(home.sec)} on foot</p>`:'')+

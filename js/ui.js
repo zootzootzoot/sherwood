@@ -31,7 +31,7 @@ const TABS = U.tabs = [
 const ROAD_PANELS = [['dung','Dungeons'],['raid','Raids'],['camp','Campfire'],['log','Log']];
 const activeTab = () => U.tab === 'adv' && !U.dock() ? U.sub.adv : U.tab === 'chr' && U.sub.chr === 'bags' ? 'bags' : U.tab;
 document.addEventListener('keydown', ev => {
-  if (ev.defaultPrevented || ev.isComposing || !U.c || $('app').hidden || U.tailor || U.fighting ||
+  if (G.shrine?.active || ev.defaultPrevented || ev.isComposing || !U.c || $('app').hidden || U.tailor || U.fighting ||
       U.hold || ev.target.closest('#kit,#tailor') || document.querySelector('#kit.open')) return;
   if (ev.key === 'Tab' && U.sheet) {
     const controls = [...$('sheet').querySelectorAll('button,input,textarea,select,summary,a[href],[tabindex]')]
@@ -309,7 +309,9 @@ U.live = () => {
     const patrol = !on && t?.ahead && !t.party && G.road.mastery(c);
     const learning = patrol && !patrol.on;
     setText('enemyHP',learning ? (patrol.done === patrol.need ? 'Patrol unlocked' : 'Patrol · '+patrol.done+'/'+patrol.need+(patrol.need===3?' leaders':' quest')) : on ? n(Math.max(0, Math.ceil(F.m.hp)))+' / '+n(F.m.max)+(F.adds?.length ? ' · '+F.adds.length+' more' : '') : wait>0 ? U.dur(wait) : '');
-    setBar('nextMob',learning ? patrol.done/patrol.need : wait>0 && c.ph.tot ? 1-wait/c.ph.tot : 0);
+    const bypass=t?.bypass&&Math.max(0,t.bypass.end-c.t);
+    if(t?.bypass)setText('bypassTime',Math.ceil(bypass)+'s');
+    setBar('nextMob',t?.bypass?1-bypass/6:learning ? patrol.done/patrol.need : wait>0 && c.ph.tot ? 1-wait/c.ph.tot : 0);
     setBar('mehp', hp / s.hp); setBar('meres', on && F.cast ? (F.t - F.cast.start) / (F.cast.end - F.cast.start) : s.res === 'mana' ? (on ? F.r : c.mp == null ? s.mana : c.mp) / s.mana : on ? F.r / 100 : s.res === 'energy' ? 1 : 0); if (F) setBar('foehp', F.m.hp / F.m.max); }
   { const q = t && !G.stage?.on && !U.fighting && !U.sheet && (on ? F.cue : t.cue), k = q ? q.side < 0 ? 'left' : 'right' : ''; if (k !== cueWas) { cueWas = k; cueEl.className = k && 'on ' + k; if (k) { cueEl.disabled = false; if (G.stage?.sound) Sound.play('rustle', q.side); try { navigator.vibrate?.(18); } catch {} } } }
   if (t && t.hunted) setText('hclock', U.clock(t.hunted.until - c.t)); if (t && t.phase === 'walk') { setBar('way', (c.t - t.from) / (t.end - t.from)); setText('wayt', U.dur(t.end - c.t)); } if (c.fly) { setBar('way', (c.t - c.fly.t0) / (c.fly.end - c.fly.t0)); setText('wayt', U.dur(c.fly.end - c.t)); } if (t && t.find) setBar('fbar', (c.t - t.find.t0) / (t.find.end - t.find.t0));

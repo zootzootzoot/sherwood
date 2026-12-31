@@ -31,10 +31,31 @@ G.parseFx = s => fxCache[s] || (fxCache[s] = Object.fromEntries((s || '').split(
 const addFx = (b, fx, m = 1) => { for (const k in fx) b[k] = (b[k] || 0) + fx[k] * m; };
 
 // ---------- characters ----------
+// Bound bag pockets travel with the character, independently of the
+// loot bag that changes hands on death and the chest left at the inn.
+G.tools=Object.freeze({Mining:'Mining Pick',Skinning:'Skinning Knife'});
+G.restoreKit=c=>{
+  if(c.kit)return;
+  c.kit={Hearthstone:1};
+  for(const [p,id] of Object.entries(G.tools))if(c.prof?.[p])c.kit[id]=1;
+};
+G.toolNeeded=(c,p)=>Object.hasOwn(G.tools,p)&&c.kit?.[G.tools[p]]!==1?G.tools[p]:'';
+G.packTool=(c,p,carry)=>{
+  if(!G.road.parked(c))return 'Reach an inn first.';
+  if(!Object.hasOwn(G.tools,p)||!c.prof[p]||typeof carry!=='boolean')return 'Choose a learned profession.';
+  if(carry)c.kit[G.tools[p]]=1;
+  else{
+    delete c.kit[G.tools[p]];
+    if(c.duty?.goal===p)Object.assign(c.duty,{goal:'quests',place:null,again:0});
+    if(c.act?.t==='node'&&G.NODES[c.act.i]?.p===p)G.setAct(c,null);
+  }
+  return '';
+};
 G.newChar = (name, sur, race, cls) => {
   const f = G.RACES[race].f;
   const c = {id:Math.random().toString(36).slice(2, 10), name, sur, race, cls, f, spec:0, lvl:1, xp:0, rest:0, gold:0, eq:{}, ench:{}, bag:{}, bags:[], tal:[{}, {}], ts:0, prof:{Cooking:{s:1,cap:75}, 'First Aid':{s:1,cap:75}, Fishing:{s:1,cap:75}},
     zones:{}, act:null, buff:{}, camp:null, campcd:0, locks:{}, done:{}, honor:0, rep:0, favor:0, perks:{}, rot:{}, log:[], st:{kills:0, deaths:0, quests:0, dung:0, played:0, wins:0, bg:0}, mount:0, dual:0, respec:0, t:0, set:{loot:'keep', food:'', elixir:'', potion:'', tank:0}};
+  G.restoreKit(c);
   const w = {warrior:'s',paladin:'M',hunter:'a',rogue:'d',priest:'m',shaman:'m',mage:'T',warlock:'d',druid:'T'}[cls];
   c.eq.mh = `g/${w}/-/3/0/1`; c.eq.ch = `g/ch/${cls === 'warrior' || cls === 'paladin' ? 'm' : /rogue|hunter|druid|shaman/.test(cls) ? 'l' : 'c'}/3/6/1`;
   if (cls === 'hunter') c.eq.rg = 'g/ra/-/3/1/1';
@@ -361,8 +382,9 @@ G.skillUp = (c, p, req) => {
 G.skillColor = (s, req, p) => { const g = G.PROFS[p] === 'gather' || p === 'Fishing' ? [25, 50, 100] : [15, 35, 60], d = s - req; return d < 0 ? 'red' : d < g[0] ? 'orange' : d < g[1] ? 'yellow' : d < g[2] ? 'green' : 'gray'; };
 G.nextTier = (c, p) => { const s = c.prof[p]; if (!s) return null; const i = G.TIERS.findIndex(t => t[1] > s.cap); if (i < 0) return null; const t = G.TIERS[i], lv = t[2 + (G.PROFS[p] === 'gather' ? 0 : 1)]; return {n:t[0], cap:t[1], lvl:lv, skill:t[4], cost:Math.round(t[5] * (1 - (c.perks.n_5397 || 0) * .05)), ok:c.lvl >= lv && s.s >= t[4] && c.gold >= t[5]}; };
 G.trainTier = (c, p) => { const t = G.nextTier(c, p); if (!t || !t.ok) return false; c.gold -= t.cost; c.prof[p].cap = t.cap; G.log(c, `${p}: ${t.n}`, 'skill'); return true; };
-G.learnProf = (c, p) => { if (c.prof[p] || G.PROFS[p] === 'second') return false; if (Object.keys(c.prof).filter(x => G.PROFS[x] !== 'second').length >= 2) return false; if (G.PROFS[p] === 'craft' && c.lvl < 5) return false; c.prof[p] = {s:1, cap:75}; return true; };
+G.learnProf = (c, p) => { if (c.prof[p] || G.PROFS[p] === 'second') return false; if (Object.keys(c.prof).filter(x => G.PROFS[x] !== 'second').length >= 2) return false; if (G.PROFS[p] === 'craft' && c.lvl < 5) return false; c.prof[p] = {s:1, cap:75}; if(Object.hasOwn(G.tools,p))c.kit[G.tools[p]]=1; return true; };
 const nodeYield = (c, n) => {
+  if(!c.prof[n.p]||c.prof[n.p].s<n.s||G.toolNeeded(c,n.p))return [];
   const got = [], hv = 1 + (c.perks['n_5395'] || 0) * .2;
   for (const y of n.y) { const scarce = y.c <= 10; if (R() * 100 < y.c * (scarce ? hv : 1)) got.push([y.n, ri(y.a, y.b) * (n.p === 'Herbalism' && G.RACES[c.race].cultivate && R() < .15 ? 2 : 1)]); }
   if (n.p === 'Fishing' && got.length && R() < (c.perks.n_5399 || 0) * .25) got[0][1]++;
@@ -1079,8 +1101,8 @@ const killLoot = (c, m, z, k = 1) => { // k: how much this one is worth
     if (source) c._drop.rows.find(r=>r.id===k).source = source;
     c.ses.loot[k] = (c.ses.loot[k] || 0) + 1;
   }
-  if (m.type === 'Beast' && c.prof.Skinning) { const n = G.NODES.filter(n => n.p === 'Skinning' && n.s <= c.prof.Skinning.s && n.lv <= L + 6).pop(); if (n && R() < .7) nodeYield(c, n); }
-  for (const p of ['Mining','Herbalism']) if (c.prof[p] && R() < .07) { const n = G.NODES.filter(n => n.p === p && n.s <= c.prof[p].s && n.lv <= L + 6).pop(); if (n) nodeYield(c, n); }
+  if (m.type === 'Beast' && c.prof.Skinning && !G.toolNeeded(c,'Skinning')) { const n = G.NODES.filter(n => n.p === 'Skinning' && n.s <= c.prof.Skinning.s && n.lv <= L + 6).pop(); if (n && R() < .7) nodeYield(c, n); }
+  for (const p of ['Mining','Herbalism']) if (c.prof[p] && !G.toolNeeded(c,p) && R() < .07) { const n = G.NODES.filter(n => n.p === p && n.s <= c.prof[p].s && n.lv <= L + 6).pop(); if (n) nodeYield(c, n); }
   const r = R() / k / (1 + .25 * G.attuned(c, 'key')); if (r < .022) G.loot(c, G.randomGear(Math.max(4, L + ri(0, 4)), r < .00005 ? 4 : r < .0009 ? 3 : 2));
 };
 const die = (c, F) => {
@@ -1172,7 +1194,7 @@ const RUN = {
     c.frac += max - used; return max;
   },
   node(c, a, max) {
-    const n = G.NODES[a.i], s = c.prof[n.p]; if (!s || s.s < n.s) { G.setAct(c, null); return 0; }
+    const n = G.NODES[a.i], s = c.prof[n.p]; if (!s || s.s < n.s || G.toolNeeded(c,n.p)) { G.setAct(c, null); return 0; }
     const T = (n.p === 'Fishing' ? 18 : 16) / (1 + sheetOf(c).speed / 250) + 5; if (!c.ph) { c.ph = {k:'gather', end:c.t + T, tot:T}; }
     const left = c.ph.end - c.t; if (left > max) return max; c.ph = null; c.t += Math.max(0, left); const y = nodeYield(c, n); c.ses.kills++; if (G.live) c.got = y; upkeep(c); c.t -= Math.max(0, left); return Math.max(.01, left);
   },

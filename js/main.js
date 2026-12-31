@@ -14,7 +14,7 @@ const saveCharacter = c => {
 const pack = () => ({v:2, savedAt:Date.now(), dev, claim, cur:G.acct.cur, leg:G.acct.leg, slots:G.acct.slots || 0, war:G.war, skew, chars:G.acct.chars.map(saveCharacter)});
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (x) { return null; } };
 const good = o => o && o.v === 2 && Array.isArray(o.chars) && o.chars.every(c => c && G.CLASSES[c.cls] && G.RACES[c.race] && c.eq && c.bag && c.tal);
-const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id;
+const adopt = o => { G.acct = {v:2, cur:o.cur, leg:o.leg || {}, slots:o.slots || 0, chars:o.chars}; skew = +o.skew || 0; if (o.war) Object.assign(G.war, o.war); o.chars.forEach(G.restoreKit); for (const c of o.chars) if (c.at == null || !c.life) { X.first(c); G.setAct(c, null); } if (!U.c && o.chars[0]) G.acct.cur = o.chars[0].id;
   // A local reload has no live fight owner. Resume the current pack under orders.
   for (const c of o.chars) if (c.trip?.party && c.trip.pull) X.dropPull(c);
 };

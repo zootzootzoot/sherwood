@@ -61,3 +61,66 @@
 @media(prefers-reduced-motion:no-preference){
  #fieldHUD:not(.autoRoad){animation:fieldArrive .22s ease-out}
 }
+
+.surveying #app[data-field] :is(#fieldHUD,#loot,#fieldFind){visibility:hidden}
+[data-kit] svg{width:38px;height:38px;display:block}
+#loot .dropMini{display:none}
+#app[data-field] #loot[data-foot] .dropFoot{display:flex}
+@media(max-width:600px),(max-height:540px){
+ #app[data-field] #loot[data-quality]:is([data-foot],[data-receipt]){
+  width:min(208px,59vw);height:50px;max-height:50px;overflow:hidden;
+  padding:0;display:flex;align-items:center;flex-direction:row-reverse;
+  border:1px solid var(--trim);border-radius:6px;background:#091514ee;box-shadow:0 2px 6px #0007
+ }
+ #app[data-field] #loot[data-quality][data-foot]{top:calc(var(--t) + 131px);left:10px;right:auto}
+ #app[data-field]:has([data-a=clearTrack]:not([hidden])) #loot[data-quality][data-foot]{top:calc(var(--t) + 166px)}
+ #app[data-field] #loot[data-quality] :is(.dropList,.dropTitle>span,.dropLink,.pairPrizes){display:none}
+ #app[data-field] #loot[data-quality] .dropTitle{padding:0;background:none;border:0}
+ #app[data-field] #loot[data-quality] .dropTitle button{width:40px;height:48px;font-size:21px}
+ #app[data-field] #loot[data-quality][data-receipt] .dropFoot{display:block;flex:1;min-width:0;padding:0 0 0 5px;text-align:left;height:48px;border:0;background:none}
+ #loot .dropFoot .dropMini{display:flex;align-items:center;gap:6px}
+ #loot .dropMini>.ic{height:29px;width:29px;flex:none}
+ #loot .dropMini>span:last-child{min-width:0;font:600 14px/18px var(--body)}
+ #loot .dropMini b,#loot .dropMini small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #loot .dropMini small,#loot .dropMini small span{font:600 13px/17px var(--body);color:#deb4ff}
+}
+@media(max-height:540px){
+ #app[data-field] #loot[data-quality][data-foot],
+ #app[data-field]:has([data-a=clearTrack]:not([hidden])) #loot[data-quality][data-foot]{top:calc(6px + var(--t));left:50%;transform:translateX(-50%);width:min(208px,37vw)}
+}
+#survey{
+ position:fixed;inset:0;z-index:7;touch-action:none;pointer-events:auto;
+ background:linear-gradient(#030e14db,transparent 21%,transparent 70%,#05151bec);
+ color:#f8eed4;text-shadow:0 2px 6px #000
+}
+#survey header,#survey footer{position:absolute;left:50%;transform:translateX(-50%);width:min(95%,540px);text-align:center;z-index:2}
+#survey header{top:calc(var(--t) + 10px)}
+#survey header button{position:absolute;right:0;top:0;font:28px var(--head);width:44px;height:44px}
+#survey small{text-transform:uppercase;color:#ffdc8c;letter-spacing:.18em;font:600 12px var(--body)}
+#survey h2{font:500 clamp(21px,4vw,30px) var(--head);margin:2px 42px}
+#survey footer{bottom:calc(var(--b) + 24px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#survey output,#survey .filters{grid-column:span 2}
+#survey output{font:600 15px/22px var(--body)}
+#survey .filters{display:flex;gap:3px}
+#survey button{border:1px solid #d2b07261;background:#071a20ec;border-radius:4px;color:var(--tone,#ffe3a3);min-height:40px}
+#survey [data-kind=mob]{--tone:#ff9381}
+#survey [data-kind=node]{--tone:#72f6c6}
+#survey [data-kind=enemy]{--tone:#ff6491}
+#survey [data-kind=ally]{--tone:#8cd6ff}
+#survey [data-kind=me]{--tone:white;z-index:1}
+#survey .filters button{flex:1;min-width:0;padding:3px 0;font:600 14px var(--body)}
+#survey .filters i{display:block;font:14px var(--body)}
+#survey [aria-pressed=false]{color:#a6adac;background:#081315ca;border-color:#ffffff20}
+#survey .return{background:linear-gradient(#e5ca92,#b9985c);color:#16120e;font-weight:650}
+#survey .sightings button{
+ position:absolute;left:-16px;top:-16px;width:32px;min-height:32px;padding:0;border-radius:50%;
+ font:700 16px var(--body);border:1px solid var(--tone,#ffe3a3);box-shadow:0 2px 7px #000a
+}
+#survey .sightings .chosen{outline:2px solid white;outline-offset:3px;z-index:3}
+@media(max-height:500px){
+ #survey footer{display:flex;align-items:center;width:97%;justify-content:center}
+ #survey output{position:absolute;bottom:50px;font-size:13px}
+ #survey .filters{flex:1;max-width:380px}
+ #survey .filters button,#survey footer>button{font-size:12px}
+}
+#fieldHUD [data-a=clearTrack]{background:#101b19da;border:1px solid #bda165;border-radius:6px;color:#ffecaa;padding:7px 9px;font:600 14px var(--body);max-width:100%}

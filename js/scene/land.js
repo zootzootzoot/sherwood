@@ -509,7 +509,16 @@
         const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
         if(distance(u,v,segments)<(tree?3:1.65)||!road.onLand(id,u,v))continue;
         if(tree&&near.some(s=>Math.hypot(u-s.x,v-s.z+9)<16))continue;
-        (tree?trees:plants).push({x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0});
+        const p={x:u,z:v,angle,scale,kind:tree?k%woods.length:k<35?1:k<104?2:0};
+        if(tree){
+          obj.position.set(u,-.18,v);
+          obj.rotation.set(0,angle,0);
+          obj.scale.setScalar(scale);
+          obj.updateMatrix();
+          p.matrix=obj.matrix.clone();
+          p.bound=canopy[p.kind].clone().applyMatrix4(p.matrix);
+          trees.push(p);
+        }else plants.push(p);
       }
       seed=old;
       return {turf,plants,trees,i,j};
@@ -523,16 +532,72 @@
       return m;
     };
     const low=['grass','meadow','rock'].map(kind=>pool(parts.find(m=>m.userData.kind===kind),9*420));
-    const trees=woods.map(w=>[pool(w.plain,250),pool(w.leaves,250)]);
+    // Share the road's bark, wind and foliage shaders, but give the atlas
+    // its own per-instance coverage. A fixed screen-door mask writes normal
+    // depth, so overlapping leaves and trunks require no sorted alpha pass.
+    function treePool(source){
+      const m=pool(source,250),g=new T.BufferGeometry();
+      g.setIndex(source.geometry.index);
+      for(const [name,a] of Object.entries(source.geometry.attributes))g.setAttribute(name,a);
+      for(const [name,n] of [['treeCover',1],['treeRayA',4],['treeRayB',4]]){
+        g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(250*n),n).setUsage(T.DynamicDrawUsage));
+      }
+      m.geometry=g;
+      const base=source.material;
+      m.material=base.clone();
+      m.material.color=base.color;
+      m.material.customProgramCacheKey=()=>'atlas-tree-'+base.id;
+      m.material.onBeforeCompile=(s,renderer)=>{
+        base.onBeforeCompile(s,renderer);
+        const vary='varying float vTreeCover; varying vec4 vRayA,vRayB;\n';
+        s.vertexShader=vary+'attribute float treeCover; attribute vec4 treeRayA,treeRayB;\n'+s.vertexShader.replace(
+          '#include <begin_vertex>', `#include <begin_vertex>
+          vTreeCover=treeCover;
+          vRayA=vec4(mat3(viewMatrix)*treeRayA.xyz,treeRayA.w);
+          vRayB=vec4(mat3(viewMatrix)*treeRayB.xyz,treeRayB.w);`);
+        // Lambert supplies vViewPosition from the wind-displaced vertices.
+        // Clear a feathered corridor to the body, never the entire tree.
+        s.fragmentShader=vary+`
+          float treeSight(vec3 p,vec4 ray){
+            float along=dot(p,ray.xyz);
+            vec3 delta=p-ray.xyz*along;
+            float radius=.28+.85*clamp(along/ray.w,0.,1.);
+            float side=smoothstep(.62,2.1,dot(delta,delta)/(radius*radius));
+            return max(side,smoothstep(ray.w-.1,ray.w+.65,along));
+          }
+        `+s.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+          float coverage=vTreeCover*smoothstep(.25,2.6,dot(vViewPosition,vViewPosition));
+          if(vRayA.w>0.)coverage=min(coverage,treeSight(vViewPosition,vRayA));
+          if(vRayB.w>0.)coverage=min(coverage,treeSight(vViewPosition,vRayB));
+          if(coverage<1.0){
+            float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+            if(threshold>=coverage)discard;
+          }`);
+      };
+      return m;
+    }
+    const trees=woods.map(w=>[treePool(w.plain),treePool(w.leaves)]);
+    const canopy=trees.map(pair=>{
+      const bound=new T.Sphere();
+      for(const m of pair){
+        const g=m.geometry;
+        if(!g.boundingSphere)g.computeBoundingSphere();
+        bound.union(g.boundingSphere);
+      }
+      // Allow for the animated leaf tips at the edge of the frustum.
+      bound.radius+=.35;
+      return bound;
+    });
+    const frustum=new T.Frustum(),clip=new T.Matrix4(),sphere=new T.Sphere();
     const obj=new T.Object3D();
-    function scatter(p,isTree){
-      obj.position.set(p.x,isTree?-.18:-.03,p.z);
+    function plant(p){
+      obj.position.set(p.x,-.03,p.z);
       obj.rotation.set(0,p.angle,0);
-      obj.scale.setScalar(p.scale*(isTree?1:.79));
-      if(!isTree&&p.kind===2)obj.scale.y*=.44;
+      obj.scale.setScalar(p.scale*.79);
+      if(p.kind===2)obj.scale.y*=.44;
       obj.updateMatrix();
-      if(isTree)for(const m of trees[p.kind])m.setMatrixAt(m.count++,obj.matrix);
-      else {const m=low[p.kind]; m.setMatrixAt(m.count++,obj.matrix);}
+      const m=low[p.kind]; m.setMatrixAt(m.count++,obj.matrix);
     }
     // Each blade extends along local +X. Turn it onto its map bearing,
     // with gilt inlay on both faces and the top so it reads from above.
@@ -605,8 +670,10 @@
       group.add(g);
       return g;
     }
-    let previous='';
-    return {group,update({id,pose,eye,focus},has,t){
+    let previous='',lastWind,foliage;
+    const rays=[],none=new T.Vector4(0,0,0,0);
+    const smooth=T.MathUtils.smoothstep;
+    return {group,update({id,pose,eye,focus,lens},has,t){
       const o=road.origin(id),land=road.land(id),x=pose.x+o.x,z=pose.z+o.z;
       group.position.set(-o.x,0,-o.z);
       sea.position.set(x,-.18,z);
@@ -624,7 +691,7 @@
         }
         for(const m of low)m.count=0;
         for(const tile of tiles.values())if(Math.abs(tile.i-i)<=1&&Math.abs(tile.j-j)<=1)
-          for(const p of tile.plants)scatter(p,false);
+          for(const p of tile.plants)plant(p);
         for(const m of low)m.instanceMatrix.needsUpdate=true;
         for(const g of objects.values())group.remove(g);
         objects.clear();
@@ -642,27 +709,59 @@
         g.jewel.position.y=1.84+.11*Math.sin(t*2);
       }
       low[0].visible=low[1].visible=has.grass;
-      // Cut away scenery between the lens and each visible actor.
-      const obscures=p=>{
-        const tx=p.x-o.x,tz=p.z-o.z;
-        const radius=has.leaves?1+4.4*p.scale:1+2.2*p.scale;
-        for(const f of focus){
-          const vx=eye.x-f.x,vz=eye.z-f.z,dx=tx-f.x,dz=tz-f.z;
-          const u=Math.max(0,Math.min(1,(vx*dx+vz*dz)/(vx*vx+vz*vz||1)));
-          if(u*eye.y<12*p.scale && (dx-vx*u)**2+(dz-vz*u)**2<radius*radius)return true;
-        }
-        return false;
-      };
+      // Each ray points from an actor's chest toward the lens. Cache the
+      // normalized directions once per frame, shared by trunk and canopy.
+      for(let i=0;i<focus.length;i++){
+        const f=focus[i],r=rays[i]??=new T.Vector4();
+        r.set(eye.x-f.x,eye.y-1,eye.z-f.z,0);
+        const length=r.length()||1;
+        r.multiplyScalar(1/length);r.w=length;
+      }
+      const dt=lastWind===undefined||t-lastWind>.5 ? 1 : Math.max(0,t-lastWind);
+      lastWind=t;
+      // Zone transitions should not strip all the leaves on a single frame.
+      const target=has.leaves?1:0;
+      foliage??=target;
+      foliage+=Math.max(-dt*1.5,Math.min(dt*1.5,target-foliage));
+      if(lens)frustum.setFromProjectionMatrix(clip.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
+      const farStart=47+10*smooth(eye.y,16,48);
       for(const pair of trees)for(const m of pair)m.count=0;
       for(const tile of tiles.values())for(const p of tile.trees){
-        const dx=p.x-x,dz=p.z-z;
-        if(dx*dx+dz*dz>54**2||dx*vx+dz*vz>(len+5)*len)continue;
-        if(obscures(p))continue;
-        scatter(p,true);
+        const dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
+        // At least 64m of tiles surround the player in all directions.
+        // Finish the fade before eviction, including in the shrine view.
+        if(d2>=62*62)continue;
+        const cover=1-smooth(Math.sqrt(d2),farStart,62);
+        sphere.copy(p.bound);
+        sphere.center.x-=o.x;sphere.center.z-=o.z;
+        if(lens&&!frustum.intersectsSphere(sphere))continue;
+        // Only upload rays that can intersect the tree. Give the player
+        // and active combatants priority over distant bystanders. Additional
+        // bystanders never cause unrelated trees to leave the draw list.
+        const a=eye.x-sphere.center.x,b=eye.y-sphere.center.y,c=eye.z-sphere.center.z;
+        let first=none,second=none;
+        for(let i=0;i<focus.length;i++){
+          const r=rays[i],d=Math.max(0,Math.min(r.w,a*r.x+b*r.y+c*r.z));
+          if((a-r.x*d)**2+(b-r.y*d)**2+(c-r.z*d)**2>(sphere.radius+2)**2)continue;
+          if(first===none)first=r;
+          else {second=r;break;}
+        }
+        const pair=trees[p.kind];
+        for(const m of pair){
+          const g=m.geometry.attributes;
+          g.treeCover.setX(m.count,m===pair[0]?cover:cover*foliage);
+          first.toArray(g.treeRayA.array,m.count*4);
+          second.toArray(g.treeRayB.array,m.count*4);
+          m.setMatrixAt(m.count++,p.matrix);
+        }
       }
       for(const pair of trees){
-        pair[1].visible=has.leaves;
-        for(const m of pair)m.instanceMatrix.needsUpdate=true;
+        pair[1].visible=foliage>0;
+        for(const m of pair){
+          m.instanceMatrix.needsUpdate=true;
+          const g=m.geometry.attributes;
+          g.treeCover.needsUpdate=g.treeRayA.needsUpdate=g.treeRayB.needsUpdate=true;
+        }
       }
     }};
   }

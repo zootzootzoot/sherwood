@@ -15,6 +15,7 @@ R.shadowMap.enabled = true; R.shadowMap.type = T.BasicShadowMap; R.outputColorSp
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .05, 120);
 { // something for metal to reflect
   const e = new T.Scene(); e.add(new T.Mesh(new T.SphereGeometry(10, 24, 16), new T.ShaderMaterial({side:T.BackSide, vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader:'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.05,.045,.035),vec3(.2,.27,.3),smoothstep(-.1,.3,n.y));c=mix(c,vec3(.06,.1,.15),smoothstep(.3,1.,n.y));c+=vec3(2.6,3.,3.)*pow(max(dot(n,normalize(vec3(.13,.4,-1.))),0.),26.);c+=vec3(1.5,.7,.24)*pow(max(dot(n,normalize(vec3(-.5,-.15,.6))),0.),9.);gl_FragColor=vec4(c,1.);}'}))); scene.environment = new T.PMREMGenerator(R).fromScene(e, .02).texture; }
+const details=G.fieldDetails.create(scene);
 const W = Land.build(scene), FX = Land.particles(scene), post = Land.finish(R), U = post.U;
 scene.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = .32; });
 
@@ -620,20 +621,25 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   const focus=[pose,...combatants];
   for(const {actor} of inhabitants.values())focus.push(actor.root.position);
   for(const {actor} of travellers.values())focus.push(actor.root.position);
-  W.explore({id:at,pose,eye:lens.position,focus});
+  W.explore({id:at,pose,eye:lens.position,focus,lens});
+  details.update(c,at,pose);
   if(released)Beast.trim();
 };
 function clearAtlas(){
   for(const key of inhabitants.keys())releaseBody(key);
   for(const id of travellers.keys())releaseTraveller(id);
+  details.hide();
   W.explore(null);
 }
 const fieldCamera = (pose,c,dt) => {
   S.atlasCamera(cam,pose,null,0,dt);
+  G.shrine?.camera(c,pose,cam,dt);
   S.atlasView(c,pose,cam,dt);
 };
 const leaveField = field => {
   if (!inField) return;
+  G.shrine?.reset();
+  cam.userData.airScale=1;
   inField=false;
   fieldSite=null;
   orbit=null;
@@ -759,7 +765,10 @@ const draw = dt => {
     try {
       R.outputColorSpace=T.SRGBColorSpace; portraitPass.render(fitting,cam);
     } finally { scene.add(me.root); R.outputColorSpace=output; }
-  } else post.render(scene, cam);
+  } else {
+    if(pose)scene.fog.density*=cam.userData.airScale||1;
+    post.render(scene, cam);
+  }
   placeMark();
   numbers.draw(dt);
 };

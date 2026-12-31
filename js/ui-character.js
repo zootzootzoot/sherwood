@@ -96,6 +96,33 @@ Object.assign(U.acts, {
   autouse:(on, c, el) => { const id = el.dataset.v; c.set[G.CONS[id].kind] = on ? id : ''; }, market:id => { U.tab = 'mkt'; U.sub.mkt = 'browse'; U.show('book', id); }, sellah:id => { U.f.side = 'sell'; U.show('post', id); },
 });
 
+// These pockets follow the hero across the inn/expedition bag swap.
+const kitArt={
+  Hearthstone:'<path fill="#94aabc" d="M5 27 7 12 18 4 32 8 37 23 30 35 13 36Z"/><path stroke="#d0faff" stroke-width="3" fill="none" d="M27 31Q9 34 11 19C13 7 30 10 29 20S15 28 18 19L22 18"/>',
+  Mining:'<path stroke="#cf9858" stroke-width="5" d="m6 36 23-27"/><path fill="#d1dde4" d="M6 5Q32 2 36 31L24 17 19 17 18 12Z"/>',
+  Skinning:'<path stroke="#b77d46" stroke-width="6" d="m7 35 11-13"/><path fill="#c8d9e7" d="M14 21 35 4Q34 21 21 26Z"/><path stroke="#f4cc74" stroke-width="3" d="m10 17 15 12"/>'
+};
+U.acts.carryTool=(v,c)=>{
+  const [p,action]=v.split(':'),why=G.packTool(c,p,action==='pack');
+  if(why)throw Error(why);
+  U.save();
+};
+U.acts.useStone=async()=>{
+  await U.order('bank',{how:'hearth'});
+  U.close();U.tab='adv';U.sub.adv='now';U.stage();
+};
+const pockets=c=>{
+  const inn=G.road.parked(c),wait=c.hearth>c.t;
+  return '<h3>Travel kit</h3><div class="list">'+Object.keys(kitArt).map(p=>{
+    const stone=p==='Hearthstone',name=G.tools[p]||p,packed=c.kit?.[name]===1;
+    if(stone?!packed:!c.prof[p])return '';
+    const note=stone?wait?'Recharges in '+U.dur(c.hearth-c.t):c.trip?'Return to '+G.t(U.at(c.trip.base).n):'Ready for your next trip':
+      packed?p+' · Packed':p+' · At the inn';
+    const action=stone?c.trip&&!c.trip.party?U.btn('useStone','','Use','alt',wait||!!c.trip.prize||!!c.trip.hunted):'':
+      inn?U.btn('carryTool',p+':'+(packed?'store':'pack'),packed?'Store':'Pack','alt'):'';
+    return `<div class="row" data-kit="${p}"><span class="ic"><svg viewBox="0 0 40 40" aria-hidden="true">${kitArt[p]}</svg></span><div class="m"><b>${name}</b><small>${e(note)}</small></div>${action}</div>`;
+  }).join('')+'</div>';
+};
 U.views.bags = c => {
   const ids = Object.keys(c.bag), g = [['Gear', id => G.item(id).slot], ['Consumables', id => G.item(id).cons], ['Materials', id => G.item(id).mat]], junk = sale(c);
   const used = G.used(c), capacity = G.slots(c), full = used >= capacity;
@@ -103,6 +130,7 @@ U.views.bags = c => {
   return `<div class="head"><div><h2>${c.trip ? 'What you carry' : 'Your chest'}</h2><small><b class="${full?'bad':''}">${used} of ${capacity} slots used${full?' · Full':''}.</b> ${c.trip ? 'The rest of your things are safe at the inn' : 'Materials take no room'}.</small></div></div>
   ${full ? '<p class="note">New gear that won’t fit is sold automatically. Equip or sell spare gear to free up space.</p>' : ''}
   ${upgrades.length ? '<div class="note head"><div><b class="good">'+upgrades.length+' upgrade'+(upgrades.length===1?'':'s')+'</b> ready to equip</div>'+U.btn('upall','','Equip best')+'</div>' : ''}
+  ${pockets(c)}
   ${U.autoEquip(c)}
   <label>When I loot gear that isn't an upgrade<select id="lootrule" data-c="lootrule">${[['keep','Keep it to sell to players'],['vendor','Vendor greens straight away'],...(c.prof.Enchanting ? [['de','Disenchant greens and blues']] : [])].map(([v, l]) => `<option value="${v}" ${c.set.loot === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   ${junk.count && !(G.online && (c.trip || c.fly)) ? U.btn('sheet','sale', `Review sale · ${junk.count} piece${junk.count===1?'':'s'} · ${U.money(junk.gold)}`, 'alt') : ''}

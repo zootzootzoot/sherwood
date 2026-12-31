@@ -1,0 +1,258 @@
+// One instanced draw per visible silhouette. Positions and depletion come
+// from the same atlas queries as the scouting view and gathering command.
+{
+const G=globalThis.WI,T=globalThis.THREE,D=G.fieldDetails;
+const bark=0x714127, oak=0xb27843, brass=0xf8b75a, iron=0x404153, slate=0x686775;
+const ash=0xb5a89a, earth=0x433630, reed=0x709445, moss=0x445928, ivory=0xffe8bc;
+const pi=Math.PI;
+
+function models(){
+  const box=new T.BoxGeometry(),rock=new T.IcosahedronGeometry(.5),gem=new T.OctahedronGeometry(.5),
+    shaft=new T.CylinderGeometry(.5,.5,1,8),spike=new T.CylinderGeometry(.1,.5,1,5),
+    ring=new T.TorusGeometry(.45,.05,4,12);
+  const p=new T.Vector3(),obj=new T.Object3D(),col=new T.Color();
+  const positions=[],colors=[],out={};
+  function add(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
+    obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
+    col.setHex(c);
+    const a=shape.attributes.position,index=shape.index;
+    for(let i=0,n=index?index.count:a.count;i<n;i++){
+      p.fromBufferAttribute(a,index?index.getX(i):i).applyMatrix4(obj.matrix);
+      positions.push(p.x,p.y,p.z);colors.push(col.r,col.g,col.b);
+    }
+  }
+  function finish(name){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.computeVertexNormals();
+    out[name]=g;
+    positions.length=colors.length=0;
+  }
+  function base(w,d){add(shaft,0,.012,0,w,.038,d,earth);}
+  function barrel(x,z){
+    add(shaft,x,.33,z,.52,.66,.52,oak);
+    for(const y of [.1,.52])add(shaft,x,y,z,.56,.085,.56,iron);
+  }
+  function wheel(z){
+    add(ring,0,.49,z,1,1,1,bark);
+    add(shaft,0,.49,z,.25,.24,.25,iron,pi/2);
+    for(let i=0;i<4;i++)add(box,0,.49,z,.88,.065,.065,oak,0,0,i*pi/4);
+  }
+
+  // A provision cart with a broken axle, sacks, a dropped cask and
+  // a crimson pennant. The spare wheel is lying beside the shafts.
+  base(3.3,2);
+  add(box,0,.59,0,1.97,.16,1.14,bark,0,0,-.1);
+  for(const s of [-1,1]){
+    wheel(.65*s);
+    for(let i=0;i<2;i++)add(box,0,.76+.22*i,.55*s,1.87,.19,.1,oak,0,0,-.1);
+    add(box,1.6,.26,.42*s,1.84,.11,.11,bark,0,0,-.28);
+    add(rock,-.35,.99,.21*s,.83,.88,.61,ivory);
+    add(box,-.8,1,.54*s,.12,.93,.12,bark);
+  }
+  add(box,.38,.98,0,.73,.8,.78,0x914939);
+  add(box,.38,1.37,0,.52,.04,.81,0xd18742);
+  add(shaft,-.83,1.42,-.49,.077,2.66,.077,bark);
+  add(box,-.53,2.29,-.49,.61,.81,.055,0xb32f40);
+  add(box,-.53,2.28,-.49,.25,.25,.065,brass,0,0,pi/4);
+  add(gem,-.83,2.83,-.49,.16,.36,.16,brass);
+  barrel(-1.2,.69);
+  add(ring,1.45,.087,.96,.8,.8,.8,iron,pi/2);
+  finish('cart');
+
+  base(3.3,2.8);
+  for(let j=0;j<5;j++){
+    const w=1-j*.12;
+    for(let i=0;i<8;i++){
+      const a=(i+(j%2)*.5)*pi/4;
+      if(j<2&&Math.cos(a)>.68)continue;
+      add(box,w*.78*Math.sin(a),.165+j*.325,w*.78*Math.cos(a),.68*w,.3,.45*w,(j+i)%3?slate:ash,0,a);
+    }
+  }
+  add(shaft,0,1.89,0,.72,.72,.72,iron);
+  add(shaft,0,2.17,0,.93,.18,.93,slate);
+  add(rock,0,.2,.66,.79,.44,.73,0xff7829);
+  barrel(1.37,-.42);
+  for(let i=0;i<4;i++)add(box,-1.29,.07+i*.15,.57,.5,.13,.28,brass,0,i*.14);
+  finish('forge');
+
+  base(3,1.65);
+  for(const s of [-1,1]){
+    add(shaft,s*.96,1.4,0,.21,2.8,.21,bark);
+    add(rock,s*.96,.18,0,.85,.71,.9,slate);
+    add(box,s*1.17,2.85,0,.83,.21,.38,brass,0,0,s*.25);
+    add(box,s*1.22,1.65,0,.35,1.58,.07,0x6951b5,0,0,s*.13);
+  }
+  add(box,0,2.68,0,3,.33,.4,iron);
+  for(let i=-2;i<=2;i++){
+    const x=i*.31,y=1.22+.34*Math.abs(i);
+    add(shaft,x,(2.6+y)/2,0,.034,2.6-y,.034,oak);
+    add(spike,x,y,0,.31,.41,.31,brass);
+    add(gem,x,y-.34,0,.16,.36,.16,0x70e8e6);
+  }
+  finish('bell');
+
+  base(3.8,2.8);
+  for(let i=-2;i<=2;i++){
+    const x=i*.59,h=1.68-.17*Math.abs(i);
+    add(rock,x,.21,0,.96,.66,.81,ash);
+    for(const s of [-1,1]){
+      add(shaft,x,.48,s*.78,.21,1.36,.21,ivory,s*.77);
+      add(spike,x,1.42,s*1.04,.22,h*.78,.22,ivory,-s*.43);
+    }
+  }
+  add(rock,1.86,.4,0,1.5,1.08,1.18,ivory);
+  for(const s of [-1,1])add(rock,2,.54,.43*s,.43,.46,.32,earth);
+  finish('bones');
+
+  base(2.35,1.88);
+  add(rock,0,.51,0,1.52,1.55,1.31,slate,.36,.8,-.21);
+  add(rock,-.64,.2,.18,.88,.81,.88,iron);
+  add(rock,.63,.23,-.24,.9,.85,.97,ash);
+  for(let i=0;i<6;i++){
+    const a=i*pi/3;
+    add(gem,.52*Math.sin(a),.75+.23*(i%2),.47*Math.cos(a),.43,.98,.45,i%2?0xff9850:brass,.48,a,-.35*Math.sin(a));
+  }
+  finish('Mining');
+
+  base(1.68,1.45);
+  for(let i=0;i<10;i++){
+    const a=2*pi*i/10;
+    add(gem,.44*Math.sin(a),.28,.44*Math.cos(a),.28,1.17,.22,i%2?reed:0x66bd75,0,a,-1.05);
+  }
+  for(let i=0;i<3;i++){
+    const x=(i-1)*.37,y=i===1?1.18:.81,z=i===1?-.18:.14;
+    add(shaft,x,y/2,z,.055,y,.055,moss);
+    for(let j=0;j<5;j++){
+      const a=2*pi*j/5;
+      add(gem,x+.147*Math.sin(a),y,z+.147*Math.cos(a),.21,.23,.31,i===1?0xe4b9ff:0xfff2d5,0,a);
+    }
+    add(rock,x,y+.08,z,.21,.22,.21,brass);
+  }
+  finish('Herbalism');
+
+  // Shallow spring with an earthen sill and reeds. The surface is below
+  // its stony rim, just proud of the flat terrain to avoid depth fighting.
+  base(4.88,3.54);
+  add(shaft,0,.033,0,4.31,.035,3.18,0x286b7a);
+  add(shaft,.14,.053,.05,3.28,.014,2.46,0x3d9cb0);
+  for(let i=0;i<16;i++){
+    const a=2*pi*i/16;
+    add(rock,2.07*Math.sin(a),.08,1.44*Math.cos(a),.93,.48+.21*(i%3),.59,i%3?slate:ash,.1,a);
+  }
+  for(let i=-2;i<=2;i++){
+    add(spike,i*.18,.53,-1.22,.09,1.2,.09,reed,0,0,i*.16);
+    add(shaft,i*.09,1.01,-1.2,.08,.31,.08,oak);
+  }
+  for(const s of [-1,1])add(ring,s*.57,.071,s*.29,.82,.53,.14,0xb6fff8,pi/2);
+  finish('Fishing');
+
+  // A broken boundary obelisk with a brass inset and a red survey ribbon.
+  base(1.5,1.26);
+  add(shaft,0,.17,0,1.09,.34,1.09,slate);
+  add(box,0,.73,0,.56,1.06,.55,ash);
+  add(box,0,1.21,0,.67,.13,.68,iron);
+  add(spike,0,1.45,0,.69,.45,.69,slate,0,pi/4);
+  for(const side of [-1,1])add(box,0,.87,.28*side,.23,.23,.025,brass,0,0,pi/4);
+  add(box,0,1.09,0,.58,.1,.56,0xac2c2e);
+  add(box,.36,.83,0,.14,.58,.14,0xb13329,0,0,.2);
+  add(rock,-.46,.14,.36,.63,.5,.54,slate);
+  finish('milepost');
+  // A low bivouac on an occasional long leg. Two overlapping canvas
+  // slopes leave a dark entrance with a bedroll and cold hearth outside.
+  base(4.7,3.15);
+  for(const side of [-1,1]){
+    add(box,.64*side,.77,0,2.23,.085,2.6,0xa75637,0,0,-side*.88);
+    add(shaft,0,.9,side*1.34,.11,1.8,.11,bark);
+    add(box,.61*side,.76,-1.28,1.95,.17,.12,bark,0,0,-side*.88);
+  }
+  add(box,0,1.58,0,.14,.15,3.13,oak);
+  add(box,0,.08,.28,1.45,.14,2.5,0x713f34);
+  add(shaft,.35,.18,1.43,.37,1.12,.37,0x647b6f,0,0,pi/2);
+  for(let i=0;i<8;i++)add(rock,2.12+.49*Math.cos(i*pi/4),.14,.62+.49*Math.sin(i*pi/4),.48,.36,.43,slate);
+  add(shaft,2.12,.045,.62,.85,.07,.85,0x211a1b);
+  barrel(-1.61,.75);
+  finish('camp');
+  return out;
+}
+
+// Road samples live in absolute metres, never relative to the current
+// quest stop. Changing the active site or reversing direction cannot
+// mirror a marker or move it to the opposite verge.
+const roadCache=new WeakMap();
+function verges(land){
+  if(roadCache.has(land))return roadCache.get(land);
+  const buckets=new Map();
+  for(const r of land.roads){
+    const dx=r.bx-r.x,dz=r.bz-r.z,length=Math.hypot(dx,dz);
+    const sections=Math.floor(length/88);
+    for(let i=1;i<sections;i++){
+      const camp=i%5===3,offset=(i%2?1:-1)*(camp?6.5:3.4);
+      const x=r.x+dx*i/sections-dz*offset/length,z=r.z+dz*i/sections+dx*offset/length;
+      if(land.sites.some(s=>(x-s.x)**2+(z-s.z)**2<40**2))continue;
+      const key=Math.floor(x/80)+'/'+Math.floor(z/80);
+      const list=buckets.get(key)||[];
+      if(list.some(s=>(s.x-x)**2+(s.z-z)**2<20**2))continue;
+      list.push({kind:camp?'camp':'milepost',x,z,yaw:Math.atan2(dz*offset,-dx*offset)});
+      buckets.set(key,list);
+    }
+  }
+  roadCache.set(land,buckets);
+  return buckets;
+}
+
+D.create=scene=>{
+  const group=new T.Group(), meshes={};
+  group.name='Field details';
+  scene.add(group);
+  const mat=new T.MeshLambertMaterial({vertexColors:true});
+  for(const [kind,geo] of Object.entries(models())){
+    const batch=new T.InstancedMesh(geo,mat,kind in G.PROFS?64:12);
+    batch.frustumCulled=false;
+    batch.name=kind;
+    batch.receiveShadow=true;
+    batch.count=0;
+    meshes[kind]=batch;
+    group.add(batch);
+  }
+  const obj=new T.Object3D();
+  let last;
+  function place(m){
+    const batch=meshes[m.profession||m.kind];
+    if(!batch||batch.count>=batch.instanceMatrix.count||!m.available&&m.profession)return;
+    const size=Math.min(1,(74-m.distance)/7);
+    obj.position.set(m.x,0,m.z);
+    obj.rotation.y=m.yaw??(m.seed%1000)*.006283;
+    obj.scale.setScalar(Math.max(.001,size));
+    obj.updateMatrix();
+    batch.setMatrixAt(batch.count++,obj.matrix);
+  }
+  return {
+    hide(){group.visible=false;last=null;},
+    update(c,at,pose){
+      group.visible=true;
+      if(last&&last.at===at&&Math.abs(last.x-pose.x)<1.5&&Math.abs(last.z-pose.z)<1.5&&
+          last.hero===c.id&&last.now<=c.t&&c.t-last.now<.35)return;
+      last={at,x:pose.x,z:pose.z,hero:c.id,now:c.t};
+      for(const batch of group.children)batch.count=0;
+      const o=G.road.origin(at),buckets=verges(G.road.land(at));
+      const i=Math.floor((pose.x+o.x)/80),j=Math.floor((pose.z+o.z)/80);
+      for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+        const list=buckets.get(a+'/'+b);
+        if(!list)continue;
+        for(const m of list){
+          const x=m.x-o.x,z=m.z-o.z,distance=Math.hypot(x-pose.x,z-pose.z);
+          if(distance<74)place({...m,x,z,distance});
+        }
+      }
+      D.landmarks(c,pose,74,at).forEach(place);
+      D.nodes(c,pose,74,at).forEach(place);
+      for(const batch of group.children){
+        batch.visible=batch.count>0;
+        if(batch.visible)batch.instanceMatrix.needsUpdate=true;
+      }
+    }
+  };
+};
+}

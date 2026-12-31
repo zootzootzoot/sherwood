@@ -81,7 +81,7 @@ U.paintLoot = c => {
   const current = d && c.trip && d.t >= c.trip.since;
   const active = current && U.dock() && !U.fighting && !c.trip.hunted && !document.hidden && !U.sheet;
   const key = c.id + ':' + d?.t;
-  const field = !!(c.trip?.roam||c.trip?.fieldPos);
+  const field = !!(c.trip?.roam||c.trip?.enterField&&c.trip?.fieldPos);
   if(pinned&&(pinned.id!==c.id||pinned.since!==c.trip?.since))U.acts.hideFind();
   if (key !== seen) {
     seen = key; until = 0; popup.hidden = true;
@@ -114,10 +114,17 @@ U.paintLoot = c => {
         <span class="ic q${it.q}">${G.icon(it)}</span><small>${e(r.outcome)}</small><b>${e(it.n)}</b>
       </button>`; }).join('')}
     </div>` : '';
+    const rows=d.rows.filter(r=>!r.lost&&G.item(r.id)).sort((a,b)=>Number(b.outcome==='Equipped')-Number(a.outcome==='Equipped')||G.item(b.id).q-G.item(a.id).q);
+    const row=rows[0],it=row&&G.item(row.id);
+    const icon=it||{g:'coin',v:d.gold};
+    const title=d.relic?G.RELICS[d.relic].n:it?it.n:d.name;
+    const mini=`<span class="dropMini"><span class="ic">${G.icon(icon)}</span><span>
+      <b class="q${best(d)}">${e(title)}${row?.n>1?' ×'+row.n:''}${rows.length>1?' +'+(rows.length-1):''}</b>
+      <small>${d.gold?U.money(d.gold):''} ${d.xp?'+'+U.n(d.xp)+' XP':''} ›</small></span></span>`;
     U.put(popup,`${summary}<div class="dropTitle"><span>${e(d.name)}<small>Level ${d.level}${d.boss?' · Boss':''}</small></span>
       <button data-a="hideLoot" aria-label="Close loot">×</button></div>
       <div class="dropList">${contents(d)}</div>
-      <button class="dropFoot" data-a="sheet" data-v="drops">Loot history <span>›</span></button>`);
+      <button class="dropFoot" data-a="sheet" data-v="drops" aria-label="Loot history"><span class="dropLink">Loot history ›</span>${mini}</button>`);
     popup.scrollTop = 0;
     if (first && G.stage?.sound) Sound.play(best(d) >= 3 ? 'glint' : find(d) ? 'loot' : 'coins');
   }
