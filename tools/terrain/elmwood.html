@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Elmwood Vale · Terrain pilot</title>
+<style>
+body{margin:2rem auto;max-width:1000px;background:#111e21;color:#fff2d1;font:16px system-ui}
+button{font:inherit;background:#acd7be;color:#111e21;padding:.5rem 1rem;border:0;border-radius:.4rem;cursor:pointer}
+canvas{display:block;max-width:100%;height:auto!important;margin-top:1rem}
+</style>
+<body>
+<h1>Elmwood Vale</h1>
+<p>Goldenshire to Gemwater Lake · Isolated terrain and vegetation · No gameplay or post-processing</p>
+<button id="road">Road</button> <button id="rise">Rise</button> <button id="high">Overview</button>
+<p id="status">Loading the scene…</p>
+<script src="../../vendor/three.min.js"></script>
+<script src="../../js/data-map.js"></script>
+<script src="../../js/data-names.js"></script>
+<script>const G=WI;G.util={clamp:(x,a,b)=>Math.max(a,Math.min(b,x))};G.MOB=[];for(const p of G.PLACES)for(const i of p[7])G.MOB[i]=[i,'','',1,1];G.sim={RUN:{}};G.explore={exits:()=>[]};G.isInn=p=>p.k==='inn'||p.k==='city'</script>
+<script src="../../js/road.js"></script>
+<script src="../../js/cities.js"></script>
+<script src="../../js/terrain.js"></script>
+<script src="../../js/scene/land.js"></script>
+<script>
+{
+ const status=document.getElementById('status');
+ try {
+ const T=THREE,scene=new T.Scene(),R=new T.WebGLRenderer({antialias:true}),W=Land.build(scene);
+ R.setSize(1000,600);document.body.append(R.domElement);
+ R.shadowMap.enabled=true;
+ const cam=new T.PerspectiveCamera(50,5/3,.1,145);
+ const id=1,o=WI.road.origin(id),b=WI.road.origin(2);
+ const x=(b.x-o.x)*.5,z=(b.z-o.z)*.5+5,pose={x,z};
+ function show(dx,dy,dz){
+   cam.position.set(x+dx,dy,z+dz);
+   cam.lookAt(x,1.5,z);cam.updateMatrixWorld();
+   W.setLook('forest',13,true);
+   W.explore({id,pose,eye:cam.position,focus:[pose],lens:cam,clock:0});
+   W.update(.016,z,cam,false);R.render(scene,cam);
+   const ray=new T.Raycaster(new T.Vector3(x,50,z),new T.Vector3(0,-1,0));
+   const hit=W.intersect(ray,new T.Vector3());
+   const error=hit?Math.abs(hit.y-WI.terrain.local(id,x,z)):Infinity;
+   status.textContent='Centre height error against mesh · '+(error*1000).toFixed(3)+' mm';
+ }
+ document.getElementById('road').onclick=()=>show(-10,2.9,2);
+ document.getElementById('rise').onclick=()=>show(-18,9,4);
+ document.getElementById('high').onclick=()=>show(-23,16,10);
+ show(-18,9,4);
+ }catch(e){status.textContent=e.message;throw e}
+}
+</script></body></html>
