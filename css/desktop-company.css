@@ -1,0 +1,45 @@
+/* A two-column patrol ledger, also usable when a player narrows the window. */
+[data-window="company"] .deskBody{container-type:inline-size}
+.hq{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start;color:var(--ink);font-size:15px;line-height:1.31;overflow-wrap:anywhere}
+.hq section{min-width:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.hq section>h3:first-child{color:var(--parchment);display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--rule);font:500 21px/1.1 var(--head);padding-bottom:7px;margin:0}
+.hq h3 svg{width:22px;height:22px;stroke:var(--gold);fill:none}
+.hq .hqHero,.hq .hqSupply,.hq .contract,.hq .hqRoute{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;background:#050f1355;border:1px solid var(--line);padding:10px}
+.hq .hqGoing,.hq .contract{border-color:var(--rule);background:linear-gradient(130deg,#a7854720,transparent 78%)}
+.hq .hqIdentity,.hq .hqRole,.hq .hqTrades{display:flex;align-items:center;gap:8px}
+.hq .hqIdentity{gap:12px}
+.hq .faceTile{width:38px;height:38px;margin:2px}
+.hq .hqIdentity b,.hq .hqRoute b{font:500 19px/1.15 var(--head);color:var(--parchment)}
+.hq .hqRole{justify-content:space-between;flex-wrap:wrap}
+.hq strong{font-size:13px;font-weight:600;color:var(--soft)}
+.hq .hqGoing strong{color:var(--gold)}
+.hq .hqTrades{flex-wrap:wrap;gap:4px}
+.hq .hqHero .btn{font-size:13px;min-height:27px;padding:3px 7px;white-space:normal}
+.hq .hqHero .pbar{font-size:13px}
+.hq p,.hq .lead,.hq .contract p,.hq .note{font:inherit;color:var(--soft);margin:0}
+.hq small{display:block;font-size:14px;line-height:1.25;color:var(--soft)}
+.hq .hqRoute{gap:2px;border-left:2px solid var(--good);background:#80c9ad10}
+.hq h3,.hq h4{font:600 15px/1.15 var(--body);margin:4px 0 0;color:var(--gold)}
+.hq .btn,.hq .chips button{min-height:32px;padding:5px 9px;font-size:14px;line-height:1.17;font-weight:550;border-radius:2px}
+.hq .btn.cta{min-height:38px;font-weight:650;font-size:16px}
+.hq .chips{gap:4px}
+.hq .chips button{flex:1 1 auto;border:1px solid var(--line);background:#ffffff08;box-shadow:none;color:var(--ink)}
+.hq .chips button[aria-pressed=true]{border-color:var(--brass);color:var(--parchment);background:#be924032;box-shadow:inset 0 -2px 0 var(--brass)}
+.hq .chips button:hover{background-color:#d7bd8240}
+.hq .chips:has([data-a=companyStop]){display:grid;grid-template-columns:1fr 1fr}
+.hq .chips [data-a=companyStop]:only-child{grid-column:span 2}
+.hq .hqLoad,.hq .hqLimits,.hq .hqDispatch{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.hq .hqLimits{border-top:1px solid var(--rule);padding-top:4px}
+.hq .hqDispatch{border-top:1px solid var(--rule);padding:9px 0 0}
+.hq .hqDispatch small{text-align:center;color:var(--parchment)}
+@container (max-width:550px){
+  .hq{grid-template-columns:minmax(0,1fr)}
+  .hq .chips.even{display:flex}
+}
+.hq .hqLimits{grid-template-columns:minmax(66px,auto) 1fr;align-items:center}
+.hq .hqLimits .chips button{padding-inline:2px}
+.hq .hqLimits .chips{display:flex}
+.hq .hqLoad .chips button{padding-inline:3px}
+.hq .hqLoad{border-top:1px solid var(--rule);margin-top:4px;padding-bottom:6px}
+.hq .hqLoad .chips.even{display:flex}
+[data-window="company"] .deskBody>.head:first-child{display:none}

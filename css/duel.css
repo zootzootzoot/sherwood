@@ -255,3 +255,48 @@ html.fighting #app,html.fighting>body>#nums{visibility:hidden}
  #duel.fieldDuel #d-pad,#duel.fieldDuel #d-foe{animation:fieldArrive .24s ease-out}
  @keyframes fieldArrive{from{opacity:0}}
 }
+
+/* A stable row in the editor and in combat. Slot order remains identical
+   when the player changes pilots, including positions with no ability. */
+#kitKeys,#kitKeyReset,#kitPad kbd,#d-guide{display:none}
+@media(min-width:1100px) and (min-height:650px){
+  #duel,#kit{--action:clamp(54px,4.2vw,68px);--gap:clamp(8px,.62vw,12px)}
+  #d-pad,#kitPad{display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);width:max-content;max-width:none;margin-inline:auto;box-sizing:border-box;padding:16px 18px 0;background:linear-gradient(175deg,#192b2def,#091115f5);border:1px solid #a6926099;box-shadow:inset 0 1px #fff2,0 6px 24px #0008;border-radius:7px}
+  #d-pad{height:calc(var(--action) + 90px);bottom:12px}
+  #d-ring,#d-row,#kitRing,#kitRow{display:contents}
+  #d-pad button,#kitPad .slot,#kitAtk{position:relative;inset:auto!important;width:var(--action)!important;height:var(--action)!important;border-radius:7px}
+  #d-pad button::before,#d-pad button::after{border-radius:8px}
+  #d-pad .slot.empty{opacity:.38}
+  #d-pad .slot:not(.empty):hover,#kitPad .slot:hover{outline:1px solid var(--gold);outline-offset:2px}
+  #d-pad button.slot span,#kitPad button.slot span,#d-pad #d-attack span{top:calc(100% + 4px)!important;bottom:auto;width:calc(100% + 6px);white-space:nowrap;text-align:center;font:600 clamp(11px,.8vw,13px)/1.2 var(--body);text-overflow:ellipsis;overflow:hidden}
+  #d-pad kbd,#kitPad kbd{display:block;position:absolute;z-index:4;top:-7px;right:-3px;min-width:20px;padding:2px 4px;border:1px solid #a79160;border-radius:3px;background:#10191b;color:#fff1cb;font:700 13px/1.1 var(--body);pointer-events:none}
+  #d-attack kbd{right:50%;transform:translateX(50%)}
+  #d-attack,#kitAtk{order:12;margin-left:10px}
+  #d-attack svg{margin-top:0}
+  #d-flow{bottom:5px;gap:2px}
+  #d-thumb{display:none}
+  #d-guide{display:block;position:absolute;bottom:calc(100% + 9px);right:0;color:#e2ddc9;font-size:13px;text-shadow:0 1px 4px black,0 1px 8px black}
+  #duel:not(.pack) #d-guide span{display:none}
+  #d-own,#duel.pack #d-own{bottom:calc(100% + 52px);left:50%;width:220px;margin-left:-110px}
+  #d-why{bottom:calc(100% + 90px);text-align:center}
+  #d-aurasA{bottom:calc(100% + 8px);left:0}
+  #d-pack{top:calc(var(--t) + 118px);bottom:auto;right:20px;flex-direction:column}
+  #d-pack .chip:not(.dead){width:174px;height:51px}
+  #d-foe,#duel.party #d-foe{left:0;right:0;margin:auto;max-width:min(44vw,720px);padding:calc(var(--t) + 4px) 16px 13px;background:linear-gradient(#07100fdb,#0a151992);border:1px solid #b49e6c66;border-top:none;border-radius:0 0 5px 5px}
+  #duel.party #d-foe{left:100px}
+  #kitPad{height:calc(var(--action) + 56px);margin-bottom:24px}
+  #kitKeys,#kitKeyReset{display:block}
+  #kitInfo{padding:12px 28px;min-height:100px}
+  #kitInfo #kitKeys{flex:none;width:96px}
+  #kitKeyReset,#kitReset{background:#203538;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;color:var(--ink);font-weight:600}
+  #kitReset{left:auto;right:0;bottom:auto;top:-80px;white-space:nowrap}
+  #kitInfo{padding-right:max(180px,calc((100vw - 13 * var(--action) - 12 * var(--gap)) / 2 + 145px))}
+  #kitInfo #kitKeys{color:var(--gold)}
+  #kitInfo #kitKeys select{cursor:pointer}
+  #d-pad .slot:focus-visible,#kit .slot:focus-visible{outline:2px solid #f8dba4;outline-offset:3px}
+  #d-pad .slot:not(.empty):is(:focus-visible,:hover) span{width:max-content;max-width:200px;background:#071314;padding:2px 4px;border:1px solid var(--brass);z-index:5}
+
+  #kitList{padding:20px 28px;grid-template-columns:repeat(auto-fill,minmax(194px,1fr))}
+  #kitList button{min-height:58px}
+  #kitPad .slot.sel{box-shadow:0 0 0 3px var(--gold),0 0 18px #f0c05a77}
+}

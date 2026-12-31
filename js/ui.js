@@ -56,6 +56,7 @@ document.addEventListener('keydown', ev => {
   if (U.sheet || ev.target.closest('input,textarea,select,[contenteditable]')) return;
   if (ev.key === ",") { ev.preventDefault(); U.acts.settings(); return; }
   if (!U.shortcuts) return;
+  if(U.desktop?.active&&U.field(U.c))return;
   const key = TABS.find(t => t[2] === ev.key.toUpperCase());
   if (key) { ev.preventDefault(); U.acts.tab(key[0]); U.paint(1); }
 });
@@ -115,6 +116,8 @@ U.paint = force => {
   }
   G.explore?.sync(c);
   U.live(); frame(); U.paintLoot(c); U.paintRoadChat(c); U.checkPreview?.();
+  U.desktop?.paint(c);
+  U.watchPaint?.(c);
   const portrait=$('unitFace');
   if(portrait && G.stage.face) G.stage.face(c,portrait);
 };

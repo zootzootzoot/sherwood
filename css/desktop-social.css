@@ -1,0 +1,32 @@
+/* The road log stays attached to the world. The large log is optional. */
+#roadChat .deskFold {display:none}
+body.desktopUI #app #roadChat {
+  left:18px;bottom:82px;width:min(320px,25vw);padding:0 12px 10px;
+  background:linear-gradient(120deg,#101f1ff2,#081315d9);
+  border:1px solid var(--rule);border-radius:3px;box-shadow:0 6px 20px #03070638;
+}
+body.desktopUI:not(.deskWatching) #app[data-field]:has(#fieldPad) #roadChat:not([hidden]) {display:block}
+body.desktopUI #app #roadChat .deskFold {
+  display:block;border:1px solid var(--line);padding:0;width:25px;height:25px;font:600 18px/1 var(--body)
+}
+body.desktopUI #roadChat header {gap:12px}
+body.desktopUI #roadChannel {margin-left:auto}
+body.desktopUI #app #roadChat.folded {padding-bottom:0}
+body.desktopUI #roadChat.folded :is(#roadMessages,#roadCompose) {display:none}
+body.desktopUI #roadChat.folded header {border-bottom:none}
+body.desktopUI #roadMessages {max-height:min(16vh,145px)}
+body.desktopUI #roadMessages .quest {color:var(--gold)}
+[data-window=social] .deskPresence {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px}
+[data-window=social] .deskPresence b {font:500 21px var(--head);color:var(--parchment)}
+[data-window=social] .deskPresence small {color:var(--soft)}
+[data-window=social] .deskSay {display:flex;gap:8px}
+[data-window=social] .deskSay input,#roadCompose input {flex:1;min-width:0}
+[data-window=social] .deskSay button {width:auto;flex:none}
+[data-window=social] .deskTimeline {padding:0;margin:0;list-style:none}
+[data-window=social] .deskTimeline li {display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+[data-window=social] .deskTimeline time {color:var(--soft);font-size:13px;padding-top:2px;flex:none}
+[data-window=social] .deskTimeline span {overflow-wrap:anywhere;min-width:0}
+[data-window=social] .deskTimeline .quest {color:var(--gold)}
+[data-window=social] .deskTimeline .loot,[data-window=social] .deskTimeline .nm {color:#93d8ef;font-weight:650}
+[data-window=social] .deskTimeline button.nm:hover {text-decoration:underline}
+[data-window=social] .deskTimeline .warn {color:var(--bad)}

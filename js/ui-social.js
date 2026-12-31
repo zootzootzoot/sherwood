@@ -33,35 +33,125 @@ const events = c => {
   const rows = [];
   for (const x of c.log || []) {
     if (x.k === 'loot' && x.id && !(G.item(x.id)?.q >= 3)) continue;
-    if (!['loot','ding','bad','warn','good'].includes(x.k)) continue;
+    if (!['loot','ding','bad','warn','good','quest'].includes(x.k)) continue;
     if (x.k === 'loot' && x.id && x.m === 'You receive loot:') {
-      rows.push({at:x.t*1000, html:`<b class="loot">Loot</b> ${U.link(x.id)}`});
+      rows.push({at:x.t*1000, kind:x.k, html:`<b class="loot">Loot</b> ${U.link(x.id)}`});
       continue;
     }
-    const kind = x.k === 'loot' ? 'Loot' : x.k === 'warn' || x.k === 'bad' ? 'Alert' : 'Event';
-    rows.push({at:x.t*1000, html:`<b class="${x.k}">${kind}</b> ${U.e(x.m)} ${x.id ? U.link(x.id) : ''}${x.g ? ' '+U.money(x.g) : ''}`});
+    const kind = x.k === 'quest' ? 'Quest' : x.k === 'loot' ? 'Loot' : x.k === 'warn' || x.k === 'bad' ? 'Alert' : 'Event';
+    rows.push({at:x.t*1000, kind:x.k, html:`<b class="${x.k}">${kind}</b> ${U.e(x.m)} ${x.id ? U.link(x.id) : ''}${x.g ? ' '+U.money(x.g) : ''}`});
   }
   // Materials appear in the drop ledger, while gear already has a log line.
   for (const d of c.drops?.log || []) for (const r of d.rows) {
     const it = G.item(r.id);
-    if (!r.lost && it?.mat && it.q >= 3) rows.push({at:d.t*1000, html:`<b class="loot">Loot</b> ${U.link(r.id)} × ${r.n}`});
+    if (!r.lost && it?.mat && it.q >= 3) rows.push({at:d.t*1000, kind:'loot', html:`<b class="loot">Loot</b> ${U.link(r.id)} × ${r.n}`});
   }
   return rows;
 };
+// The realm follows one channel at once. Never switch the legacy Trade,
+// Zone or Whisper view back to General from a floating window.
+const general = () => G.online ?
+  (U.roadChatVisible() ? U.generalMessages() : G.online.chat.general || []).map(m=>({at:m.at,html:
+    `<button class="nm" data-a="sheet" data-v="msg:${U.e(m.id)}">${U.nm(m.name)}</button> ${U.nm(m.text)}`})) :
+  N.chat.map(m=>({at:m.t,html:`<b class="nm">${U.nm(m.n)}</b> ${U.nm(m.x)}`}));
+const timestamp = new Intl.DateTimeFormat([], {hour:'2-digit',minute:'2-digit'});
+const timeline = (rows,empty) => '<ol class="deskTimeline">'+rows.sort((a,b)=>b.at-a.at).slice(0,60)
+  .map(m=>`<li><time>${timestamp.format(m.at)}</time><span>${m.html}</span></li>`).join('')+
+  (rows.length?'':'<li class="lead">'+empty+'</li>')+'</ol>';
+const roster = c => '<h3>Your heroes</h3><div class="list">'+G.acct.chars.map(h=>{
+  const mate = c.trip?.party?.mate===h.id;
+  const here = G.PLACE[mate?c.trip.at:h.trip?.at??h.at];
+  const activity = mate?'Travelling with you':h.fly?'In transit':h.trip?'On expedition':h.job?'In the workshop':'At the inn';
+  return `<div class="row"><span class="lv" style="color:${G.CLASSES[h.cls].col}">${h.lvl}</span>
+    <span class="m"><b>${U.nm(U.name(h))}</b>${h.id===c.id?' · You':''}
+    <small>${U.e(G.CLASSES[h.cls].n)} · ${activity}${here&&!h.fly?' · '+U.e(G.t(here.n)):''}</small></span></div>`;
+}).join('')+'</div>';
+U.views.social = c => {
+  const online = N.state==='online', realm=online&&G.online;
+  const options = [['events','Events'],...(online?[['general','General']]:[]),
+    ...(realm?[['who','Online']]:[]),['heroes','Your heroes']];
+  const view=options.some(([k])=>k===U.f.deskSocial)?U.f.deskSocial:online?'general':'events';
+  const status = realm?'Realm connected':online?'Shared world':N.state==='connecting'?'Connecting…':N.state==='readonly'?'Read only':'Solo adventure';
+  const info = realm && Number.isInteger(G.online.online)?U.n(G.online.online)+' online':online?'General chat':N.state==='solo'?'Local events only':'';
+  let body;
+  if(view==='heroes'){
+    body=roster(c)+(G.road.parked(c)?U.btn('desk','company','Company & assignments','alt'):'');
+  }else if(view==='who'){
+    body=U.views.who(c)+U.btn('deskPeople','armory','Search the armory','alt');
+  }else if(view==='general'){
+    body='<p class="lead">General · newest first</p>';
+    if(U.roadChatVisible())body+=`<form class="deskSay">
+      <input maxlength="200" aria-label="Message General" placeholder="Write to General" autocomplete="off">
+      <button class="btn" type="submit">Send</button></form>`;
+    body+='<div class="deskGeneral">'+timeline(general(),'No messages in General yet.')+'</div>';
+  }else{
+    const key=U.f.eventFilter||'all';
+    const list=events(c).filter(x=>key==='all'||(key==='alerts'?['warn','bad'].includes(x.kind):x.kind===key));
+    body=U.chips('set','eventFilter:'+key,[['eventFilter:all','All'],['eventFilter:quest','Quests'],['eventFilter:loot','Rare loot'],['eventFilter:alerts','Alerts']])+
+      timeline(list,'No matching events yet.');
+  }
+  return `<div class="deskPresence"><b>${status}</b><small>${info}</small></div>`+
+    U.chips('set','deskSocial:'+view,options.map(([k,label])=>['deskSocial:'+k,label]))+
+    (realm?U.btn('deskPeople','chat','Trade, zone & whispers','alt'):'')+body;
+};
+U.acts.deskPeople = v => {
+  U.desktop.close('social');
+  U.acts.goto('soc:'+v);
+};
+// Share one draft and one send lock between the HUD and the larger log.
+// Drafts remain in the current character's UI only.
+const compose = () => document.querySelector('[data-window=social] .deskSay input');
+U.after.social = () => {
+  const field=compose();
+  if(!field)return;
+  field.value=input.value;
+  field.readOnly=field.form.querySelector('button').disabled=input.readOnly;
+  field.oninput=()=>{input.value=field.value;};
+  field.form.onsubmit=ev=>{
+    ev.preventDefault();ev.stopPropagation();
+    if(!U.roadChatVisible()||input.readOnly)return;
+    input.value=field.value;
+    $('roadCompose').requestSubmit();
+  };
+};
+input.addEventListener('input',()=>{const field=compose();if(field)field.value=input.value;});
+const heading = chat.querySelector('header button');
+const fold=document.createElement('button');
+fold.type='button';fold.className='deskFold';
+fold.setAttribute('aria-controls','roadMessages roadCompose');
+fold.onclick=()=>{
+  chat.classList.toggle('folded');
+  U.paintRoadChat(U.c);
+};
+$('roadChannel').after(fold);
 let character;
 U.paintRoadChat = c => {
   chat.hidden = !U.roadChatVisible();
   if (chat.hidden) return;
   const changed = character !== c.id;
   if (changed) { character = c.id; input.value = ''; }
-  const connected = N.state === 'online';
+  const connected = N.state === 'online',desktop=!!U.desktop?.active;
   $('roadCompose').hidden = !connected;
   $('roadChannel').textContent = connected ? 'General · Events' : G.online ? 'Connecting…' : 'Solo · Events';
-  const rows = events(c);
-  if (G.online) {
-    for (const m of U.generalMessages()) rows.push({at:m.at, html:
-      `<button class="nm" data-a="sheet" data-v="msg:${U.e(m.id)}">${U.nm(m.name)}</button> ${U.nm(m.text)}`});
-  } else for (const m of N.chat) rows.push({at:m.t, html:`<b class="nm">${U.nm(m.n)}</b> ${U.nm(m.x)}`});
+  if(desktop!==heading.hasAttribute('data-social')){
+    heading.toggleAttribute('data-social',!!desktop);
+    heading.dataset.a=desktop?'desk':'goto';
+    heading.dataset.v=desktop?'social':'soc:chat';
+    heading.textContent=desktop?'People':'Chat ›';
+  }
+  const folded=chat.classList.contains('folded');
+  fold.setAttribute('aria-expanded',String(!folded));
+  fold.setAttribute('aria-label',folded?'Expand events':'Collapse events');
+  fold.textContent=folded?'+':'−';
+  const messages=general();
+  // The window manager defers full redraws while a player is typing.
+  // Update only the incoming text so the draft and caret stay untouched.
+  const field=compose();
+  if(field && document.activeElement===field){
+    const thread=field.form.nextElementSibling;
+    if(thread?.classList.contains('deskGeneral'))U.put(thread,timeline(messages,'No messages in General yet.'));
+  }
+  const rows=events(c).concat(messages);
   const bottom = changed || log.scrollHeight - log.scrollTop - log.clientHeight < 12;
   const html = rows.sort((a,b) => a.at-b.at).slice(-60).map(m => '<p>'+m.html+'</p>').join('');
   if (U.put(log,html || '<p>Rare drops and milestones appear here.</p>') && bottom) log.scrollTop = log.scrollHeight;
@@ -73,7 +163,9 @@ $('roadCompose').onsubmit = async ev => {
   const text = input.value.trim();
   if (!c || chat.hidden || !text || input.readOnly || N.state !== 'online') return;
   const button = ev.currentTarget.querySelector('button');
+  const useWindow = !!document.activeElement.closest('.deskSay');
   input.readOnly = button.disabled = true;
+  U.after.social();
   try {
     if (G.online) await U.sendGeneral(text);
     else await N.say(c,text);
@@ -84,7 +176,8 @@ $('roadCompose').onsubmit = async ev => {
     U.toast(error.message || 'Message could not be sent.');
   } finally {
     input.readOnly = button.disabled = false;
-    if (!chat.hidden && !U.sheet && character === c.id) input.focus({preventScroll:true});
+    U.after.social();
+    if (!chat.hidden && !U.sheet && character === c.id) (useWindow && compose() || input).focus({preventScroll:true});
   }
 };
 input.addEventListener('keydown', ev => {

@@ -1,0 +1,40 @@
+/* A single inventory lives behind both the floating and compact views. */
+.gearHeading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gearHeading>div{min-width:0;overflow-wrap:anywhere}
+.gearHeading h2{font:500 23px/1.12 var(--head);color:var(--parchment);margin:0}
+.gearHeading small,.gearHint,.bagEmpty{color:var(--soft);font-size:14px}
+.gearHeading .btn{flex:none;width:auto;min-height:34px;font-size:14px;padding:5px 12px}
+[data-window=gear] .doll{grid-template-columns:64px minmax(0,1fr) 64px;gap:10px;align-items:stretch}
+[data-window=gear] .doll .col{gap:4px;align-content:space-between}
+[data-window=gear] .fig{background:radial-gradient(ellipse at 50% 36%,#45564e,#102023 72%,#080f10);border-radius:3px}
+[data-window=gear] .wpns{display:grid;grid-template-columns:repeat(3,64px);gap:12px;margin:0 auto}
+.gearSocket{position:relative;display:grid;place-items:center;gap:1px;border-radius:4px}
+.gearSocket>span{font:500 12px/1.1 var(--body);color:var(--soft);white-space:nowrap}
+[data-window=gear] .gearSocket .ic{width:39px;height:39px;border-radius:4px}
+[data-window=gear] .gearSocket .ic.none{font-size:0;background:#09151577}
+.gearSocket .none::before{content:"";width:11px;height:11px;border:1px solid #c9ac7366;transform:rotate(45deg)}
+.gearSocket:is(:hover,:focus-within, .canWear)>span{color:var(--gold)}
+.gearSocket.canWear,.gearSocket.over{outline:1px solid var(--good);background:#19433e}
+.gearSocket.over{box-shadow:0 0 15px #9dd8b666;background:#44664d}
+[data-window=gear] .big{padding-block:3px}
+[data-window=gear] .big div{font-size:13px}
+[data-window=gear] .big b{font-size:20px}
+.bagTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(106px,33%);gap:6px}
+.bagTools :is(input,select){width:100%;min-width:0;font:450 15px var(--body);padding:6px 9px;min-height:35px}
+[data-window=bags] .bagTools+.chips{display:flex;gap:3px;flex-wrap:wrap}
+[data-window=bags] .bagTools+.chips button{padding:5px 7px;min-height:28px;font-size:14px}
+.gearGrid{padding:8px;background:#040e11a8;border:1px solid #c9ac733b}
+.gearGrid .bags{grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}
+.gearGrid .ic{border-radius:4px}
+.gearGrid .ic[draggable=true]{cursor:grab}
+.gearGrid:has(.ic:not([hidden])) .bagEmpty{display:none}
+.gearGrid .bagEmpty{display:block;padding:15px;text-align:center}
+.gearGrid .ic:hover,.gearSocket .ic:hover{outline:1px solid var(--gold)}
+#itemTip:has(.gearCompare){width:min(560px,100vw - 20px);z-index:1000}
+#itemTip .gearCompare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#itemTip .gearCompare section{min-width:0;display:grid;align-content:start;gap:8px}
+#itemTip .gearCompare section+section{border-left:1px solid var(--rule);padding-left:12px}
+#itemTip .gearCompare section>small{color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.09em}
+#itemTip .gearCompare header .ic{width:35px;height:35px}
+#itemTip .gearCompare header{gap:7px}
+#itemTip .gearCompare p{margin:0}

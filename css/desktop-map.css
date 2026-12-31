@@ -1,0 +1,73 @@
+/* Local quest and the atlas share a journal bookmark and route markers. */
+.atlasObjective,.atlasJournal,.atlasSide{
+  color:var(--ink);font:450 15px/1.3 var(--body);font-variant-numeric:tabular-nums
+}
+.atlasObjective{
+  box-sizing:border-box;width:100%;max-width:295px;padding:10px 14px 8px;
+  background:linear-gradient(110deg,#142625f5,#071114e8);
+  border-left:2px solid #e2bd77;border-block:1px solid #cda36266;
+  box-shadow:0 5px 20px #05131677;pointer-events:auto;text-align:left
+}
+.atlasCap,.atlasProgress,.atlasButtons{
+  display:flex;align-items:center;justify-content:space-between;gap:10px
+}
+.atlasCap{
+  color:var(--gold);text-transform:uppercase;letter-spacing:.095em;
+  font-size:11px;line-height:1.4;font-weight:700
+}
+.atlasObjective strong,.atlasSide strong,.atlasJournal strong{
+  display:block;margin:4px 0;font:500 19px/1.2 var(--head);color:var(--parchment)
+}
+.atlasObjective strong,.atlasCap span,.atlasProgress span{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.atlasCap b,.atlasProgress b{flex-shrink:0}
+.atlasProgress{font-size:14px;color:var(--soft)}
+.atlasProgress b{color:#e4d9bd}
+.atlasMeasure{height:3px;background:#010707a6;margin-top:6px}
+.atlasMeasure i{display:block;height:100%;background:linear-gradient(90deg,#b98a49,#f6d993)}
+.atlasButtons{margin-top:8px;justify-content:flex-start;gap:6px}
+.atlasButtons button{
+  font:600 13px/1.3 var(--body);padding:4px 13px;color:#eed9ac;
+  background:#192b2c;border:1px solid var(--rule);border-radius:2px
+}
+.atlasButtons button:hover,.atlasPoint:hover,.atlasPoint[aria-pressed=true]{
+  color:var(--parchment);background:#344441;border-color:var(--gold)
+}
+[data-window=map] .deskBody{container-type:inline-size}
+.atlasLayout{
+  display:grid;grid-template-columns:minmax(0,1fr) 218px;gap:12px;
+  min-height:340px;flex:1 0 auto;align-items:stretch
+}
+.atlasLayout #map,#app .atlasLayout #map{
+  margin:0;height:auto;min-height:clamp(335px,47dvh,630px);
+  border:1px solid var(--rule);position:relative
+}
+.atlasLayout #map canvas{position:absolute;inset:0}
+.atlasLayout #mapkey{inset:6px 6px auto;gap:3px}
+.atlasLayout #mapkey button{
+  border-radius:2px;min-height:29px;padding:4px 9px;
+  font:600 13px/1.15 var(--body);background:#0b1517ef
+}
+.atlasLayout #mapkey button:hover{color:var(--gold)}
+.atlasSide{display:flex;flex-direction:column;gap:15px;min-width:0}
+.atlasSide select{min-height:34px;width:100%;padding:5px 8px;font-size:15px}
+.atlasSide select option{background:#0b1a1d}
+.atlasLocal{border-top:1px solid var(--rule);padding-top:14px}
+.atlasSide p,.atlasJournal p{margin:5px 0;color:var(--soft);font-size:14px}
+.atlasSide .btn{min-height:33px;padding:6px 9px;font-size:14px;width:100%;margin-top:7px}
+.atlasStops{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.atlasPoint{
+  text-align:left;display:block;flex:1 1 165px;padding:7px 10px;
+  border:1px solid var(--rule);border-left:2px solid #cca968;background:#172b2c
+}
+.atlasPoint small{display:block;color:var(--gold);font-size:12px}
+.atlasPoint b{display:block;font-size:15px}
+.atlasHint{color:var(--soft);font-size:13px}
+.atlasJournal h2{font:500 24px/1.15 var(--head);margin:6px 0;color:var(--parchment)}
+.atlasJournal+.head{display:none}
+[data-window=story] .atlasJournal~.contract:first-of-type{margin-top:10px}
+@container (max-width:570px){
+  .atlasLayout{grid-template-columns:1fr}
+  .atlasLayout #map,#app .atlasLayout #map{min-height:295px}
+}

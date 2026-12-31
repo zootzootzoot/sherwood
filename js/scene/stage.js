@@ -712,8 +712,20 @@ function clearAtlas(){
   details.hide();
   W.explore(null);
 }
+// Drift is a presentation-only offset applied to the rendered lens. Never
+// change a travel heading, saved field camera, target or simulation clock.
+const drift=()=>S.watchDrift&&!S.calm;
 const fieldCamera = (pose,c,dt) => {
   S.atlasCamera(cam,pose,null,0,dt);
+  if(drift()&&!c.trip?.roam){
+    const angle=.36*Math.sin(clock*.12),offset=cam.position;
+    const x=offset.x-pose.x,z=offset.z-pose.z;
+    offset.x=pose.x+x*Math.cos(angle)-z*Math.sin(angle);
+    offset.z=pose.z+x*Math.sin(angle)+z*Math.cos(angle);
+    offset.y+=.48*Math.sin(clock*.16);
+    cam.lookAt(pose.x,.72,pose.z);
+    cam.updateMatrixWorld();
+  }
   G.shrine?.camera(c,pose,cam,dt);
   S.atlasView(c,pose,cam,dt);
 };
@@ -841,6 +853,15 @@ const draw = dt => {
     cam.fov*=1-.078*kick;
     cam.rotateZ(-.024*kick);
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  }
+  if(!pose&&drift()&&!c.preview){
+    const center=me.root.position;
+    const a=.21*Math.sin(clock*.13),x=cam.position.x-center.x,d=cam.position.z-center.z;
+    cam.position.x=center.x+Math.cos(a)*x-Math.sin(a)*d;
+    cam.position.z=center.z+Math.sin(a)*x+Math.cos(a)*d;
+    cam.position.y+=.14*Math.sin(clock*.23);
+    cam.lookAt(pv);
+    cam.updateMatrixWorld();
   }
   if(pose) fieldCamera(pose,c,dt);
   innCompany(c,dt);

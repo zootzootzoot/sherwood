@@ -167,30 +167,72 @@ drop stone`.split('\n')) { const [g, ...ids] = l.split(' '); for (const k of ids
     if (w && w < 60 && k !== 'slice') q.push(`lasts ${sec(w)}`); if (a.need === 'foeBelow') q.push(`only below ${pct(a.below)} health`); else if (NEED[a.need]) q.push(NEED[a.need]); if (a.cast) q.push(`${sec(a.cast)} ${a.chan ? 'channel' : 'cast'}`); if (a.cd) q.push(`${sec(a.cd)} cooldown`); if (a.form && !a.shift) q.push(T(N.form[a.form]).toLowerCase()); if (a.item) q.push('one per fight'); return T(trap + t + (q.length ? ' ' + q.join(', ').replace(/^./, c => c.toUpperCase()) + '.' : '')); };
   const why = (code, cc, res) => code === 'cc' ? `You’re ${(cc && EXTRA[cc.kind] || 'held').toLowerCase()}` : code === 'res' ? `Not enough ${(res || 'mana').toLowerCase()}` : code === 'locked' ? 'That’s locked right now' : N.why[code] || N.why.target;
 
+  // Physical keys are presentation preferences. Never send them with a rotation.
+  const defaults='1234567890-=', permitted=defaults+'BCFGIKLMNOPRTUVXYZ';
+  const profile=()=> 'sherwood.actionKeys.'+(WI.ui?.desktop?.profile?.()||WI.ui?.c?.id||'guest');
+  function bindings(){
+    try{
+      const raw=localStorage.getItem(profile());
+      if(raw?.length===COUNT&&new Set(raw).size===COUNT&&[...raw].every(k=>permitted.includes(k)))return raw;
+    }catch{}
+    return defaults;
+  }
+  function labelKeys(buttons,keys){
+    buttons.forEach((b,i)=>{
+      const key=b.querySelector('kbd')||document.createElement('kbd');
+      key.textContent=keys[i];
+      key.setAttribute('aria-hidden','true');
+      b.setAttribute('aria-keyshortcuts',keys[i]);
+      // Keep the SVG holder first and ability name last across pilot changes.
+      if(!key.parentNode)b.lastChild.before(key);
+    });
+  }
+  let layout;
+  function setBinding(key){
+    const keys=[...layout],used=keys.indexOf(key);
+    if(used>=0)keys[used]=keys[at];
+    keys[at]=key;
+    layout=keys.join('');
+    draw();
+  }
   // Slots 0 to 3 ring the attack button, 4 to 8 ring those, 9 to 11 are the row above your moving thumb
   const spot = i => { if (i > 8) return null; const inner = i < 4, n = inner ? 3 : 4, a = Math.PI / 2 * (inner ? i : i - 4) / n + (inner ? 0 : .02), r = inner ? 110 : 174; return [Math.cos(a) * r, Math.sin(a) * r]; };
-  function build(ring, row, tap) { const all = []; for (let i = 0; i < COUNT; i++) { const b = document.createElement('button'); b.className = 'slot'; b.innerHTML = '<u></u><em></em><span></span>'; const p = spot(i); if (p) { b.style.right = `calc(var(--cx) + ${p[0]}px - var(--r))`; b.style.bottom = `calc(var(--cy) + ${p[1]}px - var(--r))`; } (p ? ring : row).append(b); tap(b, i); all.push(b); } return all; }
-  function fill(btns, slots) { btns.forEach((b, i) => { const k = slots[i] || null; if (b.dataset.k === String(k)) return; b.dataset.k = k; b.className = 'slot' + (k ? '' : ' empty'); b.style.setProperty('--tint', k ? tint(k) : '#fff'); b.firstChild.innerHTML = k ? svg(k) : ''; b.lastChild.textContent = k ? short(k) : ''; b.setAttribute('aria-label', k ? name(k) : 'Empty slot'); }); }
+  function build(ring, row, tap) {
+    // Keep keyboard traversal in slot order even when the touch layout wraps.
+    ring.after(row);
+    const all = []; for (let i = 0; i < COUNT; i++) { const b = document.createElement('button'); b.className = 'slot'; b.innerHTML = '<u></u><em></em><span></span>'; const p = spot(i); if (p) { b.style.right = `calc(var(--cx) + ${p[0]}px - var(--r))`; b.style.bottom = `calc(var(--cy) + ${p[1]}px - var(--r))`; } (p ? ring : row).append(b); tap(b, i); all.push(b); } return all; }
+  function fill(btns, slots) { btns.forEach((b, i) => { const k = slots[i] || null; if (b.dataset.k === String(k)) return; b.dataset.k = k; b.className = 'slot' + (k ? '' : ' empty'); b.style.setProperty('--tint', k ? tint(k) : '#fff'); b.firstChild.innerHTML = k ? svg(k) : ''; b.lastChild.textContent = k ? short(k) : ''; b.setAttribute('aria-label', k ? name(k) : 'Empty slot');
+    b.title=k?name(k)+' · '+about(k):'Empty slot';
+    b.style.order=i;
+ }); }
 
   // ---- the screen where you assign them
   let L = null, at = 0, done = null, btns = null, box = null;
   const PETS = N.pet;
   function draw() {
+    labelKeys(btns,layout);
+    $('kitKey').value=layout[at];
+    $('kitKey').setAttribute('aria-label','Key for action '+(at+1));
     fill(btns, L.slots); btns.forEach((b, i) => b.classList.toggle('sel', i === at)); const k = L.slots[at], loop = L.loop.map(s => s.do || s);
     $('kitName').textContent = k ? name(k) : 'Empty slot'; $('kitAbout').textContent = k ? about(k) : 'Pick an ability above to put it here.'; $('kitOff').hidden = !k;
     const all = Combat.options(L.cls, L.spec, L.race).filter(x => !Loadout.wrongPet(x, L.pet)), one = { item: 'one potion, one bomb' };
     $('kitList').innerHTML = (L.cls === 'warlock' ? `<h3>Your demon</h3><div class="pets">${Combat.LIMIT.pets.map(p => `<button type="button" data-pet="${p}" class="${p === L.pet ? 'sel' : ''}">${T(PETS[p])}</button>`).join('')}</div>` : '') + USE.map(([u, t]) => { const l = all.filter(x => use(x) === u); return l.length ? `<h3>${t}${one[u] ? `<small>${one[u]}</small>` : ''}</h3>` + l.map(x => `<button type="button" data-k="${x}" class="${L.slots.includes(x) ? 'in' : ''}${x === k ? ' sel' : ''}" style="--tint:${tint(x)}">${svg(x)}<span>${name(x)}${loop.includes(x) ? '<small>in Attack</small>' : A[x].trinket && x !== 'warmedallion' ? '<small>second trinket</small>' : ''}</span></button>`).join('') : ''; }).join('');
   }
   const put = k => { Loadout.put(L, at, k); draw(); };
-  function shut() { box.classList.remove('open'); box.inert = true; if (done) done(L); }
+  function shut() {
+    try{localStorage.setItem(profile(),layout);}catch{}
+    box.classList.remove('open'); box.inert = true; if (done) done(L); }
   function init() {
     box = document.createElement('section'); box.id = 'kit'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your battle buttons'); box.inert = true;
-    box.innerHTML = '<header><h2>Your battle buttons</h2><button type="button" id="kitDone">Done</button></header><div id="kitList"></div><div id="kitInfo"><div><b id="kitName"></b><p id="kitAbout"></p></div><button type="button" id="kitOff">Take off</button></div><div id="kitPad"><div id="kitRow"></div><button type="button" id="kitReset">Suggested layout</button><div id="kitRing"><i id="kitAtk">Attack</i></div></div>'; document.body.append(box);
+    box.innerHTML = '<header><h2>Your battle buttons</h2><button type="button" id="kitDone">Done</button></header><div id="kitList"></div><div id="kitInfo"><div><b id="kitName"></b><p id="kitAbout"></p></div><label id="kitKeys">Action key<select id="kitKey"></select></label><button type="button" id="kitKeyReset">Reset keys</button><button type="button" id="kitOff">Take off</button></div><div id="kitPad"><div id="kitRow"></div><button type="button" id="kitReset">Suggested layout</button><div id="kitRing"><i id="kitAtk">Attack</i></div></div>'; document.body.append(box);
+    for(const key of permitted)$('kitKey').add(new Option(key,key));
+    $('kitKey').onchange=e=>setBinding(e.target.value);
+    $('kitKeyReset').onclick=()=>{layout=defaults;draw();};
     btns = build($('kitRing'), $('kitRow'), (b, i) => { b.onclick = () => { at = i; draw(); const s = document.querySelector('#kitList .sel'); if (s) s.scrollIntoView({ block: 'nearest' }); }; });
     $('kitList').onclick = e => { const b = e.target.closest('[data-k]'), p = e.target.closest('[data-pet]'); if (b) put(b.dataset.k); else if (p) { Loadout.setPet(L, p.dataset.pet); draw(); } }; $('kitOff').onclick = () => { L.slots[at] = null; draw(); }; $('kitReset').onclick = () => { const selected = L.pet, d = Combat.defaults(L.cls, L.spec, L.race, L.feral); Object.assign(L, { slots: d.slots, bag: d.bag, trinket: d.trinket }); if (d.cls === 'warlock') Loadout.setPet(Object.assign(L, {pet:d.pet}), selected); draw(); }; $('kitDone').onclick = shut;
     box.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
   }
   // loadout: a legal v2 loadout (Loadout.fit). cb gets the changed copy when they are done.
-  function open(loadout, cb) { if (!box) init(); done = cb; L = JSON.parse(JSON.stringify(loadout)); while (L.slots.length < COUNT) L.slots.push(null); at = 0; draw(); box.classList.add('open'); box.inert = false; $('kitList').scrollTop = 0; $('kitDone').focus({ preventScroll: true }); }
-  window.Slots = { build, fill, svg, name, tint, why, open, use, about, base, COUNT, KIND: EXTRA };
+  function open(loadout, cb) { if (!box) init(); layout=bindings(); done = cb; L = JSON.parse(JSON.stringify(loadout)); while (L.slots.length < COUNT) L.slots.push(null); at = 0; draw(); box.classList.add('open'); box.inert = false; $('kitList').scrollTop = 0; $('kitDone').focus({ preventScroll: true }); }
+  window.Slots = { bindings, labelKeys, build, fill, svg, name, tint, why, open, use, about, base, COUNT, KIND: EXTRA };
 })();

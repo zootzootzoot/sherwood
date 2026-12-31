@@ -6,10 +6,14 @@ const fxText = fx => Object.entries(fx || {}).map(([k, v]) => { const s = STN[k]
 U.fxText = fxText;
 const pct = x => x.toFixed(1) + '%';
 
+const desktopGear=()=>!!U.desktop?.active;
+U.acts.gearPair=key=>U.desktop.open(key);
+const gearHeading=c=>`<div class="gearHeading"><div><h2>${U.nm(U.name(c))}</h2><small>Level ${c.lvl} · ${e(G.spec(c).n)} ${e(G.CLASSES[c.cls].n)}</small></div>${U.btn('gearPair','bags','Open bags','alt')}</div>`;
 U.views.gear = c => {
-  const s = G.cur(c), r = G.myRate(c), S = G.spec(c), role = S.role, slot = p => c.eq[p] ? U.ico(c.eq[p], 0, 0, 'worn').replace(`data-v="${e(c.eq[p])}"`, `data-v="${p}"`) : `<button type="button" class="ic none" data-a="sheet" data-v="slot:${p}" aria-label="${G.POSN[p]}, empty">${G.POSN[p].split(' ')[0]}</button>`;
+  const s = G.cur(c), r = G.myRate(c), S = G.spec(c), role = S.role, icon = p => c.eq[p] ? U.ico(c.eq[p], 0, 0, 'worn').replace(`data-v="${e(c.eq[p])}"`, `data-v="${p}"`) : `<button type="button" class="ic none" data-a="sheet" data-v="slot:${p}" aria-label="${G.POSN[p]}, empty">${G.POSN[p].split(' ')[0]}</button>`;
+  const slot = p => desktopGear() ? `<div class="gearSocket" data-gear-slot="${p}">${icon(p)}<span>${e(G.POSN[p])}</span></div>` : icon(p);
   const ups = Object.keys(c.bag).filter(id => { const u = G.upgrade(c, id); return u && u.can && u.pct > 1; });
-  return `<div class="big"><div><b>${s.ilvl}</b>item level</div><div><b>${n(role === 'heal' ? r.hps : r.dps)}</b>${role === 'heal' ? 'healing' : 'damage'} a second</div><div><b>${n(s.hp)}</b>health</div></div>
+  return `${desktopGear()?gearHeading(c):''}<div class="big"><div><b>${s.ilvl}</b>item level</div><div><b>${n(role === 'heal' ? r.hps : r.dps)}</b>${role === 'heal' ? 'healing' : 'damage'} a second</div><div><b>${n(s.hp)}</b>health</div></div>
   ${ups.length ? `<div class="note head"><div><b>${ups.length} upgrade${ups.length > 1 ? 's' : ''}</b> in your bags</div>${U.btn('upall', '', 'Equip')}</div>` : ''}
   <div class="doll"><div class="col">${['he','ne','sh','ba','ch','wr','ha'].map(slot).join('')}</div><div class="fig">${G.stage && G.stage.on ? '<canvas id="me3" role="img" aria-label="Your character"></canvas>' : `${U.thumb(U.lookOf(c))}<svg class="hero" viewBox="0 0 130 170" aria-hidden="true">${U.heroOf(c)}</svg>`}</div><div class="col">${['wa','le','fe','fi1','fi2','tr1','tr2'].map(slot).join('')}</div></div><div class="wpns">${['mh','oh','rg'].map(slot).join('')}</div>
   <button type="button" class="customize" data-a="customize" data-v="current">Customize appearance</button>
@@ -21,7 +25,7 @@ U.views.gear = c => {
 U.setLook = (c,body,appearance) => { c.body=body; c.appearance=appearance; U.save(1); };
 U.acts.body = (v,c) => { c.body=v; U.save(1); };
 U.after.gear = c => {
-  const f = $('me3'), key = [c.id,c.race,c.body,c.cls,c.spec,...Object.values(G.look(c)),...G.POS.map(p=>c.eq[p])].join('|');
+  const f = $('me3'), key = [f?.clientWidth,f?.clientHeight,c.id,c.race,c.body,c.cls,c.spec,...Object.values(G.look(c)),...G.POS.map(p=>c.eq[p])].join('|');
   if (f && f.dataset.on !== key && G.stage.portrait) { f.dataset.on = key; G.stage.look(U.c); G.stage.portrait(f);
   f.style.touchAction='pan-y'; f.style.cursor='grab'; f.title='Drag to turn';
   let x;
@@ -53,12 +57,21 @@ U.itemPreview = (c, id, slot) => {
   const it = G.item(id), count = G.count(c, id), enchant = slot && c.ench[slot];
   const compare = slot ? `<b class="good">Equipped · ${e(G.POSN[slot])}</b>` :
     cmp(c, id, other => e(G.item(other)?.n));
-  return `<header><span class="ic q${it.q}">${G.icon(it)}</span>
-    <div><strong class="q${it.q}">${e(it.n)}</strong><small>${e(it.kind || 'Item')}${it.slot ? ' · Item level '+it.il : ''}</small></div></header>
+  const title = item => `<header><span class="ic q${item.q}">${G.icon(item)}</span>
+    <div><strong class="q${item.q}">${e(item.n)}</strong><small>${e(item.kind || 'Item')}${item.slot ? ' · Item level '+item.il : ''}</small></div></header>`;
+  const u = desktopGear() && !slot && it.slot && G.upgrade(c,id);
+  const replaced = u && c.eq[u.p]!==id && (count || !Object.values(c.eq).includes(id)) ? G.gearComparison(c,it,u.p) : [];
+  const incoming = `${title(it)}
     ${it.req > c.lvl ? '<b class="bad">Requires level '+it.req+'</b>' : ''}
-    ${lines(it)}${enchant ? '<p class="good">'+e(enchant)+' · '+fxText(G.CONS[enchant].fx)+'</p>' : ''}
-    ${compare}
-    <footer><span>${count ? n(count)+' in bags' : ''}</span><span>Vendor ${U.money(it.v)}${count > 1 ? ' each' : ''}</span></footer>`;
+    ${lines(it)}${enchant ? '<p class="good">'+e(enchant)+' · '+fxText(G.CONS[enchant].fx)+'</p>' : ''}`;
+  const preview = replaced.length ? `<div class="gearCompare">
+    <section><small>Preview · ${e(G.POSN[u.p])}</small>${incoming}</section>
+    <section><small>Equipped</small>${replaced.map(old=>{
+      const piece=G.item(old.id);
+      return title(piece)+lines(piece)+(old.enchant?'<p class="good">'+e(old.enchant)+' · '+fxText(G.CONS[old.enchant].fx)+'</p>':'');
+    }).join('')}</section></div>` : incoming;
+  return `${preview}${compare}
+    <footer><span>${count ? n(count)+' in bags' : ''}</span><span>Vendor ${U.money(it.v)}${count > 1 ? ' each' : ''}${desktopGear()&&count>1?' · '+U.money(count*it.v)+' total':''}</span></footer>`;
 };
 U.priorGear = row => row?.compare || (row?.old ? [{id:row.old}] : []);
 U.gearDiff = (it, prior) => {
@@ -123,18 +136,93 @@ const pockets=c=>{
     return `<div class="row" data-kit="${p}"><span class="ic"><svg viewBox="0 0 40 40" aria-hidden="true">${kitArt[p]}</svg></span><div class="m"><b>${name}</b><small>${e(note)}</small></div>${action}</div>`;
   }).join('')+'</div>';
 };
+// Reuse the item and equipment commands. Filtering affects only the current
+// view, never what is sold, bound, worn or packed for the next expedition.
+const desktopInventory=(c,ids,upgrades,used,capacity)=>{
+  const category=U.f.bagCategory||'all', sort=U.f.bagSort||'quality';
+  const groups=[['all','All'],['gear','Gear'],['supplies','Supplies'],['mats','Materials'],['up','Upgrades']];
+  const matches=(id,it)=>category==='all'||category==='up'&&upgrades.includes(id)||
+    category==='gear'&&it.slot||category==='mats'&&it.mat||category==='supplies'&&it.cons;
+  const items=ids.map(id=>({id,it:G.item(id)})).filter(({id,it})=>matches(id,it));
+  items.sort((a,b)=>sort==='name'?G.t(a.it.n).localeCompare(G.t(b.it.n)):
+    sort==='value'?b.it.v*c.bag[b.id]-a.it.v*c.bag[a.id]:
+    b.it.q-a.it.q||(b.it.il||b.it.v)-(a.it.il||a.it.v));
+  return `<div class="gearHeading"><div><h2>${c.trip?'Expedition pack':'Your chest'}</h2><small>${c.trip?'Stored items stay at the inn':'Materials take no room'}</small></div>${U.btn('gearPair','gear','Open gear','alt')}</div>
+    ${U.bar(used/capacity,used>=capacity?'Full':'Bag space',used+' / '+capacity)}
+    <div class="bagTools"><input type="search" id="gearSearch" aria-label="Find item" placeholder="Search by name or type" value="${e(U.f.gearSearch||'')}">
+    <select aria-label="Sort items" data-c="bagSort">${[['quality','Quality'],['name','Name'],['value','Stack value']].map(([key,label])=>`<option value="${key}" ${sort===key?'selected':''}>${label}</option>`).join('')}</select></div>
+    ${U.chips('set','bagCategory:'+category,groups.map(([key,label])=>['bagCategory:'+key,label]))}
+    <div class="gearGrid"><div class="bags">${items.map(({id,it})=>{
+      const search=[G.t(it.n),it.kind,it.slot&&G.SLOTN[it.slot],it.cons?.kind].filter(Boolean).join(' ');
+      const icon=U.ico(id,c.bag[id],upgrades.includes(id));
+      return icon.replace('<button ',`<button data-gear-name="${e(search)}" draggable="${!!it.slot&&it.req<=c.lvl&&G.usable(c.cls,c.lvl,it)}" `);
+    }).join('')}</div><small class="bagEmpty">No matching items</small></div>
+    <small class="gearHint">Hover or focus to compare. Click to inspect, or drag gear to a highlighted slot.</small>`;
+};
+U.acts.bagSort=(value,c,el)=>{
+  U.f.bagSort=value;
+  // A focused input normally defers window updates. Restore keyboard focus
+  // after painting the new order so the chosen sort takes effect immediately.
+  if(el===document.activeElement){
+    el.blur();U.paint(1);
+    document.querySelector('.bagTools select')?.focus({preventScroll:true});
+  }
+};
+function filterInventory(box){
+  const query=box.value.trim().toLowerCase();
+  for(const item of box.closest('.bagTools').parentElement.querySelectorAll('[data-gear-name]')){
+    item.hidden=!!query&&!item.dataset.gearName.toLowerCase().includes(query);
+  }
+}
+U.after.bags=()=>{const box=$('gearSearch');if(box)filterInventory(box);};
+document.addEventListener('input',ev=>{if(ev.target.id==='gearSearch')filterInventory(ev.target);});
+
+let dragging;
+function clearDrag(){
+  dragging=null;
+  for(const node of document.querySelectorAll('.gearSocket.canWear'))node.classList.remove('canWear','over');
+}
+document.addEventListener('dragstart',ev=>{
+  const source=ev.target.closest('[data-gear-name][draggable=true]');
+  if(!source||U.sheet||U.fighting||!desktopGear())return;
+  const c=U.c,id=source.dataset.v;
+  const slots=[...document.querySelectorAll('.gearSocket')].filter(el=>fits(c,el.dataset.gearSlot).includes(id));
+  if(!slots.length){ev.preventDefault();return;}
+  dragging={owner:c.id,id};
+  for(const el of slots)el.classList.add('canWear');
+  ev.dataTransfer.effectAllowed='move';
+  ev.dataTransfer.setData('application/x-sherwood-gear',id);
+});
+document.addEventListener('dragover',ev=>{
+  if(!dragging)return;
+  const target=ev.target.closest('.gearSocket.canWear');
+  for(const el of document.querySelectorAll('.gearSocket.canWear'))el.classList.toggle('over',el===target);
+  if(target){ev.preventDefault();ev.dataTransfer.dropEffect='move';}
+});
+document.addEventListener('dragend',clearDrag);
+window.addEventListener('blur',clearDrag);
+document.addEventListener('drop',async ev=>{
+  if(!dragging)return;
+  const {owner,id}=dragging,slot=ev.target.closest('.gearSocket.canWear')?.dataset.gearSlot;
+  ev.preventDefault();clearDrag();
+  const c=U.c;
+  if(!slot||U.sheet||U.fighting||!desktopGear()||owner!==c?.id||!fits(c,slot).includes(id)||G.item(id).req>c.lvl)return;
+  try{await U.acts.equipto(slot+':'+id,c);U.paint(1);}
+  catch(error){U.toast(error.message||'Could not equip that item.');}
+});
 U.views.bags = c => {
   const ids = Object.keys(c.bag), g = [['Gear', id => G.item(id).slot], ['Consumables', id => G.item(id).cons], ['Materials', id => G.item(id).mat]], junk = sale(c);
   const used = G.used(c), capacity = G.slots(c), full = used >= capacity;
   const upgrades = ids.filter(id => { const u = G.upgrade(c,id); return u?.can && u.pct > 1; });
-  return `<div class="head"><div><h2>${c.trip ? 'What you carry' : 'Your chest'}</h2><small><b class="${full?'bad':''}">${used} of ${capacity} slots used${full?' · Full':''}.</b> ${c.trip ? 'The rest of your things are safe at the inn' : 'Materials take no room'}.</small></div></div>
+  const desktop=desktopGear();
+  return `${desktop?desktopInventory(c,ids,upgrades,used,capacity):`<div class="head"><div><h2>${c.trip ? 'What you carry' : 'Your chest'}</h2><small><b class="${full?'bad':''}">${used} of ${capacity} slots used${full?' · Full':''}.</b> ${c.trip ? 'The rest of your things are safe at the inn' : 'Materials take no room'}.</small></div></div>`}
   ${full ? '<p class="note">New gear that won’t fit is sold automatically. Equip or sell spare gear to free up space.</p>' : ''}
   ${upgrades.length ? '<div class="note head"><div><b class="good">'+upgrades.length+' upgrade'+(upgrades.length===1?'':'s')+'</b> ready to equip</div>'+U.btn('upall','','Equip best')+'</div>' : ''}
   ${pockets(c)}
   ${U.autoEquip(c)}
   <label>When I loot gear that isn't an upgrade<select id="lootrule" data-c="lootrule">${[['keep','Keep it to sell to players'],['vendor','Vendor greens straight away'],...(c.prof.Enchanting ? [['de','Disenchant greens and blues']] : [])].map(([v, l]) => `<option value="${v}" ${c.set.loot === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   ${junk.count && !(G.online && (c.trip || c.fly)) ? U.btn('sheet','sale', `Review sale · ${junk.count} piece${junk.count===1?'':'s'} · ${U.money(junk.gold)}`, 'alt') : ''}
-  ${g.map(([t, f]) => { const l = ids.filter(f).sort((a, b) => G.item(b).q - G.item(a).q || (G.item(b).il || G.item(b).v) - (G.item(a).il || G.item(a).v)); return l.length ? `<h3>${t}</h3><div class="bags">${l.map(id => U.ico(id, c.bag[id], upgrades.includes(id))).join('')}</div>` : ''; }).join('') || '<p>Empty. Go and hit something.</p>'}`;
+  ${desktop?'':g.map(([t, f]) => { const l = ids.filter(f).sort((a, b) => G.item(b).q - G.item(a).q || (G.item(b).il || G.item(b).v) - (G.item(a).il || G.item(a).v)); return l.length ? `<h3>${t}</h3><div class="bags">${l.map(id => U.ico(id, c.bag[id], upgrades.includes(id))).join('')}</div>` : ''; }).join('') || '<p>Empty. Go and hit something.</p>'}`;
 };
 // Match the vendor's eligibility rules and show the quantities actually sold.
 const sale = c => {

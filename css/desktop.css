@@ -1,0 +1,70 @@
+/* Desktop instruments share the game's Spectral, pine and brass palette. */
+body:not(.desktopUI) :is(#deskWindows,#deskBar,#deskVitals,#deskObjective),
+body.desktopUI #app #tabs,body.desktopUI #app[data-field] #deskVitals,
+body.desktopUI #app[data-field] #deskObjective,body.desktopUI #deskObjective:empty{display:none}
+.desktopUI #app:not([data-field]) #side{
+ width:clamp(372px,23vw,458px);margin:82px 18px 92px 0;
+ max-height:calc(100dvh - 174px);min-height:0;align-self:flex-start;
+ border-radius:5px;border-top:2px solid var(--brass)
+}
+.desktopUI #app:not([data-field]) #panel{padding:16px;gap:10px}
+.desktopUI #app:not([data-field]) #panel .btn{min-height:40px;flex-shrink:0}
+.desktopUI #app:not([data-field]) #panel .btn.cta{min-height:46px}
+.desktopUI #app:not([data-field]) #panel h2{color:var(--parchment)}
+.desktopUI #app #top .who{flex:0 1 280px}
+.desktopUI #app #top .r{margin-left:auto}
+#deskVitals,#deskObjective{position:fixed;z-index:3}
+#deskVitals{top:69px;left:27px;width:238px;display:grid;gap:3px;zoom:var(--deskScale)}
+#deskVitals span{display:block;position:relative;background:#081118ed;box-shadow:0 0 0 1px #aa9165,0 2px 7px #0008;overflow:hidden;border-radius:3px}
+#deskVitals i{position:absolute;inset:0;background:linear-gradient(#459372,#276447 70%,#368a59)}
+#deskVitals span+span i{background:linear-gradient(#467aaa,#244879 70%,#365886)}
+#deskVitals b{display:block;position:relative;text-align:center;font:600 12px/15px var(--body);text-shadow:0 1px 3px black}
+#deskObjective{top:84px;right:calc(clamp(372px,23vw,458px) + 36px);width:295px}
+#deskBar{position:fixed;z-index:6;bottom:18px;left:0;right:0;height:58px;
+ background:linear-gradient(#192726f7,#081214fa);border-top:1px solid #c6a166ad;
+ box-shadow:0 -5px 26px #03070555;display:flex;align-items:stretch;justify-content:center}
+#deskBar button{display:flex;align-items:center;justify-content:center;gap:7px;position:relative;
+ font:550 clamp(14px,1vw,17px) var(--body);color:#e4e3d2;padding:0 clamp(9px,1.2vw,26px)}
+#deskBar button:is(:hover,:focus-visible,[aria-pressed=true]){color:var(--parchment);background:linear-gradient(#c5974736,#c5974704);box-shadow:inset 0 2px var(--gold)}
+#deskBar button[aria-pressed=true]:before{content:"";position:absolute;top:-3px;left:calc(50% - 3px);width:7px;height:7px;background:var(--gold);transform:rotate(45deg);box-shadow:0 0 9px #ffbc42}
+#deskBar svg,.deskPin svg{width:24px;height:24px;fill:none;color:var(--gold);flex:none}
+#deskBar kbd{font:500 12px var(--body);color:#b1b8ad;border:1px solid #b3a3824a;border-radius:3px;min-width:16px}
+#deskBar button:is(:hover,:focus-visible):after{position:absolute;content:attr(data-hint);bottom:calc(100% + 8px);padding:6px 10px;color:var(--parchment);background:#081414f7;border:1px solid var(--rule);font:500 14px var(--body);width:max-content;max-width:185px;pointer-events:none}
+#deskBar button:first-child:after{left:0}#deskBar button:last-child:after{right:0}
+#app[data-field]:has(#fieldPad) #deskBar{left:50%;right:auto;bottom:auto;top:12px;transform:translateX(-50%);height:40px;border:1px solid var(--rule);border-radius:5px}
+#app[data-field]:has(#fieldPad) #deskBar button{padding:0 10px}
+#app[data-field]:has(#fieldPad) #deskBar :is(kbd,span){display:none}
+#app[data-field]:has(#fieldPad) #deskBar button:is(:hover,:focus-visible):after{top:110%;bottom:auto;content:attr(aria-label)}
+#deskWindows{position:fixed;inset:0;pointer-events:none;z-index:5;zoom:var(--deskScale)}
+#deskWindows [data-window]{display:flex;flex-direction:column;position:absolute;
+ pointer-events:auto;color:var(--ink);background:var(--hide);border:1px solid #99855f;
+ border-radius:5px;box-shadow:0 10px 36px #0009,inset 0 0 0 3px #0003;overflow:hidden}
+#deskWindows .deskFront{border-color:#d3b57b;box-shadow:0 15px 55px #000b}
+.deskTitle{display:flex;align-items:center;gap:6px;background:linear-gradient(#283935,#12211f);
+ padding:7px 10px 7px 16px;cursor:move;touch-action:none;user-select:none;border-bottom:1px solid var(--rule)}
+.deskTitle strong{pointer-events:none;font:500 21px var(--head);color:var(--parchment);flex:1}
+.deskTitle button{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);color:var(--brass);border-radius:4px;font:24px/1 var(--body)}
+.deskTitle button:hover,.deskTitle [aria-pressed=true]{color:#fff;background:#b79b594a;border-color:var(--gold)}
+.deskPin svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;transform:rotate(36deg)}
+.deskPin[aria-pressed=true] svg{transform:none;fill:#eac07b}
+.deskBody{padding:15px 16px 22px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ac966a77 transparent}
+.deskBody>*{flex-shrink:0;min-width:0}
+.deskBody :is(h2,h3){color:var(--parchment)}
+.deskBody>.head:first-child>.x{display:none}
+.deskBody .btn{min-height:36px}
+.deskResize{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;
+ background:linear-gradient(135deg,transparent 53%,var(--brass) 55% 60%,transparent 62% 72%,var(--brass) 75% 80%,transparent 83%)}
+@media(max-width:1599px){#deskBar button{padding:0 10px;gap:5px}#deskBar svg{width:22px}}
+@media(max-width:1439px){#deskBar button{padding:0 9px}}
+.desktopUI #app[data-field]:has(.autoRoad) #deskObjective:not(:empty){display:block;top:18px;right:190px}
+.desktopUI #app #side #panel>.btn:has(small){min-height:54px}
+.desktopUI #app #side #panel>*{flex-shrink:0}
+.desktopUI #app:not([data-field]) #top .who>span:last-child{overflow:hidden}
+.desktopUI #app #deskVitals{top:calc(69px / var(--deskScale));left:calc(27px / var(--deskScale))}
+.desktopUI .deskTitle strong{cursor:move}
+#deskBar button:is(:hover,:focus-visible):after{z-index:1}
+#deskWindows .deskBody .head:has(>.x)>.x{display:none}
+/* Keep the earned patrol control available beside the current goal. */
+.desktopUI #app .missions .ahead>div:first-child:has([data-a=patrol],.trackGoal){display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.desktopUI #app .missions .ahead>div:first-child>[data-a=patrol],.desktopUI #app .missions .ahead>div:first-child>.trackGoal{display:block}
+.desktopUI #app[data-field] #loot[data-foot]{top:198px;left:18px;max-height:min(31dvh,100dvh - 486px)}

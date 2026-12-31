@@ -22,13 +22,127 @@ const traveler = c => {
   const o=X.origin(t.at);
   return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
 };
+// Map and HUD read the same public objectives as the journal. Looking up a
+// route must never change the active quest zone, party orders or field pin.
+const desktop=()=>!!U.desktop?.active;
+const localZone=c=>at(c.trip?.at??c.at)?.z;
+const titleOf=p=>e(G.t(p.n));
+const objective=(c,zone=localZone(c))=>{
+  const story=G.story(c,zone),arc=story?null:G.frontier(c,zone),z=G.ZONE[zone];
+  const next=story?.next||(!story&&!arc&&z&&G.zoneOK(c,z)?X.questPlace(c,zone):null);
+  const journal=story||arc,points=[];
+  let title=journal?.title,line='',fraction=0,progress='';
+  if(story?.solved){
+    line='Story complete';fraction=1;
+    points.push({p:at(story.home),role:'Home'});
+  }else if(arc){
+    const pending=c.trip?.evidence?.[zone]?.length||Object.keys(c.trip?.proofs||{}).some(k=>k.startsWith('case:'+zone+':'));
+    for(const i of arc.places||[arc.place])if(at(i))points.push({p:at(i),role:'Evidence'});
+    line=pending?'Secure evidence at a friendly inn':points.length?'Investigate '+G.t(points[0].p.n):'Recorded at the inn';
+    if(pending){
+      const inn=X.nearestInn(c,c.trip.at);
+      if(inn)points.unshift({p:at(inn.i),role:'Bank evidence'});
+    }
+  }else if(next?.p){
+    const {q,p}=next,need=q.s.need??14,count=G.huntProgress(c,z,q),ready=q.s.leader&&count>=need;
+    title=G.t(q.n);
+    line=ready?'Defeat '+G.t(q.s.leader):q.s.leader?G.t(q.s.aim[0][1]):'Local victories';
+    fraction=count/need;
+    progress=ready?'Leader':count+' / '+need;
+    points.push({p,role:ready?'Leader':'Quest'});
+    if(story&&story.index===story.boss){
+      if(!story.found)points.push({p:at(story.site),role:'Optional clue'});
+      else points.push({p:at(story.home),role:'Clue found'});
+    }
+  }else if(story){
+    line='Keep training to pick up the trail';
+  }else return null;
+  return {zone,title,line,fraction,progress,points,journal,story,quest:next?.q};
+};
+const objectiveText=o=>`<strong>${e(o.title)}</strong><div class="atlasProgress"><span>${e(o.line)}</span><b>${e(o.progress)}</b></div>
+  ${o.progress?'<div class="atlasMeasure"><i style="width:'+Math.min(100,o.fraction*100)+'%"></i></div>':''}`;
+U.desktopObjective=c=>{
+  if(c.trip?.roam)return '';
+  const o=objective(c);
+  if(!o)return '';
+  const p=o.points[0]?.p;
+  return `<section class="atlasObjective" aria-label="Quest tracker">
+    <div class="atlasCap"><span>${p?titleOf(p):e(G.t(o.zone))}</span>${o.story?'<b>'+Math.min(o.story.index+1,o.story.beats.length)+' / '+o.story.beats.length+'</b>':''}</div>
+    ${objectiveText(o)}
+    <div class="atlasButtons"><button type="button" data-a="desk" data-v="story">Journal</button>
+      <button type="button" data-a="desk" data-v="map">Map</button>
+    </div></section>`;
+};
+const pointButtons=o=>o.points.map(({p,role})=>
+  `<button type="button" class="atlasPoint" data-a="atlasLocate" data-v="${p.i}" aria-pressed="${V.pick===p.i}">
+    <small>${role}</small><b>${titleOf(p)}</b></button>`).join('');
+const storySheet=U.sheets.story;
+U.sheets.story=(c,id)=>{
+  const original=storySheet(c,id);
+  if(!desktop()||U.sheet?.[0]==='story')return original;
+  const o=objective(c,G.ZONE[id]?id:localZone(c));
+  if(!o)return original;
+  if(!o.journal){
+    const pay=G.questPay(c,o.quest);
+    return `<section class="atlasJournal"><div class="atlasCap">${e(G.t(o.zone))}</div>
+      ${objectiveText(o)}
+      <p>Quest ${o.quest.i+1} · ${pay.xp?n(pay.xp)+' XP · ':''}${U.money(pay.gold)}</p>
+      <div class="atlasStops" aria-label="Locate on map">${pointButtons(o)}</div>
+    </section>`;
+  }
+  return `<section class="atlasJournal"><div class="atlasCap">${e(G.t(o.zone))}</div><h2>${e(o.journal.title)}</h2>
+    ${o.story?'<p>'+e(o.story.speaker)+'</p>':''}
+    ${o.progress?objectiveText(o):''}
+    ${o.points.length?'<div class="atlasStops" aria-label="Locate on map">'+pointButtons(o)+'</div>':''}
+    </section>`+original;
+};
+const focusPlace=p=>{
+  V.owner=U.c.id;V.pick=p.i;V.w=cont(p.z);V.x=-p.y;V.y=-p.x;V.k=.16;
+};
+U.acts.atlasLocate=(id,c,source)=>{
+  if(!at(+id)||id==='')return;
+  if(source?.tagName==='SELECT')source.blur();
+  focusPlace(at(+id));
+  U.desktop.open('map');
+  draw();
+};
+const catalog=new Map();
+const placeOptions=w=>{
+  if(!catalog.has(w)){
+    const places=inWorld(w).sort((a,b)=>G.t(a.n).localeCompare(G.t(b.n)));
+    catalog.set(w,places.map(p=>`<option value="${p.i}">${titleOf(p)} · ${e(G.t(p.z))}</option>`).join(''));
+  }
+  return catalog.get(w);
+};
+const atlasSidebar=c=>{
+  const o=objective(c),from=c.trip?.at??c.at;
+  const p=at(V.pick)??(o?.points.find(x=>cont(x.p.z)===V.w)?.p)??(cont(at(from).z)===V.w?at(from):null);
+  let detail='';
+  if(p){
+    const route=!c.fly&&!c.trip?.roam&&X.route(c,from,p.i,!!c.trip);
+    const timing=c.fly?'In transit':c.trip?.roam?'On foot':from===p.i?'Current stop':route?U.dur(X.travelTime(c,route))+' from this stop':'No local route';
+    const arc=G.story(c,p.z)||G.frontier(c,p.z);
+    detail=`<div class="atlasDest"><div class="atlasCap">${e(G.t(p.z))}</div><strong>${titleOf(p)}</strong>
+      <p>${timing} · ${G.risky(c,p.z)?'<b class="bad">Contested</b>':'Protected'}</p>
+      ${U.btn('sheet','place:'+p.i,c.trip?.roam?'Inspect & track':'Inspect destination','alt')}
+      ${arc&&p.z!==o?.zone?U.btn('sheet','story:'+p.z,e(arc.title),'alt'):''}
+    </div>`;
+  }
+  return `<aside class="atlasSide">
+    <select data-c="atlasLocate" aria-label="Locate a place"><option value="">Find a place…</option>${placeOptions(V.w)}</select>
+    ${detail}
+    ${o?'<div class="atlasLocal"><div class="atlasCap">Local objective</div>'+objectiveText(o)+
+      '<div class="atlasStops">'+pointButtons(o)+'</div>'+U.btn('sheet','story','Open journal','alt')+'</div>':''}
+  </aside>`;
+};
+
 let pin;
 U.fieldPin = c => c.trip?.roam && pin?.owner===c.id && pin.since===c.trip.since ? pin.id : null;
-U.acts.fieldAtlas = (v,c) => { home(c); U.acts.tab('map'); };
+U.acts.fieldAtlas = (v,c) => { home(c); if(desktop())U.desktop.open('map');else U.acts.tab('map'); };
 U.acts.trackSite = (v,c) => {
   if (!c.trip?.roam || !X.land(c.trip.at).sites.some(s=>s.id===+v)) return;
   pin=U.fieldPin(c)===+v ? null : {owner:c.id,since:c.trip.since,id:+v};
-  U.close(); U.acts.tab('adv');
+  U.close(); if(desktop())U.desktop.close('map');else U.acts.tab('adv');
 };
 const trackOption = (c,p) => {
   const s=X.land(c.trip.at).sites.find(s=>s.id===p.i);
@@ -55,7 +169,7 @@ const draw = () => {
   const leg=X.transit(c),here = leg ? leg.to : c.trip ? c.trip.at : c.at; if (!V.w) home(c); const P = inWorld(V.w), B = paintBase(V.w), k = V.k; g.setTransform(pr, 0, 0, pr, 0, 0);
   g.fillStyle = '#071820'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(B.c, (B.x0 - V.x) * k + W / 2, (B.y0 - V.y) * k + H / 2, B.c.width / B.k * k, B.c.height / B.k * k);
   // the front line of the weekly war
-  const F = X.warTick(c.t), zones = {}; for (const p of P) (zones[p.z] = zones[p.z] || []).push(p);
+  const F = desktop()?G.war:X.warTick(c.t), zones = {}; for (const p of P) (zones[p.z] = zones[p.z] || []).push(p);
   if (zones[F.region]) { const z = zones[F.region], x = z.reduce((a, p) => a + sx(p), 0) / z.length, y = z.reduce((a, p) => a + sy(p), 0) / z.length, R = 2100 * k, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, F.front > 0 ? 'rgba(60,120,230,.42)' : 'rgba(220,60,40,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
   g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); g.lineTo(f, h); g.stroke(); } g.setLineDash([]);
   for(const l of c.fly?.legs||[]){
@@ -66,7 +180,7 @@ const draw = () => {
   }
   const goal = c.trip?.roam ? null : V.pick != null ? V.pick : c.trip && c.trip.go != null ? c.trip.go : null; if (goal != null) { const r = X.route(c, here, goal, !!c.trip); if (r) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; let p = at(here); for (const l of r.legs) { const q = at(l.to); if (cont(p.z) === V.w && cont(q.z) === V.w) { g.setLineDash(l.by === 'fly' ? [3, 8] : []); g.beginPath(); g.moveTo(sx(p), sy(p)); g.lineTo(sx(q), sy(q)); g.stroke(); } p = q; } g.setLineDash([]); } }
   const used = [], room = (x, y, w, h) => { const b = [x - w / 2, y - h, x + w / 2, y + 3]; if (used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) return false; used.push(b); return true; };
-  const quest = !c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
+  const quest = desktop()?objective(c)?.points.find(x=>x.role!=='Home')?.p:!c.duty || c.duty.goal === 'quests' ? X.aim(c) : null, seen = P.filter(p => { const x = sx(p), y = sy(p); return x > -30 && x < W + 30 && y > -30 && y < H + 30; }), rank = p => desktop()&&p.i===V.pick ? -1 : p.i === here ? 0 : quest && p === quest ? 1 : c.grave && c.grave.at === p.i ? 1 : p.k === 'city' ? 2 : G.isInn(p) ? 3 : p.k === 'door' ? 5 : 4;
   // zone names first when far out, places first when close in
   if (k < .062) for (const z in zones) { const l = zones[z], x = l.reduce((a, p) => a + sx(p), 0) / l.length, y = l.reduce((a, p) => a + sy(p), 0) / l.length, Z = G.ZONE[z], s = G.t(z); g.font = '400 16px Spectral,Georgia,serif'; if (x > -40 && x < W + 40 && room(x, y, g.measureText(s).width + 6, 18)) { label(s, x, y, 16, '#f7efd8', 'Spectral,Georgia,serif', 400); if (Z && room(x, y + 15, 50, 14)) label(`${Z.lo} to ${Z.hi}`, x, y + 15, 13, CON[U.con(c, Math.min(Z.hi, Math.max(Z.lo, c.lvl)))]); } }
   for (const p of seen.sort((a, b) => rank(b) - rank(a))) { const x = sx(p), y = sy(p), big = k > .05 ? 1 : .7;
@@ -74,6 +188,10 @@ const draw = () => {
     else if (p.k === 'door') { const s = 7 * big; g.fillStyle = '#1b1030'; g.strokeStyle = '#c69bff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - s * .8, y + s * .8); g.lineTo(x - s * .8, y); g.arc(x, y, s * .8, Math.PI, 0); g.lineTo(x + s * .8, y + s * .8); g.closePath(); g.fill(); g.stroke(); }
     else dot(x, y, 4.6 * big, p.k === 'pass' ? '#5b6665' : CON[U.con(c, p.lv)], '#081418'); }
   if (quest && cont(quest.z) === V.w) { const x = sx(quest), y = sy(quest); g.strokeStyle = '#ffd23d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 11, 0, 6.29); g.stroke(); label('!', x, y - 14, 20, '#ffd23d', 'Spectral,Georgia,serif'); }
+  if(desktop()&&V.pick!=null){
+    const p=at(V.pick),x=sx(p),y=sy(p);
+    g.beginPath();g.arc(x,y,15,0,Math.PI*2);g.strokeStyle='#88f1de';g.lineWidth=2;g.stroke();
+  }
   if (c.grave && cont(at(c.grave.at).z) === V.w) { const p = at(c.grave.at); label('✝', sx(p) + 13, sy(p) + 5, 18, '#ff8a75'); }
   const target=U.fieldPin(c);
   if (target!=null && cont(at(target).z)===V.w) {
@@ -81,24 +199,26 @@ const draw = () => {
     g.strokeStyle='#7ffae7'; g.lineWidth=2; g.beginPath(); g.arc(sx(p),sy(p),12,0,Math.PI*2); g.stroke();
   }
   { const p = traveler(c); if (cont(p.z) === V.w) { let x = sx(p), y = sy(p); const t = c.trip, m = t && t.phase === 'walk' && !X.walkPose(c) ? [p, at(t.to), (c.t - t.from) / Math.max(1, t.end - t.from)] : null; if (m && cont(m[0].z) === cont(m[1].z)) { const f = Math.max(0, Math.min(1, m[2])); x = sx(m[0]) + (sx(m[1]) - sx(m[0])) * f; y = sy(m[0]) + (sy(m[1]) - sy(m[0])) * f; } const q = g.createRadialGradient(x, y, 2, x, y, 22); q.addColorStop(0, 'rgba(255,190,90,.8)'); q.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = q; g.fillRect(x - 22, y - 22, 44, 44); dot(x, y, 6.5, '#fff6e0', '#a85a10'); if (t && t.hunted) { g.strokeStyle = '#ff6b55'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 15, 0, 6.29); g.stroke(); } } }
-  if (k >= .045) for (const p of seen.sort((a, b) => rank(a) - rank(b))) { if (k < .062 && rank(p) > 2) continue; const s = G.t(p.n), x = sx(p), y = sy(p) + 22; g.font = '700 14px "Source Sans 3",sans-serif'; if (room(x, y, g.measureText(s).width + 4, 15)) label(s, x, y, 14, G.isInn(p) ? G.welcome(c, p) ? '#ffe0a0' : '#e08a7a' : '#e3ebe4'); }
+  if (k >= .045) for (const p of seen.sort((a, b) => rank(a) - rank(b))) { if (k < .062 && rank(p) > 2) continue; const s = G.t(p.n), x = sx(p), y = sy(p) + (desktop()&&p.i===V.pick?31:22); g.font = '700 14px "Source Sans 3",sans-serif'; if (room(x, y, g.measureText(s).width + 4, 15)) label(s, x, y, 14, desktop()&&p.i===V.pick?'#9ffae9':G.isInn(p) ? G.welcome(c, p) ? '#ffe0a0' : '#e08a7a' : '#e3ebe4'); }
 };
-const home = c => { const p = traveler(c); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };
+const home = c => { V.owner=c.id;V.pick=null; const p = traveler(c); V.w = cont(p.z); V.x = -p.y; V.y = -p.x; V.k = .085; };
 const clampView = () => { const B = paintBase(V.w), lo = Math.min(W / (B.c.width / B.k), H / (B.c.height / B.k)); V.k = Math.max(lo * .9, Math.min(.3, V.k)); V.x = Math.max(B.x0, Math.min(B.x0 + B.c.width / B.k, V.x)); V.y = Math.max(B.y0, Math.min(B.y0 + B.c.height / B.k, V.y)); };
 const zoom = (f, x = W / 2, y = H / 2) => { const a = V.x + (x - W / 2) / V.k, b = V.y + (y - H / 2) / V.k; V.k *= f; clampView(); V.x = a - (x - W / 2) / V.k; V.y = b - (y - H / 2) / V.k; clampView(); draw(); };
 { // one finger moves, two fingers zoom, a tap opens a place
   const P = new Map(); let moved = 0, gap = 0; const spot = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   cv.addEventListener('pointerdown', ev => { try { cv.setPointerCapture(ev.pointerId); } catch (x) {} P.set(ev.pointerId, spot(ev)); moved = P.size === 1 ? 0 : 99; gap = 0; U.hold = 1; });
   cv.addEventListener('pointermove', ev => { const o = P.get(ev.pointerId); if (!o) return; const q = spot(ev); if (P.size === 1) { V.x -= (q[0] - o[0]) / V.k; V.y -= (q[1] - o[1]) / V.k; moved += Math.abs(q[0] - o[0]) + Math.abs(q[1] - o[1]); clampView(); } P.set(ev.pointerId, q); if (P.size === 2) { moved = 99; const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; } if (!drag) drag = requestAnimationFrame(() => { drag = 0; draw(); }); });
-  const up = ev => { const q = P.get(ev.pointerId); P.delete(ev.pointerId); gap = 0; if (!P.size) U.hold = 0; if (!q || moved > 9 || ev.type !== 'pointerup') return; let b = null; for (const p of inWorld(V.w)) { const d = Math.hypot(sx(p) - q[0], sy(p) - q[1]); if (d < 30 && (!b || d < b[0])) b = [d, p]; } if (b) { V.pick = b[1].i; draw(); U.show('place', b[1].i); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const up = ev => { const q = P.get(ev.pointerId); P.delete(ev.pointerId); gap = 0; if (!P.size) U.hold = 0; if (!q || moved > 9 || ev.type !== 'pointerup') return; let b = null; for (const p of inWorld(V.w)) { const d = Math.hypot(sx(p) - q[0], sy(p) - q[1]); if (d < 30 && (!b || d < b[0])) b = [d, p]; } if (b) { V.pick = b[1].i; draw(); if(desktop()) U.paint(1); else U.show('place', b[1].i); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', ev => { ev.preventDefault(); zoom(Math.exp(-ev.deltaY * .0016), ...spot(ev)); }, {passive:false});
 }
 const near = c => { const from = c.trip ? c.trip.at : c.at; return G.PLACE.map(p => ({p, r:X.route(c, from, p.i, !!c.trip)})).filter(x => x.r && x.p.k === 'wild' && Math.abs(x.p.lv - c.lvl) < 6).sort((a, b) => a.r.sec - b.r.sec).slice(0, 8); };
-U.views.map = c => { if (!V.w) home(c); return `<div id="map"><div id="mapkey">${WORLDS.map(([k, l]) => `<button type="button" data-a="world" data-v="${k}" aria-pressed="${V.w === k}">${l}</button>`).join('')}<button type="button" data-a="mapme" data-v="">Find me</button><button type="button" data-a="mapz" data-v="1.5" aria-label="Zoom in">+</button><button type="button" data-a="mapz" data-v=".67" aria-label="Zoom out">−</button></div></div>
-  <p class="lead">${c.trip?.roam?'Tap a place to track it on foot. Use a signpost for automatic travel.':'Tap a place to plan a route.'} Drag to move the map and pinch or scroll to zoom.</p>`; };
+U.views.map = c => { if (!V.w||V.owner!==c.id)home(c); const canvas=`<div id="map"><div id="mapkey">${WORLDS.map(([k, l]) => `<button type="button" data-a="world" data-v="${k}" aria-pressed="${V.w === k}">${l}</button>`).join('')}<button type="button" data-a="mapme" data-v="">Find me</button><button type="button" data-a="mapz" data-v="1.5" aria-label="Zoom in">+</button><button type="button" data-a="mapz" data-v=".67" aria-label="Zoom out">−</button></div></div>
+  `;
+  if(desktop())return `<div class="atlasLayout">${canvas}${atlasSidebar(c)}</div><small class="atlasHint">Choose a site to inspect it. Drag to pan or scroll to zoom.</small>`;
+  return canvas+`<p class="lead">${c.trip?.roam?'Tap a place to track it on foot. Use a signpost for automatic travel.':'Tap a place to plan a route.'} Drag to move the map and pinch or scroll to zoom.</p>`; };
 U.views.nearby = c => `<h2>Good places near you</h2><p class="lead">Hunting grounds for your level, nearest first. The gold multiplier shows how much more you earn farther from an inn.</p><div class="list">${near(c).map(({p, r}) => `<button type="button" class="row" data-a="sheet" data-v="place:${p.i}"><span class="m"><b>${e(G.t(p.n))}</b><small><span class="${U.con(c, p.lv)}">${p.lo} to ${p.hi}</span>, ${e(G.t(p.z))}, ${p.i === (c.trip ? c.trip.at : c.at) ? 'you are here' : U.dur(r.sec)}</small></span><b class="gold">×${X.pay(c, p).toFixed(2)}</b></button>`).join('') || '<p style="padding:12px 0">Nothing for your level within reach on foot. Travel from an inn.</p>'}</div>`;
-U.after.map = () => { const m = $('map'); if (m && cv.parentNode !== m) m.prepend(cv); if (U.sheet == null) V.pick = null; draw(); };
-Object.assign(U.acts, {world:v => { const c = U.c, P = inWorld(v); V.w = v; const h = at(c.trip ? c.trip.at : c.at); if (cont(h.z) === v) home(c); else { const l = P.filter(p => G.isInn(p) && G.welcome(c, p)), q = l[0] || P[0]; V.x = -q.y; V.y = -q.x; V.k = .035; clampView(); } }, mapme:(v, c) => home(c), mapz:v => zoom(+v)});
+U.after.map = () => { const m = $('map'); if (m && cv.parentNode !== m) m.prepend(cv); if (!desktop()&&U.sheet == null) V.pick = null; draw(); };
+Object.assign(U.acts, {world:v => { const c = U.c, P = inWorld(v); V.w = v; V.pick=null; const h = at(c.trip ? c.trip.at : c.at); if (cont(h.z) === v) home(c); else { const l = P.filter(p => G.isInn(p) && G.welcome(c, p)), q = l[0] || P[0]; V.x = -q.y; V.y = -q.x; V.k = .035; clampView(); } }, mapme:(v, c) => home(c), mapz:v => zoom(+v)});
 if (document.fonts) document.fonts.ready.then(() => draw());
 
 // ---------- one place ----------
@@ -123,5 +243,5 @@ U.views.war = c => {
   <h3>${r ? RN[r - 1] : 'No rank yet'}</h3>${r < 14 ? U.bar((c.honor - pv) / (nx - pv), `Next: ${RN[r]}`, `${n(c.honor)} / ${n(nx)} Honor`) : ''}<div class="big"><div><b>${n(c.st.pk || 0)}</b>players killed</div><div><b>${n(c.st.trips || 0)}</b>trips home</div><div><b>${U.money(c.st.best || 0)}</b>best haul</div></div>
   <h3>They remember you</h3>${(c.rivals || []).length ? `<p class="lead">These have beaten you and still have your things. Now and then one comes back for more.</p><div class="list">${c.rivals.map(f => `<div class="row"><div class="m"><b>${U.nm(f.n)}</b>, level ${f.lvl} ${G.CLASSES[f.cls].n}<small>Beat you ${f.wins > 1 ? `${f.wins} times` : 'once'}. Holds ${U.money(f.gold + X.worth(f.bag))} worth${Object.keys(f.bag).filter(id => G.item(id) && G.item(id).slot).slice(0, 3).map(id => ', ' + U.link(id)).join('')}</small></div></div>`).join('')}</div>` : '<p class="lead">Nobody holds a grudge yet. Anyone who beats you ends up here, with your gear, until you take it back.</p>'}`;
 };
-U.acts.mapz2 = z => { const p = G.placesIn(z)[0]; V.w = cont(p.z); const l = G.placesIn(z); V.x = -l.reduce((a, p) => a + p.y, 0) / l.length; V.y = -l.reduce((a, p) => a + p.x, 0) / l.length; V.k = .06; U.sub.map = 'map'; };
+U.acts.mapz2 = z => { V.owner=U.c.id;V.pick=null; const p = G.placesIn(z)[0]; V.w = cont(p.z); const l = G.placesIn(z); V.x = -l.reduce((a, p) => a + p.y, 0) / l.length; V.y = -l.reduce((a, p) => a + p.x, 0) / l.length; V.k = .06; if(desktop())U.desktop.open('map');else U.sub.map = 'map'; };
 }

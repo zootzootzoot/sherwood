@@ -23,7 +23,7 @@ const HTML = `<div id="d-nums" aria-hidden="true"></div><div id="d-bars"><i></i>
 <button type="button" id="d-cue" class="cue" aria-label="Something moved. Turn to face it">${S.CUE}</button><div id="d-pack" role="group" aria-label="Choose a target"></div><p id="d-cc" role="status"><b></b><i></i></p><button type="button" id="d-run">Drop the bag and run</button><p id="d-call" role="status"></p><div id="d-stick" aria-hidden="true"><i></i></div>
 <main id="d-pad" aria-label="Fight controls"><div id="d-row"></div><p id="d-thumb" aria-hidden="true">Drag to move</p>
 <div id="d-ring"><button type="button" id="d-attack" aria-label="Attack. Hold to repeat" aria-keyshortcuts="Space J"><svg viewBox="0 0 24 24"><path></path></svg><span></span><em id="d-flow"></em><kbd aria-hidden="true">Space</kbd></button></div>
-<p id="d-why" role="status"></p><p id="d-own"><b></b><i></i></p><div class="auras" id="d-aurasA"></div><div id="d-mine"><div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="bar rage"><i class="fill"></i></div></div><b id="d-hp"></b></div></main>
+<p id="d-guide">WASD move · Drag to look · Wheel zoom · Home reset<span> · Tab target</span></p><p id="d-why" role="status"></p><p id="d-own"><b></b><i></i></p><div class="auras" id="d-aurasA"></div><div id="d-mine"><div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="bar rage"><i class="fill"></i></div></div><b id="d-hp"></b></div></main>
 <button type="button" id="d-snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="w" d="M15.5 8.500a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
 
 // Who decides the fight. Your own device does for enemies the game made up: this wraps its rules so a server can stand in the same place (see online).
@@ -86,7 +86,8 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   // staging scale. Both map actors, cues and thrown items through this frame.
   const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
   const fieldCamera=field&&G.explore.sharedCamera(G.ui.c);
-  let freeCamera=null, mouse=null;
+  let freeCamera=null, mouse=null, zoom=1;
+  const desktopFight=matchMedia('(min-width:1100px) and (min-height:650px)');
   if(matchMedia('(pointer:fine)').matches)$('thumb').textContent='Drag to look · WASD to move';
   if(field)root.classList.add('fieldDuel');
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
@@ -160,15 +161,8 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     const hp = active() === A0 ? show.a : ally.show;
     for (const [el, v] of [[mine.querySelector('.bar'), hp], [$('foe').querySelector('.bar'), show.b]]) for (const i of el.children) i.style.transform = `scaleX(${v})`; $('hp').textContent = Math.round(hp * (active() === A0 ? spec.me.maxHp : ally.V.max)); mine.classList.toggle('low', hp < .35); };
   const btns = Slots.build($('ring'), $('row'), wire), el = k => k === 'attack' ? $('attack') : btns.find(b => b.dataset.k === k); Slots.fill(btns, M.slots);
-  const shortcuts = '1234567890-=';
-  btns.forEach((button, i) => {
-    const key = document.createElement('kbd');
-    key.textContent = shortcuts[i];
-    key.setAttribute('aria-hidden','true');
-    button.setAttribute('aria-keyshortcuts', shortcuts[i]);
-    // Slots.fill updates the first and last children when the kit changes.
-    button.lastChild.before(key);
-  });
+  const shortcuts=Slots.bindings();
+  Slots.labelKeys(btns,shortcuts);
   // One thing at a time, the first time it matters, in slow motion
   const told = new Set(), teach = (id, title, sub, btn) => { if (know[id] || tip || told.has(id)) return; told.add(id); tip = id; tipAt = clock; call(title, sub, true); if (btn && el(btn)) el(btn).classList.add('hint'); if (!M.shared) slowTo = .3; }, unhint = () => { for (const b of root.querySelectorAll('.hint')) b.classList.remove('hint'); };
   const drop = () => { tip = ''; slowTo = 1; uncall(); unhint(); }, taught = id => { if (tip !== id) return; know[id] = 1; keep('sherwood.taught', know); tip = ''; slowTo = 1; uncall(); unhint(); };
@@ -648,15 +642,42 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     } }
     if(looking)return;
     stick.id = null; stick.up = clock; stick.x = stick.y = 0; knob.className = ''; if (M.live && live()) M.move(0, 0); });
-  const KEY = c => c === 'KeyJ' || c === 'Space' ? 'attack' : c === 'Minus' ? btns[10].dataset.k : c === 'Equal' ? btns[11].dataset.k : /^Digit\d$/.test(c) ? btns[(+c[5] || 10) - 1].dataset.k : null, held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } if (M.live && live()) steerStick(); };
-  on(window, 'keydown', e => { if (e.repeat || !live()) return; if (ally && !e.altKey && !e.ctrlKey && !e.metaKey) {
+  const KEY = code=>{
+    if(code==='KeyJ'||code==='Space')return 'attack';
+    const key=code==='Minus'?'-':code==='Equal'?'=':/^(Digit[0-9]|Key[A-Z])$/.test(code)?code.at(-1):'';
+    return key?btns[shortcuts.indexOf(key)]?.dataset.k:null;
+  };
+  const held = new Set(), DIR = {KeyW:[0, -1], ArrowUp:[0, -1], KeyS:[0, 1], ArrowDown:[0, 1], KeyA:[-1, 0], ArrowLeft:[-1, 0], KeyD:[1, 0], ArrowRight:[1, 0]}, steer = () => { stick.x = stick.y = 0; for (const k of held) { stick.x += DIR[k][0]; stick.y += DIR[k][1]; } if (M.live && live()) steerStick(); };
+  // Lens zoom and recentering are client-only. Physical reach is unchanged.
+  on(root,'wheel',e=>{
+    if(!desktopFight.matches||!live()||e.ctrlKey||e.metaKey||!e.deltaY)return;
+    e.preventDefault();
+    const delta=Math.max(-180,Math.min(180,e.deltaY*(e.deltaMode?32:1)));
+    zoom=Math.max(.75,Math.min(1.65,zoom*Math.exp(-delta*.0014)));
+  },{passive:false});
+  const editing='input,textarea,select,[contenteditable],dialog[open],#kit.open';
+  on(document,'focusin',e=>{if(e.target.closest?.(editing))resetInput();});
+  on(window, 'keydown', e => {
+    if(e.repeat||!live()||e.isComposing||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||
+        e.target.closest?.(editing)||document.querySelector('dialog[open],#kit.open'))return;
+    if(e.code==='Home'&&desktopFight.matches){
+      e.preventDefault();zoom=1;freeCamera=null;
+      if(ally)viewTo=Math.PI+.48;
+      if(field){
+        fieldCamera.cameraPitch=.56;
+        fieldCamera.cameraYaw=-Math.atan2(mp.x-fp.x,mp.z-fp.z);
+        view=viewTo=-fieldCamera.cameraYaw;
+      }
+      return;
+    }
+    if (ally) {
     if (e.code === 'KeyE' && !cue) { e.preventDefault(); selectPilot(spec.party?.fixed ? spec.party.selected : M.F.selected === 'a' ? 'p' : 'a'); return; }
     if (e.code === 'Escape') { e.preventDefault(); selectPilot(null); return; }
     if (e.code === 'KeyH' && M.F.selected === 'p') { e.preventDefault(); cycleHeal(); return; }
     if (!controls()) return;
   }
-  if(field && e.code==='Tab' && !e.altKey && !e.ctrlKey && !e.metaKey &&
-      !e.target.closest?.('input,textarea,select,[contenteditable],a,button') && controls()){
+  if(pack && e.code==='Tab' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+      !e.target.closest?.('a,button:focus-visible') && controls()){
     const choices=recs.filter(r=>!r.dead&&r.V.hp>0&&!barred(r)&&r.f.dis<.97);
     if(choices.length>1){
       e.preventDefault();
@@ -665,6 +686,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     }
     return;
   }
+  if(e.code==='Space'&&e.target.closest?.('button:focus-visible,a'))return;
   const k = KEY(e.code); if (cue && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if ((e.code === 'KeyQ') === (cue.side < 0)) face(); } else if (k && k !== 'null') { e.preventDefault(); if (k === 'attack') startAttack(e.code); else use(k); } else if (DIR[e.code]) { e.preventDefault(); held.add(e.code); hands = true; steer(); } }); on(window, 'keyup', e => { releaseAttack(e.code); if (held.delete(e.code)) { stick.up = clock; steer(); } });
   const resetInput = (send = true) => {
     releaseAttack(); held.clear(); mouse=null; stick.id = null; stick.up = clock;
@@ -825,6 +847,11 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; if(field)fieldTerrain(dt); W.update(dt, field?mp.z:cz, cam, true); W.flake(FX, field?mp.z:cz, dt,field?mp.x:0); scene.fog.density = Math.min(scene.fog.density, .034 * (cam.userData.airScale || 1)); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x = cx+2.6; W.moon.target.updateMatrixWorld();
     watch(dt); spells(dt); FX.update(dt);
     // camera
+    const lens=live()?zoom:1;
+    if(cam.zoom!==lens){
+      cam.zoom=calm||Math.abs(lens-cam.zoom)<.001?lens:cam.zoom+(lens-cam.zoom)*(1-Math.exp(-16*real));
+      cam.updateProjectionMatrix();
+    }
     trauma=Math.max(0,trauma-real*1.9);
     const tr=calm?0:trauma*trauma;
     if(!field&&freeCamera&&live()){

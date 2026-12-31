@@ -1,0 +1,68 @@
+/* Columns respond to the workbench window, independently of the viewport. */
+.workDesk {
+  container: workshop / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.workDesk .benchColumns {
+  display: grid;
+  gap: 15px;
+  align-items: start;
+}
+.workDesk .benchColumns section, .workDesk .workOrders>div, .batchPlan {
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+}
+@container workshop (min-width: 570px) {
+  .workDesk .benchColumns { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr) }
+  .workDesk .benchColumns>section+section:not(:empty) { border-left: 1px solid var(--line); padding-left: 14px }
+  .workDesk .benchColumns:has(>section:last-child:empty) { grid-template-columns: minmax(0,1fr) }
+}
+.workDesk h3 { margin: 0; color: var(--parchment) }
+.workDesk .benchHeader, .batchPlan .benchHeader, .workDesk .makerLine {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.workDesk .benchHeader, .batchPlan .benchHeader { justify-content: space-between; flex-wrap: wrap }
+.workDesk .benches {
+  background: linear-gradient(90deg, #658f762b, #90aa9d06);
+  border-block: 1px solid var(--rule);
+  padding: 10px;
+}
+.workDesk .benches h3, .workDesk .workOrders .contract>b:first-child, .batchPlan .benchHeader b { color: var(--gold) }
+.workDesk .makerLine { border-top: 1px solid var(--line); padding-block: 7px }
+.workDesk .benches .makerLine { margin-top: 8px }
+.workDesk .makerLine>div { flex: 1; min-width: 0 }
+.workDesk .makerLine .ic, .workDesk .list .ic { width: 36px; height: 36px }
+.workDesk small, .workDesk .row small, .batchPlan small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.workDesk .makerLine .pbar { margin: 5px 0 }
+.workDesk .btn, #sheet .batchPlan .btn { min-height: 32px; padding: 4px 10px }
+.workDesk .list .row { min-height: 42px; padding: 7px 9px; gap: 7px; border-color: var(--line) }
+.workDesk button.row:hover, .workDesk button.row:focus-visible { background: #dabe801c }
+.workDesk .workOrders .contract {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+}
+.workDesk .workOrders p { font-size: 14px; margin: 0 }
+.workDesk table, .batchPlan table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.workDesk :is(td,th), .batchPlan :is(td,th) { border-bottom: 1px solid var(--line); padding: 6px 3px; text-align: right }
+.workDesk :is(td,th):first-child, .batchPlan :is(td,th):first-child { text-align: left }
+.workDesk th, .batchPlan th { color: var(--brass); font-weight: 550; background: #06161780 }
+.workDesk td .it, .batchPlan td .it { font-size: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere }
+.batchPlan tbody tr:hover { background: #dabe8010 }

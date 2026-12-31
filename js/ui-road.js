@@ -309,15 +309,70 @@ const workshop=(w,c,travel)=>{
 const roster=(c,partner,departing)=>'<h3>Inn assignments</h3>'+
   G.acct.chars.map(w=>workshop(w,c,departing&&(w===c||w===partner))).join('')+
   U.btn('companyWorkshop','','Workshop & supplies'+(X.contracts.some(o=>X.customer(c,o.key))?' · City work orders':''),'alt');
+// The desktop board reads the same draft and actual workshop clocks as the
+// narrow sheet. A character on the road can inspect work but cannot assign it.
+const companyMember=(c,w,travels,canPlan)=>{
+  const index=Object.keys(G.RACES).indexOf(w.race)+(w.body==='female'?10:0);
+  const issue=canPlan&&w!==c?X.companyIssue(c,w):'';
+  const duty=travels?(w===c?'Captain':'Partner'):w.job?'Workshop':'At home';
+  const location=travels&&c.trip?at(c.trip.at):at(w.at);
+  const j=w.job,away=!!(c.trip&&travels),station=!c.trip&&!c.act&&X.parked(w)&&(w===c||G.hasAH(at(w.at)));
+  let job='';
+  if(j){
+    const now=j.left??(away?c.trip.since:c.t),left=Math.max(0,j.t0+j.n*j.T-now);
+    const ready=Math.min(j.n,Math.max(j.done,Math.floor((now-j.t0)/j.T)));
+    const order=X.contracts.find(o=>o.key===(j.infirmary?'clinic':j.customer));
+    job=U.bar(ready/j.n,e(G.t(G.RECIPES[j.r].n)),ready+' / '+j.n)+
+      '<small>'+(order?e(order.name)+' · ':'')+(left?(away?'Paused · ':travels?'Pauses on departure · ':'')+U.dur(left)+' left':'Ready')+'</small>';
+  }
+  const skills=station?['First Aid','Cooking','Alchemy'].filter(k=>w.prof[k]):[];
+  return '<article class="hqHero'+(travels?' hqGoing':'')+'">'+
+    '<div class="hqIdentity"><span aria-hidden="true" class="faceTile" style="background-position:'+index%5*25+'% '+Math.floor(index/5)*100/3+'%"></span>'+
+    '<div><b>'+U.nm(w.name)+'</b><small>Lv '+w.lvl+' '+e(G.CLASSES[w.cls].n)+' · '+pn(location)+'</small></div></div>'+
+    '<div class="hqRole"><strong>'+duty+'</strong>'+
+    (w!==c&&canPlan&&!issue?U.btn('companyMate',travels?'-':w.id,travels?'Leave at inn':'Bring along','alt'):'')+'</div>'+
+    (issue?'<small>'+e(issue)+'</small>':'')+job+
+    (skills.length?'<div class="hqTrades">'+skills.map(k=>U.btn('companyCraft',w.id+':'+k,k+' '+w.prof[k].s,'alt')).join('')+'</div>':'')+'</article>';
+};
+const companyBoard=(c,partner,canPlan,plan,controls='',load='')=>{
+  const stock=!c.trip&&c.stock&&X.stockStatus(c),last=c.last?.company;
+  const route=c.trip?.party?.chapter==='company'?at(c.trip.party.stop):at(c.at);
+  return U.head('Company patrol')+'<div class="hq"><section><h3>'+G.emblem('soc')+' Company roster</h3>'+
+    G.acct.chars.map(w=>companyMember(c,w,w===partner||w===c&&!!(canPlan||c.trip),canPlan)).join('')+
+    (stock?'<div class="hqSupply"><b>'+e(G.t(stock.r.n))+' · '+G.count(c,stock.r.n)+' / '+c.stock.target+'</b><small>'+e(stock.status)+'</small></div>':'')+
+    load+(!c.trip&&!c.act?U.btn('companyWorkshop','',X.contracts.some(o=>X.customer(c,o.key))?'Workshop & city orders':'Workshop & supplies','alt')+
+      controls+U.btn('sheet','menu','Manage heroes','alt'):'')+
+    '</section><section><h3>'+G.emblem('map')+' '+pn(route)+'</h3>'+plan+
+    (last&&!c.trip?U.btn('sheet','report','Last patrol · '+e(last.reason)+' · '+last.count+' / '+last.limit,'alt'):'')+'</section></div>';
+};
+const companyInField=c=>{
+  const t=c.trip,p=t?.party;
+  if(p?.chapter!=='company')return companyBoard(c,null,false,'<p>Return to an inn to give new orders.</p>');
+  const h=X.haul(c);
+  return companyBoard(c,companyPair(p),false,companyAhead(c,t,p)+
+    '<h4>Expedition</h4>'+U.bar(p.count/p.limit,'Packs cleared',p.count+' / '+p.limit)+
+    '<p>'+t.kills+' kills · '+U.money(h.worth)+' carried · '+U.dur(c.t-t.since)+' away</p>'+
+    '<p>Bandages left · '+((p.packed||0)-(p.used||0))+'<br>Potions left · '+((p.bottles||0)-(p.drank||0))+'</p>'+
+    U.btn('sheet','haul','Review shared haul','alt')+
+    (t.home1?'':U.btn('bank','walk',p.recall?'Returning after combat':'Return home','alt',!!p.recall))+
+    '<small>New assignments open when the party reaches '+pn(at(t.base))+'.</small>');
+};
 U.sheets.company=c=>{
   const A=G.acct,stops=X.companyStops(c),p=U.f.company??={...c.companyPlan};
-  if(!X.parked(c)||c.act)return U.head('Company patrol')+'<p>Return to an inn to give new orders.</p>';
+  const desktop=U.desktop?.active;
+  if(!X.parked(c)||c.act)return desktop?companyInField(c):U.head('Company patrol')+'<p>Return to an inn to give new orders.</p>';
   const recruit=X.earnedSeat(c)&&X.slots(A)===1?U.btn('enlist','','Open your earned character slot','cta'):'';
   const create=A.chars.length<X.slots(A)?U.btn('newchar','','Create a companion','alt'):'';
-  const head=U.head('Company patrol',pn(at(c.at))+' · One expedition')+recruit+create+
+  const controls=recruit+create+
     (recruit||create?'<p class="lead">Make a second hero of your faction. Win their first fight, return to this inn and switch back to your captain.</p>':'');
-  if(!stops.length)return head+roster(c,null,false)+'<p>Master a protected hunting ground, then start here or at another inn on that route.</p>'+
+  const head=U.head('Company patrol',pn(at(c.at))+' · One expedition')+controls;
+  if(!stops.length){
+    const m=X.mastery(c,at(c.at).z);
+    const learn=(m&&m.done<m.need?U.bar(m.done/m.need,'Local hunts',m.done+' / '+m.need):'')+
+    '<p>Master a protected hunting ground, then start here or at another inn on that route.</p>'+
     A.chars.filter(w=>w!==c&&X.companyStops(w).length).map(w=>U.btn('swap',w.id,'Lead with '+e(w.name),'alt')).join('')+U.btn('sheet','fly','Travel','alt');
+    return desktop?companyBoard(c,null,false,learn,controls):head+roster(c,null,false)+learn;
+  }
   const pick=stops.find(s=>s.i===p.stop)||stops[0];
   p.stop=pick.i;p.size??=1;p.limit??=12;
   const choices=A.chars.filter(w=>w!==c),eligible=choices.filter(w=>!X.companyIssue(c,w));
@@ -329,29 +384,48 @@ U.sheets.company=c=>{
   const potions=Object.keys(c.bag).filter(X.companyPotion);
   if(p.potion&&!potions.includes(p.potion))potions.push(p.potion);
   const routes=stops.map(s=>[s.i,pn(s)+' · '+s.lo+'–'+s.hi]);
+  const ground=
+    (desktop?'':'<h3>Hunting ground</h3>')+chips('companyStop',p.stop,routes,0)+
+    (s&&!s.found&&s.site===p.stop&&s.index<=s.boss&&!(desktop&&prey)?'<p class="note">'+e(s.lead)+'</p>':'');
+  const tactics=
+    (partner?'<h3>'+e(partner.name)+' · target priority</h3>'+chips('companyFocus',p.focus,[[0,'Class plan'],[1,duel?.healer?'Focus whistler':'Focus runners'],[2,'Assist captain']],0)+
+      (p.focus===2?'<small>Attack your current target. Urgent healing comes first.</small>':p.focus===1&&duel?.healer?'<small>Target the whistler on interception, runners on patrol.</small>':''):'');
+  const supplies=
+    (stock||p.linen?'<h3>Linen bandages · '+stock+' stored</h3>'+chips('companyLinen',p.linen,[[0,'None'],[1,'Up to 1'],[4,'Up to 4']])+
+      '<small>Pack '+Math.min(p.linen,stock)+'. After resting, treat the hero with the lowest health below 70%. One bandage per break.</small>':'')+
+    (potions.length?'<h3>Shared potions · up to two</h3>'+chips('companyPotion',p.potion,[['','None'],...potions.map(id=>[id,e(G.t(id))+' × '+Math.min(2,G.loose(c,id))])],0)+
+      '<small>Between packs, restore the lowest health or mana below 35% before using bandages. One potion per two minutes.</small>':'');
+  const special=
+    (prey?'<div class="contract"><b>'+e(G.t(prey[1]))+' · Lv '+prey[3]+'–'+prey[4]+'</b><p>'+(desktop?e(s.lead)+' Win one fight on orders to bring the clue home.':'Track this creature for one fight on orders. Win to bring the clue home. The leader waits for a separate trip.')+'</p>'+
+      U.btn('sendCompany','investigate','Track '+e(G.t(prey[1])),'cta')+'</div><h3>Or patrol as usual</h3>':'')+
+    (duel?'<div class="contract"><b>'+e(duel.next.q.s.leader)+'</b><p>'+e(duel.clue)+'</p><p>One fight. Engage on arrival within 45 seconds or return safely. Win for quest credit. A defeat ends the trip.</p>'+
+      U.btn('sendCompany','story','Intercept '+e(duel.next.q.s.leader),'cta')+'</div><h3>Or patrol as usual</h3>':'');
+  const limits=
+    '<h3>Pull size</h3>'+chips('companySize',p.size,[[1,'Singles'],[2,'Pairs']])+
+    '<h3>Return after</h3>'+chips('companyLimit',p.limit,[3,12,60,240].map(k=>[k,k+' packs']));
+  const send=U.btn('sendCompany','','Send '+e(c.name)+(partner?' & '+e(partner.name):'')+' · '+p.limit+' packs','cta');
+  if(desktop){
+    const medicine=Math.min(p.linen,stock),bottles=p.potion?Math.min(2,G.loose(c,p.potion)):0;
+    const packing=(medicine?medicine+' bandage'+(medicine>1?'s':''):'')+
+      (bottles?(medicine?' · ':'')+bottles+' × '+e(G.t(p.potion)):'');
+    const distance=at(c.at).to.find(([i])=>i===pick.i)[1];
+    const patrol='<div class="hqRoute"><b>'+pn(pick)+'</b><small>Protected road · '+n(distance)+' yd each way · Lv '+pick.lo+'–'+pick.hi+'</small></div>'+
+      ground+tactics+special+
+      '<div class="hqLimits">'+limits+'</div>'+
+      '<small>Orders skip bosses. Take control between packs. Defeat, retreat, a relic or full bags end the trip. '+e(c.name)+' keeps prior wins.'+(partner?' Split base kill XP. Switch with E.':'')+' Travellers pause crafting.</small>'+
+      '<div class="hqDispatch"><small>'+ (packing||'No supplies packed')+' · '+(p.size===2?'Pairs':'Singles')+'</small>'+send+'</div>';
+    return companyBoard(c,partner,true,patrol,controls,supplies?'<div class="hqLoad">'+supplies+'</div>':'');
+  }
   return head+'<h3>Who travels with '+e(c.name)+'?</h3>'+
     chips('companyMate',p.mate||'-',[['-','Solo'],...eligible.map(w=>[w.id,e(w.name)+' · '+w.lvl+' '+e(G.CLASSES[w.cls].n)])],0)+
     choices.filter(w=>!eligible.includes(w)).map(w=>'<p class="lead">'+e(w.name)+' · '+e(X.companyIssue(c,w))+'</p>').join('')+
     (choices.length?U.btn('sheet','menu','Manage heroes','alt'):'')+
     roster(c,partner,true)+
-    '<h3>Hunting ground</h3>'+chips('companyStop',p.stop,routes,0)+
-    (s&&!s.found&&s.site===p.stop&&s.index<=s.boss?'<p class="note">'+e(s.lead)+'</p>':'')+
-    (partner?'<h3>'+e(partner.name)+' · target priority</h3>'+chips('companyFocus',p.focus,[[0,'Class plan'],[1,duel?.healer?'Focus whistler':'Focus runners'],[2,'Assist captain']],0)+
-      (p.focus===2?'<small>Attack your current target. Urgent healing comes first.</small>':p.focus===1&&duel?.healer?'<small>Target the whistler on interception, runners on patrol.</small>':''):'')+
-    (stock||p.linen?'<h3>Linen bandages · '+stock+' stored</h3>'+chips('companyLinen',p.linen,[[0,'None'],[1,'Up to 1'],[4,'Up to 4']])+
-      '<small>Pack '+Math.min(p.linen,stock)+'. After resting, treat the hero with the lowest health below 70%. One bandage per break.</small>':'')+
-    (potions.length?'<h3>Shared potions · up to two</h3>'+chips('companyPotion',p.potion,[['','None'],...potions.map(id=>[id,e(G.t(id))+' × '+Math.min(2,G.loose(c,id))])],0)+
-      '<small>Between packs, restore the lowest health or mana below 35% before using bandages. One potion per two minutes.</small>':'')+
-    (prey?'<div class="contract"><b>'+e(G.t(prey[1]))+' · Lv '+prey[3]+'–'+prey[4]+'</b><p>Track this creature for one fight on orders. Win to bring the clue home. The leader waits for a separate trip.</p>'+
-      U.btn('sendCompany','investigate','Track '+e(G.t(prey[1])),'cta')+'</div><h3>Or patrol as usual</h3>':'')+
-    (duel?'<div class="contract"><b>'+e(duel.next.q.s.leader)+'</b><p>'+e(duel.clue)+'</p><p>One fight. Engage on arrival within 45 seconds or return safely. Win for quest credit. A defeat ends the trip.</p>'+
-      U.btn('sendCompany','story','Intercept '+e(duel.next.q.s.leader),'cta')+'</div><h3>Or patrol as usual</h3>':'')+
-    '<h3>Pull size</h3>'+chips('companySize',p.size,[[1,'Singles'],[2,'Pairs']])+
-    '<h3>Return after</h3>'+chips('companyLimit',p.limit,[3,12,60,240].map(k=>[k,k+' packs']))+
+    ground+tactics+supplies+special+limits+
     '<p class="note">The patrol fights while you’re away. Step in between packs'+(partner?' and tap either portrait to switch heroes. Split base kill XP. '+e(partner.name)+' receives their share at the inn.':'.')+
     ' '+e(c.name)+' keeps the haul. Patrols can uncover clues. They skip bosses.</p>'+
     '<p class="lead">Protected road · Return early on defeat, retreat, a relic or full bags. Keep prior wins. Deployed heroes pause crafting.</p>'+
-    U.btn('sendCompany','','Send '+e(c.name)+(partner?' & '+e(partner.name):'')+' · '+p.limit+' packs','cta');
+    send;
 };
 Object.assign(U.acts,{
   enlist:async()=>{await U.order('recruit');U.toast('Room for your next hero');},
@@ -362,15 +436,16 @@ Object.assign(U.acts,{
   companyCraft:v=>{
     const [id,skill]=v.split(':');
     U.f.pw=id;U.f.pr=skill;U.f.rf='all';
-    U.acts.goto('chr:jobs');
+    if(U.desktop?.active)U.desktop.open('jobs');else U.acts.goto('chr:jobs');
   },
   companyPotion:v=>{U.f.company.potion=v;},
-  companyWorkshop:()=>{U.f.pr=U.f.pw='';U.acts.goto('chr:jobs');},
+  companyWorkshop:()=>{U.f.pr=U.f.pw='';if(U.desktop?.active)U.desktop.open('jobs');else U.acts.goto('chr:jobs');},
   companyFocus:v=>{U.f.company.focus=+v;},
   companyLinen:v=>{U.f.company.linen=+v;},
   sendCompany:async v=>{
     await U.order('start',{company:{...U.f.company,...(v==='story'?{story:true}:v==='investigate'?{investigate:true}:{})}});
-    U.f={};U.close();U.tab='adv';U.sub.adv='now';
+    if(U.desktop?.active){U.desktop.close('company');delete U.f.company;}else U.f={};
+    U.close();U.tab='adv';U.sub.adv='now';
   }
 });
 const companyAhead=(c,t,p)=>{
