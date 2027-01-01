@@ -107,11 +107,15 @@ let drawer='';
 U.acts.roadDrawer = name => {
   drawer=drawer===name?'':name;
 };
-const roadTools = c => '<span class="roadTools">'+
-  (G.stage?.on && X.canRoam(c) ? '<button type="button" data-a="roam" data-v="enter">Explore</button>' : '')+
-  ['Quests','Travel'].map(name=>
-  `<button type="button" data-a="roadDrawer" data-v="${name}" aria-controls="road${name}" aria-expanded="${drawer===name}">${name}</button>`
-).join('')+'</span>';
+const roadTools = c => {
+  const op=G.explore.roadAction(c);
+  return '<span class="roadTools">'+
+    (op?`<button type="button" data-a="roam" data-v="${op}" aria-label="Explore on foot">
+      <span>Explore<span> on foot</span></span><kbd aria-hidden="true">WASD</kbd></button>`:'')+
+    ['Quests','Travel'].map(name=>
+      `<button type="button" data-a="roadDrawer" data-v="${name}" aria-controls="road${name}" aria-expanded="${drawer===name}">${name}</button>`
+    ).join('')+'</span>';
+};
 const ahead = (c,tools='') => {
   const t = c.trip, F = c.F; if (!t || t.phase === 'camp' || t.phase === 'fight' || c.act?.t !== 'road') return tools?'<div class="ahead"><div>'+tools+'</div></div>':''; const place = mood(c, at(t.at)), k = t.streak || 0, run = k ? `<span class="streak">${k} in a row <b>+${k * 10}%</b></span>` : '', then = t.then ? `<small>${{bank:'Heading home', go:'Moving on', camp:'Making camp'}[t.then[0]]} when this is over</small>` : '';
   if (X.busy(c)) return `<div class="ahead fighting"><div>${place}${run}${tools}</div><p>${F.adds.length ? `<b class="bad">${F.adds.length + 1} of them.</b> ${F.adds.map(m => e(m.n)).join(', ')} ${F.adds.length > 1 ? 'are' : 'is'} on you too.` : F.m.strikeAt && !F.m.struck ? '<b class="bad">It is winding up a heavy blow!</b>' : F.m.ran && !F.m.told ? `<b class="bad">${e(F.m.n)} is running for help!</b>` : `Fighting ${e(F.m.n)}`}</p>${then}${U.btn('flee', '', 'Run', 'alt')}</div>`;
@@ -1039,10 +1043,6 @@ const walkHUD = c => {
       ${roamMini([])}
     </div>`;
 };
-const walkControls = c => `<div class="walkControls">
-  ${X.canSteer(c)?'<button type="button" class="btn cta" data-a="roam" data-v="steer">Take control</button>':''}
-  ${roadTools(c)}
-</div>`;
 U.updateWalk = (c,pose) => {
   const hud=document.querySelector('#fieldHUD.autoRoad');
   if (!pose || !hud || c.trip?.phase!=='walk') return;
@@ -1134,7 +1134,7 @@ const out = c => {
     <div class="missions${party?'':' roadDeck'}" data-drawer="${drawer}">
       ${party ? partyAhead(c) : `${detourNote(t.detour)}${localTrail(c)}
       ${t.hunted?.prey && t.phase !== 'fight' ? hunted(c) : ''}
-      ${auto?walkControls(c):ahead(c,roadTools(c))}
+      ${auto?roadTools(c):ahead(c,roadTools(c))}
       ${t.find?`<div class="found"><b>${e(t.find.n)}</b> · Stay ${U.dur(t.find.end-c.t)}<div class="bar"><i id="fbar"></i></div></div>`:t.prize?`<p>Walk home with ${e(t.prize.n)}. You can be tracked.</p>`:''}
       <div id="roadQuests">
       ${hunt?bounty(c,hunt):q&&!q.s.leader?patrol(c,G.ZONE[P.z],q):''}
@@ -1283,10 +1283,14 @@ U.sheets.fly = c => {
   const q=(U.f.flyq||'').trim().toLowerCase();
   const hit=list.filter(({p})=>!q||(G.t(p.n)+' '+G.t(p.z)).toLowerCase().includes(q));
   const local=hit.filter(o=>o.path.legs.length===1);
+  const harness=c.lvl<60?'':X.hasParachute(c)?'Equipped · Jump from a raven to explore on foot.':
+    c.bag[G.PARACHUTE]?'Equip in either trinket slot to jump from a raven.':
+    c.st.skyfall?'Equip this trinket to jump from a raven.':'Defeat a raid boss at level 60 to earn this reusable parachute.';
   const row=({p,path})=>`<div class="row"><div class="m"><b>${pn(p)}</b><small>${zone(p.z)} · ${U.dur(path.sec)}</small>
     <small>${path.legs.length===1?travelName[path.legs[0].kind]:e(itinerary(path.legs))}</small></div>
     ${U.btn('flyto',p.i,path.legs[0].vessel?'Book · '+Math.ceil(path.legs[0].t0-c.t)+'s':'Board','alt')}</div>`;
   return U.head('Flight paths & crossings','From '+G.t(at(c.at).n))+
+    (harness?'<p class="lead">'+U.link(G.PARACHUTE)+' · '+harness+'</p>':'')+
     `<input type="search" id="flyq" placeholder="Search towns or zones" aria-label="Search towns" value="${e(U.f.flyq||'')}" data-c="noop">`+
     (!hit.length?'<p>No matching destination.</p>':'')+
     '<h3>Direct departures</h3><div class="list">'+local.map(row).join('')+'</div>'+
@@ -1297,14 +1301,32 @@ U.acts.deckView=(_,c)=>{
   const id=X.crossing(c)?.id;
   U.deckFocus=U.deckFocus===id?null:id;
 };
+U.jumpSite=c=>{
+  const pose=X.flightPose(c);
+  if(!pose)return '';
+  const target=X.landing(pose);
+  if(!target)return 'No clear landing nearby';
+  const z=at(target.at).z,d=Math.hypot(target.dx,target.dz);
+  const node=G.fieldDetails.nodes(c,pose,65,pose.at).find(n=>n.trained&&n.available&&!n.missing);
+  const detail=d>15?'Glide '+Math.ceil(d)+' m':node?node.name+' · '+Math.round(node.distance)+' m':'';
+  return zone(z)+' · '+(G.risky(c,z)?'PvP territory':'Home territory')+(detail?' · '+detail:'');
+};
 const aboard=c=>{
   const run=X.crossing(c),l=X.transit(c),waiting=l.vessel&&c.t<l.t0,later=c.fly.legs?.filter(q=>q.t0>=l.end)||[];
+  const lens=l.kind==='flight'&&G.stage?.on?'<small id="flightCamera">Drag to rotate · Scroll or pinch to zoom<span> · Home to reset</span></small>':'';
+  if(l.drop)return `<div class="at"><div><small>${G.PARACHUTE} · Parachuting</small>
+    <h2>${zone(at(l.to).z)}</h2><small>Near ${pn(at(l.to))} · ${G.risky(c,at(l.to).z)?'PvP territory':'Home territory'}</small></div></div>`+
+    way('way','Touchdown')+lens;
+  const jump=l.kind==='flight'&&X.hasParachute(c);
   return `<div class="at"><div><small>${travelName[l.kind]} · ${pn(at(l.from))}</small><h2>${pn(at(l.to))}</h2>
-  <small>${later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small>
+  <small>${later.length>1&&innerWidth<900?later.length+' more legs to '+pn(at(c.fly.to)):later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small>
   ${l.vessel?`<p class="lead">${c.t<l.board?'At the dock · Boarding in '+U.dur(l.board-c.t):waiting?'Aboard · Departing in '+U.dur(l.t0-c.t):'Underway · Arriving in '+U.dur(l.end-c.t)}</p>`:''}
   ${run?U.btn('deckView','',U.deckFocus===run.id?'Overview · Tap deck to move':'Walk the deck','alt'):''}
   ${waiting&&c.fly.manual?U.btn('roam','disembark','Stay at '+pn(at(l.from)),'alt'):''}</div></div>`+
-    way('way','Total time left');
+    way('way','Total time left')+
+    (jump?`<div class="btns fill">${U.btn('roam','jump','Parachute','cta')}</div>
+      <small id="jumpSite"></small>
+      <small>Jumping ends the flight. Normal ground dangers apply on landing.</small>`:'')+lens;
 };
 
 

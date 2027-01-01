@@ -378,6 +378,8 @@ G.loot = (c, id, how) => {
     }
     G.log(c, how || 'You receive loot:', 'loot', 0, id);
     if (up && u.can && c.set.auto !== 0) { const old = c.eq[u.p]; row.outcome = 'Equipped'; row.old = old; c.bag[id] = (c.bag[id] || 0) + 1; G.equip(c, id, u.p); if (old && c.soul !== old && G.used(c) > G.slots(c) && G.take(c, old, 1)) { c.gold += G.item(old).v; row.oldSold = true; } return; }
+    // Keep the once-per-character reward even if the boss filled the last slot.
+    if (id===G.PARACHUTE) { G.give(c,id,1,true); return; }
     if (it.q >= 3 && c.duty?.returnOn === 'rare' && c._drop) {
       if (!G.give(c, id, 1)) row.outcome = 'Sold · bags full'; return;
     }
@@ -963,6 +965,9 @@ const trophies = {
   'n_4': ['Ring of Fused Sand', 'Lightning in Glass']
 };
 G.TROPHIES = Object.create(null);
+G.PARACHUTE = 'Skyfall Harness';
+G.TROPHIES[G.PARACHUTE] = {s:'tr', il:65, req:60, q:4, bop:true, st:{sta:12},
+  fx:['Equip to jump from a raven at any point. The parachute opens automatically and lands you on foot. Reusable.']};
 for (const [ring, necklace] of Object.values(trophies)) {
   G.TROPHIES[ring] = {s:'fi', il:8, req:3, q:3, bop:true, st:{ap:4, sp:2}};
   G.TROPHIES[necklace] = {s:'ne', il:8, req:3, q:3, bop:true, st:{sta:3, spi:2}};
@@ -1322,7 +1327,14 @@ const groupEnd = (c, d, E, o) => {
       c._drop.rows.push({id, n:1, lost:true, outcome:winner + ' won'});
       G.log(c, winner + ' won', '', 0, id);
     } }
-    if (d.raid && E.boss) c.emb = (c.emb || 0) + 1; c.run.b++; c.run.p = 0; c.run.wipes = 0;
+    if (d.raid && E.boss) {
+      c.emb = (c.emb || 0) + 1;
+      if(c.lvl>=60&&!c.st.skyfall){
+        c.st.skyfall=1;
+        G.loot(c,G.PARACHUTE,'First level 60 raid victory');
+      }
+    }
+    c.run.b++; c.run.p = 0; c.run.wipes = 0;
     if (c.run.b >= d.bosses.length) {
       const first = !c.done[d.n]; c.done[d.n] = (c.done[d.n] || 0) + 1; c.st.dung++; G.log(c, `${d.n} cleared.`, 'ding');
       if (first && !d.raid) { const x = G.addXP(c, G.questXP(lv) * 5); G.log(c, `Dungeon quests turned in.${x ? ` +${x.toLocaleString('en-US')} XP` : ''}`, 'quest'); G.loot(c, G.randomGear(lv + 4, 3, c.cls, G.weights(c), c.lvl), 'Quest reward:'); }

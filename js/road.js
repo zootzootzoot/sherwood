@@ -1391,15 +1391,19 @@ G.road.dryStep=(id,a,b,x,z)=>{
   }
   return true;
 };
+function nearestField(land,wx,wz){
+  let nearest,dist=Infinity;
+  for(const p of land.wild){
+    const d=(wx-p.x)**2+(wz-p.z)**2;
+    if(d<dist){nearest=p.id;dist=d;}
+  }
+  return nearest;
+}
 const crossGround=(c,r,x,z)=>{
   const t=c.trip,o=origins[t.at],wx=o.x+x,wz=o.z+z;
   if(G.hollows?.level(t.at,r.x)){r.x=x;r.z=z;return '';}
   if(!G.road.onLand(t.at,wx,wz))return 'You have reached the shore.';
-  let nearest,dist=Infinity;
-  for(const p of G.road.land(t.at).wild){
-    const d=(wx-p.x)**2+(wz-p.z)**2;
-    if(d<dist){nearest=p.id;dist=d;}
-  }
+  const nearest=nearestField(G.road.land(t.at),wx,wz);
   if(nearest!==t.at){
     G.forfeitTrial(c);
     t.at=t.go=nearest;t.pin=1;
@@ -1509,10 +1513,11 @@ function patrol(p,time){
     yaw:angle+(back?Math.PI:0),moving,speed:moving?1.25:0};
 }
 G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos,time=c.t)=>{
-  if(!pose||!c.trip)return [];
-  const level=G.hollows?.level(c.trip.at,pose.x);
+  const at=pose?.air?pose.at:c.trip?.at;
+  if(!pose||at==null)return [];
+  const level=G.hollows?.level(at,pose.x);
   if(level)return G.hollows.residents(level,pose,range);
-  const o=origins[c.trip.at],land=G.road.land(c.trip.at),wx=o.x+pose.x,wz=o.z+pose.z,out=[];
+  const o=origins[at],land=G.road.land(at),wx=o.x+pose.x,wz=o.z+pose.z,out=[];
   for(let i=Math.floor((wx-range)/spacing);i<=Math.floor((wx+range)/spacing);i++)
     for(let j=Math.floor((wz-range)/spacing);j<=Math.floor((wz+range)/spacing);j++){
       const home=resident(land,o.world,i,j);
@@ -1525,7 +1530,7 @@ G.road.residents=(c,range=65,pose=c.trip?.roam||c.trip?.fieldPos,time=c.t)=>{
 G.road.neighbors=(c,pose,time=c.t)=>{
   const t=c.trip,out=[];
   for(const site of G.road.residents(c,65,pose,time)){
-    if(t.respawns?.[site.id]>c.t || t.pull?.field?.spawn===site.id)continue;
+    if(t?.respawns?.[site.id]>c.t || t?.pull?.field?.spawn===site.id)continue;
     const status=c._residents?.[site.id];
     if(!status)out.push(site);
     else if(status.battle)out.push({...site,battle:status.battle});
@@ -1634,6 +1639,7 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
+  if(op==='jump')return Object.keys(a).length===1?jump(c):invalid;
   if(op==='deck')return stepDeck(c,a);
   if(op==='disembark'&&Object.keys(a).length===1){
     const leg=G.road.transit(c);
@@ -2026,8 +2032,93 @@ const fly = (c,to,manual=false) => {
 G.road.transit=c=>{
   const f=c.fly;
   if(!f)return null;
+  if(f.drop)return f;
   return f.legs?.find(l=>l.end>c.t)||f.legs?.at(-1)||{...f,kind:G.CONT[L[f.from].z]===G.CONT[L[f.to].z]?'flight':'boat'};
 };
+// The atlas, renderer and realm observe the same straight leg. Its ground
+// projection is for visibility only. A passenger cannot interact on foot.
+G.road.flightPose=(c,time=c.t)=>{
+  const leg=G.road.transit(c);
+  if(leg?.kind!=='flight')return null;
+  const a=origins[leg.from],b=origins[leg.to];
+  const u=clamp((time-leg.t0)/(leg.end-leg.t0),0,1);
+  if(leg.drop){
+    const {x,z,dx,dz,yaw}=leg.drop;
+    return {air:true,at:leg.from,x:x+dx*u,z:z+dz*u,yaw,descent:u,seconds:leg.end-leg.t0};
+  }
+  const dx=b.x-a.x,dz=b.z-a.z;
+  return {air:true,at:leg.from,x:dx*u,z:5+dz*u,yaw:Math.atan2(dx,dz)};
+};
+G.road.hasParachute=c=>c.lvl>=60&&(c.eq.tr1===G.PARACHUTE||c.eq.tr2===G.PARACHUTE);
+// Project onto the same land discs and road corridors as onLand. A jump
+// over the sea glides inland. Never accept a destination from the client.
+G.road.landing=p=>{
+  const o=origins[p.at],land=G.road.land(p.at),x=o.x+p.x,z=o.z+p.z;
+  let cx=x,cz=z;
+  if(!G.road.onLand(p.at,x,z)){
+    let best=Infinity;
+    function consider(u,v,r){
+      const d=Math.hypot(x-u,z-v);
+      if(d-r>=best)return;
+      best=d-r;cx=u+(x-u)*r/d;cz=v+(z-v)*r/d;
+    }
+    for(const s of land.sites)consider(s.x,s.z,635);
+    for(const s of land.roads){
+      const dx=s.bx-s.x,dz=s.bz-s.z;
+      const u=clamp(((x-s.x)*dx+(z-s.z)*dz)/(dx*dx+dz*dz||1),0,1);
+      consider(s.x+dx*u,s.z+dz*u,325);
+    }
+  }
+  const w=wharves.get(o.world),h=G.hollows;
+  function clear(u,v){
+    const town=G.cities?.at(p.at,u,v,56);
+    if(town?.lots.some(b=>Math.abs(u-town.x-b.x)<b.a+.6&&Math.abs(v-town.z-b.z)<b.b+.6))return false;
+    if(w&&(u-w.x)*w.side>4&&(u-w.x)*w.side<27&&v-w.z> -39&&v-w.z<13)return false;
+    if(h&&(h.nearMouth(o.world,u,v,6)||o.world===h.origin.world&&h.wet(u-h.origin.x,v-h.origin.z,1)))return false;
+    if(G.startWater?.wet(o.world,u,v,1)||!G.road.onLand(p.at,u,v))return false;
+    const at=nearestField(land,u,v);
+    if(at==null||h?.level(at,u-origins[at].x)||G.terrain?.footing(at,u,v,0,0)===false)return false;
+    return {at,dx:u-x,dz:v-z};
+  }
+  // Keep a clear drop vertical. Check progressively wider rings only for
+  // roofs, ponds and steep or otherwise impassable ground.
+  for(let radius=0;radius<=128;radius+=radius<12?1:4){
+    const n=radius?16:1;
+    for(let i=0;i<n;i++){
+      const angle=p.yaw+2*Math.PI*i/n;
+      const target=clear(cx+radius*Math.sin(angle),cz+radius*Math.cos(angle));
+      if(target)return target;
+    }
+  }
+};
+function jump(c){
+  const leg=G.road.transit(c);
+  if(leg?.kind!=='flight'||leg.drop||c.trip||c.act?.t!=='road'||c.t<leg.t0||c.t>=leg.end)
+    return 'Jump from a raven in flight.';
+  if(!G.road.hasParachute(c))return 'Equip the '+G.PARACHUTE+' at level 60 first.';
+  const p=G.road.flightPose(c),target=G.road.landing(p);
+  if(!target)return 'No clear landing nearby. Stay aboard for now.';
+  const {at,dx,dz}=target,sec=5+Math.hypot(dx,dz)/14;
+  c.fly={kind:'flight',from:leg.from,to:at,t0:c.t,end:c.t+sec,manual:true,
+    drop:{x:p.x,z:p.z,dx,dz,yaw:p.yaw}};
+  say(c,'You leave the raven above '+L[at].n+'.','quest');
+  return '';
+}
+function touchDown(c){
+  const {from,to:at,end}=c.fly,pose=G.road.flightPose(c,end);
+  // The last departure inn remains home. No destination credit, crafting
+  // time, arrival rest or automatic gathering comes with an early exit.
+  c.fly=null;c.at=from;
+  const why=G.road.start(c,{orders:{goal:'quests',again:0}});
+  if(why){G.setAct(c,null);G.road.resume(c);say(c,why,'warn');return;}
+  Object.assign(c.trip,{at,go:at,pin:1,phase:'work'});
+  c.only=local(c,L[at]);
+  lookAhead(c,G.ZONE[L[at].z]);
+  openField(c);
+  const r=c.trip.roam;
+  Object.assign(r,{x:origins[from].x+pose.x-origins[at].x,z:origins[from].z+pose.z-origins[at].z,yaw:pose.yaw});
+  notice(c,r.x,r.z);
+}
 G.road.fly = (c,to) => {
   if(c.fly)return 'Land first.';
   if(!G.road.parked(c)||c.spoils||c.grief>c.t||c.act)return 'Finish your activity at the inn first.';
@@ -2068,6 +2159,12 @@ G.sim.RUN.road = (c, a, max) => {
   if(c.fly){
     const {end,to,manual}=c.fly,left=end-c.t;
     if(left>max)return max;
+    if(c.fly.drop){
+      const start=c.t;
+      c.t=end;
+      try{touchDown(c);}finally{c.t=start;}
+      return Math.max(0,left);
+    }
     c.at=to;c.fly=null;c.wake=end+K.rest;
     G.road.resume(c,end);
     if(manual)G.setAct(c,null);
@@ -2254,7 +2351,7 @@ G.road.doorOf = n => L.find(p => p.d.includes(n));
 { const inst = G.sim.RUN.inst; G.sim.RUN.inst = (c, a, max) => { const u = inst(c, a, max); if (c.trip) { step(c, u); c.trip.wild -= G.risky(c, L[c.trip.at].z) && c.trip.phase !== 'camp' ? u : 0; } return u; }; }
 G.road.camp = c => {
   if (c.trip?.party) return 'Return to the inn to change the route.'; const t = c.trip; if (!t) return 'You are at an inn.'; if (t.phase === 'fight') return 'Not in the middle of a fight.'; if (t.phase === 'walk') return 'You are on the move.'; if (busy(c)) { t.then = ['camp', 0]; return ''; } G.forfeitTrial(c); delete t.enterField; closeField(t); t.stay = t.stay ? 0 : 1; t.phase = t.stay ? 'camp' : L[t.at].k === 'wild' ? 'work' : 'camp'; c.ph = c.F = null; return ''; };
-G.road.away = c => { if (c.trip?.party) return partyHome(c); if(c.fly){c.at=c.fly.to;c.fly=null;G.road.resume(c);} if (c.trip && c.trip.phase !== 'fight') { arrive(c, c.trip.base, 'orders'); } G.setAct(c, null); }; // the twelve hours are up: they see themselves home
+G.road.away = c => { if (c.trip?.party) return partyHome(c); if(c.fly){c.at=c.fly.drop?c.fly.from:c.fly.to;c.fly=null;G.road.resume(c);} if (c.trip && c.trip.phase !== 'fight') { arrive(c, c.trip.base, 'orders'); } G.setAct(c, null); }; // the twelve hours are up: they see themselves home
 
 // ---------- the weekly war ----------
 // One contested region a week. `front` runs from -100 (the second faction holds it) to 100 (the first). Results move it, less the further it has gone.
@@ -2425,7 +2522,7 @@ G.road.jobTick = (w, t, to) => {
   if (r.gear) for (let i = 0; i < k; i++) G.give(to, r.n, 1, 1); else G.give(to, r.n, r.q * k, 1); for (let i = 0; i < k; i++) G.skillUp(w, r.p, r.sk); say(to, `${w === to ? 'You' : w.name} finished ${k > 1 ? k + ' ' : ''}${r.n}.`, 'good'); if (j.done >= j.n) w.job = null; return k;
 };
 G.road.collect = (A, c, t = c.t) => { let k = 0; if (!G.road.parked(c)) return 0; for (const w of A.chars) if (w.job && (!w.job.autoSettle || w.job.by===c.id) && (w === c || G.road.parked(w))) k += G.road.jobTick(w, t, c); return k; };
-{ const s = G.road.start; G.road.start = (c, o) => { if (c.job && c.job.n > c.job.done) return s(c, o) || (c.job.left = c.t, ''); return s(c, o); }; }
+{ const s = G.road.start; G.road.start = (c, o) => { if (c.job && c.job.n > c.job.done) return s(c, o) || (c.job.left ??= c.t, ''); return s(c, o); }; }
 // Work stops while its crafter is on the road and picks up when they are back in town
 G.road.resume = (c,now=c.t) => { if (c.job?.left != null && G.road.parked(c)) { c.job.t0 += now - c.job.left; delete c.job.left; } };
 

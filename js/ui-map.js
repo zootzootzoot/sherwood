@@ -11,17 +11,13 @@ const sx = p => (-p.y - V.x) * V.k + W / 2, sy = p => (-p.x - V.y) * V.k + H / 2
 // Atlas axes are in yards. Reconstruct the world position across wild-site
 // rebases, including the five metres between a stop and its field origin.
 const traveler = c => {
-  const leg=X.transit(c);
-  if(leg){
-    const a=at(leg.from),b=at(leg.to),u=Math.max(0,Math.min(1,(c.t-leg.t0)/(leg.end-leg.t0)));
-    if(cont(a.z)!==cont(b.z))return u<.5?a:b;
-    return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z};
-  }
-  const t=c.trip, pos=t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
+  const leg=X.transit(c),t=c.trip;
+  if(leg&&leg.kind!=='flight')return at(c.t<(leg.t0+leg.end)/2?leg.from:leg.to);
+  const pos=leg?X.flightPose(c):t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
-  const o=X.origin(t.at);
-  if(G.hollows?.level(t.at,pos.x))return {...at(t.at),x:-(o.z+G.hollows.bySite(t.at).door.z)/.9144,y:-(o.x+G.hollows.bySite(t.at).door.x)/.9144};
-  return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
+  const site=pos.air?pos.at:t.at,o=X.origin(site);
+  if(G.hollows?.level(site,pos.x))return {...at(site),x:-(o.z+G.hollows.bySite(site).door.z)/.9144,y:-(o.x+G.hollows.bySite(site).door.x)/.9144};
+  return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(site).z};
 };
 // Map and HUD read the same public objectives as the journal. Looking up a
 // route must never change the active quest zone, party orders or field pin.

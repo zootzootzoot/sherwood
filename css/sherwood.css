@@ -352,19 +352,25 @@ body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
 @keyframes tapEcho{from{transform:scale(.45)}to{transform:scale(1.55);opacity:0}}
 @media(prefers-reduced-motion:reduce){#d-nums .tapEcho{display:none}}
 
-/* One invitation to leave the road, alongside the existing travel tools. */
+/* Keep the same way back on foot while joining the road and at a stop. */
 .roadTools button[data-a=roam]{
- color:#ffdc94;background:linear-gradient(transparent,#a475312b);box-shadow:inset 0 -2px #c8a264;
- padding:0 7px;min-height:44px;font:650 15px var(--body)
+ display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:0 8px;
+ color:#fff0ce;background:linear-gradient(105deg,#204438,#315848);border-radius:2px;
+ box-shadow:inset 0 0 0 1px #bba371;font:650 16px var(--body)
 }
 .roadTools button[data-a=roam]::after{content:none}
+.roadTools kbd{font:600 12px var(--body);letter-spacing:.1em;padding:2px 5px;border:1px solid #dfd6ad80;border-radius:3px}
 @media(min-width:900px){
  #app .roadDeck .ahead>div:first-child:has(.roadTools [data-a=roam]),
- #app .roadDeck .ahead>div:first-child>.roadTools:has([data-a=roam]){display:flex;align-items:center;flex-wrap:wrap}
+ #app .roadDeck .roadTools:has([data-a=roam]){display:flex;align-items:center;flex-wrap:wrap}
  .roadTools [data-a=roadDrawer]{display:none}
- .roadTools{margin-left:auto}
+ .roadTools{width:100%;order:-1}
+ .roadTools button[data-a=roam]{width:100%}
 }
 @media(max-width:899px){
+ .roadTools kbd,.roadTools button>span>span{display:none}
+ .roadDeck>.roadTools:has([data-a=roam]){margin-left:0}
+ .roadDeck>.roadTools button[data-a=roam]{flex:1}
  .roadDeck .firstTrack>div:first-child:has([data-a=roam]){display:grid;grid-template-columns:minmax(0,1fr) auto}
  .firstTrack .trackGoal{overflow-wrap:anywhere}
  .roadTools:has([data-a=roam]){gap:3px}
@@ -478,6 +484,12 @@ body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
 .wayBearing{display:grid;justify-items:center;width:36px;color:var(--gold);font:650 13px var(--body)}
 .wayBearing span{font:22px/1.05 system-ui,sans-serif}
 
+/* Keep touch gestures on the flight view and scrolling in the side panel. */
+#app:has(#flightCamera),#main:has(#flightCamera){touch-action:none;cursor:grab}
+#app:has(#flightCamera) #side{cursor:auto}
+#flightCamera{color:var(--parchment);font-size:14px}
+@media(pointer:coarse){#flightCamera span{display:none}}
+
 /* Automatic road travel shares the manual map, while keeping the Road drawers. */
 #app[data-field] #roadPad{inset:0;touch-action:none}
 #app[data-field] #fieldHUD.autoRoad{bottom:auto;--chart:clamp(86px,23vw,126px)}
@@ -500,17 +512,8 @@ body :is(input,textarea,[contenteditable]:not([contenteditable=false])){
 .walkHero{min-height:44px;color:var(--parchment);font:500 16px var(--head);text-shadow:inherit;margin-top:-6px}
 .walkHero bdi{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .walkHero .fieldLife{flex:0 1 130px;min-width:85px}
-.walkControls{display:flex;align-items:center;gap:6px}
-#app .roadDeck .walkControls .btn{min-height:44px;margin:0;flex:1;font-size:16px}
-.walkControls:has([data-v=steer]) .roadTools{margin-left:0}
 @media(min-width:900px){
- .walkControls:not(:has([data-v=steer])){display:none}
  #app[data-field] .autoRoad .roamMini{max-width:clamp(102px,10vw,126px)}
-}
-@media(max-width:374px),(max-width:755px) and (max-height:560px){
- #app .roadDeck .walkControls .btn{font-size:14px;padding:3px 5px}
- .walkControls .roadTools button{padding:0 6px}
- .walkControls .roadTools button::after{content:none}
 }
 @media(max-height:500px){
  #app[data-field] #fieldHUD.autoRoad{--chart:72px}

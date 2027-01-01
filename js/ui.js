@@ -299,6 +299,7 @@ function experience(c){
   count(start);
 }
 U.live = () => {
+  if(U.c?.fly&&!U.c.fly.drop&&$('jumpSite'))setText('jumpSite',U.jumpSite(U.c));
   experience(U.c);
   const c = U.c; if (!c || !U.dock()) return; const s = G.cur(c), t = c.trip, F = c.F, on = F && !F.over && c.ph && c.ph.k === 'fight', grp = c.act && c.act.t === 'inst', E = grp && c.E;
   if (E) { setBar('mehp', E.tank / E.tmax); setBar('meres', E.grp / E.gmax); setBar('foehp', E.hp / E.max); } else {

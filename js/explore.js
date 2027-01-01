@@ -95,18 +95,26 @@ function watch(c){
   U.updateWalk?.(c,G.road.walkPose(c));
   if(!frameId)frameId=requestAnimationFrame(frame);
 }
-const roadVisible=()=>!acting&&!U.sheet&&!document.hidden&&!U.tailor&&!U.fighting&&U.dock()&&
-  document.getElementById('roadPad')&&!document.querySelector('dialog[open],#kit.open')&&
-  G.road.watchRoad(U.c);
-const steerable=()=>roadVisible()&&G.road.canSteer(U.c);
+// A join can finish between the click and the realm receiving it. The
+// existing enter command works both on that approach and at its stop.
+function roadAction(c){
+  if(!G.stage?.on||!c?.trip)return;
+  if(G.road.canRoam(c))return 'enter';
+  if(G.road.canSteer(c))return c.trip.approach?.stop?'enter':'steer';
+}
+const roadReady=()=>!acting&&!U.sheet&&!document.hidden&&!U.tailor&&!U.fighting&&U.dock()&&
+  !document.getElementById('app').hidden&&!document.querySelector('dialog[open],#kit.open,body.deskWatching');
+const roadVisible=()=>roadReady()&&document.getElementById('roadPad')&&G.road.watchRoad(U.c);
+const steerable=()=>roadReady()&&roadAction(U.c);
 // Hold only the gesture, never a destination. If a key or thumb is lifted
 // before the realm confirms the handoff, the hero stays where they stopped.
 async function takeOver(h){
-  if(!steerable()||h.sent)return;
+  const op=steerable();
+  if(!op||h.sent)return;
   h.sent=acting=true;
   const {id,trip:{since}}=U.c;
   try{
-    await U.order('roam',{op:'steer'});
+    await U.order('roam',{op});
     if(id!==U.c?.id||since!==U.c.trip?.since)return;
     U.stage();U.paint(1);
     const s=view(U.c);
@@ -373,7 +381,7 @@ function dragCamera(s,m,e){
   s.cameraPitch=clamp(s.cameraPitch+dy*.004,.13,1.35);
   return true;
 }
-G.explore={camera,sharedCamera,dragCamera,view,sync,exits,peers:c=>c._nearby||[]};
+G.explore={camera,sharedCamera,dragCamera,view,sync,exits,roadAction,peers:c=>c._nearby||[]};
 window.addEventListener('wheel',e=>{
   if(!free(U.c)||e.ctrlKey||e.metaKey||!e.deltaY||!e.target.closest?.('#fieldPad,#fieldHUD'))return;
   e.preventDefault();

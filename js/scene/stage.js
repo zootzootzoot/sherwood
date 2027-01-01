@@ -93,13 +93,12 @@ const placeOf = c => G.PLACE[c.trip ? c.trip.phase === 'walk' && c.trip.to != nu
 // a stalled connection from showing a journey that never happened.
 const automatic=c=>!c.preview&&!c.fly&&c.trip?.phase==='walk'&&G.road.watchRoad(c);
 let legClock=null;
-function roadPose(c){
-  if(!automatic(c)){legClock=null;return null;}
-  if(S.manual)return G.road.walkPose(c);
-  const t=c.trip,now=performance.now()/1000;
-  if(!legClock||legClock.hero!==c.id||legClock.from!==t.from||
-      legClock.at!==t.at||legClock.to!==t.to||Math.abs(c.t-legClock.sample)>.4){
-    legClock={hero:c.id,from:t.from,at:t.at,to:t.to,sample:c.t,stamp:now,time:c.t};
+function travelTime(c,at,to,from,end){
+  if(S.manual)return c.t;
+  const now=performance.now()/1000;
+  if(!legClock||legClock.hero!==c.id||legClock.from!==from||
+      legClock.at!==at||legClock.to!==to||Math.abs(c.t-legClock.sample)>.4){
+    legClock={hero:c.id,from,at,to,sample:c.t,stamp:now,time:c.t,shown:from};
   }else if(c.t!==legClock.sample){
     // Damp small server clock corrections without blending positions
     // across two unrelated segments or cutting a corner at a junction.
@@ -108,13 +107,27 @@ function roadPose(c){
     legClock.stamp=now;
     legClock.sample=c.t;
   }
-  const time=Math.min(t.end,c.t+.16,legClock.time+now-legClock.stamp);
-  return G.road.walkPose(c,Math.max(t.from,time));
+  // A late clock sample can slow the current leg, never reverse it.
+  legClock.shown=Math.max(legClock.shown,Math.min(end,c.t+.16,legClock.time+now-legClock.stamp));
+  return legClock.shown;
 }
-const zoneOf=c=>automatic(c)?G.road.walkPose(c).zone:placeOf(c)?.z;
+function roadPose(c){
+  if(!automatic(c)){legClock=null;return null;}
+  const t=c.trip;
+  return G.road.walkPose(c,travelTime(c,t.at,t.to,t.from,t.end));
+}
+function zoneOf(c){
+  if(c.fly){
+    const p=G.road.flightPose(c);
+    if(!p)return null;
+    const o=G.road.origin(p.at);
+    return G.terrain.region(p.at,o.x+p.x,o.z+p.z).key;
+  }
+  return automatic(c)?G.road.walkPose(c).zone:placeOf(c)?.z;
+}
 S.lookOf = (c,zone=zoneOf(c)) => {
   if (c.act?.t==='inst')return G.INST[c.act.n].look;
-  if(c.fly)return 'sky';
+  if(c.fly&&!zone)return 'sky';
   return G.ZONE[zone]?.look||'forest';
 };
 // Reuse one set of minted discs. A short ballistic arc, a bounce, then a
@@ -245,9 +258,9 @@ S.look = c => {
   if (S.busy) return;
   if (cur && (cur.id!==c.id || !!cur.preview!==!!c.preview)){resetBeat();numbers.reset();mobKey="";attire?.clear();}
   if (cur?.preview && !c.preview && me) { me.root.rotation.y=Math.PI; me.cape.first=true; last.id=''; }
-  const zone=c.act?.t==='inst'||c.fly ? null : zoneOf(c);
+  const zone=c.act?.t==='inst' ? null : zoneOf(c);
   cur = c; hero(c); const mode = S.modeOf(c), t = c.trip, lk = S.lookOf(c,zone), hr = new Date().getHours() + new Date().getMinutes() / 60;
-  const where = c.id + lk + !!c.preview + zone; if (where !== look || Math.abs(hr - hourOf) > .2) { const continuous=inField && last.id===c.id && !c.preview && (t?.roam||automatic(c)); const jump = look && where !== look && !continuous; if (jump) cut(); W.setLook(lk, c.preview ? 18.9 : S.hour == null ? hr : S.hour, !look || jump, zone); look = where; hourOf = hr; }
+  const where = c.id + lk + !!c.preview + zone; if (where !== look || Math.abs(hr - hourOf) > .2) { const continuous=last.id===c.id && !c.preview && (inField && (t?.roam||automatic(c)) || flying && c.fly); const jump = look && where !== look && !continuous; if (jump) cut(); W.setLook(lk, c.preview ? 18.9 : S.hour == null ? hr : S.hour, !look || jump, zone); look = where; hourOf = hr; }
   const site = mode === 'inn' ? 'inn' : mode === 'camp' ? 'camp' : t && t.find && mode !== 'walk' ? 'find' : c.grave && t && c.grave.at === t.at && mode !== 'walk' ? 'grave' : null;
   if (resite || site !== W.site.kind) { if (!resite && (site === 'inn' || (now === 'inn' && !site))) cut(); resite = false; W.settle(z, site); if (site === 'inn' || !last.id) shotName = ''; }
   const drop = c.drops?.log.at(-1);
@@ -612,11 +625,12 @@ function drawInhabitant(key,p,dt,battle,lens,at){
   }
   hpLabel(entry.tag,p,false);
 }
-function drawTravellers(c,dt,battles,lens,at){
+function drawTravellers(c,dt,battles,lens,at,pose){
   const seen=new Set();
   const peers=G.explore.peers(c);
   for(const p of battles.length?[...battles.map(b=>b.hero),...peers]:peers){
-    if(seen.has(p.id))continue;
+    // The next leg can begin before the realm refreshes the last passenger list.
+    if(seen.has(p.id)||p.crossing||pose.air&&(p.x-pose.x)**2+(p.z-pose.z)**2>65**2)continue;
     if(p.id===c.id||!Number.isFinite(p.x)||!Number.isFinite(p.z)||
         !Object.hasOwn(G.CLASSES,p.cls)||!Object.hasOwn(G.RACES,p.race))continue;
     const kind=HEAVY.test(p.cls)?'hero':'foe';
@@ -723,7 +737,7 @@ S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0,at=null)=>{
 const frustum=new T.Frustum(), clip=new T.Matrix4(), bounds=new T.Sphere();
 S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   const time=field?(field.time??c.t)+elapsed:c.t;
-  const at=field?field.at:c.trip.at;
+  const at=field?field.at:pose.air?pose.at:c.trip.at;
   const site=c?.trip?.at===at;
   const pack=site && (!field||field.spawn>1000) ? G.road.visiblePack(c) : null;
   const primary=pack?.m||[], senses=site?G.road.senses(c,primary):[];
@@ -743,15 +757,15 @@ S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   };
   if(pack?.battle)visit('primary:0',null,pack.battle);
   else senses.forEach((sense,i)=>visit('primary:'+i,{...primary[i],...sense,id:at*5+i}));
-  if(site)for(const p of G.road.neighbors(c,pose,time)){
+  if(site||pose.air)for(const p of G.road.neighbors(c,pose,time)){
     if(p.id!==field?.spawn&&!engaged?.has(p.id))visit(String(p.id),p,p.battle);
   }
   let released=false;
   for(const key of inhabitants.keys())if(!seen.has(key)){releaseBody(key);released=true;}
-  if(site)drawTravellers(c,dt,battles,lens,at);
+  if(site||pose.air)drawTravellers(c,dt,battles,lens,at,pose);
   else for(const id of travellers.keys())releaseTraveller(id);
   for(const {key,p,battle} of visible)drawInhabitant(key,p,dt,battle,lens,at);
-  const focus=[pose,...combatants];
+  const focus=pose.air?[]:[pose,...combatants];
   for(const {actor} of inhabitants.values())focus.push(actor.root.position);
   for(const {actor} of travellers.values())focus.push(actor.root.position);
   W.explore({id:at,clock:c.t,pose,eye:lens.position,focus,lens});
@@ -799,22 +813,43 @@ const leaveField = field => {
   if(!field)clearAtlas();
   frame();
   me.root.position.set(0,0,z);
-  me.root.rotation.y=Math.PI;
+  me.root.rotation.set(0,Math.PI,0);
   me.vel.set(0,0,0);
   me.v.set(0,0,0);
   me.cape.first=true;
   if(attire) attire.petAt=null;
   if(!field)others(cur,now);
 };
-let passageView;
+let passageView,flightView,flying=false;
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
   if(resizePending){resizePending=false;size();}
   const t=c.trip;
-  if(c.fly&&!c.preview){
+  const leg=c.fly&&!c.preview&&G.road.transit(c);
+  if(flying&&leg?.kind!=='flight'){
+    flightView.clear();clearAtlas();frame();
+    flying=false;legClock=null;me.cape.first=true;
+  }
+  if(leg){
     innCompany(c,dt);
     leaveField();S.modelStatus(me.demo?null:me);canvas.style.visibility='';
     U.dark.value=U.hurt.value=0;
+    if(leg.kind==='flight'){
+      passageView?.clear();
+      const time=travelTime(c,leg.from,leg.to,leg.t0,leg.end);
+      const pose=G.road.flightPose(c,time);
+      flightView??=G.makeFlightView(scene);
+      flying=true;
+      W.lantern.intensity=W.burst.intensity=0;
+      me.u.uNight.value=1-W.day;
+      flightView(pose,me,cam,dt,w/h,S.calm,()=>{
+        S.atlasView(c,pose,cam,dt);
+        W.update(dt,pose.z,cam,false);
+        U.day.value=W.day;U.t.value=clock;
+        post.render(scene,cam);
+      });
+      return;
+    }
     passageView??=G.makePassageView();
     passageView(c,me,(s,lens)=>post.render(s,lens),dt,w/h,S.calm);
     return;
@@ -859,8 +894,14 @@ const draw = dt => {
   const reach=.31*drive*me.root.scale.x;
   if(pose) {
     placeActor(fieldSite,me.root.position,pose.x,pose.z);
-    const turn=pose.yaw-me.root.rotation.y;
-    me.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*16);
+    if(road){
+      // The route already smooths bends. Face the first step immediately,
+      // keeping the last heading when the approach reaches its stop.
+      if(road.speed>0)me.root.rotation.set(0,road.yaw,0);
+    }else{
+      const turn=pose.yaw-me.root.rotation.y;
+      me.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*16);
+    }
   } else {
     me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? (c.closeup?0:.1)+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3));
   }

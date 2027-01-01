@@ -593,7 +593,6 @@
     // Keep both fades entirely inside the guaranteed resident radius.
     const rings=4, size=32, horizon=rings*size, treeEnd=horizon-4;
     const atlas=gm.clone(),focusXZ={value:new T.Vector2()},atlasOrigin={value:new T.Vector2()};
-    const tint={value:new T.Color()},strata={value:new T.Color()},blend={value:0};
     // Shade the actual terrain so a sole follows the slope and never floats.
     const soles=Array.from({length:12},()=>new T.Vector4());
     const stamps=new Float32Array(soles.length).fill(-100);
@@ -617,6 +616,7 @@
       }
       stride={id,x,z};
     }
+    const tint={value:new T.Color()},strata={value:new T.Color()},blend={value:0};
     atlas.color=gm.color;
     atlas.customProgramCacheKey=()=>'atlas';
     atlas.onBeforeCompile=s=>{
@@ -1246,10 +1246,14 @@
     // Prepare at most one incoming tile per frame. A camera cut still
     // fills the whole window immediately, with no incomplete frames.
     const pending=new Map();
-    function prepare(i,j,x,z,id,land,world){
-      const dx=x/size-i-.5,dz=z/size-j-.5;
-      const a=Math.abs(dx)>.14?Math.sign(dx):0;
-      const b=Math.abs(dz)>.14?Math.sign(dz):0;
+    function prepare(i,j,x,z,id,land,world,pose){
+      // Flights follow a known heading. Spend the entire tile crossing
+      // preparing the next strip, even just after passing a boundary.
+      const dx=pose.air?Math.sin(pose.yaw):x/size-i-.5;
+      const dz=pose.air?Math.cos(pose.yaw):z/size-j-.5;
+      const threshold=pose.air?1e-6:.14;
+      const a=Math.abs(dx)>threshold?Math.sign(dx):0;
+      const b=Math.abs(dz)>threshold?Math.sign(dz):0;
       function stage(u,v){
         const k=[world,u,v].join('/');
         if(pending.has(k))return false;
@@ -1320,8 +1324,12 @@
           tiles.set(k,next);
           group.add(next.turf);
         }
-        for(const unused of pending.values())unused.turf.geometry.dispose();
-        pending.clear();
+        for(const [k,unused] of pending){
+          // A diagonal flight can cross the other axis only a frame later.
+          if(pose.air&&k.startsWith(o.world+'/')&&Math.abs(unused.i-i)<=rings+1&&Math.abs(unused.j-j)<=rings+1)continue;
+          unused.turf.geometry.dispose();
+          pending.delete(k);
+        }
         for(const [k,tile] of tiles)if(!live.has(k)){
           group.remove(tile.turf); tile.turf.geometry.dispose(); tiles.delete(k);
         }
@@ -1333,7 +1341,7 @@
         objects.clear();
         for(const s of land.sites)if(Math.abs(s.x-x)<150&&Math.abs(s.z-z)<150)
           objects.set(s.id,landmark(s));
-      }else prepare(i,j,x,z,id,land,o.world);
+      }else prepare(i,j,x,z,id,land,o.world,pose);
       // Measure obstruction along the actual view segment at every bearing.
       const vx=eye.x-pose.x,vz=eye.z-pose.z,len=Math.hypot(vx,vz)||1;
       for(const town of G.cities?.towns||[]){
@@ -1349,13 +1357,13 @@
         for(const {house,h} of d.houses){
           const dx=town.x+h.x-x,dz=town.z+h.z-z;
           const u=Math.max(0,Math.min(1,(dx*vx+dz*vz)/(len*len)));
-          house.visible=Math.abs(dx-vx*u)>h.a+.35||Math.abs(dz-vz*u)>h.b+.35;
+          house.visible=pose.air||Math.abs(dx-vx*u)>h.a+.35||Math.abs(dz-vz*u)>h.b+.35;
         }
       }
       for(const g of objects.values()){
         const dx=g.position.x-x,dz=g.position.z-z;
         const along=(vx*dx+vz*dz)/len,across=(vx*dz-vz*dx)/len;
-        g.visible=!!g.jewel||Math.abs(across)>4||along<-.5||along>len+3;
+        g.visible=pose.air||!!g.jewel||Math.abs(across)>4||along<-.5||along>len+3;
         if(!g.jewel)continue;
         g.jewel.rotation.y=t*.64;
         g.jewel.position.y=1.84+.11*Math.sin(t*2);

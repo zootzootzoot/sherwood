@@ -2,6 +2,187 @@
 // simulation data. No second animation loop or character copy.
 {
 const G=globalThis.WI,T=globalThis.THREE;
+// Borrow the road actor for one frame. Preserve the Euler angles exactly:
+// a quaternion round trip can replace a half turn with X and Z flips,
+// reversing the road's subsequent turns about Y.
+function rider(){
+  const position=new T.Vector3(),rotation=new T.Euler();
+  return (hero,ride,seat,feet,dt,render)=>{
+    const root=hero.root,parent=root.parent;
+    position.copy(root.position);rotation.copy(root.rotation);
+    ride.add(root);
+    root.position.set(feet?.x??0,seat,feet?.z??(hero.riding?-.2:-.68));
+    root.rotation.set(0,feet?.yaw||0,0);
+    hero.mode=feet?.moving?'walk':'idle';
+    hero.vel.set(0,0,feet?.moving?4:0);
+    try{hero.update(dt);render();}
+    finally{
+      hero.riding=false;
+      parent.add(root);root.position.copy(position);root.rotation.copy(rotation);
+    }
+  };
+}
+
+// Orbit and distance are local to this journey. Never send a movement order.
+function flightCamera(){
+  const pointers=new Map(),clamp=T.MathUtils.clamp;
+  let turn,pitch,zoom;
+  function reset(){turn=.68;pitch=.57;zoom=1;pointers.clear();}
+  reset();
+  const enabled=()=>G.ui.c?.fly&&G.ui.dock()&&!G.ui.sheet&&!G.ui.tailor&&!G.ui.fighting&&
+    G.road.transit(G.ui.c)?.kind==='flight'&&
+    !document.querySelector('dialog[open],#kit.open,#app[hidden]');
+  const overWorld=e=>e.target.matches?.('#app,#main,#view')&&enabled();
+  const rotate=(x,y)=>{turn+=x;pitch=clamp(pitch+y,.12,1.43);};
+  const scale=k=>{zoom=clamp(zoom*k,.42,1.65);};
+  document.addEventListener('pointerdown',e=>{
+    if(![0,2].includes(e.button)||pointers.size>=2||!overWorld(e))return;
+    e.preventDefault();e.target.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,e);
+  });
+  const span=()=>{
+    const [a,b]=pointers.values();
+    return Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY));
+  };
+  document.addEventListener('pointermove',e=>{
+    const old=pointers.get(e.pointerId);
+    if(!old)return;
+    if(!enabled())return pointers.clear();
+    const before=pointers.size===2?span():0;
+    pointers.set(e.pointerId,e);
+    if(before)scale(span()/before);
+    else rotate((e.clientX-old.clientX)*.006,(e.clientY-old.clientY)*.004);
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+    document.addEventListener(event,e=>pointers.delete(e.pointerId));
+  addEventListener('blur',()=>pointers.clear());
+  document.addEventListener('contextmenu',e=>{if(overWorld(e))e.preventDefault();});
+  document.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.metaKey||!overWorld(e))return;
+    e.preventDefault();
+    scale(Math.exp(-clamp(e.deltaY*(e.deltaMode?32:1),-180,180)*.0014));
+  },{passive:false});
+  document.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
+       !enabled()||e.target.closest?.('input,textarea,select,[contenteditable],dialog,.deskTitle'))return;
+    switch(e.key){
+      case 'ArrowLeft':rotate(-.09,0);break;
+      case 'ArrowRight':rotate(.09,0);break;
+      case 'ArrowUp':rotate(0,-.06);break;
+      case 'ArrowDown':rotate(0,.06);break;
+      case '+':case '=':scale(1.12);break;
+      case '-':scale(1/1.12);break;
+      case 'Home':reset();break;
+      default:return;
+    }
+    e.preventDefault();
+  });
+  return {reset,aim(cam,pose,y,aspect){
+    const a=pose.yaw-turn,cover=G.stage.cover;
+    const d=(pose.descent==null?10:12)*Math.max(1,.84/aspect)/zoom,r=d*Math.cos(pitch);
+    cam.fov=48;
+    cam.setViewOffset(aspect*1000,1000,aspect*500*cover.x,cover.y*440,aspect*1000,1000);
+    cam.position.set(pose.x-r*Math.sin(a),y+d*Math.sin(pitch),pose.z-r*Math.cos(a));
+    cam.lookAt(pose.x,y,pose.z);
+    cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  }};
+}
+
+// Look over the next ridge before reaching it. Blend a few points along
+// the route so individual rocks and road cuts don't bounce the camera.
+function altitude(p){
+  const dx=Math.sin(p.yaw),dz=Math.cos(p.yaw);
+  let sum=0;
+  for(let i=-3;i<=3;i++){
+    const h=G.terrain.local(p.at,p.x+dx*i*7,p.z+dz*i*7);
+    sum+=Math.max(0,h)*(4-Math.abs(i));
+  }
+  return 22+sum/16;
+}
+
+// The suspension lines share the scalloped rim's vertices. The cloth opens
+// around the rider and stays attached as the harness swings underneath.
+function parachute(){
+  const rig=new T.Group(),fabric=[],colors=[],cords=[];
+  rig.name='skyfall-canopy';
+  const panels=16,rows=8,columns=4;
+  function point(i,j){
+    const a=i*2*Math.PI/panels,b=j/rows*Math.PI*.46;
+    const bulge=Math.sin((i%1)*Math.PI);
+    const r=(2.62+.18*bulge)*Math.sin(b);
+    return [r*Math.cos(a),4.28+1.63*Math.cos(b)+bulge*.11,r*Math.sin(a)];
+  }
+  const tint=new T.Color();
+  for(let i=0;i<panels;i++){
+    const a=point(i,rows);
+    cords.push(Math.sign(a[0])*.31,1.44,Math.sign(a[2])*.14,...a);
+    for(let j=0;j<rows;j++)for(let k=0;k<columns;k++){
+      const l=i+k/columns,r=l+1/columns;
+      const v=point(l,j),w=point(r,j),x=point(l,j+1),z=point(r,j+1);
+      fabric.push(...v,...w,...x,...w,...z,...x);
+      tint.setHex(j===rows-1||j<2?0xe9ae51:i%2?0x97352c:0xffe5aa);
+      for(let n=0;n<6;n++)colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  const geo=new T.BufferGeometry(),lines=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(fabric,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  lines.setAttribute('position',new T.Float32BufferAttribute(cords,3));
+  rig.add(new T.Mesh(geo,new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true})),
+    new T.LineSegments(lines,new T.LineBasicMaterial({color:0x55372d})));
+  return rig;
+}
+
+G.makeFlightView=scene=>{
+  const flight=new T.Group(),camera=flightCamera(),mount=rider();
+  flight.name='raven-flight';scene.add(flight);
+  const bird=new Creature('raven','#222942',flight);
+  bird.dis=0;
+  bird.root.scale.setScalar(2.2);bird.root.position.y=-2.95;
+  const saddle=new T.Mesh(new T.SphereGeometry(1,20,12),new T.MeshStandardMaterial({color:0x603625,flatShading:true}));
+  saddle.scale.set(.38,.18,.45);saddle.position.z=-.2;flight.add(saddle);
+  let clock=0,chute;
+  const draw=(pose,hero,cam,dt,aspect,calm,render)=>{
+    const delta=calm?0:dt,y=altitude(pose);
+    clock+=delta;
+    flight.visible=true;
+    if(pose.descent!=null){
+      if(!chute){chute=parachute();flight.add(chute);}
+      const u=pose.descent,t=u*pose.seconds,open=calm?1:T.MathUtils.smoothstep(t,.18,.85);
+      const ground=G.terrain.local(pose.at,pose.x,pose.z);
+      const height=T.MathUtils.lerp(y,ground,u);
+      const sway=calm?0:Math.sin(3*t)*.09*open*(1-u);
+      flight.position.set(pose.x,height,pose.z);
+      flight.rotation.set(0,pose.yaw,sway);
+      chute.visible=true;
+      chute.scale.set(.04+.96*open,.16+.84*open,.04+.96*open);
+      chute.position.y=1.44*(1-chute.scale.y);
+      saddle.visible=false;
+      bird.root.visible=!calm&&t<1.6;
+      if(bird.root.visible){
+        bird.root.position.set(0,-2.95+t*5,t*21);
+        bird.update(delta*.6);
+      }
+      camera.aim(cam,pose,height+2,aspect);
+      mount(hero,flight,0,{z:0},delta,render);
+      return;
+    }
+    if(chute)chute.visible=false;
+    bird.root.visible=saddle.visible=true;
+    bird.root.position.set(0,-2.95,0);
+    flight.position.set(pose.x,y+.14*Math.sin(clock*1.9),pose.z);
+    flight.rotation.set(0,pose.yaw,.055*Math.sin(clock*1.6));
+    bird.update(delta*.6);
+    saddle.position.y=.43+bird.tilt.position.y*2.2;
+    camera.aim(cam,pose,y+.37,aspect);
+    hero.riding=true;
+    mount(hero,flight,saddle.position.y+.13-.95*hero.root.scale.y,null,delta,render);
+  };
+  draw.clear=()=>{flight.visible=false;camera.reset();};
+  return draw;
+};
+
 G.makePassageView=()=>{
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,200);
   scene.background=new T.Color(0xffdea2);
@@ -29,8 +210,8 @@ G.makePassageView=()=>{
   const water=box(scene,0x236782,0,-.15,0,260,.2,260);
 
   const gold=0xe3ae59,wood=0x603625,red=0x943e32;
-  const skyship=new T.Group(),boat=new T.Group(),flight=new T.Group();
-  scene.add(skyship,boat,flight);
+  const skyship=new T.Group(),boat=new T.Group(),mount=rider();
+  scene.add(skyship,boat);
   for(const p of [boat,skyship]){
     const ship=p===boat;
     round(p,wood,0,-.15,0,1.28,.72,ship?3.4:2.2);
@@ -72,10 +253,6 @@ G.makePassageView=()=>{
     for(const z of [-1.33,1.33])round(skyship,gold,side*.94,1.22,z,.088,.16,.088);
     box(boat,0xfbe0b1,side*1.48,-.025,-1.69,.11,.065,4.58).rotation.y=-side*.23;
   }
-  const bird=new Creature('raven','#222942',flight);
-  bird.dis=0;
-  bird.root.scale.setScalar(2.2);bird.root.position.y=-2.95;
-  const saddle=round(flight,wood,0,.43,-.2,.38,.18,.45);
   const dock=new T.Group();scene.add(dock);
   box(dock,wood,0,-.25,0,3,.45,7);
   for(const side of [-1,1])for(const z of [-2.9,0,2.9])
@@ -87,9 +264,10 @@ G.makePassageView=()=>{
     vessel.add(parts);
   }
   const passengers=new Map();
-  let hitDeck;
+  let hitDeck,travel=0;
   const clear=()=>{
     hitDeck=null;
+    travel=0;
     for(const actor of passengers.values())actor.dispose();
     passengers.clear();
   };
@@ -113,19 +291,20 @@ G.makePassageView=()=>{
   const obj=new T.Object3D();
   let clock=0;
   const render=(c,hero,renderer,dt,aspect,calm)=>{
-    const leg=G.road.transit(c),sea=leg.kind==='boat',air=leg.kind==='flight';
+    const leg=G.road.transit(c),sea=leg.kind==='boat';
     const run=G.road.crossing(c),close=run&&G.ui.deckFocus===run.id;
     const waiting=leg.vessel&&c.t<leg.board;
-    const ride=waiting?dock:sea?boat:air?flight:skyship;
+    const ride=waiting?dock:sea?boat:skyship;
     rig.visible=!close;
-    scene.fog.density=air?.012:close?.002:.006;
+    scene.fog.density=close?.002:.006;
     dock.visible=!!waiting;
-    for(const p of [boat,flight,skyship])p.visible=p===ride;
+    for(const p of [boat,skyship])p.visible=p===ride;
     water.position.y=waiting?-.66:sea?-.12:-13;
     const delta=calm?0:Math.min(.1,dt);
     clock+=delta;
-    const f=Math.min(1,Math.max(0,(c.t-leg.t0)/(leg.end-leg.t0)));
-    const progress=calm?0:f*leg.sec;
+    // The rider faces +Z. Scroll the scenery aft on every rendered frame.
+    // The simulation alone decides when we depart and arrive.
+    if(c.t>=leg.t0&&c.t<leg.end)travel+=delta;
     if(leg.vessel){
       const ship=sea?boat:skyship;
       ship.visible=true;
@@ -135,26 +314,22 @@ G.makePassageView=()=>{
     for(let i=0;i<84;i++){
       const x=(i%2?1:-1)*(11+i*7.3%54);
       const high=6+i*13.3%24;
-      obj.position.set(x,-14,((i*19.57+progress*3)%116)-26);
+      obj.position.set(x,-14,90-(i*19.57+travel*3)%116);
       obj.scale.set(10,high,10);obj.updateMatrix();mountains.setMatrixAt(i,obj.matrix);
       if(i<72){
-        obj.position.set(i*11.3%52-26,sea?.02:-5-i%6,((i*31.23+progress*7)%74)-25);
+        obj.position.set(i*11.3%52-26,sea?.02:-5-i%6,49-(i*31.23+travel*7)%74);
         obj.scale.set(sea?.06:2.4,sea?.025:.62,sea?1.8:5);obj.updateMatrix();wisps.setMatrixAt(i,obj.matrix);
       }
     }
     mountains.instanceMatrix.needsUpdate=wisps.instanceMatrix.needsUpdate=true;
     ride.rotation.z=waiting?0:.055*Math.sin(clock*1.6);
     ride.position.y=waiting?0:(sea?.075:.14)*Math.sin(clock*1.9);
-    if(air){
-      bird.update(delta*.6);
-      saddle.position.y=.43+bird.tilt.position.y*2.2;
-    }
     const cover=G.stage.cover;
     cam.setViewOffset(aspect*1000,1000,aspect*500*cover.x,(close||waiting?cover.y*.44:Math.min(.17,cover.y*.42))*1000,aspect*1000,1000);
-    const d=(air?7.65:waiting?8:sea?18:22)*Math.max(1,.91/aspect);
-    const angle=(waiting?.18:air?1.98:sea?1.98:1.12)+.25*Math.sin(clock*.17);
-    cam.position.set(Math.sin(angle)*d,d*(air?.34:.23),Math.cos(angle)*d);
-    cam.lookAt(0,air?.37:waiting?1:sea?1.8:2.95,0);cam.updateProjectionMatrix();
+    const d=(waiting?8:sea?18:22)*Math.max(1,.91/aspect);
+    const angle=(waiting?.18:sea?1.98:1.12)+.25*Math.sin(clock*.17);
+    cam.position.set(Math.sin(angle)*d,d*.23,Math.cos(angle)*d);
+    cam.lookAt(0,waiting?1:sea?1.8:2.95,0);cam.updateProjectionMatrix();
     const feet=G.road.deckPosition(c);
     hitDeck=close?{id:run.id,ride}:null;
     if(close){
@@ -181,13 +356,7 @@ G.makePassageView=()=>{
       actor.mode=p.moving?'walk':'idle';actor.vel.set(0,0,p.moving?4:0);actor.update(dt);
     }
     for(const [key,actor] of passengers)if(!seen.has(key)){actor.dispose();passengers.delete(key);}
-    const root=hero.root,parent=root.parent,position=root.position.clone(),rotation=root.quaternion.clone();
-    ride.add(root);root.position.set(0,waiting?0:air?saddle.position.y+.13-.95*root.scale.y:.61,air?-.2:-.68);
-    if(feet)root.position.set(feet.x,.61,feet.z);
-    root.rotation.set(0,feet?.yaw||0,0);hero.mode=feet?.moving?'walk':'idle';
-    hero.vel.set(0,0,feet?.moving?4:0);hero.riding=air;
-    try{hero.update(delta);renderer(scene,cam);}
-    finally{hero.riding=false;parent.add(root);root.position.copy(position);root.quaternion.copy(rotation);}
+    mount(hero,ride,waiting?0:.61,feet,delta,()=>renderer(scene,cam));
   };
   render.clear=clear;
   return render;
