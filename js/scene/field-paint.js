@@ -17,9 +17,13 @@ const bark=pigment('art/field-bark.webp?v=849facbb4a99');
 const roots=pigment('art/field-roots.webp?v=8bcc6342c358');
 const clay=pigment('art/field-road.webp?v=71fa8e58525c');
 const craft=pigment('art/field-craft.webp?v=26402414bd73');
+const turf=pigment('art/field-sward.webp?v=164137040a3a');
+const sprays=pigment('art/field-boughs.webp?v=c4f824c1da32');
+sprays.map.value.colorSpace=T.SRGBColorSpace;
 const leaves=loader.load('art/field-weeds.webp?v=1aef49916b12');
 const grass=loader.load('art/field-grass.webp?v=b7078bb3028f');
-for(const map of [leaves,grass]){
+const flora=loader.load('art/field-flora.webp?v=7e7c9f2653ca');
+for(const map of [leaves,grass,flora]){
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=2;
 }
@@ -131,19 +135,27 @@ function props(mat){
   return mat;
 }
 
-function weeds(sway,feet,focusXZ,fine){
+function weeds(sway,feet,focusXZ,fine,regional=false){
   // Crossed fans lean away from a common root. Offset the root to account
   // for the transparent margin beneath each painted clump.
-  const positions=[],uv=[];
-  for(let i=0;i<3;i++){
-    const a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
-    for(const [u,v] of [[0,0],[1,0],[1,1],[1,1],[0,1],[0,0]]){
-      const x=(u-.5)*(1.5-.16*i),y=(v-(fine?.24:.14))*(.99-.1*i),z=y*.28*(i===1?-1:1);
+  const positions=[],uv=[],indices=[];
+  const fans=fine?3:2;
+  for(let i=0;i<fans;i++){
+    const a=i*2.4,c=Math.cos(a),s=Math.sin(a);
+    const j=i*4;
+    indices.push(j,j+1,j+2,j+2,j+3,j);
+    for(const [u,t] of [[0,0],[1,0],[1,1],[0,1]]){
+      // The blade tips occupy only the middle half of the grass map.
+      const v=fine?.24+t*.48:t;
+      const x=(u-.5)*(fine?1.93:regional?1.12:1.45);
+      const y=(v-(fine?.20:regional?.025:.14))*(fine?1.13:1.14-.12*i);
+      const z=y*.24*(i===1?-1:1)+(fine?.34*i:0);
       positions.push(x*c-z*s,y,x*s+z*c);
       uv.push(i===1?1-u:u,v);
     }
   }
   const geo=new T.BufferGeometry();
+  geo.setIndex(indices);
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   const normals=new T.Float32BufferAttribute(new Float32Array(positions.length),3);
@@ -151,23 +163,45 @@ function weeds(sway,feet,focusXZ,fine){
   geo.setAttribute('normal',normals);
   // As with the existing grass blades, keep the depth contour on the
   // ground. A cutout in the depth pass inks every individual stalk.
-  const mat=sway(new T.MeshLambertMaterial({map:fine?grass:leaves,side:T.DoubleSide,
+  const mat=sway(new T.MeshLambertMaterial({map:regional?flora:fine?grass:leaves,side:T.DoubleSide,
     transparent:true,alphaTest:.18,depthWrite:false,forceSinglePass:true}),'.095',s=>{
+    if(regional)s.vertexShader='attribute vec4 plantRect;\n'+s.vertexShader.replace(
+      '#include <uv_vertex>','#include <uv_vertex>\n vMapUv=plantRect.xy+vMapUv*plantRect.zw;');
+    // Feather both the cut sides and the soil contact. A hard clipped
+    // baseline reads as a dark line from the low gameplay camera.
+    if(fine)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 edge=min(vMapUv,1.-vMapUv);
+      diffuseColor.a*=.97*smoothstep(.01,.17,edge.x)*smoothstep(.245,.42,vMapUv.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35)*diffuse,.14);`);
     s.uniforms.uFeet=feet;
     s.uniforms.focusXZ=focusXZ;
     s.vertexShader='uniform vec2 focusXZ; uniform vec3 uFeet[4];\n'+s.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*ip).xyz;
-      float crush=0.;
+      float nearFoot=1.;
       for(int i=0;i<4;i++){
-        vec3 q=root-uFeet[i];crush=max(crush,exp(-dot(q,q)*4.));
+        vec3 q=root-uFeet[i];nearFoot=min(nearFoot,dot(q,q));
       }
-      transformed.y*=1.-.75*crush;
-      transformed*=1.-smoothstep(23.,31.,distance(root.xz,focusXZ));
+      transformed.y*=1.-.75*exp(-nearFoot*4.);
+      transformed*=1.-smoothstep(16.,26.,distance(root.xz,focusXZ));
       #include <project_vertex>`);
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',
       'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   });
+  if(fine)mat.alphaTest=.05;
+  mat.customProgramCacheKey=()=>regional?'field-flora':fine?'field-grass':'field-weeds';
   return {geometry:geo,material:mat};
+}
+// Painted grass carries the continuous layer into the distance. Derivatives
+// choose the mip level. Warp the sample with the existing ground pigment.
+function meadow(s,density){
+  Object.assign(s.uniforms,{swardMap:turf.map,swardReady:turf.ready,swardDensity:density});
+  s.fragmentShader='uniform sampler2D swardMap; uniform float swardReady,swardDensity;\n'+s.fragmentShader.replace(
+    'float imprint=',`
+      float growth=verge*(1.-exposure)*swardReady*swardDensity;
+      vec2 meadowUV=vWp.xz*.218+.086*vec2(patchTone,g1);
+      float blades=clamp((texture2D(swardMap,meadowUV).g-.53)*3.8,-.56,.63);
+      diffuseColor.rgb*=1.+growth*(blades+vec3(.05,.075,-.04)+.23*(patchTone-.5));
+      float imprint=`);
 }
 // The original crown stays in place while the cutout is being decoded.
 // All streamed copies share this texture and the regional color multiplier.
@@ -188,18 +222,30 @@ function crown(texture){
 
 function trunk(mat){
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{oakBark:bark.map,rootGrain:roots.map,barkReady:bark.ready,rootReady:roots.ready});
+    Object.assign(s.uniforms,{oakBark:bark.map,rootGrain:roots.map,barkReady:bark.ready,rootReady:roots.ready,
+      boughMap:sprays.map,boughReady:sprays.ready});
     s.vertexShader='attribute vec3 barkCoord; varying vec3 oakUV;\n'+s.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\noakUV=barkCoord;');
     s.fragmentShader=`
       varying vec3 oakUV;
-      uniform sampler2D oakBark,rootGrain;
-      uniform float barkReady,rootReady;
+      uniform sampler2D oakBark,rootGrain,boughMap;
+      uniform float barkReady,rootReady,boughReady;
     `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      bool root=oakUV.z>.5;
-      vec3 patina=root?texture2D(rootGrain,oakUV.xy).rgb:texture2D(oakBark,oakUV.xy).rgb;
-      vec3 tone=patina*(root?vec3(1.65,2.48,3.55):vec3(2.23,2.56,2.95));
-      diffuseColor.rgb*=mix(vec3(1.),clamp(tone*tone,.19,2.55),root?rootReady:barkReady);`);
+      if(oakUV.z>-.5){
+        bool root=oakUV.z>.5;
+        vec3 patina=root?texture2D(rootGrain,oakUV.xy).rgb:texture2D(oakBark,oakUV.xy).rgb;
+        vec3 tone=patina*(root?vec3(1.65,2.48,3.55):vec3(2.23,2.56,2.95));
+        diffuseColor.rgb*=mix(vec3(1.),clamp(tone*tone,.19,2.55),root?rootReady:barkReady);
+      }else if(oakUV.z< -1.5){
+        vec4 leaf=texture2D(boughMap,oakUV.xy);
+        if(oakUV.z< -2.5){
+          float lightness=clamp(.41+2.8*leaf.g,.42,1.72);
+          diffuseColor.rgb*=mix(1.,lightness,leaf.a*boughReady);
+        }else{
+          if(leaf.a*boughReady<.39)discard;
+          diffuseColor.rgb*=leaf.rgb*1.35;
+        }
+      }`);
   };
   return mat;
 }
@@ -218,5 +264,5 @@ function road(s){
       diffuseColor.rgb*=mix(vec3(1.),clamp(pigment*pigment*pigment,.42,1.82),clayReady*(1.-verge));
       float damp=`);
 }
-G.fieldPaint={rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road};
+G.fieldPaint={rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road,meadow};
 }

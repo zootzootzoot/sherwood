@@ -86,6 +86,142 @@ function clear(world,x,z,toX,toZ){
 }
 G.startWater={landmarks,views,bed,wet,clear};
 
+// Shared joinery for the lake piers. All pieces bake into the existing
+// opaque batch. The keel lies outside the walking and picking surfaces.
+function landing({part,box,post,gem,glow},x,y,z,heading,paint,style){
+  const c=Math.cos(heading),s=Math.sin(heading);
+  function piece(shape,u,h,v,w,b,d,color,angle=0,skin='timber'){
+    part(shape,x+u*c+v*s,y+h,z-u*s+v*c,w,b,d,color,0,heading+angle,0,skin);
+  }
+  const oak=0x955832,dark=0x553523,rope=0xe3b86d;
+  // Vary the beam at each rib and fit both strakes to the curve.
+  const widths=[.32,.74,.95,.97,.86,.58,.06];
+  for(let i=0;i<6;i++){
+    const u=(i-2.5)*.84,w=widths[i],r=widths[i+1],rise=.026*u*u;
+    piece(box,u,.1,0,.88,.23,(w+r)*.89,dark);
+    for(const k of [-1,1]){
+      const a=-k*Math.atan2(r-w,.84),d=Math.hypot(r-w,.84)+.065;
+      for(let j=0;j<3;j++){
+        piece(box,u,.18+rise+.185*j,k*((w+r)*.5+.05*j),d,.215,.13,j===2?paint:oak,a);
+      }
+      piece(box,u,.69+rise,k*((w+r)*.5+.1),d,.073,.16,rope,a,'brass');
+    }
+    if(i===1||i===3)piece(box,u,.5,0,.36,.115,w+r+.09,oak);
+  }
+  piece(box,-2.51,.42,0,.14,.77,.81,paint);
+  piece(post,2.52,.52,0,.32,1.34,.32,dark);
+  piece(box,.12,.61,0,3.89,.09,.095,oak,.27);
+  piece(box,-1.61,.61,.48,.87,.105,.29,paint,.27);
+  // Lash the bow to the outermost piling. In local coordinates the pier
+  // runs beside each skiff at a different offset.
+  const reef=style==='reef',lake=style==='fish';
+  const dx=lake?.31:1.2,dz=lake?1.72:reef?1.56:-1.56;
+  piece(box,2.52+dx*.5,1.01,dz*.5,Math.hypot(dx,dz),.052,.052,rope,-Math.atan2(dz,dx));
+  if(style==='lotus'){
+    piece(post,2.52,1.55,0,.095,1.61,.095,rope);
+    piece(box,2.26,2.29,0,.67,.09,.11,rope);
+    glow(gem,x+2.07*c,y+1.93,z-2.07*s,.41,.72,.41,0x8fffee);
+  }else{
+    // Split willow fish trap with an open throat, lashings and floats.
+    for(let i=0;i<10;i++){
+      const a=i*tau/10;
+      piece(post,-.43+.36*Math.sin(a),.58,.36*Math.cos(a),.082,.77,.082,i%2?rope:oak);
+    }
+    for(let i=0;i<3;i++)piece(post,-.43,.3+.31*i,0,.87,.075,.87,oak);
+    piece(post,-.43,.966,0,.43,.032,.43,0x271825,0,null);
+    for(let i=0;i<3;i++)piece(gem,.72+.27*i,.36,.34,.29,.33,.29,i===1?rope:paint);
+  }
+}
+G.startWater.landing=landing;
+
+function shoreline(w,api,y,edge){
+  const {part,box,stone,gem,cone,post,ground,glow}=api;
+  const oak=0x965c32,rope=0xe9bd75;
+  // Choose a cove to one side of each approach. Use the actual bank
+  // height at each support, leaving the centre of the vista open.
+  const bank=(a,f=1.04)=>{
+    const [u,v]=edge(a),x=f*u,z=f*v;
+    return [x,ground(x,z),z];
+  };
+  if(w.pier){
+    const lotus=w.zone==='n_3';
+    landing(api,w.end-3.72,y,lotus?3.34:-3.34,0,lotus?0x27968e:0xc64d27,lotus?'lotus':'reef');
+    for(const k of [-1,1]){
+      const x=w.end-3.96;
+      for(let i=0;i<4;i++)part(post,x,y+.73+i*.065,1.78*k,.38,.058,.38,rope);
+      if(lotus){
+        for(let i=0;i<6;i++)part(gem,x+.14*Math.sin(i),y+1.36,1.78*k+.14*Math.cos(i),.23,.72,.28,0xbd86d7,.6,i);
+        glow(gem,x,y+1.62,1.78*k,.18,.44,.18,0x88fffe);
+      }else{
+        part(box,x+.67,y+.96,1.44*k,.95,.66,.78,oak);
+        for(const j of [-1,1])part(box,x+.67+.31*j,y+.96,1.44*k,.076,.72,.82,0x463128);
+      }
+    }
+    return;
+  }
+  if(w.zone==='n_2'){
+    // Surveyors' ice rods and a pair of runners loaded with blue ice.
+    const [x,h,z]=bank(-1.79,1.11);
+    for(const k of [-1,1]){
+      part(box,x+k*.51,h+.07,z,.14,.31,3.4,0x542f27);
+      part(box,x+k*.51,h+.36,z+1.65,.14,.22,.78,oak,-.81);
+    }
+    for(let i=-3;i<=3;i++)part(box,x,h+.29,z+.39*i,1.31,.13,.34,oak);
+    for(let i=0;i<3;i++)part(stone,x,h+.66,z+.68*(i-1),1.27,.91,.97,0x8fccdc,.21,i);
+    for(const a of [-1.87,-1.36]){
+      const [u,v,r]=bank(a);
+      part(post,u,v+1.36,r,.108,3.27,.108,oak);
+      for(let i=0;i<5;i++)part(box,u+.12*i,v+2.62-.037*i,r+.09*Math.sin(i),.16,.51-.067*i,.06,i===1?rope:0xbd3628);
+    }
+  }else if(w.zone==='n_4'){
+    // A wind harp facing the falls. Strings and resonators follow the arch.
+    const [x,h,z]=bank(.19);
+    for(const k of [-1,1]){
+      part(post,x,h+1.5,z+k*1.47,.23,4.3,.23,0x546077);
+      part(gem,x,h+3.9,z+k*1.47,.58,1.43,.61,0xb59047);
+    }
+    part(box,x,h+3.28,z,.25,.24,3.47,0xa17948);
+    for(let i=-3;i<=3;i++){
+      const d=1.09+.27*(i+3);
+      part(post,x,h+3.25-d*.5,z+i*.36,.047,d,.047,rope);
+      part(cone,x,h+3.25-d,z+i*.36,.29,.61,.29,0x40a499);
+      glow(gem,x,h+2.89-d,z+i*.36,.13,.31,.13,0xbfecff);
+    }
+  }else if(w.zone==='n_5'){
+    // A filling station. The striped clay jars are banked against a board.
+    const [x,h,z]=bank(-1.33);
+    part(box,x,h+.12,z,3.4,.29,1.21,oak);
+    for(let i=-1;i<=1;i++){
+      const u=x+i*1.02,k=i?.79:1.08;
+      part(stone,u,h+.27+.56*k,z,k,1.26*k,k,i?0xab522f:0xe9ae63);
+      for(const [level,r] of [[.62,1.01],[.76,1],[1.16,.53],[1.33,.64]])
+        part(post,u,h+.27+level*k,z,r*k,.104*k,r*k,level===.62?0x28858a:rope);
+      part(post,u,h+.27+1.39*k,z,.43*k,.03,.43*k,0x382327);
+    }
+    for(const k of [-1,1])part(post,x+k*1.51,h+1.27,z,.14,2.93,.14,oak);
+    for(let i=-5;i<=5;i++)part(box,x+i*.34,h+2.41+i*i*.01,z,.35,.095,2.15,i%3?0xc54721:0xf1bd69,.13,0,i*.061);
+  }else if(w.zone==='n_6'){
+    // A split-rail watering pen with a missing rail by the water.
+    for(let i=0;i<7;i++){
+      const [x,h,z]=bank(-.59+.076*i);
+      part(post,x,h+.51,z,.23,1.83,.23,oak);
+      if(i===6)break;
+      const [u,v,r]=bank(-.59+.076*(i+1));
+      for(const level of [.47,1.03])if(i!==4||level<1)
+        part(box,(x+u)/2,(h+v)/2+level,(z+r)/2,.11,.17,Math.hypot(x-u,z-r)+.09,0x734428,0,Math.atan2(u-x,r-z));
+      if(i%2===1)part(box,x,h+1.06,z,.33,.63,.27,0xb54423);
+    }
+  }else{
+    // Votive lanterns drift visually away from the ruined gate.
+    for(let i=0;i<15;i++){
+      const a=1.13+i*.051,[x,z]=edge(a),s=.89-.23*Math.sin(i*2.42)**2;
+      part(post,x*s,y+.07,z*s,.64,.15,.64,0x493343);
+      part(cone,x*s,y+.58,z*s,.72,.31,.72,0x40514d);
+      glow(post,x*s,y+.316,z*s,.35,.4,.35,i%3?0xffac66:0x86f4be);
+    }
+  }
+}
+
 function build(w,api,dress,edge){
   const {T,root,time,sky,part,glow,box,stone,post,cone,ground}=api;
   const {a,b,y,x,z,phase,deep,shallow}=w;
@@ -151,6 +287,7 @@ function build(w,api,dress,edge){
     }
   }
   dress(api,Y,edge,w);
+  shoreline(w,api,Y,edge);
 }
 
 // Tapered falling water, broken into light and dark ribbons in motion.

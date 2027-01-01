@@ -648,7 +648,7 @@
       }
       stride={id,x,z};
     }
-    const tint={value:new T.Color()},strata={value:new T.Color()},blend={value:0};
+    const tint={value:new T.Color()},strata={value:new T.Color()},blend={value:0},sward={value:0};
     atlas.color=gm.color;
     atlas.customProgramCacheKey=()=>'atlas';
     atlas.onBeforeCompile=s=>{
@@ -721,6 +721,7 @@
           // Match the far edge to the base of the sky before a tile is released.
           float edgeDistance=length(focusXZ-vWw.xz);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vale*smoothstep(${horizon-32}.,${horizon-1}.,edgeDistance)*smoothstep(.02,.28,(cameraPosition.y-vWw.y)/max(edgeDistance,1.)));`);
+      G.fieldPaint?.meadow(s,sward);
     };
     const sea=new T.Mesh(new T.PlaneGeometry(2*horizon+size,2*horizon+size).rotateX(-Math.PI/2),
       new T.MeshStandardMaterial({color:0x28627a,roughness:.32}));
@@ -818,13 +819,33 @@
           if(tree&&grove[zone]!=null){
             if(zone==='n_2'&&k>6||zone==='n_6'&&k>1||zone==='n_5'&&k>2||zone==='n_4'&&k>4)continue;
             p.kind=grove[zone];
+            if(zone==='n_4')p.angle=-.79+.39*Math.sin(v*.08+u*.03);
           }
-          // Coherent patches of tall weeds break up the lower, fine grass.
-          // Use the existing samples so the seed stream and tree positions stay fixed.
-          if(G.fieldPaint&&p.kind===0&&!tree&&k%2===0){
-            const lush=Math.sin(u*.56+Math.cos(v*.37))+Math.sin(v*.68-u*.24);
-            p.kind=lush>.56?3:4;
-            p.scale*=.92+.24*lush;
+          // Keep the deterministic tree stream. Use cheap fans for the
+          // continuous low layer and grow the taller species in colonies.
+          const species=plantType[zone];
+          // The close-up, folded flower mesh costs 820 triangles per
+          // instance. The atlas has its own flowers on two crossed planes.
+          if(G.fieldPaint&&!tree&&species!=null&&p.kind===1)continue;
+          if(G.fieldPaint&&!tree&&p.kind===0){
+            const lush=Math.sin(u*.41+Math.cos(v*.28))+Math.sin(v*.4-u*.19);
+            if(species!=null&&trail>2.85&&up>.93&&k%3===0){
+              const marsh=species!==1&&(G.startWater?.wet(world,u,v,3)||
+                (H&&eastWorld&&H.wet(u-H.origin.x,v-H.origin.z,3)));
+              const type=marsh?(k%2?7:8):species;
+              const size=(.65+.35*scale)*(type===5||type===7?1.42:type===3?1.19:.92);
+              const cluster=marsh?lush>-.42:lush>(species===5?.52:1.05);
+              if(cluster)for(let n=0;n<4;n++){
+                const a=angle+n*2.4,r=n===0?0:.35+n*.22;
+                const dx=u+r*Math.sin(a),dz=v+r*Math.cos(a);
+                if(n&&(G.startWater?.wet(world,dx,dz,.12)||H&&eastWorld&&H.wet(dx-H.origin.x,dz-H.origin.z,.12)))continue;
+                plants.push({kind:5,type,x:dx,y:n?G.terrain.height(id,dx,dz):p.y,z:dz,angle:a,scale:size*(1-.14*n)});
+              }
+            }
+            if(species===1||species===4)continue;
+            p.kind=species==null&&lush>.9?3:4;
+            p.scale*=(1.33+.28*lush)*(up<.96?.7:1);
+            if(up<.97)p.kind=0;
           }
           if(tree)addTree(p);
           else plants.push(p);
@@ -876,10 +897,18 @@
       return m;
     };
     const low=['grass','meadow','rock'].map(kind=>pool(parts.find(m=>m.userData.kind===kind),9*420));
+    const plantType={n_1:0,n_2:1,n_3:2,n_4:3,n_5:4,n_6:5,n_7:6};
     if(G.fieldPaint)for(const fine of [false,true]){
-      const weeds=pool(G.fieldPaint.weeds(sway,feet,focusXZ,fine),9*158);
+      const weeds=pool(G.fieldPaint.weeds(sway,feet,focusXZ,fine),9*316);
       weeds.name=fine?'Field grass':'Meadow weeds';
       low.push(weeds);
+    }
+    if(G.fieldPaint){
+      const capacity=9*4*Math.ceil(316/3);
+      const flowers=pool(G.fieldPaint.weeds(sway,feet,focusXZ,false,true),capacity);
+      flowers.name='Regional flora';
+      flowers.geometry.setAttribute('plantRect',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
+      low.push(flowers);
     }
     // Share the road's bark, wind and foliage shaders, but give the atlas
     // its own per-instance coverage. A fixed screen-door mask writes normal
@@ -939,7 +968,7 @@
     const starts=G.buildStarts?.(group,SKY);
     const trees=woods.map(w=>[treePool(w.plain),treePool(w.leaves)]);
     const grove={};
-    if(starts)for(const key of ['n_2','n_4','n_5','n_6']){
+    if(starts)for(const key of ['n_2','n_3','n_4','n_5','n_6','n_7']){
       grove[key]=trees.length;
       trees.push([treePool(starts.vegetation(key))]);
     }
@@ -962,7 +991,12 @@
       obj.scale.setScalar(p.scale*.79);
       if(p.kind===2)obj.scale.y*=.68;
       obj.updateMatrix();
-      const m=low[p.kind]; m.setMatrixAt(m.count++,obj.matrix);
+      const m=low[p.kind];
+      if(p.kind===5){
+        const row=Math.floor(p.type/3),bottom=[.69,.37,.034][row];
+        m.geometry.attributes.plantRect.setXYZW(m.count,p.type%3/3+.004,bottom,.324,.308);
+      }
+      m.setMatrixAt(m.count++,obj.matrix);
     }
     // Each blade extends along local +X. Turn it onto its map bearing,
     // with gilt inlay on both faces and the top so it reads from above.
@@ -1355,6 +1389,7 @@
       group.visible=!features?.inside;
       if(!group.visible)return;
       group.position.set(-o.x,0,-o.z);
+      sward.value=has.grass?1:0;
       if(starts){
         const {key,weight}=G.terrain.region(id,x,z),palette=G.startingZones[key]?.palette;
         blend.value=palette?weight:0;
@@ -1410,6 +1445,7 @@
         for(const tile of tiles.values())if(Math.abs(tile.i-i)<=1&&Math.abs(tile.j-j)<=1)
           for(const p of tile.groundCover())plant(p);
         for(const m of low)m.instanceMatrix.needsUpdate=true;
+        if(low[5])low[5].geometry.attributes.plantRect.needsUpdate=true;
         for(const g of objects.values())group.remove(g);
         objects.clear();
         for(const s of land.sites)if(Math.abs(s.x-x)<150&&Math.abs(s.z-z)<150)
@@ -1441,11 +1477,12 @@
         g.jewel.rotation.y=t*.64;
         g.jewel.position.y=1.84+.11*Math.sin(t*2);
       }
-      low[0].visible=low[1].visible=has.grass;
+      for(let i=0;i<2;i++)low[i].visible=has.grass&&low[i].count>0;
       for(let i=3;i<low.length;i++){
         const weeds=low[i],c=weeds.material.color;
-        weeds.visible=has.grass&&!!weeds.material.map.image;
-        c.copy(low[0].material.color).multiplyScalar(.23).addScalar(.1);
+        weeds.visible=weeds.count>0&&(has.grass||i===5)&&!!weeds.material.map.image;
+        if(i===5)c.setScalar(.78);
+        else c.copy(low[0].material.color).multiplyScalar(.23).addScalar(.1);
       }
       // Each ray points from an actor's chest toward the lens. Cache the
       // normalized directions once per frame, shared by trunk and canopy.

@@ -735,6 +735,21 @@ H.build=root=>{
         }`});
       const m=new T.Mesh(new T.PlaneGeometry(w.a*2.28,w.b*2.28).rotateX(-Math.PI/2),mat);
       m.position.set(w.x,w.y,w.z);surface.add(m);
+      if(w.pier){
+        G.startWater?.landing({part:b.part,box,post,gem,glow:g.part},-13.74,w.y,38.57,-Math.PI/2,0x2e807d,'fish');
+      }else{
+        // Rafts of white lilies in the shallow water opposite the brook.
+        for(let i=0;i<24;i++){
+          const a=i*2.4,x=w.x+7*Math.cos(a)+3*Math.sin(i),z=w.z+7.5+1.34*Math.cos(i*4);
+          b.part(post,x,w.y+.062,z,1.16,.068,.99,0x56824b,0,a);
+          if(i%3)continue;
+          for(let j=0;j<6;j++){
+            const t=j*Math.PI/3;
+            b.part(gem,x+.17*Math.sin(t),w.y+.196,z+.17*Math.cos(t),.19,.43,.19,0xffeddb,.93,t);
+          }
+          b.part(gem,x,w.y+.26,z,.18,.21,.18,0xfec047);
+        }
+      }
       for(let i=0;i<95;i++){
         const t=i*6.283/95,r=1-.066*Math.sin(t*3+.7)-.05*Math.cos(t*5);
         const a=w.x+Math.cos(t)*w.a*r,c=w.z+Math.sin(t)*w.b*r;
