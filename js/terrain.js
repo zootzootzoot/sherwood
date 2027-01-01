@@ -8,6 +8,19 @@ const smooth=(a,b,x)=>{
 // Coordinates in atlas metres. A broad wooded back slopes down towards
 // Goldenshire. The lake road cuts across it through two offset limestone ribs.
 const profiles={n_1:elmwood};
+for(const [key,zone] of Object.entries(G.startingZones||{}))profiles[key]=zone.height;
+// Blend the ground palette across the same borders as the heightfield.
+function region(id,x,z){
+  let d=Infinity,other=Infinity,key;
+  for(const a of G.road.land(id).sites){
+    const k=G.PLACES[a.id][0],r=Math.hypot(x-a.x,z-a.z);
+    if(r<d){
+      if(k!==key)other=d;
+      d=r;key=k;
+    }else if(k!==key&&r<other)other=r;
+  }
+  return {key,weight:smooth(0,100,other-d)};
+}
 // Ease the air and horizon across borders in world space, including
 // automatic travel where the origin can be far behind the player.
 function valeWeight(id,x,z){
@@ -143,7 +156,7 @@ function segment(r,x,z){
 // Prune once for the whole tile, including a one-vertex halo for edge normals.
 // The nearest site can change by at most twice the radius relative to any other.
 function sampler(id,cx,cz){
-  const land=G.road.land(id),dock=G.road.wharf(id);
+  const land=G.road.land(id),dock=G.road.wharf(id),world=G.road.origin(id).world;
   let closest=Infinity;
   for(const a of land.sites)closest=Math.min(closest,Math.hypot(cx-a.x,cz-a.z));
   const sites=land.sites.filter(a=>Math.hypot(cx-a.x,cz-a.z)<closest+240);
@@ -213,8 +226,46 @@ function sampler(id,cx,cz){
         }
       }
     }
+    if(G.startWater)y=G.startWater.bed(world,x,z,y);
+    if(H?.mouthBed)y=H.mouthBed(world,x,z,y);
     return y;
   };
+}
+// Test the patrol footprint once per populated atlas cell. Use the surface
+// function directly to avoid allocating mesh tiles in the realm simulation.
+function footing(id,x,z,angle,reach){
+  if(!G.startingZones?.[G.PLACES[id][0]])return true;
+  const sample=sampler(id,x,z),a=Math.sin(angle),b=Math.cos(angle);
+  const steps=Math.ceil(reach/2);
+  for(let i=-steps;i<=steps;i++){
+    const t=steps?i*reach/steps:0,u=x+a*t,v=z+b*t;
+    const dx=sample(u+1,v)-sample(u-1,v),dz=sample(u,v+1)-sample(u,v-1);
+    if(dx*dx+dz*dz>1.44)return false;
+  }
+  return true;
+}
+// A field's survey drives the gathering simulation. Find dry, level places
+// for its physical deposits without changing slot IDs or timed orders.
+function deposits(id,sites){
+  if(!G.startingZones?.[G.PLACES[id][0]])return sites;
+  const o=G.road.origin(id),placed=[],metres=.9144;
+  function fits(x,y){
+    const u=o.x+x*metres,v=o.z+5+y*metres;
+    if(G.startWater.wet(o.world,u,v,1)||G.hollows.nearMouth(o.world,u,v,8))return false;
+    if(placed.some(p=>(p.x-x)**2+(p.y-y)**2<25))return false;
+    return footing(id,u,v,0,0);
+  }
+  for(const site of sites){
+    let found=fits(site.x,site.y)?site:null;
+    // Spiral out from the survey pin, staying inside the field query bounds.
+    for(let i=1;!found&&i<=225;i++){
+      const r=3*Math.sqrt(i),x=site.x+r*Math.sin(i*2.4),y=site.y+r*Math.cos(i*2.4);
+      if(Math.abs(x)>90||Math.abs(y)>53||x*x+y*y<81)continue;
+      if(fits(x,y))found={x,y};
+    }
+    placed.push(found||site);
+  }
+  return placed;
 }
 function grid(id,i,j){
   const key=G.road.origin(id).world+'/'+i+'/'+j;
@@ -264,7 +315,9 @@ function groundRing(id,ring){
 }
 // Leave compact views, city lenses and existing player orbits alone.
 function desktopPitch(at,w,h){
-  return w>=1100&&h>=650&&G.PLACE[at]?.z==='n_1' ? .34 : null;
+  const key=G.PLACE[at]?.z;
+  if(!(w>=1100&&h>=650)||!profiles[key])return null;
+  return key==='n_1' ? .34 : .17;
 }
-G.terrain={saddleWalk,valeWeight,treeScale,desktopPitch,height,local,grid,stride,step,profiles,groundRing,glade};
+G.terrain={deposits,footing,region,saddleWalk,valeWeight,treeScale,desktopPitch,height,local,grid,stride,step,profiles,groundRing,glade};
 }

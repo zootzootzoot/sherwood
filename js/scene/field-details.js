@@ -194,12 +194,31 @@ function verges(land){
       const key=Math.floor(x/80)+'/'+Math.floor(z/80);
       const list=buckets.get(key)||[];
       if(list.some(s=>(s.x-x)**2+(s.z-z)**2<20**2))continue;
-      list.push({kind:camp?'camp':'milepost',x,z,yaw:Math.atan2(dz*offset,-dx*offset)});
+      list.push({kind:camp?'camp':'milepost',x,z,offset,dx,dz,yaw:Math.atan2(dz*offset,-dx*offset)});
       buckets.set(key,list);
     }
   }
   roadCache.set(land,buckets);
   return buckets;
+}
+
+// The old fixed verge offsets could put a tent halfway up a dune or
+// through a cliff. Inspect the footprint only once its tile is resident.
+// Try the opposite bank and a short walk along the contour first.
+function footing(m,at,world){
+  const camp=m.kind==='camp',span=camp?2:.6,limit=camp ? .42 : .38;
+  for(const step of [0,5,-5])for(const side of [1,-1]){
+    const across=m.offset*(side-1);
+    const x=m.x+step*m.dx-across*m.dz,z=m.z+step*m.dz+across*m.dx;
+    if(G.startWater?.wet(world,x,z,span)||G.hollows?.nearMouth(world,x,z))continue;
+    const h=G.terrain.height(at,x,z);
+    let clear=true;
+    for(const [u,v] of [[span,0],[-span,0],[0,span],[0,-span]]){
+      if(Math.abs(G.terrain.height(at,x+u,z+v)-h)>limit){clear=false;break;}
+    }
+    if(clear)return {x,z,yaw:m.yaw+(side===1?0:Math.PI)};
+  }
+  return false;
 }
 
 D.create=scene=>{
@@ -243,8 +262,11 @@ D.create=scene=>{
         const list=buckets.get(a+'/'+b);
         if(!list)continue;
         for(const m of list){
-          const x=m.x-o.x,z=m.z-o.z,distance=Math.hypot(x-pose.x,z-pose.z);
-          if(distance<74)place({...m,x,z,distance});
+          if(Math.hypot(m.x-o.x-pose.x,m.z-o.z-pose.z)>89)continue;
+          const pin=m.pin??=(G.startingZones?.[G.terrain.region(at,m.x,m.z).key]?footing(m,at,o.world):{x:m.x,z:m.z,yaw:m.yaw});
+          if(!pin)continue;
+          const x=pin.x-o.x,z=pin.z-o.z,distance=Math.hypot(x-pose.x,z-pose.z);
+          if(distance<74)place({kind:m.kind,yaw:pin.yaw,x,z,distance});
         }
       }
       D.landmarks(c,pose,74,at).forEach(place);

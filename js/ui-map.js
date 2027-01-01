@@ -20,7 +20,7 @@ const traveler = c => {
   const t=c.trip, pos=t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
   const o=X.origin(t.at);
-  if(G.hollows?.level(t.at,pos.x))return {...at(t.at),x:-(o.z+G.hollows.door.z)/.9144,y:-(o.x+G.hollows.door.x)/.9144};
+  if(G.hollows?.level(t.at,pos.x))return {...at(t.at),x:-(o.z+G.hollows.bySite(t.at).door.z)/.9144,y:-(o.x+G.hollows.bySite(t.at).door.x)/.9144};
   return {x:-(o.z+pos.z)/.9144, y:-(o.x+pos.x)/.9144, z:at(t.at).z};
 };
 // Map and HUD read the same public objectives as the journal. Looking up a

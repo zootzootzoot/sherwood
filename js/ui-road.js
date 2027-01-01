@@ -616,6 +616,20 @@ function fieldChart(c,pos,hud,{senses,battles,focus,battle}) {
     }
     ctx.fillStyle='#ffd288';ctx.fillRect((dx+H.door.x)*k-3,(dz+H.door.z)*k-3,6,6);
   }
+  if(!cave){
+    ctx.fillStyle='#357f96';
+    for(const w of G.startWater?.landmarks||[]){
+      if(w.world!==o.world||!w.rim||Math.hypot(w.x-x,w.z-z)>radius+100)continue;
+      ctx.beginPath();
+      for(const [a,b] of w.rim)ctx.lineTo((a-x)*k,(b-z)*k);
+      ctx.closePath();ctx.fill();
+    }
+    ctx.fillStyle='#ffd288';
+    for(const h of G.hollows?.caves||[]){
+      if(h.origin.world===o.world&&h.site!==G.hollows.site)
+        ctx.fillRect((h.origin.x+h.door.x-x)*k-3,(h.origin.z+h.door.z-z)*k-3,6,6);
+    }
+  }
   ctx.beginPath();
   for (const r of land.roads) {
     if (Math.min(r.x,r.bx)>x+radius || Math.max(r.x,r.bx)<x-radius ||
@@ -875,9 +889,10 @@ U.fieldSites = (c,pos) => {
   }
   const pier=X.pier(c,pos);
   if(pier)add('board','Ferry',pier.x,pier.z,1.5);
-  if(H&&id===H.site){
+  const mouth=H?.bySite?.(id);
+  if(mouth){
     const l=H.level(id,pos.x);
-    const points=l?[...l.portals,l.chest]:[[H.door.x,H.door.z]];
+    const points=l?[...l.portals,l.chest]:[[mouth.door.x,mouth.door.z]];
     for(const [u,z] of points){
       const x=u+(l?.base||0),a=H.action(c,{x,z});
       if(a)add('passage',a.label,x,z,1.8,'passage:'+a.label);

@@ -149,7 +149,11 @@ G.road.field = (place,resource) => {
     }));
     // Fish from the end of the Gemwater pier, using the same shared slot.
     if(place===2&&resource==='n_4027')sites[14]={x:-17/.9144,y:34/.9144};
-    fields.set(key,{key,sites});
+    // Cache the walkable positions only when a field is actually viewed.
+    let exposed;
+    fields.set(key,{key,survey:sites,get sites(){
+      return exposed??=(G.terrain?.deposits(place,sites)??sites);
+    }});
   }
   return fields.get(key);
 };
@@ -194,7 +198,7 @@ const chooseSite = (g,sites,blocked,missed,at,cycle) => {
   return best;
 };
 const gatherStep = (c,node,lim) => {
-  const t = c.trip, {key,sites} = G.road.field(t.at,node.n);
+  const t = c.trip, {key,survey:sites} = G.road.field(t.at,node.n);
   const store = G.road.deposits || localDeposits;
   const cycle = G.road.gatherSeconds / (1 + G.cur(c).speed / 250);
   let g = t.gather;
@@ -880,7 +884,7 @@ function closestEntry(at,r,routes){
 G.road.nearestRoad=(at,r)=>closestEntry(at,r,G.road.land(at).routes);
 function roadEntry(t,r,l){
   const path=G.road.path(t.at,l.to);
-  return closestEntry(t.at,G.hollows?.level(t.at,r.x)?G.hollows.door:r,path?[path]:[]);
+  return closestEntry(t.at,G.hollows?.level(t.at,r.x)?G.hollows.bySite(t.at).door:r,path?[path]:[]);
 }
 G.road.travelTime=(c,path)=>{
   const t=c.trip,l=path.legs[0],r=t?.roam||t?.fieldPos||(t?.approach?.stop&&G.road.walkPose(c));
@@ -1217,6 +1221,7 @@ const bends={
   '4-5': [[89,0],[122,56],[209,62],[257,-40],[335,-45],[380,74],[450,102],
     [526,76],[548,-12],[643,-47],[695,0]]
 };
+for(const zone of Object.values(G.startingZones||{}))Object.assign(bends,zone.bends);
 const paths=new Map();
 G.road.path=(a,b)=>paths.get(a<b?a+'-'+b:b+'-'+a);
 function makePath(from,to,x,z,bx,bz){
@@ -1367,6 +1372,7 @@ G.road.ferry=(w,time)=>{
 G.road.dryStep=(id,a,b,x,z)=>{
   if(G.hollows&&!G.hollows.step(id,a,b,x,z))return false;
   const o=origins[id],w=wharves.get(o.world);
+  if(G.startWater&&!G.startWater.clear(o.world,o.x+a,o.z+b,o.x+x,o.z+z))return false;
   if(!w)return true;
   const u=(o.x+x-w.x)*w.side,v=o.z+z-w.z;
   if(u<0||u>32||v< -44||v>18)return true;
@@ -1455,7 +1461,7 @@ const resident=(land,world,i,j)=>{
   const x=(i+.2+.6*roll())*spacing,z=(j+.2+.6*roll())*spacing;
   let result=null,nearest,dist=Infinity;
   const H=G.hollows;
-  const flooded=H&&world===H.origin.world&&H.wet(x-H.origin.x,z-H.origin.z,5);
+  const flooded=H?.nearMouth?.(world,x,z,13)||G.startWater?.wet(world,x,z,5)||H&&world===H.origin.world&&H.wet(x-H.origin.x,z-H.origin.z,5);
   if(!flooded&&!G.cities?.at(land.sites[0].id,x,z,60)&&!land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<(G.isInn(L[p.id])?25:23)**2)){
     for(const p of land.wild){
       const d=(x-p.x)**2+(z-p.z)**2;
@@ -1480,7 +1486,12 @@ const resident=(land,world,i,j)=>{
         const gap=Math.hypot(x-r.x-u*dx,z-r.z-u*dz)-radius-1;
         reach=Math.min(reach,gap);
         return gap<0;
-      }))result={id,x,z,n,type,lvl,radius,reach:Math.max(0,reach-.01),angle:roll()*Math.PI*2,phase:roll()};
+      })){
+        const angle=roll()*Math.PI*2;
+        reach=Math.max(0,reach-.01);
+        if(G.terrain?.footing(nearest,x,z,angle,reach)!==false)
+          result={id,x,z,n,type,lvl,radius,reach,angle,phase:roll()};
+      }
     }
   }
   if(cells.size>=8192)cells.delete(cells.keys().next().value);

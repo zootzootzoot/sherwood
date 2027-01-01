@@ -193,11 +193,11 @@
   function build(scene) {
     scene.fog = new T.FogExp2(FOG, 0.034);
     // sky: moon, thin cloud and a far treeline, all in one shader
-    const vale={value:0};
+    const vale={value:0},biome={value:0};
     const sky = new T.Mesh(new T.SphereGeometry(90, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { uN: noiseTex, m: { value: MOON }, t: wind, f: { value: FOG }, ...SKY, vale, bolt },
+      uniforms: { uN: noiseTex, m: { value: MOON }, t: wind, f: { value: FOG }, ...SKY, vale, biome, bolt },
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
-      fragmentShader: `varying vec3 d;uniform vec3 m,f,top,mid,orb;uniform float t,sun,ridge,cover,bolt,vale;${NOISE}
+      fragmentShader: `varying vec3 d;uniform vec3 m,f,top,mid,orb;uniform float t,sun,ridge,cover,bolt,vale,biome;${NOISE}
       void main(){vec3 n=normalize(d);float e=n.y;float md=dot(n,m);
                 vec3 c=mix(f*1.05,mid,smoothstep(0.,.26,e));c=mix(c,top,smoothstep(.2,.85,e));
         vec2 cu=n.xz/(abs(e)+.22);float cl=fbm(cu*1.25+vec2(t*.012,0.));float cl2=fbm(cu*3.1-vec2(t*.02,1.));
@@ -244,6 +244,12 @@
           crest=mix(crest,max(crest,split),smoothstep(.94,.98,-n.z));
           float crag=abs(sin(37.*a+.8))*.012+abs(sin(83.*a))*.007;
           crest+=crag+.006*sin(137.*a);
+          // Each skyline continues the relief outside the streamed mesh.
+          if(biome==2.)crest=.075+.17*abs(sin(4.*a+sin(a*9.)*.23))+.028*sin(27.*a)+crag;
+          if(biome==3.)crest=.06+.059*fbm(n.xz*38.)+.025*sin(11.*a);
+          if(biome==4.)crest=.068+.16*pow(abs(sin(7.*a)),5.)+.055*sin(16.*a)+crag;
+          if(biome==5.||biome==6.)crest=.03+.014*sin(11.*a)+.093*smoothstep(.6,.83,sin(5.*a+.48*cos(17.*a)))+.25*crag;
+          if(biome==7.)crest=.043+.045*sin(6.*a)+.062*pow(abs(sin(18.*a)),6.)+crag;
           float stoneLight=fbm(n.xz*67.+vec2(e*14.,e*49.));
           float slope=cos(37.*a+e*18.)+.6*cos(72.*a+e*36.)+stoneLight*2.3-1.13;
           slope+=.44*sin(a*217.+e*152.+stoneLight*8.);
@@ -252,6 +258,11 @@
           high=mix(high,vec3(.41,.316,.30),.6*smoothstep(.094,.14,e)*sunward);
           float wood=fbm(n.xz*92.+vec2(e*34.,e*19.));
           vec3 low=mix(vec3(.039,.082,.093),vec3(.114,.146,.172),wood);
+          if(biome==2.)high=mix(high,vec3(.68,.82,.95),smoothstep(.105,.18,e+.035*slope));
+          if(biome==3.)high=mix(low,vec3(.10,.13,.26),sunward);
+          if(biome==4.)high=mix(high,vec3(.31,.46,.59),.48);
+          if(biome==5.||biome==6.)high=mix(vec3(.17,.07,.065),vec3(.53,.27,.135),sunward);
+          if(biome==7.)high*=vec3(.57,.79,.65);
           high*=.76+.48*stoneLight;
           float foothill=-.018+.017*sin(9.*a+.4)+.012*sin(19.*a)+.019*wood;
           high=mix(high,vec3(.21,.245,.32),1.-smoothstep(-.05,.10,e));
@@ -431,6 +442,10 @@
         if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn,vale);
           clarity=globalThis.WI.terrain.valeWeight(context.id,context.pose.x,context.pose.z);
+          const atlas=globalThis.WI.road.origin(context.id);
+          const {key,weight}=globalThis.WI.terrain.region(context.id,atlas.x+context.pose.x,atlas.z+context.pose.z);
+          biome.value=globalThis.WI.startingZones?.[key]?Number(key.slice(2)):0;
+          if(biome.value)clarity=weight;
           scene.userData.elmwood=vale.value=clarity;
           fieldX=context.pose.x;
           fieldY=globalThis.WI.terrain.local(context.id,fieldX,context.pose.z);
@@ -578,6 +593,7 @@
     // Keep both fades entirely inside the guaranteed resident radius.
     const rings=4, size=32, horizon=rings*size, treeEnd=horizon-4;
     const atlas=gm.clone(),focusXZ={value:new T.Vector2()},atlasOrigin={value:new T.Vector2()};
+    const tint={value:new T.Color()},strata={value:new T.Color()},blend={value:0};
     // Shade the actual terrain so a sole follows the slope and never floats.
     const soles=Array.from({length:12},()=>new T.Vector4());
     const stamps=new Float32Array(soles.length).fill(-100);
@@ -605,14 +621,15 @@
     atlas.customProgramCacheKey=()=>'atlas';
     atlas.onBeforeCompile=s=>{
       gm.onBeforeCompile(s);
+      Object.assign(s.uniforms,{groundTint:tint,rockTint:strata,regionMix:blend});
       s.uniforms.vale=vale;
       s.uniforms.focusXZ=focusXZ;
       s.uniforms.soles={value:soles};
       s.uniforms.stamps={value:stamps};
       s.uniforms.lastStep=lastStep;
       s.uniforms.atlasOrigin=atlasOrigin;
-      s.vertexShader='uniform vec2 atlasOrigin; attribute float trail; varying float roadDist,steep;\n'+s.vertexShader.replace('vWp=position;','vWp=position; vWp.xz+=modelMatrix[3].xz+atlasOrigin; roadDist=trail; steep=1.-normal.y;');
-      s.fragmentShader='uniform vec4 soles[12]; uniform float stamps[12],lastStep; uniform float vale; uniform vec2 focusXZ; varying float roadDist,steep;\n'+s.fragmentShader.replaceAll('vWp.x*vWp.x','roadDist*roadDist')
+      s.vertexShader='uniform vec2 atlasOrigin; attribute float trail,curvature; varying float roadDist,steep; varying vec2 landform;\n'+s.vertexShader.replace('vWp=position;','vWp=position; vWp.xz+=modelMatrix[3].xz+atlasOrigin; roadDist=trail; steep=1.-normal.y; landform=vec2(curvature,dot(normal.xz,vec2(.27,-.96)));');
+      s.fragmentShader='uniform vec4 soles[12]; uniform float stamps[12],lastStep; uniform vec3 groundTint,rockTint; uniform float regionMix,vale; uniform vec2 focusXZ; varying float roadDist,steep; varying vec2 landform;\n'+s.fragmentShader.replaceAll('vWp.x*vWp.x','roadDist*roadDist')
         .replace('*vWw.xz*.19','*vWp.xz*.19')
         .replace('abs(vWp.x)','roadDist').replace('abs(vWp.x-drift)','abs(roadDist-drift*.28)')
         .replace('thread*.65','thread*mix(.65,.07,vale)')
@@ -629,9 +646,20 @@
           seam*=mix(1.,mix(.78,1.12,smoothstep(.28,.67,slab)),vale);
           seam*=.55+.45*smoothstep(.02,.11,slab);
           vec3 stone=mix(vec3(.054,.057,.071),mix(vec3(.24,.215,.18),vec3(.165,.157,.145),vale),.43*chips+.22*seam+.31*fract(floor(layer)*.381));
+          vec3 turf=groundTint*(.6+.74*bed+.3*(g1-.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,turf,regionMix*verge*.86);
+          stone=mix(stone,rockTint*(.58+.96*chips),regionMix*.88);
           float moss=smoothstep(.48,.67,bed+.19*(1.-seam)-steep*.29);
-          stone=mix(stone,vec3(.068,.108,.033),moss);
+          stone=mix(stone,vec3(.068,.108,.033),moss*(1.-regionMix));
           diffuseColor.rgb=mix(diffuseColor.rgb,stone*mix(.48+.59*seam,.54+.5*seam,vale),exposure);
+          // Moist hollows and pale crests follow the actual surface. The
+          // second component is aspect relative to the directional light.
+          float hollow=smoothstep(.002,.045,landform.x);
+          float crown=smoothstep(.002,.047,-landform.x);
+          float aspect=clamp(landform.y*2.6,-1.,1.);
+          vec3 soil=vec3(1.)-vec3(.37,.28,.18)*hollow+vec3(.22,.16,.09)*crown;
+          soil+=vec3(.32,.27,.18)*aspect*(.55+.45*uDay);
+          diffuseColor.rgb*=mix(vec3(1.),soil,regionMix*(1.-.8*exposure)*(.6+.4*verge));
           float imprint=0.;
           if(uW-lastStep<5. && distance(focusXZ,vWw.xz)<9. && steep<.08){
             for(int i=0;i<12;i++){
@@ -695,7 +723,7 @@
       const w=road.wharf?.(id);
       const slip=(u,v,pad)=>w&&(u-w.x)*w.side>5-pad&&(u-w.x)*w.side<26+pad&&v-w.z> -38-pad&&v-w.z<12+pad;
       const floor=new T.PlaneGeometry(size,size,40,40).rotateX(-Math.PI/2);
-      const a=floor.attributes.position, colors=[], trails=[];
+      const a=floor.attributes.position, colors=[], trails=[], curvature=[];
       const {grid,stride,step}=G.terrain, heights=grid(id,i,j);
       const normal=floor.attributes.normal, slope=new T.Vector3();
       for(let k=0;k<a.count;k++){
@@ -707,8 +735,12 @@
         const n=.79+.42*Math.abs(Math.sin(u*12.9+Math.sin(v*1.93)*4)),p=Math.exp(-d*d/3.2);
         colors.push((.05+.1*p)*n,(.066+.066*p)*n,(.05+.042*p)*n);
         trails.push(d);
+        // The one-vertex grid halo gives identical curvature on both sides
+        // of a tile boundary, including when the atlas origin changes.
+        curvature.push((heights[h-1]+heights[h+1]+heights[h-stride]+heights[h+stride]-4*heights[h])/(step*step));
       }
       floor.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      floor.setAttribute('curvature',new T.Float32BufferAttribute(curvature,1));
       floor.setAttribute('trail',new T.Float32BufferAttribute(trails,1));
       // Keep Float32 vertices near zero. Atlas z exceeds 8 km here and
       // rounding the grid before the raycast moves hits on steep faces.
@@ -716,7 +748,10 @@
       turf.position.set(x+16,0,z+16);
       turf.receiveShadow=true;
       turf.name='atlas:'+i+':'+j;
-      const old=seed,trees=[],plants=[],eastWorld=road.origin(id).world===0;
+      const world=road.origin(id).world;
+      const old=seed,trees=[],plants=[],eastWorld=world===0;
+      const reserved=starts?.near(world,x+16,z+16)||[];
+      const zone=G.terrain.region(id,x+16,z+16).key;
       seed=((Math.imul(i,73856093)^Math.imul(j,19349663)^34931)>>>0)%2147483646+1;
       // Only the inner nine tiles need flowers, stones and grass.
       // Resume the deterministic sequence after the ten tree candidates.
@@ -725,6 +760,9 @@
           const u=x+R()*size,v=z+R()*size,angle=R()*6.28,scale=rr(.45,1.1),tree=k<10;
           const trail=tread(u,v);
           const H=G.hollows;
+          if(G.startWater?.wet(world,u,v,tree?2:.4)||H?.nearMouth?.(world,u,v))continue;
+          if(tree&&G.startingZones?.[zone]&&trail<5.6)continue;
+          if(tree&&reserved.some(s=>(s.x-u)**2+(s.z-v)**2<(s.r??5)**2))continue;
           if(H&&eastWorld){
             const a=u-H.origin.x,b=v-H.origin.z;
             if(H.reserve(a,b,tree)||H.wet(a,b,tree?1.5:.4)||tree&&Math.hypot(a+36,b-13)<8||H.deck(a,b)||Math.hypot(a+104,b-62)<6||Math.hypot(a+86,b-98)<5)continue;
@@ -742,6 +780,10 @@
           }
           if(up<.82||tree&&p.y>10&&G.terrain.glade(u,v))continue;
           if(!tree&&p.kind===2&&up<.96)p.scale*=1.75;
+          if(tree&&grove[zone]!=null){
+            if(zone==='n_2'&&k>6||zone==='n_6'&&k>1||zone==='n_5'&&k>2||zone==='n_4'&&k>4)continue;
+            p.kind=grove[zone];
+          }
           if(tree)addTree(p);
           else plants.push(p);
         }
@@ -835,7 +877,13 @@
       };
       return m;
     }
+    const starts=G.buildStarts?.(group,SKY);
     const trees=woods.map(w=>[treePool(w.plain),treePool(w.leaves)]);
+    const grove={};
+    if(starts)for(const key of ['n_2','n_4','n_5','n_6']){
+      grove[key]=trees.length;
+      trees.push([treePool(starts.vegetation(key))]);
+    }
     const canopy=trees.map(pair=>{
       const bound=new T.Sphere();
       for(const m of pair){
@@ -1230,6 +1278,15 @@
       group.visible=!features?.inside;
       if(!group.visible)return;
       group.position.set(-o.x,0,-o.z);
+      if(starts){
+        const {key,weight}=G.terrain.region(id,x,z),palette=G.startingZones[key]?.palette;
+        blend.value=palette?weight:0;
+        if(palette){
+          tint.value.setHex(palette.grass).multiplyScalar(.7);
+          strata.value.setHex(palette.rock);
+        }
+        starts.update(id,o.world,x,z,t);
+      }
       sea.position.set(x,-.18,z);
       tracks(id,pose,t,x,z);
       focusXZ.value.set(pose.x,pose.z);
@@ -1312,6 +1369,7 @@
         const length=r.length()||1;
         r.multiplyScalar(1/length);r.w=length;
       }
+      starts?.sight(focus.length?rays[0]:none,focus.length>1?rays[1]:none);
       const dt=lastWind===undefined||t-lastWind>.5 ? 1 : Math.max(0,t-lastWind);
       lastWind=t;
       // Zone transitions should not strip all the leaves on a single frame.
@@ -1353,7 +1411,7 @@
         }
       }
       for(const pair of trees){
-        pair[1].visible=foliage>0;
+        if(pair[1])pair[1].visible=foliage>0;
         for(const m of pair){
           m.instanceMatrix.needsUpdate=true;
           const g=m.geometry.attributes;

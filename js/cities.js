@@ -113,7 +113,7 @@ function step(id,x,z,u,v){
   if(!t)return true;
   return clear(t,x+o.x-t.x,z+o.z-t.z,u+o.x-t.x,v+o.z-t.z);
 }
-// Tiny visibility graph, evaluated only on a destination tap.
+// Tiny visibility graph for destination taps and street approaches.
 function path({town,x,z},dest){
   const q=[{x,z,d:0},{x:dest.x,z:dest.z,d:Infinity}];
   for(const h of town.lots)for(const a of [-1,1])for(const b of [-1,1]){
@@ -136,6 +136,54 @@ function path({town,x,z},dest){
     }
   }
 }
+// Route the city end of each atlas road around the same lots that stop
+// manual movement. Rejoin the authored curve 49 m along its centreline.
+// All atlas cities are the lower ID of their connected roads. Update both
+// indexes once, before the first tile, minimap or walking order is built.
+const changed=new Set();
+for(const town of towns){
+  const land=X.land(town.id);
+  for(const road of land.routes){
+    if(road.from!==town.id||road.length<=49)continue;
+    const exit=X.point(road.from,road.to,49/road.length);
+    const target={x:exit.x-town.x,z:exit.z-town.z};
+    const via=path({town,x:0,z:0},target);
+    if(!via.length)continue;
+    const tail=road.parts.filter(p=>p.start+p.length>49+1e-6);
+    let x=town.x,z=town.z;
+    road.length=0;
+    road.parts=[];
+    function line(bx,bz){
+      const length=Math.hypot(bx-x,bz-z);
+      road.parts.push({x,z,bx,bz,length,start:road.length});
+      road.length+=length;
+      x=bx;z=bz;
+    }
+    // Round each street corner while keeping the whole turn outside the
+    // collision margin. Shorten the curve at tight doorways.
+    const way=[{x:0,z:0},...via];
+    for(let i=1;i<way.length-1;i++){
+      const a=way[i-1],b=way[i],c=way[i+1];
+      const u=Math.hypot(a.x-b.x,a.z-b.z),v=Math.hypot(c.x-b.x,c.z-b.z);
+      let corner=[b];
+      for(let r=Math.min(4,u*.42,v*.42);r>.3;r*=.5){
+        const curve=[];
+        for(let j=0;j<=8;j++){
+          const t=j/8,l=r*(1-t)**2/u,h=r*t*t/v;
+          curve.push({x:b.x+l*(a.x-b.x)+h*(c.x-b.x),z:b.z+l*(a.z-b.z)+h*(c.z-b.z)});
+        }
+        if(curve.every((p,j)=>!j||clear(town,curve[j-1].x,curve[j-1].z,p.x,p.z))){
+          corner=curve;break;
+        }
+      }
+      for(const p of corner)line(p.x+town.x,p.z+town.z);
+    }
+    line(exit.x,exit.z);
+    for(const p of tail)line(p.bx,p.bz);
+    changed.add(land);
+  }
+}
+for(const land of changed)land.roads=land.routes.flatMap(r=>r.parts);
 // Clip traffic to real streets instead of painting a straight line
 // through a building. Resolve once when a district is visited.
 function streets(town){

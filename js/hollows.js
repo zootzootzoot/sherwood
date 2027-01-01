@@ -59,7 +59,67 @@ const levels=[
     ore:[[26,-10,2],[-21,-47,3],[24,-61,4]],mobs:[[18,-12,11],[23,-34,11],[-19,-22,12],[-8,-44,11],[14,-59,11]],
     portals:[[0,3,'Climb to Lamplight Mine',0]],chest:[19,-67,25]}
 ];
-const level=(at,x)=>at===site?levels.find(l=>Math.abs(x-l.base)<80):undefined;
+// One ownership index per pair of floors. The indices persist in saves and
+// the realm deposit key, so new regions must use a fresh number.
+const caves=[{index:0,zone:'n_1',site,door,origin,levels,yaw:Math.PI/2}];
+const caveIndex=new Map([[site,caves[0]]]);
+const bySite=at=>caveIndex.get(at);
+for(const [i,l] of levels.entries())Object.assign(l,{index:0,deep:i===1});
+function cavern(index,site,x,z,sill,theme,names,inhabitants,mirror,bow){
+  const o=X.origin(site),yaw=Math.atan2(-x,-z);
+  // Carry ore, creatures, portals and chests through the same bend as
+  // their chambers. The first landing stays at (0,0) on either floor.
+  const shape=([u,v,...rest])=>[mirror*u+bow*Math.sin(v*.081),v,...rest];
+  const pair=levels.map((l,i)=>({
+    ...l,index,theme,name:names[i],base:l.base+index*400,
+    rooms:l.rooms.map(shape),ore:l.ore.map(shape),chest:shape(l.chest),
+    portals:l.portals.map(([u,v,label,to])=>shape([u,v,
+      to<0?'Leave '+names[0]:(to?'Descend to ':'Climb to ')+names[to],to])),
+    mobs:l.mobs.map(([u,v],j)=>shape([u,v,inhabitants[i][j%inhabitants[i].length]]))
+  }));
+  const c={index,site,zone:'n_'+(index+1),door:{x,z},origin:o,yaw,sill,levels:pair,theme,
+    x:o.x+x,z:o.z+z};
+  caves.push(c);caveIndex.set(site,c);
+}
+cavern(1,10,1,28,1,'ice',['The Rime Cut','Blueglass Vault'],[[55,61,66],[50,51,61]],-1,3);
+cavern(2,17,43,22,1.6,'root',['Heartwood Hollow','The Mycelium'],[[82,83,88],[87,90,83]],1,-5);
+cavern(3,25,-8,-35,.7,'wind',['The Bellows','Thunder Choir'],[[156,164,161],[153,169,152]],-1,-4);
+cavern(4,32,31,28,1,'ember',['Cinder Gulch','The Kiln'],[[212,225,250],[228,251,225]],1,5);
+cavern(5,41,-20,40,1.2,'copper',['Fortune Company Drift','The Crushing Floor'],[[265,273,261],[273,279,265]],-1,1);
+cavern(6,45,1,-29,0,'silk',['Mourning Hollow','The Shroud'],[[295,301,300],[300,305,301]],1,2);
+const level=(at,x)=>bySite(at)?.levels.find(l=>Math.abs(x-l.base)<80);
+// The existing Lamplight terrace is part of Elmwood's terrain profile.
+// New entrances face their local clearing and have a walkable stone sill.
+function mouth(world,x,z){
+  for(let i=1;i<caves.length;i++){
+    const c=caves[i];
+    if(c.origin.world===world&&Math.abs(x-c.x)<13&&Math.abs(z-c.z)<13)return c;
+  }
+}
+function nearMouth(world,x,z,radius=9){
+  const c=mouth(world,x,z);
+  return !!c&&(x-c.x)**2+(z-c.z)**2<radius**2;
+}
+function mouthBed(world,x,z,height){
+  // Cut a narrow ramp through the last fold of each hill. Keep flat
+  // landings at the door, then blend the banks back into the hillside.
+  for(let i=1;i<caves.length;i++){
+    const m=caves[i];
+    if(m.origin.world!==world||Math.abs(x-m.x)>52||Math.abs(z-m.z)>52)continue;
+    const dx=x-m.origin.x,dz=z-m.origin.z,{x:u,z:v}=m.door;
+    const len=Math.hypot(u,v),along=(dx*u+dz*v)/len,side=Math.abs(dx*v-dz*u)/len;
+    if(side>=10||along<=0||along>=len+9)continue;
+    const start=v>0?10:16;
+    const t=Math.max(0,Math.min(1,(along-start)/(len-6-start)));
+    const ramp=m.sill*t*t*(3-2*t);
+    const k=Math.max(0,(side-2.6)/7.4,(along-len)/9);
+    height=ramp+(height-ramp)*k*k*(3-2*k);
+  }
+  const c=mouth(world,x,z);
+  if(!c)return height;
+  const t=Math.min(1,Math.max(0,(Math.hypot(x-c.x,z-c.z)-6)/7));
+  return c.sill+(height-c.sill)*t*t*(3-2*t);
+}
 function clearance(l,x,z){
   let d=-Infinity;
   for(const [u,v,r] of l.rooms)d=Math.max(d,r-Math.sqrt((u-x)**2+(v-z)**2));
@@ -94,7 +154,7 @@ function residents(l,r,range){
     const x=l.base+u;
     if(Math.hypot(x-r.x,z-r.z)>Math.min(range,26)||!clear(l,r.x,r.z,x,z,.1))return [];
     const [,n,type,lvl]=G.MOB.find(row=>row?.[0]===m);
-    return [{id:900000001+levels.indexOf(l)*100+i,x,z,n,type,lvl,radius:type==='Beast'?4.5:5.5,yaw:Math.PI*.2,moving:false,speed:0}];
+    return [{id:900000001+(l.index*2+Number(l.deep))*100+i,x,z,n,type,lvl,radius:type==='Beast'?4.5:5.5,yaw:Math.PI*.2,moving:false,speed:0}];
   });
 }
 // Draw a bounded population for the current cycle only. Reading a map,
@@ -104,7 +164,7 @@ function opportunity(l,t,kind){
   if(!Number.isFinite(t))return;
   const chest=kind==='chest',period=chest?900:300,start=Math.floor(t/period)*period;
   if(t-start>=(chest?600:240))return;
-  const lane=chest?0:1+levels.indexOf(l);
+  const lane=3*l.index+(chest?0:1+Number(l.deep));
   let seed=(start/period)^Math.imul(lane+8,0x9e3779b1);
   seed=Math.imul(seed^(seed>>>16),0x7feb352d);
   seed=Math.imul(seed^(seed>>>15),0x846ca68b);
@@ -112,7 +172,7 @@ function opportunity(l,t,kind){
   const chance=chest ? .4 : .75;
   if(roll>=chance)return;
   const index=Math.floor(roll/chance*(chest?levels.length:l.ore.length));
-  if(chest&&levels[index]!==l)return;
+  if(chest&&index!==Number(l.deep))return;
   return {index,lane,start,end:start+period,key:'mine/'+lane+'/'+start};
 }
 function available(c,slot){
@@ -129,9 +189,11 @@ function treasure(c,l){
   return available(c,slot)?slot:null;
 }
 function action(c,r){
-  if(!r||c.trip.at!==site)return;
-  const l=level(site,r.x);
-  if(!l)return Math.hypot(r.x-door.x,r.z-door.z)<=4?{label:'Enter Lamplight Mine',to:0}:null;
+  const cave=bySite(c.trip?.at);
+  if(!r||!cave)return;
+  const l=level(cave.site,r.x);
+  if(!l)return Math.hypot(r.x-cave.door.x,r.z-cave.door.z)<=4?
+    {label:'Enter '+cave.levels[0].name,to:0}:null;
   const u=r.x-l.base;
   for(const [x,z,label,to] of l.portals)if(Math.hypot(x-u,z-r.z)<3.3)return {label,to};
   const [x,z,gold]=l.chest;
@@ -143,17 +205,18 @@ function use(c){
   if(!a)return 'Move closer to the passage or chest.';
   if(X.patrolContact(c))return '';
   delete r.harvest;
-  const l=level(site,r.x);
+  const cave=bySite(c.trip.at),l=level(cave.site,r.x);
   if(a.gold){
     if(!claim(c,a.slot))return 'That chest has been emptied.';
     c.gold+=a.gold;
     return '';
   }
-  const dst=levels[a.to];
-  const [x,z]=dst?(l===levels[1]?dst.rooms[12]:dst.rooms[0]):[door.x+2,door.z];
-  Object.assign(r,{x:x+(dst?.base||0),z,yaw:dst?Math.PI:Math.PI/2,moved:c.t,reserve:1.5});
+  const dst=cave.levels[a.to],{door,yaw}=cave;
+  const [x,z]=dst?(l?.deep?dst.rooms[12]:dst.rooms[0]):
+    [door.x+2*Math.sin(yaw),door.z+2*Math.cos(yaw)];
+  Object.assign(r,{x:x+(dst?.base||0),z,yaw:dst?Math.PI:yaw,moved:c.t,reserve:1.5});
   delete r.evaded;delete r.withdrew;
   return '';
 }
-G.hollows={opportunity,available,claim,treasure,site,door,origin,levels,level,clearance,clear,floor,step,action,use,residents,water,shore,deck,wet,brook,bridge,bridges,ruins,glades,reserve};
+G.hollows={caves,bySite,nearMouth,mouthBed,opportunity,available,claim,treasure,site,door,origin,levels,level,clearance,clear,floor,step,action,use,residents,water,shore,deck,wet,brook,bridge,bridges,ruins,glades,reserve};
 }

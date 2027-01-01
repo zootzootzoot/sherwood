@@ -41,25 +41,147 @@ H.build=root=>{
     glow.part(box,x,y+1.7,z,.31,.44,.31,0xffc365);
     for(const i of [-1,1])for(const j of [-1,1])b.part(box,x+i*.17,y+1.7,z+j*.17,.04,.5,.04,dark);
   }
-  function entrance(b,g,x,y,z,yaw){
+  function entrance(b,g,x,y,z,yaw,seam){
+    const rock=seam?.walls[1]??grey,beam=seam?.beam??wood;
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const add=(shape,u,h,f,w,a,d,col,angle=0)=>b.part(shape,x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle);
     add(box,0,1.85,-.74,4.4,4.5,.35,0x0d0c15);
     for(const side of [-1,1]){
-      for(let j=0;j<4;j++)add(stone,side*(2.7-.13*j),.55+j*1.25,-.55,2.4,2.45,3.6,j%2?grey:0x585563,.21*j);
-      add(box,side*1.56,1.88,.49,.36,4.55,.48,wood,-.055*side);
+      for(let j=0;j<4;j++)add(stone,side*(2.7-.13*j),.55+j*1.25,-.55,2.4,2.45,3.6,j%2?rock:seam?.walls[0]??0x585563,.21*j);
+      add(box,side*1.56,1.88,.49,.36,4.55,.48,beam,-.055*side);
       add(box,side*1.22,3.18,.53,.22,1.52,.34,dark,side*.8);
       lamp(b,g,x+side*2*c+1.25*s,y,z-side*2*s+1.25*c);
     }
-    for(let j=-1;j<=1;j++)add(stone,j*1.62,4.75-.28*Math.abs(j),-.7,2.8,2.5,3.2,grey,.18*j);
-    add(box,0,3.94,.55,4.65,.45,.66,wood,.025);
+    for(let j=-1;j<=1;j++)add(stone,j*1.62,4.75-.28*Math.abs(j),-.7,2.8,2.5,3.2,rock,.18*j);
+    add(box,0,3.94,.55,4.65,.45,.66,beam,.025);
     for(let j=0;j<4;j++)add(box,0,.04+j*.085,1.9-j*.55,2.7,.14,.54,0x75645a);
+  }
+  // Keep each outcrop, gate, gallery and light keyed to the same stone.
+  // Low light makes silhouettes more readable than tint alone.
+  const seams={
+    ice:    {walls:[0x356b80,0x95cad3,0x638ba4],floor:0x86b1c8,beam:0x42546a,light:0x6eefff},
+    root:   {walls:[0x365047,0x584057,0x735340],floor:0x586750,beam:0x694133,light:0x71ffcc},
+    wind:   {walls:[0x30426e,0x7775a8,0xc0ad9b],floor:0x7776a0,beam:0xc5924b,light:0x9eafff},
+    ember:  {walls:[0x673f35,0x9a512f,0x412a38],floor:0x9c664a,beam:0x4a2c24,light:0xff6921},
+    copper: {walls:[0x36595b,0x705545,0x9a6b53],floor:0x946745,beam:0x844935,light:0x5aebcf},
+    silk:   {walls:[0x423349,0x393952,0x59576c],floor:0x52526d,beam:0x342331,light:0xb996ff}
+  };
+  // Each motif sits at a wall or threshold. The central path stays clear.
+  function motif(theme,b,g,x,y,z,side,deep){
+    const {light,beam,walls}=seams[theme],s=side;
+    if(theme==='ice'){
+      // Fractured spears and pockets of glacial blue.
+      for(let j=-1;j<=1;j++){
+        const a=x+.59*j,h=(deep?5.7:4.3)-Math.abs(j)*1.55;
+        b.part(gem,a,y+h*.35,z,.93,h,1.15,walls[1],.13*j,0,-.27*j);
+        g.part(gem,a,y+h*.35,z+.41,.25,h*.67,.37,light,.13*j,0,-.27*j);
+        if(deep)b.part(cone,a,y+8.88,z,.54,4.2+s*j,.6,walls[1],Math.PI,0,-.19*j);
+      }
+    }else if(theme==='root'){
+      // A twisting trunk divides the stone. Fungi spread toward the light.
+      for(let i=0;i<6;i++){
+        const u=x+s*.45*Math.sin(i*1.4),v=y+i*1.53+.52;
+        b.part(post,u,v,z,1.24-i*.1,2.5,1.22,beam,.09,0,-.32*s*Math.cos(i*1.4));
+        if(i<3)continue;
+        b.part(post,u-s*1.65,v+.68,z,1.02-i*.1,4.8,.63,beam,0,0,s*(.83+i*.08));
+        b.part(stone,u-s*2.81,v+1.29,z,3.84,1.73,3.2,i%2?walls[0]:0x26645d,.1,.17*i);
+        for(let j=0;j<4;j++){
+          const a=u-s*(1.8+j*.43),h=.8+.65*Math.sin(i+j*3.5);
+          b.part(post,a,v+1-h*.5,z+1,.071,h,.083,0x416649);
+          g.part(gem,a,v+1-h,z+1,.13,.3,.15,light);
+        }
+      }
+      for(let i=0;i<6;i++){
+        const u=x+1.1*Math.sin(i*3.83),v=z+.6+.6*Math.cos(i*3.83);
+        const h=(deep?2.1:1.3)*(.65+.33*Math.sin(i*4.2));
+        b.part(post,u,y+.39*h,v,.2,h,.23,0xe4d7b8);
+        g.part(stone,u,y+.81*h,v,1.22*h,.22*h,1.22*h,i%2?light:0x9a6bf2);
+        b.part(stone,u,y+.95*h,v,1.28*h,.52*h,1.28*h,i%2?0x207f96:0x75498f);
+      }
+    }else if(theme==='wind'){
+      // High brass resonators enclosing the stormglass.
+      b.part(box,x,y+4.53,z,2.92,.24,.34,beam);
+      for(const end of [-1,1]){
+        b.part(post,x+1.37*end,y+2.15,z,.23,4.82,.23,beam);
+        b.part(stone,x+1.37*end,y+.25,z,.92,1.43,.97,walls[0]);
+      }
+      for(let i=-2;i<=2;i++){
+        const u=x+.53*i,h=2.1-.46*i*s;
+        b.part(post,u,y+4.44-h*.5,z,.29,h,.29,0xd9a958);
+        g.part(post,u,y+4.48-h,z,.34,.16,.34,light);
+      }
+      if(deep)for(let j=-1;j<=1;j++)
+        g.part(gem,x+.44*j,y+.42,z+.67,.43,1.8,.38,light,0,0,-.35*j);
+    }else if(theme==='ember'){
+      // Angular slag around a hot seam, with the tallest pieces leaning
+      // away from the walking line and a broken crust at their feet.
+      for(let i=-1;i<=1;i++){
+        const h=(deep?5.8:3.6)*(1-.32*Math.abs(i)+.15*Math.sin(x+i*2));
+        const u=x+i*.94,tilt=.18*i-.13*s;
+        b.part(stone,u,y+h*.43,z,1.82,h*1.38,1.48,0x342834,.06,0,tilt);
+        g.part(gem,u,y+h*.41,z+.52,.26,h*.88,.54,light,0,0,tilt+.09);
+        g.part(gem,u-.11,y+h*.56,z+.58,.13,h*.37,.38,0xffbf5a,0,0,tilt-.29);
+        b.part(stone,u,y+.27,z+.48,1.81,.97,1.24,walls[0],.26,.7*i);
+      }
+    }else if(theme==='copper'){
+      b.part(post,x,y+1.8,z,1.18,4.3,1.18,beam);
+      for(const t of [.4,2.1,3.56])b.part(post,x,y+t,z,1.48,.32,1.48,0x384348);
+      const r=deep?1.4:.98;
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6;
+        b.part(box,x+Math.sin(a)*r,y+2.1+Math.cos(a)*r,z+.81,.5,.72,.44,0xce833c,0,0,-a);
+        if(j<6)b.part(box,x,y+2.1,z+.81,.15,2*r,.23,0x674039,0,0,a);
+      }
+      g.part(gem,x,y+2.1,z+1,.76,.76,.52,light);
+    }else{
+      b.part(box,x,y+1.3,z,1.24,3.24,1.14,walls[1]);
+      b.part(cone,x,y+3.9,z,1.72,2.4,1.75,walls[2]);
+      for(const u of [-.24,0,.24])g.part(gem,x+u,y+1.98,z+.55,.18,1.15-Math.abs(u)*2,.19,light);
+      for(let i=0;i<4;i++)b.part(stone,x+.24*i*s,y+.34+i*.49,z+.54,.54,.77,.44,0xdfd9ec);
+    }
+  }
+  const mouths=H.caves.slice(1).map(c=>({c}));
+  function mouthsNear(o,pose,eye){
+    for(const mouth of mouths){
+      const {c}=mouth,u=c.x-o.x,v=c.z-o.z;
+      const show=!inside&&o.world===c.origin.world&&(pose.x-u)**2+(pose.z-v)**2<145**2;
+      if(show&&!mouth.node){
+        const node=mouth.node=new T.Group(),b=batch(node),g=batch(node,lit);
+        root.add(node);
+        const seam=seams[c.theme];
+        node.rotation.y=c.yaw;
+        node.position.y=G.terrain.local(c.site,c.door.x,c.door.z);
+        // Pin the deep end of the frame into the hillside.
+        entrance(b,g,0,0,-2,0,seam);
+        for(const s of [-1,1]){
+          for(let i=0;i<4;i++)b.part(stone,s*(3.3+i*.86),.72,-4.2-i*.48,
+            4.3,7.4-i,7.1,seam.walls[i%3],0,.32*s,.18*s);
+          motif(c.theme,b,g,s*3.83,0,-.72,s,false);
+        }
+        b.part(stone,0,3.64,-5.63,10,6.43,5.6,seam.walls[2]);
+        b.part(gem,0,4,-.86,.86,1.73,.95,seam.light);
+        g.part(gem,0,4,-.61,.56,1.3,.77,seam.light);
+        b.done().castShadow=true;g.done();
+      }
+      if(!mouth.node)continue;
+      const m=mouth.node;
+      m.visible=show;
+      if(!show)continue;
+      m.position.x=u;m.position.z=v;
+      // When looking back out of the entrance don't trap the lens in rock.
+      const dx=eye.x-pose.x,dz=eye.z-pose.z;
+      const a=u-pose.x-3*Math.sin(c.yaw),b=v-pose.z-3*Math.cos(c.yaw);
+      const k=Math.max(0,Math.min(1,(a*dx+b*dz)/(dx*dx+dz*dz||1)));
+      if(k>0&&Math.hypot(a-k*dx,b-k*dz)<4.5)m.visible=false;
+    }
   }
   function chamber(l){
     const group=new T.Group();group.position.x=l.base;root.add(group);
     const ground=batch(group),b=batch(group),g=batch(group,lit),lights=[];
-    const h=(x,z)=>H.floor(l,x,z),deep=l===H.levels[1];
-const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
+    const h=(x,z)=>H.floor(l,x,z),deep=l.deep,seam=seams[l.theme];
+    const timber=!seam||l.theme==='copper'||l.theme==='ice';
+    const webs=!seam||l.theme==='silk';
+    const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
 
     // Clip each floor triangle at the signed wall contour. Its two crossing
     // points are the bottom edge of the same wall, avoiding seams at forks.
@@ -74,10 +196,14 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
           poly.push(v);edge.push(v);
         }
       }
-      const tone=deep?0x686277:0x937e6c,k=.82+.29*noise(a.x,d.z);
+      const tone=seam?.floor??(deep?0x686277:0x937e6c),k=.82+.29*noise(a.x,d.z);
       for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
         const {x,z}=p;
-        ground.vertex(x,h(x,z),z,tone,k*(.48+.52*Math.min(1,p.d/3)));
+        // Shade shared vertices consistently across the grid. Narrow
+        // mineral bands follow the bed, including around corridor bends.
+        const band=Math.sin(x*.63+z*.42+1.3*Math.sin(z*.47));
+        const shade=seam ? .85+.12*noise(x,z)+.08*band : k;
+        ground.vertex(x,h(x,z),z,tone,shade*(.48+.52*Math.min(1,p.d/3)));
         b.vertex(x,h(x,z)+9.5+.54*Math.sin(x*.4+z*.32),z,0x302d3a);
       }
       if(!edge.length)return;
@@ -89,11 +215,14 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       }
       for(let j=0;j<6;j++){
         const a=wall(p,j),b0=wall(q,j),c=wall(q,j+1),d=wall(p,j+1);
-        const col=(deep?[0x51435c,0x665c78,0x544f68]:[0x554f58,0x817370,0x6c6466])[j%3];
+        const col=(seam?.walls??(deep?[0x51435c,0x665c78,0x544f68]:[0x554f58,0x817370,0x6c6466]))[j%3];
         for(const v of [a,b0,c,a,c,d])b.vertex(...v,col,k*(1-j*.075));
       }
     }
-    const row=z=>Array.from({length:85},(_,i)=>point(i-46,z));
+    // Mirrored and bent variants reach past either side of the original cut.
+    const lo=Math.floor(Math.min(...l.rooms.map(([x,,r])=>x-r)))-2;
+    const hi=Math.ceil(Math.max(...l.rooms.map(([x,,r])=>x+r)))+2;
+    const row=z=>Array.from({length:hi-lo+1},(_,i)=>point(i+lo,z));
     let prev=row(-78);
     for(let z=-77;z<=10;z++){
       const next=row(z);
@@ -104,16 +233,18 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
           const x=a.x,n=noise(x,z),y=h(x,a.z);
           b.part(stone,x,y+.14,a.z,.5+n,.35+n*.65,.8,grey,0,n*5);
           if(n>.68)b.part(cone,x,y+8,a.z,1+n,2+n*3,1+n,0x473e51,Math.PI);
-          if(n<.05)for(let j=-1;j<=1;j++){
+          const crystal=!seam||l.theme==='ice'||l.theme==='wind';
+          if(n<(crystal ? .05 : .002))for(let j=-1;j<=1;j++){
             const size=.5+noise(x+j,z)*1.47;
-            g.part(gem,x+j*.38,y+size*.38,a.z,.43,size,.43,deep?0x7ba7ff:0x57d8ce,0,0,-j*.36);
+            const shape=crystal?gem:stone;
+            g.part(shape,x+j*.38,y+size*(crystal ? .38 : .04),a.z,.43,size*(crystal?1:.16),.43,seam?.light??(deep?0x7ba7ff:0x57d8ce),0,0,-j*.36);
           }
         }
       }
       prev=next;
     }
     // Timber sleepers and a pair of rusty rails run down the western drift.
-    if(!deep){
+    if(!deep&&timber){
       const line=new T.CatmullRomCurve3(l.rooms.slice(0,7).map(([x,z])=>V(x,0,z)));
       const path=line.getSpacedPoints(Math.ceil(line.getLength()/1.1));
       const rails=[[],[]];
@@ -129,26 +260,44 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       for(const rail of rails)b.part(new T.TubeGeometry(new T.CatmullRomCurve3(rail),rail.length,.078,5),
         0,0,0,1,1,1,0x544237);
     }
+    // Look for stone along each chamber's rim. At a junction a nominal
+    // side wall can land in the middle of a passage or on top of the chest.
+    const reserved=[...l.ore,...l.mobs,...l.portals,l.chest];
+    function wallSpot(x,z,r,s){
+      for(const angle of [0,-.39,.39,-.78,.78,-1.17,1.17]){
+        const a=x+s*(r-1)*Math.cos(angle),v=z+(r-1)*Math.sin(angle);
+        if(H.clearance(l,a,v)>1.6||reserved.some(([u,w])=>(a-u)**2+(v-w)**2<10))continue;
+        reserved.push([a,v]);
+        return [a,h(a,v),v];
+      }
+    }
     for(const [i,[x,z,r]] of l.rooms.entries()){
       const y=h(x,z),u=x+r*.64;
-      if(i%2===0){
+      if(seam){
+        const left=wallSpot(x,z,r,-1),right=wallSpot(x,z,r,1);
+        if(left)motif(l.theme,b,g,...left,-1,deep);
+        if(right&&i%2===0){
+          lamp(b,g,...right);
+          lights.push([right[0],right[1]+1.7,right[2]]);
+        }else if(right)motif(l.theme,b,g,...right,1,deep);
+      }else if(i%2===0){
         lamp(b,g,u,h(u,z),z);lights.push([u,h(u,z)+1.7,z]);
       }
-      if(!deep&&[1,4,7,10].includes(i)){
+      if(!deep&&timber&&[1,4,7,10].includes(i)){
         for(const sign of [-1,1]){
           b.part(box,x+sign*3.4,y+2.55,z,.4,5.8,.46,wood,0,0,.05*sign);
           b.part(box,x+sign*2.7,y+4.32,z,.35,2.35,.41,dark,0,0,.83*sign);
         }
         b.part(box,x,y+5.13,z,8.1,.44,.56,wood);
       }
-      if(!deep&&[2,5,8].includes(i)){
+      if(!deep&&timber&&[2,5,8].includes(i)){
         for(let k=0;k<3;k++){
           const u=x-r*.58+k*1.12,v=z+2.5,y=h(u,v);
           b.part(post,u,y+.64,v,1,1.32,1,wood);
           for(const t of [.16,1.11])b.part(post,u,y+t,v,1.06,.12,1.06,0x4e4140);
         }
       }
-      if(deep){
+      if(deep&&webs){
         // Drapes span the upper half of the room. Cocoon pairs sit to
         // one side of the walking line and cast a different silhouette.
         const silk=0xcdd6e6;
@@ -174,7 +323,7 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
           for(let j=0;j<6;j++)b.part(post,u,t-.61+j*.23,v,1.02-.035*(j-2)**2,.117,1.02-.035*(j-2)**2,silk,.08,0,s*.17);
         }
       }
-      if(deep&&i%2){
+      if(deep&&webs&&i%2){
         // Thin strands radiate from a pin in the side wall.
         const strand=(u,v)=>[x-r*.71+Math.cos(u)*v*2,y+3.5+Math.sin(u)*v*2,z+.33*v];
         const thread=(a,c)=>{for(const p of [a,c,[c[0]+.072,c[1]+.058,c[2]]])b.vertex(...p,0xd8e2f2)};
@@ -187,7 +336,7 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
     }
     const gates=l.portals.map(([x,z])=>{
       const gate=new T.Group(),frame=batch(gate),glow=batch(gate,lit);
-      entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0);
+      entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0,seam);
       frame.done();glow.done();group.add(gate);
       return {gate,x,z};
     });
@@ -611,6 +760,7 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       }
       const o=G.road.origin(id),l=H.level(id,pose.x);
       inside=!!l;pondTime.value=t;
+      mouthsNear(o,pose,eye);
       if(active)active.group.visible=false;
       surface.position.set(H.origin.x-o.x,0,H.origin.z-o.z);
       const x=pose.x-surface.position.x,z=pose.z-surface.position.z;
@@ -619,7 +769,16 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       if(surface.visible&&!outside){buildSurface();outside=true;}
       for(const light of lamps)light.visible=false;
       if(!l)return;
-      if(!rooms.has(l))rooms.set(l,chamber(l));
+      // A player may travel to every region in a single session. Retain
+      // the current cave pair for the return walk and release older meshes.
+      if(!rooms.has(l)){
+        for(const [floor,room] of rooms)if(floor.index!==l.index){
+          root.remove(room.group);
+          room.group.traverse(node=>node.geometry?.dispose());
+          rooms.delete(floor);
+        }
+        rooms.set(l,chamber(l));
+      }
       active=rooms.get(l);active.group.visible=true;
       for(const {gate,x,z} of active.gates){
         const u=pose.x-l.base,v=pose.z,dx=eye.x-pose.x,dz=eye.z-v;
@@ -632,7 +791,7 @@ const noise=(x,z)=>.5+.5*Math.sin(x*19.17+z*45.3+3*Math.cos(z*17+x*23));
       lamps.forEach((light,i)=>{
         const [u,y,v]=near[i];light.visible=true;
         light.position.set(l.base+u,y,v);
-        light.color.setHex(l===H.levels[1]&&i!==1?0x749eff:0xff9945);
+        light.color.setHex(i===1?0xff9945:seams[l.theme]?.light??(l.deep?0x749eff:0xff9945));
         light.intensity=19+.8*Math.sin(7*t+i);
       });
     },
