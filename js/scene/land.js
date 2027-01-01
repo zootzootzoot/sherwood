@@ -46,16 +46,28 @@
   function tree() {
     const P = [], C = [], LP = [], LU = [], P2 = [], C2 = [];
     const up = new T.Vector3(0, 1, 0);
-    function tube(pts, rad, sides, P, C) {
+    const fullUV=[],simpleUV=[],fork=new T.Vector3();
+    function tube(pts, rad, sides, points, colors, root=false) {
+      const uv=points===P?fullUV:simpleUV;
+      let along=0;
       const rings = pts.map((p, i) => {
         const d = (pts[i + 1] || p).clone().sub(pts[i - 1] || p).normalize();
         const a = new T.Vector3(1, 0.13, 0.2).cross(d).normalize(), b = d.clone().cross(a);
         return Array.from({ length: sides }, (_, k) => { const t = k / sides * 6.283, w = rad[i] * (1 + 0.22 * Math.sin(k * 2.4 + i));
           return p.clone().addScaledVector(a, Math.cos(t) * w).addScaledVector(b, Math.sin(t) * w); });
       });
-      for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sides; k++) {
-        const a = rings[i][k], b = rings[i][(k + 1) % sides], c = rings[i + 1][k], d = rings[i + 1][(k + 1) % sides];
-        for (const v of [a, b, c, b, d, c]) { P.push(v.x, v.y, v.z); const s = 0.75 + 0.35 * Math.sin(k * 3.1); C.push(0.115 * s, 0.1 * s, 0.09 * s); }
+      for(let i=0;i<rings.length-1;i++){
+        const next=along+pts[i].distanceTo(pts[i+1])/(root?1.7:2.6);
+        for(let k=0;k<sides;k++){
+          const s=.86+.2*Math.sin(k*3.1);
+          for(const corner of [0,1,2,1,3,2]){
+            const j=k+(corner&1),v=rings[i+(corner>>1)][j%sides];
+            points.push(v.x,v.y,v.z);
+            colors.push(.115*s,.1*s,.09*s);
+            uv.push(j/sides,corner<2?along:next,root?1:0);
+          }
+        }
+        along=next;
       }
     }
     function leaf(p) { for (let i = 0; i < 3; i++) {
@@ -70,7 +82,10 @@
         dir.add(new T.Vector3(rr(-.28, .28), rr(-.08, .16), rr(-.28, .28))).normalize();
         q = q.clone().addScaledVector(dir, len / n); pts.push(q); rad.push(r * (1 - 0.62 * i / n));
       }
-      if (depth === 0) rad[0] *= 1.75;
+      if (depth === 0) {
+        rad[0] *= 1.75;
+        fork.copy(pts[1]);
+      }
       tube(pts, rad, depth === 0 ? 12 : depth === 1 ? 6 : 3, P, C); if (depth < 2) tube(depth ? [pts[0], pts[2], pts[4]] : pts, depth ? [rad[0], rad[2], rad[4]] : rad, depth ? 4 : 7, P2, C2); else if (depth === 2) tube([pts[0], pts[4]], [rad[0] * 1.2, rad[4]], 3, P2, C2);
       if (depth >= 2 || (depth === 1 && R() < .5)) leaf(q);
       if (depth < 3) { const k = depth === 0 ? 6 : 3; for (let i = 0; i < k; i++) {
@@ -80,12 +95,20 @@
       } }
     }
     grow(new T.Vector3(0, -.3, 0), new T.Vector3(rr(-.12, .12), 1, rr(-.12, .12)).normalize(), rr(5.6, 7.4), rr(.24, .36), 0);
-    // roots
-    for (let i = 0; i < 5; i++) { const a = i * 1.26 + rr(0, .5), d = new T.Vector3(Math.cos(a), 0, Math.sin(a));
-      tube([d.clone().multiplyScalar(.1).setY(.55), d.clone().multiplyScalar(.5).setY(.14), d.clone().multiplyScalar(1.05).setY(-.14)], [.16, .12, .04], 5, P, C); }
+    // Keep the same five random draws as the original trees. Each buttress
+    // tapers beneath the ground and follows the field slope in the atlas.
+    for(let i=0;i<5;i++){
+      const a=i*1.26+rr(0,.5),reach=1.32+.45*Math.sin(i*4+a);
+      const at=(r,y,bend)=>new T.Vector3(r*Math.cos(a+bend),y,r*Math.sin(a+bend));
+      const shoulder=at(.38,.39,.03).addScaledVector(fork,.42).setY(.37+.06*Math.cos(a));
+      const path=[fork.clone(),shoulder,at(reach*.71,.205,.19*Math.sin(a)),at(reach,-.17,-.22)];
+      const width=[.18,.205,.095,.027];
+      tube(path,width,6,P,C,true);
+      tube(path,width,4,P2,C2,true);
+    }
     const leaves = new T.BufferGeometry();
     leaves.setAttribute('position', new T.Float32BufferAttribute(LP, 3)); leaves.setAttribute('uv', new T.Float32BufferAttribute(LU, 2)); leaves.computeVertexNormals();
-    return { wood: smooth(mesh(P, C)), simple: smooth(mesh(P2, C2)), leaves };
+    return { wood:smooth(mesh(P,C,{barkCoord:[fullUV,3]})), simple:smooth(mesh(P2,C2,{barkCoord:[simpleUV,3]})), leaves };
   }
   function leafTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -332,6 +355,7 @@
         vec3 gleam=mix(vec3(.065,.78,1.),vec3(1.,.68,.22),uDay);
         outgoingLight+=gleam*(thread*.65+.085*exp(-arc*9.))*pulse*(1.-uWet)*ao;
         #include <opaque_fragment>`);
+      globalThis.WI.fieldPaint?.road(s);
     };
     const parts = []; const inst = (g, m, list, shadow, kind = 'all') => { const im = new T.InstancedMesh(g, m, list.length); const o = new T.Object3D();
       list.forEach((l, i) => { o.position.set(l.x, l.y, l.z); o.rotation.set(l.rx || 0, l.ry || 0, l.rz || 0); o.scale.setScalar(l.s || 1); if (l.sy) o.scale.y = l.sy; o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
@@ -339,7 +363,10 @@
     const wood = new T.MeshLambertMaterial({ vertexColors: true });
     wood.onBeforeCompile = s => { s.uniforms.uN = noiseTex; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\nvec2 bk=vec2((vO.x+vO.z)*7.,vO.y*1.3);float b0=fbm(bk);diffuseColor.rgb*=.25+b0*b0*3.2;').replace('#include <normal_fragment_maps>', 'vec2 bn=nn(bk);normal=normalize(normal+vec3(bn.x,0.,0.)*.7);'); };
-    const lm = sway(new T.MeshLambertMaterial({ map: leafTexture(), alphaToCoverage: true, side: T.DoubleSide }), '.004', s => {
+    const fieldPaint=globalThis.WI.fieldPaint,oak=fieldPaint?.trunk(wood.clone())??wood;
+    const canopy=leafTexture(),paintCrown=fieldPaint?.crown(canopy);
+    const lm = sway(new T.MeshLambertMaterial({ map: canopy, alphaToCoverage: true, side: T.DoubleSide }), '.004', s => {
+      paintCrown?.(s);
       s.uniforms.sunlight=SKY.sun;
       s.fragmentShader='uniform float sunlight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         #if NUM_DIR_LIGHTS > 0
@@ -354,8 +381,8 @@
       for (let i = 0; i < 8; i++) { const sd = (i + v) % 2 ? 1 : -1, near = i < 3, x = sd * (near ? rr(3.5, 4.8) : rr(5.5, 13)), z = -rr(0, CH);
         L.push({ x, z, y: hills(x, z), ry: rr(0, 6.28), rz: -sd * rr(-.02, .09), s: rr(.85, 1.35) }); }
       // Each frame only the trees in view are drawn: full detail near by, trunk and boughs far off. `echo` is what the shadow map and the wet road see.
-      const pool = (g, m, layer, shadow) => { const im = new T.InstancedMesh(g, m, 40); im.frustumCulled = false; im.layers.set(layer); im.castShadow = shadow; im.receiveShadow = layer === 0 && m === wood; im.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(im); return im; }, o = new T.Object3D();
-      woods.push({ full: pool(t.wood, wood, 0, false), plain: pool(t.simple, wood, 0, false), echo: pool(t.simple, wood, 1, true), leaves: pool(t.leaves, lm, 0, false),
+      const pool = (g, m, layer, shadow) => { const im = new T.InstancedMesh(g, m, 40); im.frustumCulled = false; im.layers.set(layer); im.castShadow = shadow; im.receiveShadow = layer === 0 && m === oak; im.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(im); return im; }, o = new T.Object3D();
+      woods.push({ full: pool(t.wood, oak, 0, false), plain: pool(t.simple, oak, 0, false), echo: pool(t.simple, oak, 1, true), leaves: pool(t.leaves, lm, 0, false),
         list: L.map(l => { o.position.set(l.x, l.y, l.z); o.rotation.set(0, l.ry, l.rz); o.scale.setScalar(l.s); o.updateMatrix(); return { x: l.x, z: l.z, m: o.matrix.clone() }; }) }); }
     more(inst, wood, lm);
     // grass tufts
@@ -373,7 +400,9 @@
     // stones, fence posts
     { const g = new T.IcosahedronGeometry(.3, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .3 * Math.sin(p.getX(i) * 19 + p.getY(i) * 11 + p.getZ(i) * 15); p.setXYZ(i, p.getX(i) * k * 1.3, p.getY(i) * k * .75, p.getZ(i) * k); } g.computeVertexNormals();
       const L = []; for (let i = 0; i < 60; i++) { const sd = R() < .5 ? -1 : 1, x = sd * rr(1.25, 7), z = -rr(0, CH); L.push({ x, z, y: hills(x, z), rx: rr(0, 3), ry: rr(0, 6), s: rr(.18, 1.25) }); }
-      inst(g, new T.MeshStandardMaterial({ color: 0x3b4543, roughness: .85, flatShading: true }), L, true, 'rock');
+      const rock=new T.MeshStandardMaterial({ color: 0x3b4543, roughness: .85, flatShading: true });
+      globalThis.WI.fieldPaint?.rockMaterial(rock);
+      inst(g, rock, L, true, 'rock');
       const f = [], pg = new T.BoxGeometry(.13, 1.25, .11); for (let i = 0; i < 9; i++) { const x = -2.75 + rr(-.1, .1), z = -4 - i * 1.7; if (i !== 4) f.push({ x, z, y: .5, rz: rr(-.12, .12), rx: rr(-.1, .1), ry: rr(0, 1) }); }
       const wm = new T.MeshStandardMaterial({ color: 0x2c241d, roughness: .95 }); inst(pg, wm, f, true, 'fence');
       const rails = []; for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) rails.push({ x: -2.7, z: -4.85 - i * 1.7, y: .82 + rr(-.05, .05), rx: Math.PI / 2 + rr(-.06, .06) }, { x: -2.7, z: -4.85 - i * 1.7, y: .45, rx: Math.PI / 2 + rr(-.08, .08) });
@@ -570,10 +599,13 @@
     return mesh;
   }
 
-  function block() { const P = [], N = [], C = [], v = new T.Vector3(); return {
+  function block(finishes,horizontal=false) { const P = [], N = [], C = [], uv=[], v = new T.Vector3(); return {
     add(g, p = [0, 0, 0], rot = [0, 0, 0], tone = [.1, .09, .085], jit = 0) { g = g.index ? g.toNonIndexed() : g; const m = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(1, 1, 1)), a = g.attributes.position, n = g.attributes.normal, k = 1 + rr(-.22, .22);
+      if(finishes)globalThis.WI.fieldPaint?.appendUV(uv,g,finishes.get(tone),horizontal);
       for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (jit) { const h = Math.sin(v.x * 91 + v.y * 57 + v.z * 73 + p[0] * 7 + p[1] * 13); v.multiplyScalar(1 + jit * h); } v.applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).transformDirection(m); N.push(v.x, v.y, v.z); C.push(tone[0] * k, tone[1] * k, tone[2] * k); } return this; },
-    geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g; },
+    geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+      if(uv.length)g.setAttribute('finishUV',new T.Float32BufferAttribute(uv,3));
+      return g; },
     done(mat) { const m = new T.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; } }; }
 
   // Picking and placement share the streamed elevation mesh.
@@ -621,6 +653,7 @@
     atlas.customProgramCacheKey=()=>'atlas';
     atlas.onBeforeCompile=s=>{
       gm.onBeforeCompile(s);
+      G.fieldPaint?.rockShader(s);
       Object.assign(s.uniforms,{groundTint:tint,rockTint:strata,regionMix:blend});
       s.uniforms.vale=vale;
       s.uniforms.focusXZ=focusXZ;
@@ -649,6 +682,8 @@
           vec3 turf=groundTint*(.6+.74*bed+.3*(g1-.5));
           diffuseColor.rgb=mix(diffuseColor.rgb,turf,regionMix*verge*.86);
           stone=mix(stone,rockTint*(.58+.96*chips),regionMix*.88);
+          ${G.fieldPaint?`vec3 face=normalize(cross(dFdx(vWp),dFdy(vWp)));
+          stone*=mix(vec3(1.),rockPaint(vWp*.12+vec3(.14*g1),face),.84);`:''}
           float moss=smoothstep(.48,.67,bed+.19*(1.-seam)-steep*.29);
           stone=mix(stone,vec3(.068,.108,.033),moss*(1.-regionMix));
           diffuseColor.rgb=mix(diffuseColor.rgb,stone*mix(.48+.59*seam,.54+.5*seam,vale),exposure);
@@ -784,6 +819,13 @@
             if(zone==='n_2'&&k>6||zone==='n_6'&&k>1||zone==='n_5'&&k>2||zone==='n_4'&&k>4)continue;
             p.kind=grove[zone];
           }
+          // Coherent patches of tall weeds break up the lower, fine grass.
+          // Use the existing samples so the seed stream and tree positions stay fixed.
+          if(G.fieldPaint&&p.kind===0&&!tree&&k%2===0){
+            const lush=Math.sin(u*.56+Math.cos(v*.37))+Math.sin(v*.68-u*.24);
+            p.kind=lush>.56?3:4;
+            p.scale*=.92+.24*lush;
+          }
           if(tree)addTree(p);
           else plants.push(p);
         }
@@ -802,6 +844,9 @@
         return plants;
       }
       function addTree(p){
+        const col=Math.round((p.x-x)/step),row=Math.round((p.z-z)/step),k=row*41+col;
+        const ny=Math.max(.7,normal.getY(k));
+        p.gradeX=-normal.getX(k)/ny;p.gradeZ=-normal.getZ(k)/ny;
         obj.position.set(p.x,p.y-.18,p.z);
         obj.rotation.set(0,p.angle,0);
         obj.scale.setScalar(p.scale);
@@ -831,6 +876,11 @@
       return m;
     };
     const low=['grass','meadow','rock'].map(kind=>pool(parts.find(m=>m.userData.kind===kind),9*420));
+    if(G.fieldPaint)for(const fine of [false,true]){
+      const weeds=pool(G.fieldPaint.weeds(sway,feet,focusXZ,fine),9*158);
+      weeds.name=fine?'Field grass':'Meadow weeds';
+      low.push(weeds);
+    }
     // Share the road's bark, wind and foliage shaders, but give the atlas
     // its own per-instance coverage. A fixed screen-door mask writes normal
     // depth, so overlapping leaves and trunks require no sorted alpha pass.
@@ -839,6 +889,8 @@
       const m=pool(source,treeLimit),g=new T.BufferGeometry();
       g.setIndex(source.geometry.index);
       for(const [name,a] of Object.entries(source.geometry.attributes))g.setAttribute(name,a);
+      if(g.attributes.barkCoord)g.setAttribute('rootGrade',
+        new T.InstancedBufferAttribute(new Float32Array(treeLimit*2),2).setUsage(T.DynamicDrawUsage));
       for(const [name,n] of [['treeCover',1],['treeRayA',4],['treeRayB',4]]){
         g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(treeLimit*n),n).setUsage(T.DynamicDrawUsage));
       }
@@ -849,6 +901,13 @@
       m.material.customProgramCacheKey=()=>'atlas-tree-'+base.id;
       m.material.onBeforeCompile=(s,renderer)=>{
         base.onBeforeCompile(s,renderer);
+        if(g.attributes.rootGrade){
+          s.vertexShader='attribute vec2 rootGrade;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+            if(barkCoord.z>.5){
+              vec2 offset=(mat3(instanceMatrix)*position).xz;
+              transformed.y+=dot(rootGrade,offset)/length(instanceMatrix[1].xyz);
+            }`);
+        }
         const vary='varying float vTreeCover; varying vec4 vRayA,vRayB;\n';
         s.vertexShader=vary+'attribute float treeCover; attribute vec4 treeRayA,treeRayB;\n'+s.vertexShader.replace(
           '#include <begin_vertex>', `#include <begin_vertex>
@@ -901,20 +960,22 @@
       obj.position.set(p.x,p.y-.03,p.z);
       obj.rotation.set(0,p.angle,0);
       obj.scale.setScalar(p.scale*.79);
-      if(p.kind===2)obj.scale.y*=.44;
+      if(p.kind===2)obj.scale.y*=.68;
       obj.updateMatrix();
       const m=low[p.kind]; m.setMatrixAt(m.count++,obj.matrix);
     }
     // Each blade extends along local +X. Turn it onto its map bearing,
     // with gilt inlay on both faces and the top so it reads from above.
-    const post=block(), blade=block();
+    const finishes=new Map([[timber,'timber'],[stone,'stone'],[slate,'stone']]);
+    const painted=G.fieldPaint?.props(solid.clone())??solid;
+    const post=block(finishes), blade=block(finishes,true);
     post.add(cylinder(.095,.17,3.2,8),[0,1.58,0],undefined,timber);
     post.add(cylinder(.32,.44,.38,8),[0,.18,0],undefined,stone);
     post.add(cylinder(.29,.15,.15,6),[0,3.12,0],undefined,slate);
     post.add(cylinder(.05,.4,.29,6),[0,3.84,0],undefined,brass);
     const glow=new T.Mesh(cylinder(.22,.23,.54,6),lamp);
     glow.position.set(0,3.43,0);
-    paths.add(post.done(solid),glow);
+    paths.add(post.done(painted),glow);
     blade.add(box(1.69,.43,.29),[.84,0,0],undefined,timber);
     blade.add(box(.32,.32,.29),[1.69,0,0],[0,0,Math.PI/4],timber);
     blade.add(box(1.04,.45,.3),[.9,0,0],undefined,brass);
@@ -923,9 +984,9 @@
       blade.add(box(.32,.066,.32),[1.48,k*.09,0],[0,0,-k*.68],brass);
       blade.add(box(.32,.013,.07),[1.43,.22,k*.08],[0,k*.54,0],brass);
     }
-    const arrow=blade.done(solid);
+    const arrow=blade.done(painted);
     // A weathered arch with a gap in the crown above a suspended jewel.
-    const ruin=block();
+    const ruin=block(finishes);
     for(const side of [-1,1]){
       for(let i=0;i<4;i++){
         ruin.add(box(.68,.55,.74),[side*1.42,.28+i*.56,0],[0,i*.09,.025],stone,.07);
@@ -947,7 +1008,7 @@
     const crystal=block().add(new T.OctahedronGeometry(.49),undefined,undefined,[.14,1.7,1.82]).done(gemMat);
     crystal.scale.y=1.65;
     crystal.castShadow=false;
-    shrine.add(ruin.done(solid),crystal);
+    shrine.add(ruin.done(painted),crystal);
     const root=new T.Group(),features=G.hollows?.build?.(root);
     root.add(group);scene.add(root);
     seed=saved;
@@ -1369,6 +1430,11 @@
         g.jewel.position.y=1.84+.11*Math.sin(t*2);
       }
       low[0].visible=low[1].visible=has.grass;
+      for(let i=3;i<low.length;i++){
+        const weeds=low[i],c=weeds.material.color;
+        weeds.visible=has.grass&&!!weeds.material.map.image;
+        c.copy(low[0].material.color).multiplyScalar(.23).addScalar(.1);
+      }
       // Each ray points from an actor's chest toward the lens. Cache the
       // normalized directions once per frame, shared by trunk and canopy.
       for(let i=0;i<focus.length;i++){
@@ -1412,6 +1478,7 @@
         const pair=trees[p.kind];
         for(const m of pair){
           const g=m.geometry.attributes;
+          g.rootGrade?.setXY(m.count,p.gradeX,p.gradeZ);
           g.treeCover.setX(m.count,m===pair[0]?cover:cover*foliage);
           first.toArray(g.treeRayA.array,m.count*4);
           second.toArray(g.treeRayB.array,m.count*4);
@@ -1423,6 +1490,7 @@
         for(const m of pair){
           m.instanceMatrix.needsUpdate=true;
           const g=m.geometry.attributes;
+          if(g.rootGrade)g.rootGrade.needsUpdate=true;
           g.treeCover.needsUpdate=g.treeRayA.needsUpdate=g.treeRayB.needsUpdate=true;
         }
       }

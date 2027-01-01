@@ -11,11 +11,14 @@ function models(){
     shaft=new T.CylinderGeometry(.5,.5,1,8),spike=new T.CylinderGeometry(.1,.5,1,5),
     ring=new T.TorusGeometry(.45,.05,4,12);
   const p=new T.Vector3(),obj=new T.Object3D(),col=new T.Color();
-  const positions=[],colors=[],out={};
+  const positions=[],colors=[],finishUV=[],out={};
   function add(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
     obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
     col.setHex(c);
     const a=shape.attributes.position,index=shape.index;
+    const finish=c===0xa75637?'canvas':c===oak||c===bark?'timber':
+      c===slate||c===ash||shape===rock&&c===iron?'stone':null;
+    G.fieldPaint?.appendUV(finishUV,shape,finish,shape===box&&h<Math.max(w,d),Math.sign(x));
     for(let i=0,n=index?index.count:a.count;i<n;i++){
       p.fromBufferAttribute(a,index?index.getX(i):i).applyMatrix4(obj.matrix);
       positions.push(p.x,p.y,p.z);colors.push(col.r,col.g,col.b);
@@ -25,9 +28,10 @@ function models(){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    if(finishUV.length)g.setAttribute('finishUV',new T.Float32BufferAttribute(finishUV,3));
     g.computeVertexNormals();
     out[name]=g;
-    positions.length=colors.length=0;
+    positions.length=colors.length=finishUV.length=0;
   }
   function base(w,d){add(shaft,0,.012,0,w,.038,d,earth);}
   function barrel(x,z){
@@ -226,6 +230,7 @@ D.create=scene=>{
   group.name='Field details';
   scene.add(group);
   const mat=new T.MeshLambertMaterial({vertexColors:true});
+  G.fieldPaint?.props(mat);
   for(const [kind,geo] of Object.entries(models())){
     const batch=new T.InstancedMesh(geo,mat,kind in G.PROFS?64:12);
     batch.frustumCulled=false;

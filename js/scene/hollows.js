@@ -10,26 +10,36 @@ H.build=root=>{
     cone=new T.ConeGeometry(.5,1,6),post=new T.CylinderGeometry(.46,.5,1,8);
   const obj=new T.Object3D(),v=V(),color=new T.Color();
   const matte=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const painted=G.fieldPaint?.props(matte.clone())??matte;
+  const cavern=G.fieldPaint?.cavern(matte.clone())??matte;
   const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   // Batch static triangles. Keep the lid, lights and moving water separate.
   function batch(parent,material=matte){
-    const positions=[],colors=[];
-    function vertex(x,y,z,c,k=1){
+    const positions=[],colors=[],finishUV=[],bedrock=[];
+    function vertex(x,y,z,c,k=1,rock=0){
       positions.push(x,y,z);color.setHex(c);colors.push(color.r*k,color.g*k,color.b*k);
+      if(material===cavern&&G.fieldPaint)bedrock.push(rock);
     }
     function part(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
       obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
       const a=shape.attributes.position,index=shape.index;
       for(let i=0;i<(index?index.count:a.count);i++){
         v.fromBufferAttribute(a,index?index.getX(i):i);
-        const wear=material===matte&&shape===box ? .88+.22*v.y+.055*Math.sin(x*7+z*11) : 1;
+        const wear=(material===matte||material===painted||material===cavern)&&shape===box ? .88+.22*v.y+.055*Math.sin(x*7+z*11) : 1;
         v.applyMatrix4(obj.matrix);
-        vertex(v.x,v.y,v.z,c,wear);
+        vertex(v.x,v.y,v.z,c,wear,shape===stone?.85:0);
+      }
+      if(material===painted){
+        const finish=c===0xd6a76a?'canvas':shape===stone?'stone':
+          c===wood||c===dark||c===0xa27047||c===0xa67549||c===0x855939?'timber':null;
+        G.fieldPaint?.appendUV(finishUV,shape,finish,shape===box&&h<Math.max(w,d),-Math.sign(rz));
       }
     }
     function done(){
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      if(finishUV.length)geo.setAttribute('finishUV',new T.Float32BufferAttribute(finishUV,3));
+      if(bedrock.length)geo.setAttribute('bedrock',new T.Float32BufferAttribute(bedrock,1));
       geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
       const m=new T.Mesh(geo,material);m.receiveShadow=true;parent.add(m);return m;
     }
@@ -146,7 +156,7 @@ H.build=root=>{
       const {c}=mouth,u=c.x-o.x,v=c.z-o.z;
       const show=!inside&&o.world===c.origin.world&&(pose.x-u)**2+(pose.z-v)**2<145**2;
       if(show&&!mouth.node){
-        const node=mouth.node=new T.Group(),b=batch(node),g=batch(node,lit);
+        const node=mouth.node=new T.Group(),b=batch(node,painted),g=batch(node,lit);
         root.add(node);
         const seam=seams[c.theme];
         node.rotation.y=c.yaw;
@@ -177,7 +187,7 @@ H.build=root=>{
   }
   function chamber(l){
     const group=new T.Group();group.position.x=l.base;root.add(group);
-    const ground=batch(group),b=batch(group),g=batch(group,lit),lights=[];
+    const ground=batch(group,cavern),b=batch(group,cavern),g=batch(group,lit),lights=[];
     const h=(x,z)=>H.floor(l,x,z),deep=l.deep,seam=seams[l.theme];
     const timber=!seam||l.theme==='copper'||l.theme==='ice';
     const webs=!seam||l.theme==='silk';
@@ -203,8 +213,8 @@ H.build=root=>{
         // mineral bands follow the bed, including around corridor bends.
         const band=Math.sin(x*.63+z*.42+1.3*Math.sin(z*.47));
         const shade=seam ? .85+.12*noise(x,z)+.08*band : k;
-        ground.vertex(x,h(x,z),z,tone,shade*(.48+.52*Math.min(1,p.d/3)));
-        b.vertex(x,h(x,z)+9.5+.54*Math.sin(x*.4+z*.32),z,0x302d3a);
+        ground.vertex(x,h(x,z),z,tone,shade*(.48+.52*Math.min(1,p.d/3)),.56);
+        b.vertex(x,h(x,z)+9.5+.54*Math.sin(x*.4+z*.32),z,0x302d3a,1,.55);
       }
       if(!edge.length)return;
       const [p,q]=edge;
@@ -216,7 +226,7 @@ H.build=root=>{
       for(let j=0;j<6;j++){
         const a=wall(p,j),b0=wall(q,j),c=wall(q,j+1),d=wall(p,j+1);
         const col=(seam?.walls??(deep?[0x51435c,0x665c78,0x544f68]:[0x554f58,0x817370,0x6c6466]))[j%3];
-        for(const v of [a,b0,c,a,c,d])b.vertex(...v,col,k*(1-j*.075));
+        for(const v of [a,b0,c,a,c,d])b.vertex(...v,col,k*(1-j*.075),.93);
       }
     }
     // Mirrored and bent variants reach past either side of the original cut.
@@ -335,7 +345,7 @@ H.build=root=>{
       }
     }
     const gates=l.portals.map(([x,z])=>{
-      const gate=new T.Group(),frame=batch(gate),glow=batch(gate,lit);
+      const gate=new T.Group(),frame=batch(gate,painted),glow=batch(gate,lit);
       entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0,seam);
       frame.done();glow.done();group.add(gate);
       return {gate,x,z};
@@ -503,7 +513,7 @@ H.build=root=>{
 
   // A broken axle on the pass, and a smaller ore cart by the adit.
   function cart(node,x,z,y,tip){
-    const frame=group(node,x,y+(tip?1.13:.64),z),b=batch(frame);
+    const frame=group(node,x,y+(tip?1.13:.64),z),b=batch(frame,painted);
     const wheel=new T.TorusGeometry(.54,.086,5,14);
     frame.rotation.set(tip?.2:0,tip?-.65:.34,tip?1.95:0);
     b.part(box,0,0,0,1.72,.21,2.62,dark);
@@ -523,7 +533,7 @@ H.build=root=>{
     wheel.dispose();
     if(!tip)for(let i=0;i<15;i++)b.part(stone,.48*Math.sin(i*7),.74+.12*Math.cos(i),.95*Math.cos(i*4),.65,.6,.59,i%4?grey:0xca723a);
     b.done().castShadow=true;
-    const tools=batch(node);
+    const tools=batch(node,painted);
     for(let i=0;i<3;i++){
       const a=x+1.9+i*.65,c=z+.7*Math.cos(i*8),h=ground(a,c);
       tools.part(box,a,h+.32,c,.74,.69,.74,wood,0,i*.32);
@@ -540,7 +550,7 @@ H.build=root=>{
   spot(-145,96,74,(...args)=>cart(...args,true));
 
   function cook(node,x,z,y){
-    const b=batch(node);
+    const b=batch(node,painted);
     for(const s of [-1,1]){
       b.part(post,x+s*1.13,y+.98,z,.13,2.3,.13,dark,0,0,s*.1);
       b.part(post,x+s*2.36,ground(x+s*2.36,z)+.2,z,.51,2.75,.51,wood,1.57);
@@ -678,7 +688,7 @@ H.build=root=>{
   });
 
   function buildSurface(){
-    const b=batch(surface),g=batch(surface,lit),h=(x,z)=>G.terrain.local(H.site,x,z);
+    const b=batch(surface,painted),g=batch(surface,lit),h=(x,z)=>G.terrain.local(H.site,x,z);
     const {x,z}=H.door;
     entrance(b,g,x-2,h(x,z),z,Math.PI/2);
     // A second canvas tent and an open cooking fire on the camp terrace.
@@ -729,7 +739,7 @@ H.build=root=>{
         else if(i%4===0)b.part(stone,a,w.y+.05,c,1.65,.82,1.34,grey,.2,t);
       }
     }
-    const pier=batch(surface);
+    const pier=batch(surface,painted);
     pier.part(box,-18.05,1.21,39,.67,.45,.8,dark);
     pier.part(post,-18.05,1.47,39,.53,.12,.53,wood);
     pier.part(post,-18,1.98,39,.056,3.5,.056,wood,.81);

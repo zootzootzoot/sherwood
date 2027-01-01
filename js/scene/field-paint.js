@@ -1,0 +1,205 @@
+// One material library for instanced scenery. The opaque maps are sampled as
+// relative pigment values so the region palettes and night lighting still apply.
+{
+const G=globalThis.WI,T=globalThis.THREE;
+const loader=new T.TextureLoader();
+function pigment(file){
+  const ready={value:0};
+  const map=loader.load(file,()=>{ready.value=1});
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+  map.anisotropy=2;
+  return {map:{value:map},ready};
+}
+const stone=pigment('art/field-stone.webp?v=86f3f9f71f33');
+const timber=pigment('art/field-timber.webp?v=3b7a5e085d90');
+const canvas=pigment('art/field-canvas.webp?v=2d6e47a3c1be');
+const bark=pigment('art/field-bark.webp?v=849facbb4a99');
+const roots=pigment('art/field-roots.webp?v=8bcc6342c358');
+const clay=pigment('art/field-road.webp?v=71fa8e58525c');
+const leaves=loader.load('art/field-weeds.webp?v=1aef49916b12');
+const grass=loader.load('art/field-grass.webp?v=b7078bb3028f');
+for(const map of [leaves,grass]){
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=2;
+}
+
+// Project in three directions to avoid pulling a flat texture down a cliff.
+// Use atlas metres on terrain, object space on movable props.
+function rockShader(s){
+  s.uniforms.fieldStone=stone.map;
+  s.uniforms.stoneReady=stone.ready;
+  s.fragmentShader=`
+    uniform sampler2D fieldStone;
+    uniform float stoneReady;
+    vec3 rockPaint(vec3 p,vec3 n){
+      vec3 w=n*n;w*=w;
+      w/=max(dot(w,vec3(1.)),.0001);
+      vec3 c=texture2D(fieldStone,p.zy).rgb*w.x
+            +texture2D(fieldStone,p.xz).rgb*w.y
+            +texture2D(fieldStone,p.xy).rgb*w.z;
+      return mix(vec3(1.),clamp(c*c*4.45,.28,2.4),stoneReady);
+    }
+  `+s.fragmentShader;
+}
+function rockMaterial(mat){
+  mat.onBeforeCompile=s=>{
+    rockShader(s);
+    const varying='varying vec3 rockPoint,rockFace;\n';
+    s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      rockPoint=position;rockFace=normal;`);
+    s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      diffuseColor.rgb*=rockPaint(rockPoint*1.22+.45,rockFace);`);
+  };
+  return mat;
+}
+
+// Cave surfaces span whole rooms. Break up mirrored seams with two oblique
+// projections at different scales, anchored in the chamber's local frame.
+function cavern(mat){
+  mat.onBeforeCompile=s=>{
+    rockShader(s);
+    const varying='varying vec3 rockPoint,rockFace; varying float rockAmount;\n';
+    s.vertexShader='attribute float bedrock;\n'+varying+s.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      rockPoint=position;rockFace=normal;rockAmount=bedrock;`);
+    s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 p=rockPoint*.125+.082*sin(rockPoint.zxy*.67+rockPoint*.25);
+      vec3 grain=rockPaint(p,rockFace);
+      vec2 crossCut=mat2(.78,-.63,.63,.78)*(rockPoint.xz+rockPoint.y*vec2(.4,-.8))*.29;
+      vec3 chips=texture2D(fieldStone,crossCut).rgb;
+      diffuseColor.rgb*=mix(vec3(1.),grain*.64+chips*chips*1.62,rockAmount*stoneReady);`);
+  };
+  return mat;
+}
+
+// Preserve the primitive UVs before merging triangles. Grain follows the
+// longest axis of a beam. The two roof panels each get a whole cloth patch.
+function appendUV(out,shape,finish,horizontal=false,roofSide=0){
+  const {position,uv}=shape.attributes,index=shape.index;
+  const id=finish==='stone'?1:finish==='timber'?2:finish==='canvas'?3:0;
+  for(let i=0,n=index?index.count:position.count;i<n;i++){
+    const j=index?index.getX(i):i;
+    let u=uv.getX(j),v=uv.getY(j);
+    if(id===3){u=position.getZ(j)+.5;v=.5-roofSide*position.getX(j);}
+    if(id===2&&horizontal)[u,v]=[v,u];
+    out.push(u,v,id);
+  }
+}
+
+// One surface code per triangle keeps all pieces in one instance batch.
+function props(mat){
+  mat.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{fieldStone:stone.map,fieldTimber:timber.map,fieldCanvas:canvas.map,
+      stoneReady:stone.ready,timberReady:timber.ready,canvasReady:canvas.ready});
+    s.vertexShader='attribute vec3 finishUV; varying vec3 finishCoord;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nfinishCoord=finishUV;');
+    s.fragmentShader=`
+      varying vec3 finishCoord;
+      uniform sampler2D fieldStone,fieldTimber,fieldCanvas;
+      uniform float stoneReady,timberReady,canvasReady;
+    `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 paintUV=finishCoord.xy;
+      float finishId=finishCoord.z;
+      if(finishId>2.5){
+        vec3 cloth=texture2D(fieldCanvas,paintUV).rgb;
+        diffuseColor.rgb*=mix(vec3(1.),clamp(cloth*vec3(1.6,4.4,7.),.28,2.6),canvasReady);
+      }else if(finishId>1.5){
+        vec3 wood=texture2D(fieldTimber,paintUV).rgb;
+        diffuseColor.rgb*=mix(vec3(1.),clamp(wood*wood*vec3(3.3,12.,35.),.26,2.45),timberReady);
+      }else if(finishId>.5){
+        vec3 stone=texture2D(fieldStone,paintUV).rgb;
+        diffuseColor.rgb*=mix(vec3(1.),clamp(stone*stone*4.5,.3,2.5),stoneReady);
+      }`);
+  };
+  return mat;
+}
+
+function weeds(sway,feet,focusXZ,fine){
+  // Crossed fans lean away from a common root. Offset the root to account
+  // for the transparent margin beneath each painted clump.
+  const positions=[],uv=[];
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+    for(const [u,v] of [[0,0],[1,0],[1,1],[1,1],[0,1],[0,0]]){
+      const x=(u-.5)*(1.5-.16*i),y=(v-(fine?.24:.14))*(.99-.1*i),z=y*.28*(i===1?-1:1);
+      positions.push(x*c-z*s,y,x*s+z*c);
+      uv.push(i===1?1-u:u,v);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const normals=new T.Float32BufferAttribute(new Float32Array(positions.length),3);
+  for(let i=0;i<normals.count;i++)normals.setY(i,1);
+  geo.setAttribute('normal',normals);
+  // As with the existing grass blades, keep the depth contour on the
+  // ground. A cutout in the depth pass inks every individual stalk.
+  const mat=sway(new T.MeshLambertMaterial({map:fine?grass:leaves,side:T.DoubleSide,
+    transparent:true,alphaTest:.18,depthWrite:false,forceSinglePass:true}),'.095',s=>{
+    s.uniforms.uFeet=feet;
+    s.uniforms.focusXZ=focusXZ;
+    s.vertexShader='uniform vec2 focusXZ; uniform vec3 uFeet[4];\n'+s.vertexShader.replace('#include <project_vertex>',`
+      vec3 root=(modelMatrix*ip).xyz;
+      float crush=0.;
+      for(int i=0;i<4;i++){
+        vec3 q=root-uFeet[i];crush=max(crush,exp(-dot(q,q)*4.));
+      }
+      transformed.y*=1.-.75*crush;
+      transformed*=1.-smoothstep(23.,31.,distance(root.xz,focusXZ));
+      #include <project_vertex>`);
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',
+      'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
+  });
+  return {geometry:geo,material:mat};
+}
+// The original crown stays in place while the cutout is being decoded.
+// All streamed copies share this texture and the regional color multiplier.
+function crown(texture){
+  const painted={value:0};
+  loader.load('art/field-leaves.webp?v=771243b4adf9',map=>{
+    texture.image=map.image;
+    texture.needsUpdate=true;
+    painted.value=1;
+  });
+  return s=>{
+    s.uniforms.paintedCrown=painted;
+    s.fragmentShader='uniform float paintedCrown;\n'+s.fragmentShader.replace(
+      '#include <map_fragment>',`#include <map_fragment>
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.39,.55),paintedCrown);`);
+  };
+}
+
+function trunk(mat){
+  mat.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{oakBark:bark.map,rootGrain:roots.map,barkReady:bark.ready,rootReady:roots.ready});
+    s.vertexShader='attribute vec3 barkCoord; varying vec3 oakUV;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\noakUV=barkCoord;');
+    s.fragmentShader=`
+      varying vec3 oakUV;
+      uniform sampler2D oakBark,rootGrain;
+      uniform float barkReady,rootReady;
+    `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      bool root=oakUV.z>.5;
+      vec3 patina=root?texture2D(rootGrain,oakUV.xy).rgb:texture2D(oakBark,oakUV.xy).rgb;
+      vec3 tone=patina*(root?vec3(1.65,2.48,3.55):vec3(2.23,2.56,2.95));
+      diffuseColor.rgb*=mix(vec3(1.),clamp(tone*tone,.19,2.55),root?rootReady:barkReady);`);
+  };
+  return mat;
+}
+
+function road(s){
+  s.uniforms.clayMap=clay.map;
+  s.uniforms.clayReady=clay.ready;
+  // Both projections repeat over the 30 m travelling scene. In the atlas
+  // vWp is continuous across every tile and independent of the nearest site.
+  s.fragmentShader='uniform sampler2D clayMap; uniform float clayReady;\n'+s.fragmentShader.replace(
+    'float damp=',`
+      vec2 track=vWp.xz/30.;
+      vec3 clay=texture2D(clayMap,track*8.+.055*g1).rgb;
+      vec3 grit=texture2D(clayMap,mat2(10.,-8.,8.,10.)*track+.19).rgb;
+      vec3 pigment=mix(clay,grit,.35)*vec3(1.46,2.25,3.38);
+      diffuseColor.rgb*=mix(vec3(1.),clamp(pigment*pigment*pigment,.42,1.82),clayReady*(1.-verge));
+      float damp=`);
+}
+G.fieldPaint={rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road};
+}
