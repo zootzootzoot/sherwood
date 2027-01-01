@@ -5,7 +5,7 @@ H.build=root=>{
   const rooms=new Map(),surface=new T.Group(),V=(...v)=>new T.Vector3(...v);
   let inside,active,deck,pondTime={value:0},outside=false;
   root.add(surface);
-  const grey=0x6e7077,wood=0x855437,dark=0x422d28,gold=0xe6a34d;
+  const grey=0x6e7077,wood=0x855437,dark=0x422d28,gold=0xe6a34d,leather=0x9b4732;
   const box=new T.BoxGeometry(),stone=new T.DodecahedronGeometry(.5),gem=new T.OctahedronGeometry(.5),
     cone=new T.ConeGeometry(.5,1,6),post=new T.CylinderGeometry(.46,.5,1,8);
   const obj=new T.Object3D(),v=V(),color=new T.Color();
@@ -20,7 +20,7 @@ H.build=root=>{
       positions.push(x,y,z);color.setHex(c);colors.push(color.r*k,color.g*k,color.b*k);
       if(material===cavern&&G.fieldPaint)bedrock.push(rock);
     }
-    function part(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
+    function part(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,surface){
       obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
       const a=shape.attributes.position,index=shape.index;
       for(let i=0;i<(index?index.count:a.count);i++){
@@ -30,9 +30,9 @@ H.build=root=>{
         vertex(v.x,v.y,v.z,c,wear,shape===stone?.85:0);
       }
       if(material===painted){
-        const finish=c===0xd6a76a?'canvas':shape===stone?'stone':
+        const finish=c===gold?'brass':c===leather?'leather':c===0xd6a76a?'canvas':shape===stone?'stone':
           c===wood||c===dark||c===0xa27047||c===0xa67549||c===0x855939?'timber':null;
-        G.fieldPaint?.appendUV(finishUV,shape,finish,shape===box&&h<Math.max(w,d),-Math.sign(rz));
+        G.fieldPaint?.appendUV(finishUV,shape,surface??finish,shape===box&&h<Math.max(w,d),-Math.sign(rz));
       }
     }
     function done(){
@@ -54,12 +54,16 @@ H.build=root=>{
   function entrance(b,g,x,y,z,yaw,seam){
     const rock=seam?.walls[1]??grey,beam=seam?.beam??wood;
     const c=Math.cos(yaw),s=Math.sin(yaw);
-    const add=(shape,u,h,f,w,a,d,col,angle=0)=>b.part(shape,x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle);
+    const add=(shape,u,h,f,w,a,d,col,angle=0)=>b.part(shape,x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle,col===beam?'timber':undefined);
     add(box,0,1.85,-.74,4.4,4.5,.35,0x0d0c15);
     for(const side of [-1,1]){
       for(let j=0;j<4;j++)add(stone,side*(2.7-.13*j),.55+j*1.25,-.55,2.4,2.45,3.6,j%2?rock:seam?.walls[0]??0x585563,.21*j);
       add(box,side*1.56,1.88,.49,.36,4.55,.48,beam,-.055*side);
       add(box,side*1.22,3.18,.53,.22,1.52,.34,dark,side*.8);
+      // Studded straps hold the cap beam over the existing clear opening.
+      add(box,side*1.66,3.85,.55,.29,.73,.76,0x38343a,side*.055);
+      add(box,side*1.65,3.55,.5,.58,.16,.6,beam);
+      for(const h of [3.73,4.01])add(gem,side*1.66,h,.945,.14,.14,.1,gold);
       lamp(b,g,x+side*2*c+1.25*s,y,z-side*2*s+1.25*c);
     }
     for(let j=-1;j<=1;j++)add(stone,j*1.62,4.75-.28*Math.abs(j),-.7,2.8,2.5,3.2,rock,.18*j);
@@ -352,16 +356,18 @@ H.build=root=>{
     });
     const [x,z]=l.chest,y=h(x,z);
     const chest=new T.Group();group.add(chest);
-    const body=batch(chest),lock=batch(chest,lit);
+    const body=batch(chest,painted),lock=batch(chest,lit);
 
     const rounded=Land.bevel(1,1,1);
     body.part(rounded,x,y+.38,z,1.6,.73,.95,wood);
-    body.part(rounded,x,y+.9,z,1.65,.32,1,gold);
+    body.part(rounded,x,y+.9,z,1.65,.32,1,leather);
+    body.part(box,x,y+.72,z,1.66,.078,1.02,gold);
     for(const u of [-.58,0,.58]){
       body.part(rounded,x+u,y+.38,z,.12,.77,1,gold);
-      body.part(rounded,x+u,y+.91,z,.12,.36,1.07,dark);
+      body.part(rounded,x+u,y+.91,z,.12,.36,1.07,gold);
     }
-    lock.part(gem,x,y+.63,z+.52,.25,.32,.16,0xffd958);
+    body.part(box,x,y+.63,z+.532,.36,.36,.07,dark,0,0,Math.PI/4);
+    lock.part(gem,x,y+.63,z+.58,.25,.32,.16,0xffd958);
     body.done();lock.done();b.done();g.done();
     return {group,floor:ground.done(),lights,chest,gates};
   }

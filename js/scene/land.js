@@ -966,7 +966,7 @@
     }
     // Each blade extends along local +X. Turn it onto its map bearing,
     // with gilt inlay on both faces and the top so it reads from above.
-    const finishes=new Map([[timber,'timber'],[stone,'stone'],[slate,'stone']]);
+    const finishes=new Map([[timber,'timber'],[stone,'stone'],[slate,'stone'],[brass,'brass']]);
     const painted=G.fieldPaint?.props(solid.clone())??solid;
     const post=block(finishes), blade=block(finishes,true);
     post.add(cylinder(.095,.17,3.2,8),[0,1.58,0],undefined,timber);
@@ -1004,6 +1004,18 @@
         ruin.add(new T.IcosahedronGeometry(rr(.09,.22)),[x,y,.34],[0,i,.5],moss,.16);
       }
     }
+    // The keystone has fallen forward. Only the left shoulder still
+    // carries its finial. Repeat the brass diamond on the recessed jambs.
+    for(const side of [-1,1]){
+      const x=side*1.42;
+      ruin.add(box(.35,1.48,.095),[x,1.2,.388],undefined,slate);
+      for(const y of [.68,1.73])ruin.add(box(.21,.21,.1),[x,y,.43],[0,0,.785],brass);
+      ruin.add(box(.056,.94,.085),[x,1.21,.435],undefined,brass);
+      ruin.add(box(.86,.19,.9),[x,2.39,0],[0,0,side*.085],slate);
+    }
+    ruin.add(cylinder(.08,.26,.68,5),[-1.1,3.53,.02],[0,0,.24],slate);
+    ruin.add(box(.68,.6,.63),[1.08,.27,.7],[.26,.4,-.5],stone,.09);
+    ruin.add(box(.34,.34,.08),[.97,.32,1.01],[.26,.4,.29],brass);
     for(let i=0;i<3;i++)ruin.add(cylinder(.91-i*.18,.95-i*.18,.21,8),[0,.1+i*.22,0],undefined,slate);
     const crystal=block().add(new T.OctahedronGeometry(.49),undefined,undefined,[.14,1.7,1.82]).done(gemMat);
     crystal.scale.y=1.65;
@@ -1765,11 +1777,27 @@
       b.add(Cy(.02, .02, 1.25, 6), [-.42, .55, 0], [0, 0, -.35], dark).add(Cy(.02, .02, 1.25, 6), [.42, .55, 0], [0, 0, .35], dark).add(Cy(.02, .02, 1.1, 6), [0, 1.08, 0], [0, 0, 1.571], dark).add(new T.SphereGeometry(.17, 14, 10, 0, 6.3, 1.1), [0, .62, 0], [0, 0, 0], [.03, .032, .035]).add(Cy(.006, .006, .3, 4), [0, .92, 0], [0, 0, 0], dark); g.add(b.done(mat));
       g.fires = [flame(1.0, 1.25, 1.3), flame(.75, 1.0, 5.1)]; g.fires.forEach((f, i) => { f.position.set(i * .1 - .05, .02, i * .06); g.add(f); }); g.light = new T.PointLight(0xff8a35, 14, 13, 1.3); g.light.position.set(.1, .85, .35); g.add(g.light); g.at = [-1.15, 0, -2.0]; }
     { // an inn: timber and plaster, warm glass, a sign over the door
-      const g = G.inn = new T.Group(), b = block(), pl = [.23, .195, .145], st = [.1, .105, .105], lit = block(), W = 5.4, D = 4.2, H = 2.7;
+      const finishes=new Map([[wood,'timber'],[dark,'timber']]);
+      const g = G.inn = new T.Group(), b = block(finishes), pl = [.23, .195, .145], st = [.1, .105, .105], lit = block(), W = 5.4, D = 4.2, H = 2.7;
+      finishes.set(st,'stone');
       b.add(B(W + .3, .7, D + .3), [0, .3, 0], [0, 0, 0], st, .004).add(B(W, H, D), [0, .6 + H / 2, 0], [0, 0, 0], pl).add(B(W + .5, 2.3, D + .5), [0, .6 + H + 1.15, 0], [0, 0, 0], pl);
       const beam = (x, y, z, w, h, d, r = 0) => b.add(B(w, h, d), [x, y, z], [0, 0, r], wood); for (const z of [D / 2 + .02, -D / 2 - .02]) { for (let i = 0; i < 6; i++) beam(-W / 2 + .1 + i * (W - .2) / 5, .6 + H / 2, z, .17, H, .1); } for (const z of [D / 2 + .27]) { for (let i = 0; i < 7; i++) beam(-W / 2 - .15 + i * (W + .3) / 6, .6 + H + 1.15, z, .16, 2.3, .1); beam(0, .6 + H + .06, z, W + .7, .26, .16); beam(0, .6 + H + 1.2, z, W + .5, .14, .1); beam(-W / 2 + .7, .6 + H + 1.75, z, 1.1, .13, .08, .75); beam(W / 2 - .7, .6 + H + 1.75, z, 1.1, .13, .08, -.75); }
       for (const x of [-W / 2 - .02, W / 2 + .02]) for (let i = 0; i < 4; i++) { b.add(B(.1, H, .16), [x, .6 + H / 2, -D / 2 + .1 + i * (D - .2) / 3], [0, 0, 0], wood); b.add(B(.1, 2.3, .16), [x + Math.sign(x) * .25, .6 + H + 1.15, -D / 2 + i * D / 3], [0, 0, 0], wood); }
-      const rf = [.085, .04, .03], rise = 2.4, half = D / 2 + .75, sl = Math.atan2(rise, half), len = Math.hypot(rise, half); for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const u = (i + .5) / 9; b.add(B(W + 1.2 - (i % 2) * .06, .09, len / 9 + .1), [0, .6 + H + 2.3 + rise * (1 - u) + .04, s * half * u], [s * sl + s * .06, 0, 0], rf, .003); }
+      const rf=[.106,.065,.058],rise=2.4,half=D/2+.75,sl=Math.atan2(rise,half),len=Math.hypot(rise,half);
+      finishes.set(rf,'shingle');
+      // Each course follows one row of the slate painting. Mirror the
+      // back slope so the painted lips face downhill on both eaves.
+      for(const side of [1,-1])for(let i=0;i<9;i++){
+        const u=(i+.5)/9,w=W+1.2-(i%2)*.06;
+        for(const end of [-1,1]){
+          const strip=B(w/2,.09,len/9+.1),uv=strip.attributes.uv;
+          for(let j=0;j<uv.count;j++){
+            const v=side>0?uv.getY(j):1-uv.getY(j);
+            uv.setY(j,(5-i%6+v)/6);
+          }
+          b.add(strip,[end*w/4,.6+H+2.3+rise*(1-u)+.04,side*half*u],[side*(sl+.06),0,0],rf);
+        }
+      }
       for (const x of [-W / 2 - .2, W / 2 + .2]) { const q = new T.BufferGeometry(), y = .6 + H + 2.3; q.setAttribute('position', new T.Float32BufferAttribute([x, y, D / 2 + .25, x, y, -D / 2 - .25, x, y + rise * .97, 0, x, y, -D / 2 - .25, x, y, D / 2 + .25, x, y + rise * .97, 0], 3)); q.computeVertexNormals(); b.add(q, [0, 0, 0], [0, 0, 0], pl); }
       b.add(B(.75, 3.6, .75), [W / 2 - .7, .6 + H + 3.6, -.7], [0, 0, 0], st, .01).add(B(1.15, 2.0, .12), [.35, 1.55, D / 2 + .05], [0, 0, 0], dark).add(B(1.45, .16, .25), [.35, 2.62, D / 2 + .1], [0, 0, 0], wood); for (let i = 0; i < 3; i++) b.add(B(1.6 + i * .2, .2, .35), [.35, .5 - i * .2, D / 2 + .3 + i * .3], [0, 0, 0], st);
       const panes=[];
@@ -1780,6 +1808,7 @@
       // Flared iron lanterns with hooked handles, brass rims and six panes.
       // Merge with the existing masonry and lit glass batches.
       const iron=[.024,.018,.026], brass=[.42,.205,.048], red=[.21,.038,.022];
+      finishes.set(brass,'brass');
       const lamp=(x,y,z,r)=>{
         const ring=(top,bot,h,dy,color)=>b.add(Cy(top*r,bot*r,h*r,6),[x,y+dy*r,z],[0,0,0],color);
         ring(1.08,.69,.32,-.83,iron);
@@ -1822,7 +1851,8 @@
         }
       }
       for(let i=0;i<12;i++)beam(-2.62+i*.477,3.12,D/2+.17,.13,.36,.47);
-      g.add(b.done(mat)); const gl = new T.Mesh(lit.geo(), new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(2.5, 1.12, .34) })); gl.frustumCulled = false; g.add(gl); g.light = new T.PointLight(0xff9a45, 22, 15, 1.25); g.light.position.set(.9, 2.3, D / 2 + 1.6); g.add(g.light); g.fires = []; g.smoke = [W / 2 - .7, 8.4, -.7]; g.at = [-2.3, 0, -8.2]; g.turn = .38; }
+      const painted=globalThis.WI.fieldPaint?.props(grain())??mat;
+      g.add(b.done(painted)); const gl = new T.Mesh(lit.geo(), new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(2.5, 1.12, .34) })); gl.frustumCulled = false; g.add(gl); g.light = new T.PointLight(0xff9a45, 22, 15, 1.25); g.light.position.set(.9, 2.3, D / 2 + 1.6); g.add(g.light); g.fires = []; g.smoke = [W / 2 - .7, 8.4, -.7]; g.at = [-2.3, 0, -8.2]; g.turn = .38; }
     { // where you fell
       const g = G.grave = new T.Group(), b = block(); b.add(new T.CapsuleGeometry(.24, .75, 4, 10), [0, .16, 0], [0, .5, 1.571], [.09, .075, .06], .03).add(B(.07, 1.15, .07), [.2, .55, -.55], [.1, 0, .06], wood).add(B(.6, .07, .07), [.2, .82, -.55], [0, .1, .06], wood).add(B(.05, .95, .11), [-.4, .42, -.3], [.12, 0, -.22], [.3, .33, .35]).add(new T.IcosahedronGeometry(.27, 1), [.55, .2, .3], [0, 0, 0], [.13, .085, .04], .1); g.add(b.done(mat)); g.fires = []; g.light = new T.PointLight(0x6fd8c8, 3.5, 5, 1.5); g.light.position.set(0, .8, .2); g.add(g.light); g.at = [1.25, 0, -2.4]; }
     { // something worth staying for

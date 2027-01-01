@@ -4,6 +4,7 @@
 const G=globalThis.WI,T=globalThis.THREE,D=G.fieldDetails;
 const bark=0x714127, oak=0xb27843, brass=0xf8b75a, iron=0x404153, slate=0x686775;
 const ash=0xb5a89a, earth=0x433630, reed=0x709445, moss=0x445928, ivory=0xffe8bc;
+const bone=0xead6ac,leather=0x8d4935,hardware=0xe5a347;
 const pi=Math.PI;
 
 function models(){
@@ -16,7 +17,8 @@ function models(){
     obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
     col.setHex(c);
     const a=shape.attributes.position,index=shape.index;
-    const finish=c===0xa75637?'canvas':c===oak||c===bark?'timber':
+    const finish=c===bone?'bone':c===leather?'leather':c===hardware?'brass':
+      c===0xa75637?'canvas':c===oak||c===bark?'timber':
       c===slate||c===ash||shape===rock&&c===iron?'stone':null;
     G.fieldPaint?.appendUV(finishUV,shape,finish,shape===box&&h<Math.max(w,d),Math.sign(x));
     for(let i=0,n=index?index.count:a.count;i<n;i++){
@@ -55,12 +57,12 @@ function models(){
     add(rock,-.35,.99,.21*s,.83,.88,.61,ivory);
     add(box,-.8,1,.54*s,.12,.93,.12,bark);
   }
-  add(box,.38,.98,0,.73,.8,.78,0x914939);
-  add(box,.38,1.37,0,.52,.04,.81,0xd18742);
+  add(box,.38,.98,0,.73,.8,.78,leather);
+  add(box,.38,1.37,0,.52,.04,.81,hardware);
   add(shaft,-.83,1.42,-.49,.077,2.66,.077,bark);
   add(box,-.53,2.29,-.49,.61,.81,.055,0xb32f40);
-  add(box,-.53,2.28,-.49,.25,.25,.065,brass,0,0,pi/4);
-  add(gem,-.83,2.83,-.49,.16,.36,.16,brass);
+  add(box,-.53,2.28,-.49,.25,.25,.065,hardware,0,0,pi/4);
+  add(gem,-.83,2.83,-.49,.16,.36,.16,hardware);
   barrel(-1.2,.69);
   add(ring,1.45,.087,.96,.8,.8,.8,iron,pi/2);
   finish('cart');
@@ -78,45 +80,77 @@ function models(){
   add(shaft,0,2.17,0,.93,.18,.93,slate);
   add(rock,0,.2,.66,.79,.44,.73,0xff7829);
   barrel(1.37,-.42);
-  for(let i=0;i<4;i++)add(box,-1.29,.07+i*.15,.57,.5,.13,.28,brass,0,i*.14);
+  for(let i=0;i<4;i++)add(box,-1.29,.07+i*.15,.57,.5,.13,.28,hardware,0,i*.14);
   finish('forge');
 
   base(3,1.65);
   for(const s of [-1,1]){
     add(shaft,s*.96,1.4,0,.21,2.8,.21,bark);
     add(rock,s*.96,.18,0,.85,.71,.9,slate);
-    add(box,s*1.17,2.85,0,.83,.21,.38,brass,0,0,s*.25);
+    add(box,s*1.17,2.85,0,.83,.21,.38,hardware,0,0,s*.25);
     add(box,s*1.22,1.65,0,.35,1.58,.07,0x6951b5,0,0,s*.13);
   }
   add(box,0,2.68,0,3,.33,.4,iron);
   for(let i=-2;i<=2;i++){
     const x=i*.31,y=1.22+.34*Math.abs(i);
     add(shaft,x,(2.6+y)/2,0,.034,2.6-y,.034,oak);
-    add(spike,x,y,0,.31,.41,.31,brass);
+    add(spike,x,y,0,.31,.41,.31,hardware);
     add(gem,x,y-.34,0,.16,.36,.16,0x70e8e6);
   }
   finish('bell');
 
+
+  // A single swept tube per rib. Taper along the centreline, retaining
+  // the continuous UVs so cracks follow the curve through the shoulder.
+  function tusk(points,root,tip){
+    const path=new T.CatmullRomCurve3(points.map(pt=>new T.Vector3(...pt)));
+    const tube=new T.TubeGeometry(path,6,1,6),a=tube.attributes;
+    for(let row=0;row<=6;row++){
+      const t=row/6,center=path.getPointAt(t);
+      for(let k=0;k<=6;k++){
+        const j=row*7+k;
+        p.fromBufferAttribute(a.normal,j).multiplyScalar(root+(tip-root)*t*t).add(center);
+        a.position.setXYZ(j,p.x,p.y,p.z);
+      }
+    }
+    add(tube,0,0,0,1,1,1,bone);
+    add(rock,...points.at(-1),tip*2.5,tip*2.5,tip*2.5,bone);
+  }
   base(3.8,2.8);
   for(let i=-2;i<=2;i++){
-    const x=i*.59,h=1.68-.17*Math.abs(i);
-    add(rock,x,.21,0,.96,.66,.81,ash);
-    for(const s of [-1,1]){
-      add(shaft,x,.48,s*.78,.21,1.36,.21,ivory,s*.77);
-      add(spike,x,1.42,s*1.04,.22,h*.78,.22,ivory,-s*.43);
+    const x=i*.59-.14,h=1.81-.14*i*i,r=1.1-.085*i*i;
+    add(rock,x,.2,0,.86,.6,.74,bone,.2*i);
+    for(const side of [-1,1]){
+      const z=side*r,broken=i===1&&side===1||i===-2&&side===-1;
+      const curve=[[x,.2,0],[x-.12,.36,z*.65],[x-.18,h*.52,z]];
+      if(!broken)curve.push([x-.13,h*.86,z*.92],[x+.05,h+.12*side,z*.43]);
+      tusk(curve,.135,broken?.096:.024);
     }
   }
-  add(rock,1.86,.4,0,1.5,1.08,1.18,ivory);
-  for(const s of [-1,1])add(rock,2,.54,.43*s,.43,.46,.32,earth);
+  const skull=new T.IcosahedronGeometry(.5,1);
+  add(skull,1.58,.65,0,1.25,1.11,1.23,bone);
+  add(skull,2.08,.48,0,1.19,.61,.68,bone,0,0,-.35);
+  for(const side of [-1,1]){
+    add(skull,1.86,.75,.45*side,.49,.48,.29,earth,0,.46*side);
+    add(rock,1.84,.99,.4*side,.76,.22,.48,bone,0,.36*side,-.21);
+    add(rock,2.49,.42,.129*side,.32,.22,.12,earth,0,.23*side,-.4);
+    add(rock,2,.135,.19*side,1.18,.28,.25,bone);
+    for(let i=0;i<4;i++)add(spike,2.04+.123*i,.21,.212*side,.127,.21,.13,bone,0,0,pi);
+    const horn=[[1.55,.87,.37*side],[1.54,1.14,.79*side],[1.33,1.39,1.01*side]];
+    if(side>0)horn.push([1,1.68,1.07],[.77,2.09,.83]);
+    tusk(horn,.194,side>0?.014:.12);
+  }
   finish('bones');
 
   base(2.35,1.88);
-  add(rock,0,.51,0,1.52,1.55,1.31,slate,.36,.8,-.21);
-  add(rock,-.64,.2,.18,.88,.81,.88,iron);
-  add(rock,.63,.23,-.24,.9,.85,.97,ash);
-  for(let i=0;i<6;i++){
-    const a=i*pi/3;
-    add(gem,.52*Math.sin(a),.75+.23*(i%2),.47*Math.cos(a),.43,.98,.45,i%2?0xff9850:brass,.48,a,-.35*Math.sin(a));
+  // Two weathered faces split along a single bright, slanted vein.
+  for(const side of [-1,1]){
+    add(rock,.47*side,.4,.05*side,.97,1.39+side*.25,1.65,side>0?slate:iron,.21,.29,-side*.23);
+    add(rock,.73*side,.17,-.42*side,.79,.65,.81,ash,.36,.61);
+  }
+  for(let i=-3;i<=3;i++){
+    const z=i*.25;
+    add(gem,.31*z,.98-.068*i*i,z,.47,1.02-.12*Math.abs(i),.5,i%2?0xff9850:brass,.24*i,.29,.19*i);
   }
   finish('Mining');
 
@@ -158,7 +192,7 @@ function models(){
   add(box,0,.73,0,.56,1.06,.55,ash);
   add(box,0,1.21,0,.67,.13,.68,iron);
   add(spike,0,1.45,0,.69,.45,.69,slate,0,pi/4);
-  for(const side of [-1,1])add(box,0,.87,.28*side,.23,.23,.025,brass,0,0,pi/4);
+  for(const side of [-1,1])add(box,0,.87,.28*side,.23,.23,.025,hardware,0,0,pi/4);
   add(box,0,1.09,0,.58,.1,.56,0xac2c2e);
   add(box,.36,.83,0,.14,.58,.14,0xb13329,0,0,.2);
   add(rock,-.46,.14,.36,.63,.5,.54,slate);
@@ -167,12 +201,29 @@ function models(){
   // slopes leave a dark entrance with a bedroll and cold hearth outside.
   base(4.7,3.15);
   for(const side of [-1,1]){
-    add(box,.64*side,.77,0,2.23,.085,2.6,0xa75637,0,0,-side*.88);
+    const fly=new T.BoxGeometry(1,1,1,6,1,10),cloth=fly.attributes.position;
+    const sag=(x,z)=>(1-4*x*x)*(.17*Math.sin(23*z+side*x*4)-.62*(1-4*z*z)-.32);
+    for(let i=0;i<cloth.count;i++){
+      cloth.setY(i,cloth.getY(i)+sag(cloth.getX(i),cloth.getZ(i)));
+    }
+    add(fly,.64*side,.77,0,2.23,.085,2.6,0xa75637,0,0,-side*.88);
+    const slope=obj.matrix.clone();
+    for(const end of [-1,1]){
+      // Pin the line to the actual fold, even on the underside of a crease.
+      const x=side/6,z=end*.4;
+      const hook=new T.Vector3(x,.5+sag(x,z),z).applyMatrix4(slope);
+      const peg=new T.Vector3(side*1.67,.22,end*1.2);
+      const mid=hook.clone().lerp(peg,.5),line=hook.sub(peg);
+      const rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),line.clone().normalize()));
+      add(shaft,side*1.65,.14,end*1.2,.073,.38,.073,bark,0,0,-.22*side);
+      add(shaft,mid.x,mid.y,mid.z,.033,line.length(),.033,ivory,rot.x,rot.y,rot.z);
+    }
+    add(shaft,.35+side*.33,.18,1.43,.39,.086,.39,leather,0,0,pi/2);
     add(shaft,0,.9,side*1.34,.11,1.8,.11,bark);
     add(box,.61*side,.76,-1.28,1.95,.17,.12,bark,0,0,-side*.88);
   }
   add(box,0,1.58,0,.14,.15,3.13,oak);
-  add(box,0,.08,.28,1.45,.14,2.5,0x713f34);
+  add(box,0,.08,.28,1.45,.14,2.5,leather);
   add(shaft,.35,.18,1.43,.37,1.12,.37,0x647b6f,0,0,pi/2);
   for(let i=0;i<8;i++)add(rock,2.12+.49*Math.cos(i*pi/4),.14,.62+.49*Math.sin(i*pi/4),.48,.36,.43,slate);
   add(shaft,2.12,.045,.62,.85,.07,.85,0x211a1b);
