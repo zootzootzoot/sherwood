@@ -140,7 +140,7 @@ const views=[
 const slate=0x494864,shale=0x796f88,sun=0xb49e9c,turf=0x559976;
 const ink=0x293650,copper=0xb25b3e,brass=0xe7b35a,linen=0xffdfa1,blue=0x1c7897;
 const landmarks=[];
-function site(x,z,r,build){landmarks.push({x,z,r,build});}
+function site(x,z,r,build,painted=false){landmarks.push({x,z,r,build,painted});}
 
 // Natural lintels are irregular and deeply undercut. Their feet sink into
 // the sampled slope independently, leaving a clear passage between them.
@@ -272,10 +272,10 @@ mill(-737,-2090,1.31,.4);
 // porch beneath Iri's repaired vane, with glass still on the chimney.
 site(-1698,-3081,10,({part,glow,box,post,stone,gem,cone,animate})=>{
   part(box,0,-.38,0,6.9,1.41,9.1,slate);
-  part(box,0,2.18,0,6.52,3.75,8.72,linen);
+  part(box,0,2.18,0,6.52,3.75,8.72,linen,0,0,0,'plaster');
   part(box,0,4.15,0,7.3,.33,9.6,ink);
   for(const s of [-1,1]){
-    part(box,s*1.81,5.25,0,4.63,.36,10.33,blue,0,0,-s*.56);
+    part(box,s*1.81,5.25,0,4.63,.36,10.33,blue,0,0,-s*.56,'shingle');
     part(box,s*3.66,4.1,0,.23,.38,10.55,brass);
     for(const v of [-4.3,-1.25,1.25,4.3])
       part(box,s*3.27,2.2,v,.36,4.32,.35,ink);
@@ -297,7 +297,19 @@ site(-1698,-3081,10,({part,glow,box,post,stone,gem,cone,animate})=>{
   part(box,3.53,1.64,.54,.19,.22,.22,brass);
   part(box,4.32,3.39,0,2.6,.21,3.8,blue,0,0,-.14);
   for(let i=0;i<4;i++)part(box,3.85+i*.58,-.05-i*.1,0,.61,.89,3.68,shale);
-  for(const s of [-1,1])part(post,5.38,1.68,s*1.63,.19,3.22,.19,copper);
+  for(const s of [-1,1]){
+    part(post,5.38,1.68,s*1.63,.19,3.22,.19,copper);
+    // Swallow standards and a row of tuned brass pipes on each eave.
+    part(post,4.86,3.25,s*2.62,.093,2.31,.093,brass,Math.PI/2);
+    part(box,4.86,2.29,s*2.78,.06,1.79,1.48,blue,0,0,0,'school');
+    part(box,4.86,1.39,s*2.78,.13,.09,1.65,brass);
+    part(box,4.1,3.19,s*1.75,1.74,.15,.16,ink);
+    for(let i=0;i<5;i++){
+      const z=s*(3.91+.24*i),length=.63+i*.23;
+      part(post,3.68,4.01-length/2,z,.135,length,.135,brass,0,0,0,'brass');
+      glow(gem,3.68,3.92-length,z,.14,.31,.14,0x7abfdf);
+    }
+  }
   part(gem,5.66,1.2,1.55,.31,1.82,1.28,blue,.17,0,.29);
   part(box,5.87,1.21,1.57,.06,.11,1.53,linen,.17,0,.29);
   part(box,1.65,6.24,-2.85,1.17,3.82,1.18,copper);
@@ -315,7 +327,7 @@ site(-1698,-3081,10,({part,glow,box,post,stone,gem,cone,animate})=>{
   for(const y of [-.29,.29])part(gem,0,y,-1.38,.18,1.09,1.55,copper,y*.84);
   glow(gem,0,0,0,.44,1.13,.44,0xaef5ff);
   animate(null);
-});
+},true);
 
 // The western relay. The line is always taut between the winch and
 // the moving kite, including when it dips in the lee of the hill.

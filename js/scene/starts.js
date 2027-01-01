@@ -36,20 +36,20 @@ G.buildStarts=(parent,sky)=>{
         if(cover<1. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=cover)discard;`);
     };
   }
-  const shore=matte.clone();
-  shore.onBeforeCompile=matte.onBeforeCompile;
-  G.fieldPaint?.props(shore);
+  const painted=matte.clone();
+  painted.onBeforeCompile=matte.onBeforeCompile;
+  G.fieldPaint?.props(painted);
   const anchors=[];
   for(const [zone,data] of Object.entries(G.startingZones))
     for(const item of data.landmarks)anchors.push({...item,world:G.CONT[zone],zone});
   for(const item of [...(G.startWater?.landmarks||[]),...(G.startFauna||[])])anchors.push({...item});
-  function batch(tree=false,water=false){
+  function batch(tree=false,textured=false){
     const points=[],colors=[],grain=[];
     function part(shape,x,y,z,w,h,d,hex,rx=0,ry=0,rz=0,skin){
       obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
       color.setHex(hex);
       const a=shape.attributes.position,index=shape.index;
-      if(water){
+      if(textured){
         const finish=skin??(shape===box||shape===post?'timber':null);
         G.fieldPaint?.appendUV(grain,shape,finish,h<Math.max(w,d));
       }
@@ -66,7 +66,7 @@ G.buildStarts=(parent,sky)=>{
       g.setAttribute('position',new T.Float32BufferAttribute(points,3));
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       if(tree)g.setAttribute('barkCoord',new T.Float32BufferAttribute(grain,3));
-      if(water&&grain.length)g.setAttribute('finishUV',new T.Float32BufferAttribute(grain,3));
+      if(textured&&grain.length)g.setAttribute('finishUV',new T.Float32BufferAttribute(grain,3));
       g.computeVertexNormals();
       return g;
     }
@@ -77,11 +77,11 @@ G.buildStarts=(parent,sky)=>{
     const ground=(u,z)=>G.terrain.height(id,s.x+u,s.z+z)-height;
     root.position.set(s.x,height,s.z);parent.add(root);
     s.motion=[];
-    const groups=[],water=!!s.shore;
+    const groups=[],textured=!!s.shore||s.painted;
     function layer(fn){
       const node=fn?new T.Group():root;
       if(fn){root.add(node);s.motion.push({node,fn});}
-      const g={node,solid:batch(false,water),bright:batch()};groups.push(g);return g;
+      const g={node,solid:batch(false,textured),bright:batch()};groups.push(g);return g;
     }
     const fixed=layer();
     let current=fixed;
@@ -89,7 +89,7 @@ G.buildStarts=(parent,sky)=>{
     s.build({T,root,sky,time,box,cone,post,stone,gem,ground,animate,
       part:(...args)=>current.solid.part(...args),glow:(...args)=>current.bright.part(...args)});
     for(const {node,solid,bright} of groups){
-      for(const [b,m] of [[solid,water?shore:matte],[bright,lit]]){
+      for(const [b,m] of [[solid,textured?painted:matte],[bright,lit]]){
         const g=b.geometry();if(!g)continue;
         const mesh=new T.Mesh(g,m);
         mesh.receiveShadow=m!==lit;

@@ -1088,7 +1088,7 @@
     // cut away only the building between the lens and the player.
     const districts=new Map();
     function buildDistrict(town){
-      const root=new T.Group(),houses=[],ground=block(),style=town.style;
+      const root=new T.Group(),houses=[],style=town.style;
       root.position.set(town.x,0,town.z);
       const [wall,roof,trim,light]={
         spire:[[.65,.59,.44],[.036,.135,.37],[.31,.22,.14],[2.9,1.47,.36]],
@@ -1099,6 +1099,25 @@
         crypt:[[.21,.25,.28],[.11,.056,.16],[.08,.12,.11],[.6,2.8,.45]]
       }[style];
       const dark=[.05,.034,.029],pale=[.73,.61,.37],cobble=wall.map(v=>v*.55);
+      const cloth=[.45,.26,.17],cap=[.23,.13,.075],board=roof.map(v=>v*.43);
+      const fabric=style==='crag'||style==='bluff',round=['bluff','grove','crypt'].includes(style);
+      const basket=[.46,.27,.13];
+      const materials=new Map([[basket,'wicker'],[wall,fabric||style==='grove'?'plaster':'ashlar'],[cobble,'paving'],
+        [roof,style==='bluff'?'thatch':'shingle'],[timber,'timber'],[dark,'timber'],[stone,'stone'],
+        [brass,'brass'],[slate,'stone'],[trim,style==='forge'?'brass':round?'stone':'timber'],
+        [cloth,style],[cap,'leather']]);
+      const ground=block(materials);
+      // Reuse a full patch per pitched face. Round roofs share a patch
+      // across two adjacent panels so the thatch keeps a consistent scale.
+      function shell(top,base,height,sides,w,d){
+        const g=cylinder(top,base,height,sides).scale(w,1,d).toNonIndexed(),uv=g.attributes.uv;
+        const panels=sides===4?4:sides/2;
+        for(let i=0;i<sides*6;i+=6){
+          const offset=Math.round(uv.getX(i)*panels*2)/2;
+          for(let j=i;j<i+6;j++)uv.setX(j,uv.getX(j)*panels-Math.floor(offset));
+        }
+        return g;
+      }
       const beam=(m,x,y,z,w,h,d,c,r=0)=>m.add(box(w,h,d),[x,y,z],[0,r,0],c);
       const col=(m,x,y,z,a,b,h,c,n=8)=>m.add(cylinder(a,b,h,n),[x,y,z],[0,Math.PI/n,0],c);
       const pitch=(m,x,y,z,r,h,c,n=8)=>col(m,x,y,z,.04,r,h,c,n);
@@ -1110,28 +1129,35 @@
         for(let j=0;j<l;j+=1.3)
           beam(ground,x+(u-x)*j/l,.05,z+(v-z)*j/l,w*.9,.014,.036,slate,r);
       };
-      col(ground,0,.049,4,8,8,.048,cobble,32);
+      // Set the plaza above the edging of incoming paths. Stripes from
+      // the streets should stop at the outer lip of the brass compass.
+      col(ground,0,.058,4,8,8,.052,cobble,32);
       for(const {points,width} of G.cities.streets(town))for(let j=1;j<points.length;j++){
         const p=points[j-1],q=points[j];
         street(p.x,p.z,q.x,q.z,width);
       }
+      const glass=light.map(v=>v*.65);
       for(const d of town.doors){
         beam(ground,d.x,.045,d.z,4,.12,4,cobble);
         for(const s of [-1,1]){
           const x=d.x+d.dz*s*1.84,z=d.z-d.dx*s*1.84;
-          col(ground,x,.63,z,.33,.4,1.1,timber);
-          for(const y of [.29,.9])col(ground,x,y,z,.41,.41,.12,brass);
-          col(ground,x,1.47,z,.22,.32,.62,light);
-          pitch(ground,x,1.96,z,.39,.44,trim);
+          col(ground,x,.58,z,.17,.32,1.1,slate);
+          for(const y of [.27,1.1,1.76])col(ground,x,y,z,.33,.33,.095,brass);
+          col(ground,x,1.43,z,.19,.26,.62,glass,6);
+          for(const u of [-1,1])for(const v of [-1,1])
+            col(ground,x+u*.16,1.43,z+v*.16,.025,.038,.65,trim,5);
+          pitch(ground,x,1.94,z,.35,.38,trim);
+          col(ground,x,2.1,z,.069,.089,.21,brass);
         }
       }
       for(let j=0;j<16;j++){
         const a=j*Math.PI/8;
-        beam(ground,Math.sin(a)*4.56,.083,4+Math.cos(a)*4.56,j%2?.13:.29,.01,j%2?1.75:2.92,brass,a);
+        beam(ground,Math.sin(a)*4.56,.095,4+Math.cos(a)*4.56,j%2?.13:.29,.01,j%2?1.75:2.92,brass,a);
       }
       for(const r of [2.65,3,6.2])ground.add(new T.TorusGeometry(r,.06,4,48),[0,.094,4],[Math.PI/2,0,0],brass);
       for(const h of town.lots){
-        const {x,z,a,b,i,dx,dz}=h,m=block(),shop=i<5;
+        const {x,z,a,b,i,dx,dz}=h,m=block(materials),shop=i<5;
+        const signDepth=style==='crypt'?1.78:1.04;
         if(i===5){
           // One silhouette to navigate by, visible from the services.
           const ring=(y,r,c,tilt=0)=>m.add(new T.TorusGeometry(r,.125,6,40),[0,y,0],[tilt,0,0],c);
@@ -1209,13 +1235,12 @@
           }
         }else {
         const H=shop?[5.1,8,5.7,4.3,8.3][i]:i===5?13:7+i%4;
-        const round=['bluff','grove','crypt'].includes(style);
         const stonework=style==='spire'||style==='crypt';
         beam(m,0,.34,0,a*2,.65,b*2,trim);
         if(round){
-          m.add(cylinder(1,1.03,H,10).scale(a,1,b),[0,H/2,0],undefined,wall);
+          m.add(shell(1,1.03,H,10,a,b),[0,H/2,0],undefined,wall);
           for(const y of [1,H-.4,H])m.add(cylinder(1,1,.26,10).scale(a+.15,1,b+.15),[0,y,0],undefined,trim);
-          pitch(m,0,H+2,0,Math.max(a,b)+.85,4.8,roof,10);
+          m.add(shell(.04,1,4.8,10,a+.85,b+.85),[0,H+2,0],undefined,roof);
           if(style==='grove'){
             pitch(m,0,H+4,0,a*.76,4,roof);
             m.add(new T.OctahedronGeometry(.72).scale(.7,2,.7),[0,H+6.3,0],undefined,light);
@@ -1246,7 +1271,7 @@
             }
           }
           const rise=style==='forge'?1.25:style==='crag'?2.2:4;
-          m.add(cylinder(.32,1,rise,4).scale(1.414*(a+.52),1,1.414*(b+.52)),[0,H+rise/2,0],[0,Math.PI/4,0],roof);
+          m.add(shell(.32,1,rise,4,1.414*(a+.52),1.414*(b+.52)),[0,H+rise/2,0],[0,Math.PI/4,0],roof);
           if(style==='forge'){
             for(const s of [-1,1]){
               col(m,s*a*.55,H+1.1,0,.64,.86,4,trim);
@@ -1259,23 +1284,111 @@
             beam(m,.8,H+rise+2.25,0,.18,1.04,.14,brass);
           }
         }
+        // Keep roof details and street furniture in the same mesh as
+        // their owner, so each lot still cuts away as a single unit.
+        if(style==='spire'){
+          for(const k of [-1,1]){
+            const u=k*a*.57;
+            col(m,u,H+1.1,0,.43,.53,2.91,wall);
+            pitch(m,u,H+3.39,0,.82,2.42,roof);
+          }
+        }else if(style==='forge'){
+          for(const side of [-1,1]){
+            const u=side*a*.55;
+            for(const y of [H+1.76,H+2.8,H+3.47])col(m,u,y,0,.92,.92,.24,slate);
+            col(m,u,H+3.85,0,1.08,.72,.62,trim);
+            col(m,u,H+4.18,0,.88,.88,.12,dark);
+          }
+        }else if(style==='grove'){
+          for(let j=0;j<8;j++){
+            const r=j*Math.PI/4;
+            m.add(new T.OctahedronGeometry(1).scale(.73,2.18,.6).rotateX(-.49),
+              [Math.sin(r)*a*.78,H+1.35,Math.cos(r)*b*.78],[0,r,0],j%2?trim:roof);
+            col(m,Math.sin(r)*a,H-.39,Math.cos(r)*b,.13,.06,1.23,brass);
+          }
+        }else if(style==='crag'){
+          for(let j=0;j<6;j++){
+            const r=j*Math.PI/3;
+            m.add(cylinder(.048,.32,2.4,6).rotateX(.87),
+              [Math.sin(r)*a*.73,H+1.93,Math.cos(r)*b*.73],[0,r,0],pale);
+          }
+        }else if(style==='bluff'){
+          for(let j=0;j<14;j++){
+            const r=j*Math.PI/7;
+            m.add(cylinder(.15,.21,2.52,6).rotateX(-.98),
+              [Math.sin(r)*(a+.13),H+.31,Math.cos(r)*(b+.13)],[0,r,0],timber);
+          }
+          col(m,0,H+4.29,0,.32,.78,1.35,trim);
+          pitch(m,0,H+5.39,0,.43,1.28,pale);
+        }else{
+          for(let j=0;j<8;j++){
+            const r=j*Math.PI/4,u=Math.sin(r)*a*.91,v=Math.cos(r)*b*.91;
+            col(m,u,H-.25,v,.31,.52,1.23,slate,5);
+            pitch(m,u,H+.97,v,.41,1.44,trim,5);
+          }
+          m.add(new T.TorusGeometry(.67,.088,5,16),[0,H+5.91,0],undefined,brass);
+        }
         for(let j=0;j<4;j++){
           const r=j*Math.PI/2,si=Math.sin(r),co=Math.cos(r),depth=j%2?a:b;
           const facade=(u,y,w,height,d,c,push=.06)=>{
             const t=depth+push;
             beam(m,u*co+t*si,y,t*co-u*si,w,height,d,c,r);
           };
+          const mount=(g,u,y,push,c)=>m.add(g,[u*co+(depth+push)*si,y,(depth+push)*co-u*si],[0,r,0],c);
+          const slat=(u,y,push,w,h,d,angle,c)=>mount(box(w,h,d).rotateZ(angle),u,y,push,c);
+          const span=j%2?b:a;
+          for(const side of [-1,1]){
+            if(style==='spire'){
+              const v=side*span*.76;
+              facade(v,H*.5,.19,H,.22,timber,.09);
+              slat(v-side*.69,H-.96,.16,.17,2,.24,-side*.78,timber);
+              facade(v,H-.21,.38,.42,.61,timber,.31);
+              facade(v,H-.21,.28,.29,.087,brass,.64);
+            }else if(style==='forge'){
+              const v=side*(span-.38);
+              facade(v,H*.48,.69,H*.95,.47,slate,.23);
+              for(const y of [.69,H*.51,H-.75]){
+                facade(v,y,.86,.42,.55,trim,.31);
+                mount(cylinder(.11,.11,.14,6).rotateX(Math.PI/2),v,y,.631,brass);
+              }
+            }else if(style==='crag'){
+              for(let l=1;l<=3;l++)mount(cylinder(.16,.19,1.19,7).rotateX(Math.PI/2),side*span*l/4,H-.41,.22,timber);
+            }else if(style==='crypt'){
+              slat(side*.54,H-.91,.2,.21,1.75,.37,side*.8,slate);
+              facade(side*1.12,H-1.51,.29,.46,.47,trim,.12);
+            }else if(style==='grove'){
+              slat(side*.95,H-.72,.08,.14,2.55,.21,side*1.13,trim);
+              mount(new T.OctahedronGeometry(.35).scale(.68,1.6,.68),side*1.97,H-1.47,-.28,light);
+            }else{
+              facade(side*1.1,H-.37,.27,.76,.4,trim,.08);
+              slat(side*1.1,H-.4,.31,.25,.25,.1,.785,pale);
+            }
+          }
           for(const u of [-2.25,2.25]){
-            const inset=round?-.7:0;
+            // Place round windows on the actual ten-sided wall.
+            const inset=round?depth*(Math.sqrt(1-(u/span)**2)-1)-.04:0;
             for(let y=2;y<H-.65;y+=2.8){
               facade(u,y,.94,1.75,.24,dark,inset);
               facade(u,y,.63,1.38,.14,light,inset+.12);
               facade(u,y,.085,1.42,.14,trim,inset+.16);
               facade(u,y-.14,.69,.08,.14,trim,inset+.16);
-              if(stonework)facade(u,y-.94,1.18,.16,.47,wall,inset+.14);
+              facade(u,y-.94,1.26,.16,.55,stonework?wall:trim,inset+.14);
+              if(style==='crypt'||style==='grove'){
+                for(const k of [-1,1])slat(u+k*.22,y+.89,inset+.19,.12,.75,.21,k*.71,trim);
+              }else if(style==='spire'){
+                for(const k of [-1,1])facade(u+.51*k,y,.21,1.69,.21,roof,.14);
+              }
             }
           }
-          if(!shop||Math.round(si)!==dx||Math.round(co)!==dz)continue;
+          if(!shop||Math.round(si)!==dx||Math.round(co)!==dz){
+            // Hang the ward colours above the walks, alternating with
+            // shuttered bays on the opposite side of the street.
+            if(!shop&&j===(i%4)){
+              facade(0,H*.59,1.74,2.45,.12,cloth,.2);
+              facade(0,H*.59+1.28,2.09,.16,.4,brass,.22);
+            }
+            continue;
+          }
           facade(0,1.53,2.24,3.05,.34,trim);
           facade(0,1.42,1.85,2.84,.36,dark,.18);
           facade(0,1.38,1.56,2.65,.21,timber,.28);
@@ -1283,12 +1396,112 @@
             facade(s*1.22,1.3,.24,2.6,.5,trim);
             facade(s*1.22,2.5,.34,.6,.48,light,.32);
           }
-          for(let k=-3;k<=3;k++)facade(k*.52,3.1,.535,.18,1.65,k%2===0?roof:pale,.7);
-          facade(0,3.95,2.16,1.26,.26,brass);
-          facade(0,3.95,1.93,1.05,.21,roof,.15);
+          // Keep the threshold clear under the hood. The sign remains
+          // above its ridge so the service name reads from the square.
+          if(style==='forge'){
+            mount(box(3.81,.24,1.82).rotateX(.18),0,3.02,.83,slate);
+            for(let k=-3;k<=3;k++){
+              mount(box(.17,.3,1.91).rotateX(.18),k*.56,3.06,.83,trim);
+              mount(cylinder(.075,.08,.095,6).rotateX(Math.PI/2),k*.56,2.87,1.81,brass);
+            }
+            facade(0,2.79,3.34,.073,.13,light,1.67);
+            for(const k of [-1,1]){
+              mount(new T.TorusGeometry(.43,.097,5,12),k*1.47,2.1,.58,trim);
+              slat(k*1.47,2.1,.59,.72,.071,.07,k*.68,brass);
+            }
+          }else if(style==='crypt'){
+            for(const k of [-1,1]){
+              slat(k*.98,3.09,1.46,.22,2.18,.3,k*1.12,slate);
+              mount(box(2.17,.14,1.62).rotateZ(-k*.45),k*.98,3.12,.72,roof);
+              mount(cylinder(.038,.15,1.38,6),k*1.87,3.33,1.42,trim);
+              mount(new T.OctahedronGeometry(.24).scale(.7,1.6,.7),k*1.88,2.43,1.42,glass);
+            }
+          }else{
+            for(let k=-3;k<=3;k++){
+              const tint=k%2===0?roof:pale;
+              if(style==='grove'){
+                const u=k*.53;
+                mount(new T.OctahedronGeometry(1).scale(.55,.29,1.44).rotateX(.28),
+                  u,3.07,.98-.04*k*k,k%2?roof:trim);
+                mount(new T.OctahedronGeometry(.16).scale(.6,1.61,.6),u,2.51,2.21-.04*k*k,glass);
+              }else{
+                const hide=style==='bluff';
+                const panel=hide?(k%2?cap:trim):tint;
+                mount(box(.54,.115,1.76).rotateX(.27),k*.53,3.06,.82,panel);
+                facade(k*.53,2.73,.535,.25,.11,panel,1.64);
+                if(fabric)mount(cylinder(.256,.04,.29,4),k*.53,2.51,1.64,panel);
+              }
+            }
+            for(const k of [-1,1]){
+              if(style==='crag'||style==='bluff'){
+                // The desert uses tall tusks. Pasture settlements lash
+                // a pair of broad horns across the front of the hood.
+                const horn=style==='bluff';
+                const hornPart=(x,y,length,w,d,angle)=>mount(
+                  cylinder(w,d,length,7).rotateZ(-k*angle),k*x,y,1.58,pale);
+                if(horn){
+                  hornPart(1.14,3.02,1.34,.13,.22,1.33);
+                  hornPart(1.97,3.47,.79,.01,.14,.53);
+                }else{
+                  facade(k*1.46,1.16,.27,.24,1.68,timber,.81);
+                  hornPart(1.62,2.03,1.96,.14,.26,.18);
+                  hornPart(1.69,3.37,.85,.018,.15,-.28);
+                }
+              }else if(style==='spire'){
+                mount(cylinder(.095,.17,.98,6),k*1.81,3.23,1.63,brass);
+                mount(new T.OctahedronGeometry(.2),k*1.81,3.78,1.63,brass);
+              }
+            }
+          }
+          for(const side of [-1,1]){
+            mount(box(.146,.15,1.62).rotateX(-.51),side*1.58,2.45,.83,timber);
+            facade(side*1.58,2.78,.235,.24,.22,brass,1.68);
+            facade(side*.67,1.46,.12,2.34,.11,dark,.39);
+            for(const y of [.61,2.12])facade(side*.56,y,.45,.086,.12,brass,.41);
+          }
+          facade(0,1.41,.067,2.55,.09,dark,.38);
+          mount(new T.TorusGeometry(.14,.038,5,12),.19,1.33,.464,brass);
+          // A projecting, double-faced embroidered trade banner.
+          const side=i%2?-1:1,arm=side*2.96,tilt=side*.62;
+          const reach=round?3.17:1.7;
+          facade(arm,3.88,.17,.18,reach,timber,1.5-reach/2);
+          const flag=(y,w,h,d,tone)=>mount(box(w,h,d).rotateY(tilt),arm,y,1.36,tone);
+          flag(3.88,2.07,.14,.17,brass);
+          for(const k of [-1,1]){
+            facade(arm+k*.51,3.67,.08,.46,.08,brass,1.36-k*side*.365);
+            mount(new T.OctahedronGeometry(.18),arm+k*.85,3.88,1.36-k*side*.61,brass);
+          }
+          flag(2.7,1.58,1.61,.075,cloth);
+          flag(1.89,1.72,.079,.12,brass);
+          if(i===0||i===3||i===2){
+            // Wares sit under the windows, well to either side of the door.
+            for(const k of [-1,1]){
+              const u=2.23*k,v=round?-.2:.49;
+              mount(cylinder(.48,.34,.79,9),u,.46,v,i===3?basket:timber);
+              for(const level of [.22,.8])mount(cylinder(level===.8?.5:.42,level===.8?.5:.42,.08,9),u,level,v,dark);
+              if(i===2){
+                facade(u,.98,.43,.34,.43,slate,v);
+                facade(u,1.15,.89,.16,.43,slate,v);
+                mount(cylinder(.025,.17,.48,6).rotateZ(-k*Math.PI/2),u+.61*k,1.12,v,slate);
+              }else if(i===3){
+                for(let l=-1;l<=1;l++)mount(new T.IcosahedronGeometry(.19),u+l*.25,.91+.06*Math.cos(l*3),v,l?cap:pale);
+              }else{
+                mount(cylinder(.49,.49,.08,9),u,.89,v,timber);
+                mount(cylinder(.32,.41,.42,9),u,1.13,v,cap);
+                for(let l=-2;l<=2;l++){
+                  const t=l*2.4;
+                  mount(new T.OctahedronGeometry(.25).scale(.78,1.39,.61).rotateZ(l*.49),
+                    u+.22*Math.sin(t),1.44,v+.19*Math.cos(t),l%2?moss:pale);
+                }
+              }
+            }
+          }
+          for(const k of [-1,1])facade(k*.8,3.77,.095,.13,signDepth, timber,signDepth*.5);
+          facade(0,3.84,2.41,1.05,.18,brass,signDepth);
+          facade(0,3.84,2.27,.91,.21,board,signDepth+.05);
         }
         }
-        const house=m.done(solid);
+        const house=m.done(painted);
         house.position.set(x,0,z);house.frustumCulled=true;
         if(shop){
           const canvas=document.createElement('canvas');canvas.width=256;canvas.height=112;
@@ -1297,11 +1510,12 @@
           ctx.fillText(['INN','AUCTION','CRAFT','GOODS','TRAVEL'][i],128,69,246);
           const map=new T.CanvasTexture(canvas);
           const sign=new T.Mesh(new T.PlaneGeometry(1.96,1.04),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
-          sign.position.set(dx*4.35,3.95,dz*4.35);sign.rotation.y=Math.atan2(dx,dz);house.add(sign);
+          const offset=4+signDepth+.17;
+          sign.position.set(dx*offset,3.84,dz*offset);sign.rotation.y=Math.atan2(dx,dz);house.add(sign);
         }
         houses.push({house,h});root.add(house);
       }
-      root.add(ground.done(solid));group.add(root);
+      root.add(ground.done(painted));group.add(root);
       return {root,houses};
     }
     // One reusable jetty and hull per scene. The ship and gangway follow

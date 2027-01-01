@@ -17,6 +17,9 @@ const bark=pigment('art/field-bark.webp?v=849facbb4a99');
 const roots=pigment('art/field-roots.webp?v=8bcc6342c358');
 const clay=pigment('art/field-road.webp?v=71fa8e58525c');
 const craft=pigment('art/field-craft.webp?v=26402414bd73');
+const masonry=pigment('art/field-masonry.webp?v=8d9d95829783');
+const heraldry=pigment('art/field-heraldry.webp?v=5c50c8d1af72');
+heraldry.map.value.colorSpace=T.SRGBColorSpace;
 const turf=pigment('art/field-sward.webp?v=164137040a3a');
 const sprays=pigment('art/field-boughs.webp?v=c4f824c1da32');
 sprays.map.value.colorSpace=T.SRGBColorSpace;
@@ -79,7 +82,10 @@ function cavern(mat){
 
 // Preserve the primitive UVs before merging triangles. Grain follows the
 // longest axis of a beam. The two roof panels each get a whole cloth patch.
-const surfaces={stone:1,timber:2,canvas:3,bone:4,brass:5,leather:6,shingle:7};
+const surfaces={stone:1,timber:2,canvas:3,bone:4,brass:5,leather:6,shingle:7,
+  ashlar:8,plaster:9,paving:10,thatch:11,
+  spire:12,forge:13,grove:14,school:15,crag:16,bluff:17,crypt:18,stripe:19,wicker:20,
+  roadBadge:21,herb:22,rush:23};
 function appendUV(out,shape,finish,horizontal=false,roofSide=0){
   const {position,uv}=shape.attributes,index=shape.index;
   const id=surfaces[finish]||0;
@@ -89,33 +95,74 @@ function appendUV(out,shape,finish,horizontal=false,roofSide=0){
     if(id===3){u=position.getZ(j)+.5;v=.5-roofSide*position.getX(j);}
     if(id===2&&horizontal)[u,v]=[v,u];
     // Inset each quadrant to keep bilinear samples off the neighbouring skin.
-    if(id>=4){
+    if(id>=4&&id<12){
       u=(id%2)*.5+.012+.476*Math.min(1,Math.max(0,u));
-      v=(id<6?.5:0)+.012+.476*Math.min(1,Math.max(0,v));
+      v=(id%4<2?.5:0)+.012+.476*Math.min(1,Math.max(0,v));
     }
     out.push(u,v,id);
   }
 }
 
 // One surface code per triangle keeps all pieces in one instance batch.
-function props(mat){
+function props(mat,field=false){
   const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>key+'-field-paint';
+  mat.customProgramCacheKey=()=>key+'-field-paint-'+field;
   mat.onBeforeCompile=(s,r)=>{
     original.call(mat,s,r);
     Object.assign(s.uniforms,{fieldStone:stone.map,fieldTimber:timber.map,fieldCanvas:canvas.map,
       stoneReady:stone.ready,timberReady:timber.ready,canvasReady:canvas.ready,
-      fieldCraft:craft.map,craftReady:craft.ready});
+      fieldCraft:craft.map,craftReady:craft.ready,fieldMasonry:masonry.map,masonryReady:masonry.ready,
+      fieldCloth:heraldry.map,clothReady:heraldry.ready});
     s.vertexShader='attribute vec3 finishUV; varying vec3 finishCoord;\n'+s.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nfinishCoord=finishUV;');
+    if(field){
+      s.uniforms.fieldPlants={value:flora};
+      s.vertexShader='attribute float regionCell;\n'+s.vertexShader.replace('finishCoord=finishUV;',`
+        finishCoord=finishUV;
+        if(finishUV.z>21.5){
+          float cell=finishUV.z>22.5?7.:max(0.,regionCell);
+          float row=floor(cell/3.);
+          float base=row<.5?.69:row<1.5?.37:.034;
+          finishCoord.xy=vec2(mod(cell,3.)/3.+.004,base)+finishUV.xy*vec2(.324,.308);
+        }else if(finishUV.z>20.5){
+          finishCoord.z=regionCell<0.?2.:12.+regionCell;
+        }`);
+    }
+    // The hand-painted cloth rows have slightly different heights.
+    s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+      if(finishCoord.z==10.)finishCoord.xy=position.xz/5.;
+      if(finishCoord.z>11.5&&finishCoord.z<20.5){
+        float cell=finishCoord.z-12.;
+        float row=floor(cell/3.);
+        vec2 span=row<.5?vec2(.692,.302):row<1.5?vec2(.366,.312):vec2(.008,.345);
+        finishCoord.xy=vec2(mod(cell,3.)/3.+.006,span.x)+finishCoord.xy*vec2(.321,span.y);
+      }
+      #include <project_vertex>`);
     s.fragmentShader=`
       varying vec3 finishCoord;
       uniform sampler2D fieldStone,fieldTimber,fieldCanvas,fieldCraft;
       uniform float stoneReady,timberReady,canvasReady,craftReady;
+      uniform sampler2D fieldMasonry,fieldCloth;
+      uniform float masonryReady,clothReady;
+      ${field?'uniform sampler2D fieldPlants;':''}
     `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec2 paintUV=finishCoord.xy;
       float finishId=finishCoord.z;
-      if(finishId>3.5){
+      ${field?`if(finishId>21.5){
+        vec4 plant=texture2D(fieldPlants,paintUV);
+        if(plant.a<.42)discard;
+        diffuseColor.rgb=plant.rgb;
+      }else`:''}
+      if(finishId>11.5){
+        vec3 dye=texture2D(fieldCloth,paintUV).rgb;
+        diffuseColor.rgb=mix(diffuseColor.rgb,dye,clothReady);
+      }else if(finishId>7.5){
+        if(abs(finishId-10.)<.5)paintUV=.012+.476*abs(fract(paintUV*.5)*2.-1.);
+        vec3 tile=texture2D(fieldMasonry,paintUV).rgb;
+        float mid=finishId<8.5?.78:finishId<9.5?.71:finishId<10.5?.53:.56;
+        float relief=clamp(1.+(tile.g-mid)*3.05,.32,1.72);
+        diffuseColor.rgb*=mix(1.,relief,masonryReady);
+      }else if(finishId>3.5){
         vec3 patina=texture2D(fieldCraft,paintUV).rgb;
         vec3 baseTone=finishId<4.5?vec3(.87,.74,.54):finishId<5.5?vec3(.69,.45,.19):
                       finishId<6.5?vec3(.5,.26,.13):vec3(.33,.35,.38);

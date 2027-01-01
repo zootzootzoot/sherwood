@@ -13,14 +13,14 @@ function models(){
     ring=new T.TorusGeometry(.45,.05,4,12);
   const p=new T.Vector3(),obj=new T.Object3D(),col=new T.Color();
   const positions=[],colors=[],finishUV=[],out={};
-  function add(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
+  function add(shape,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,surface){
     obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();
     col.setHex(c);
     const a=shape.attributes.position,index=shape.index;
     const finish=c===bone?'bone':c===leather?'leather':c===hardware?'brass':
       c===0xa75637?'canvas':c===oak||c===bark?'timber':
       c===slate||c===ash||shape===rock&&c===iron?'stone':null;
-    G.fieldPaint?.appendUV(finishUV,shape,finish,shape===box&&h<Math.max(w,d),Math.sign(x));
+    G.fieldPaint?.appendUV(finishUV,shape,surface??finish,shape===box&&h<Math.max(w,d),Math.sign(x));
     for(let i=0,n=index?index.count:a.count;i<n;i++){
       p.fromBufferAttribute(a,index?index.getX(i):i).applyMatrix4(obj.matrix);
       positions.push(p.x,p.y,p.z);colors.push(col.r,col.g,col.b);
@@ -154,17 +154,31 @@ function models(){
   }
   finish('Mining');
 
+  // Double-sided leaves in the existing resource batch. The region
+  // changes the foliage below the three familiar harvest flowers.
+  function fronds(x,z,w,h,finish){
+    if(!G.fieldPaint)return;
+    const plane=new T.PlaneGeometry();
+    for(let j=0;j<4;j++)add(plane,x,h*.47,z,w,h,1,reed,0,j*pi/2,0,finish);
+  }
   base(1.68,1.45);
-  for(let i=0;i<10;i++){
-    const a=2*pi*i/10;
-    add(gem,.44*Math.sin(a),.28,.44*Math.cos(a),.28,1.17,.22,i%2?reed:0x66bd75,0,a,-1.05);
+  fronds(0,0,1.74,.96,'herb');
+  const leaf=new T.SphereGeometry(.5,4,3),blade=leaf.attributes.position;
+  for(let i=0;i<blade.count;i++){
+    const t=blade.getY(i)+.5;
+    blade.setX(i,blade.getX(i)*(1.18-t*.74));
+    blade.setZ(i,blade.getZ(i)*.25+.61*t*t);
+  }
+  for(let i=0;i<9;i++){
+    const a=2*pi*i/9;
+    add(leaf,.18*Math.sin(a),.33,.18*Math.cos(a),.31,.64,.75,i%2?reed:0x66bd75,.13,a);
   }
   for(let i=0;i<3;i++){
     const x=(i-1)*.37,y=i===1?1.18:.81,z=i===1?-.18:.14;
     add(shaft,x,y/2,z,.055,y,.055,moss);
     for(let j=0;j<5;j++){
       const a=2*pi*j/5;
-      add(gem,x+.147*Math.sin(a),y,z+.147*Math.cos(a),.21,.23,.31,i===1?0xe4b9ff:0xfff2d5,0,a);
+      add(gem,x+.17*Math.sin(a),y,z+.17*Math.cos(a),.31,.205,.43,i===1?0xe4b9ff:0xfff2d5,-.48,a);
     }
     add(rock,x,y+.08,z,.21,.22,.21,brass);
   }
@@ -179,22 +193,50 @@ function models(){
     const a=2*pi*i/16;
     add(rock,2.07*Math.sin(a),.08,1.44*Math.cos(a),.93,.48+.21*(i%3),.59,i%3?slate:ash,.1,a);
   }
-  for(let i=-2;i<=2;i++){
-    add(spike,i*.18,.53,-1.22,.09,1.2,.09,reed,0,0,i*.16);
-    add(shaft,i*.09,1.01,-1.2,.08,.31,.08,oak);
+  for(let i=-1;i<=1;i++){
+    const x=-1.04+i*.21,y=1.14+.19*Math.sin(i*2);
+    add(spike,x,y*.5,-1.24,.076,y,.076,reed);
+    add(spike,x,y,-1.24,.137,.33,.137,oak);
   }
   for(const s of [-1,1])add(ring,s*.57,.071,s*.29,.82,.53,.14,0xb6fff8,pi/2);
+  fronds(-.96,-1.09,1.28,1.55,'rush');
+  fronds(1.25,-.87,.91,1.07,'rush');
+  // A creel, hooped handle and red float. Keep the fishing rings clear.
+  const creel=new T.CylinderGeometry(.39,.54,1,10,1,true);
+  add(creel,-1.56,.51,.95,.95,.78,.88,oak,0,0,0,'wicker');
+  add(shaft,-1.56,.8,.95,.78,.045,.72,earth);
+  for(const y of [.19,.87])add(ring,-1.56,y,.95,y>.5?.86:1.06,y>.5?.8:1,.93,bark,pi/2);
+  add(new T.TorusGeometry(.39,.041,5,12,pi),-1.56,.86,.95,1,1,1,oak);
+  add(rock,.56,.118,-.28,.18,.31,.18,0xc63528);
+  add(shaft,.56,.223,-.28,.11,.08,.11,ivory);
   finish('Fishing');
 
   // A broken boundary obelisk with a brass inset and a red survey ribbon.
   base(1.5,1.26);
-  add(shaft,0,.17,0,1.09,.34,1.09,slate);
-  add(box,0,.73,0,.56,1.06,.55,ash);
-  add(box,0,1.21,0,.67,.13,.68,iron);
-  add(spike,0,1.45,0,.69,.45,.69,slate,0,pi/4);
-  for(const side of [-1,1])add(box,0,.87,.28*side,.23,.23,.025,hardware,0,0,pi/4);
-  add(box,0,1.09,0,.58,.1,.56,0xac2c2e);
-  add(box,.36,.83,0,.14,.58,.14,0xb13329,0,0,.2);
+  add(shaft,0,.13,0,1.19,.32,1.05,slate);
+  add(shaft,0,.31,0,1.01,.12,.93,ash);
+  add(box,0,.84,0,.69,1.04,.58,ash);
+  add(box,0,1.31,0,.77,.13,.68,iron);
+  const cap=new T.BoxGeometry(1,1,1,3,1,2),vertices=cap.attributes.position;
+  for(let j=0;j<vertices.count;j++){
+    const x=vertices.getX(j),z=vertices.getZ(j);
+    if(vertices.getY(j)>0)vertices.setXYZ(j,x*.51,.53-.73*Math.max(0,x+z),z*.51);
+  }
+  add(cap,0,1.54,0,.82,.38,.71,slate);
+  for(const side of [-1,1]){
+    add(box,0,.72,.303*side,.57,.59,.045,hardware);
+    add(box,0,.72,.331*side,.49,.51,.033,ivory,0,0,0,'roadBadge');
+    add(box,0,1.48,.325*side,.175,.175,.041,hardware,0,0,pi/4);
+  }
+  add(box,0,1.16,0,.72,.132,.62,0xac2c2e);
+  // The ribbon doubles back on itself below the knot.
+  add(rock,.38,1.15,0,.22,.24,.24,0xc43b28);
+  let x=.38,y=1.14;
+  for(const angle of [.71,.32,-.22,.42,.88]){
+    const dx=.15*Math.sin(angle),dy=-.15*Math.cos(angle);
+    add(box,x+dx/2,y+dy/2,0,.054,.168,.19,angle<0?0x921d25:0xd5362b,0,0,angle);
+    x+=dx;y+=dy;
+  }
   add(rock,-.46,.14,.36,.63,.5,.54,slate);
   finish('milepost');
   // A low bivouac on an occasional long leg. Two overlapping canvas
@@ -281,9 +323,13 @@ D.create=scene=>{
   group.name='Field details';
   scene.add(group);
   const mat=new T.MeshLambertMaterial({vertexColors:true});
+  const local=mat.clone();
   G.fieldPaint?.props(mat);
+  G.fieldPaint?.props(local,true);
   for(const [kind,geo] of Object.entries(models())){
-    const batch=new T.InstancedMesh(geo,mat,kind in G.PROFS?64:12);
+    const n=kind in G.PROFS?64:12,regional=['Herbalism','Fishing','milepost'].includes(kind);
+    if(regional)geo.setAttribute('regionCell',new T.InstancedBufferAttribute(new Float32Array(n),1));
+    const batch=new T.InstancedMesh(geo,regional?local:mat,n);
     batch.frustumCulled=false;
     batch.name=kind;
     batch.receiveShadow=true;
@@ -302,6 +348,11 @@ D.create=scene=>{
     obj.rotation.y=m.yaw??(m.seed%1000)*.006283;
     obj.scale.setScalar(Math.max(.001,size));
     obj.updateMatrix();
+    const cell=batch.geometry.attributes.regionCell;
+    if(cell){
+      const zone=m.zone??G.PLACE[m.place]?.z;
+      cell.setX(batch.count,/^n_[1-7]$/.test(zone)?Number(zone[2])-1:-1);
+    }
     batch.setMatrixAt(batch.count++,obj.matrix);
   }
   return {
@@ -319,10 +370,11 @@ D.create=scene=>{
         if(!list)continue;
         for(const m of list){
           if(Math.hypot(m.x-o.x-pose.x,m.z-o.z-pose.z)>89)continue;
-          const pin=m.pin??=(G.startingZones?.[G.terrain.region(at,m.x,m.z).key]?footing(m,at,o.world):{x:m.x,z:m.z,yaw:m.yaw});
+          const zone=m.zone??=G.terrain.region(at,m.x,m.z).key;
+          const pin=m.pin??=(G.startingZones?.[zone]?footing(m,at,o.world):{x:m.x,z:m.z,yaw:m.yaw});
           if(!pin)continue;
           const x=pin.x-o.x,z=pin.z-o.z,distance=Math.hypot(x-pose.x,z-pose.z);
-          if(distance<74)place({kind:m.kind,yaw:pin.yaw,x,z,distance});
+          if(distance<74)place({kind:m.kind,yaw:pin.yaw,x,z,distance,zone});
         }
       }
       D.landmarks(c,pose,74,at).forEach(place);
@@ -330,6 +382,8 @@ D.create=scene=>{
       for(const batch of group.children){
         batch.visible=batch.count>0;
         if(batch.visible)batch.instanceMatrix.needsUpdate=true;
+        const cell=batch.geometry.attributes.regionCell;
+        if(batch.visible&&cell)cell.needsUpdate=true;
       }
     }
   };
