@@ -229,8 +229,10 @@ const make = (cls, o = {}) => {
     open:0, ptr:0, manualOnly:!!o.manualOnly, ctl:o.ctl || 'away', skill:own(SKILL, o.skill) ? o.skill : 'away', touched:-99, ranged:!!(C.ranged || T.ranged), form:C.stances ? 'battle' : T.lightsout && kit.includes('shadeform') ? 'shadow' : null, board:C.shieldable && o.shield != null ? !!o.shield : !!T.board,
     x:0, z:0, yaw:0, mx:0, mz:0, push:null, hold:false, guard:false, block:100, stealth:!!(C.sneak && o.ambush && kit.includes(cls==='rogue'?'sneak':'prowl')), comb:-99, au:{}, dr:{}, lock:{}, win:{}, next:null, gcd:0, gcdLen:C.gcd, cd:{}, cast:null, wind:null, want:null,
     stun:0, root:0, slow:0, slowBy:0, shield:0, swing:0, shot:0, pet:1, still:0, flow:0, flee:false, brain:{}, arm:null};
+  const preset = KITS[cls][spec];
+  f.suggested = !L.react?.length && JSON.stringify([L.opener,L.loop]) === JSON.stringify([preset.o,preset.l]);
   if (o.cd) for (const [k, value] of Object.entries(o.cd))
-    if (Number.isFinite(value) && value > 0 && (own(A, k) || ['potion','bomb','forbear','touch'].includes(k) || CLASS[cls].kit.some(id => A[id].group === k))) f.cd[k] = value;
+    if (Number.isFinite(value) && value > 0 && (own(A, k) || ['potion','bomb','forbear','touch','petGuard'].includes(k) || CLASS[cls].kit.some(id => A[id].group === k))) f.cd[k] = value;
   if (cls === 'warrior') {
     f.keepRage = 25 + (f.tal.n_4997 || 0) * 5;
     f.sweeps = f.tal.n_5004 ? 5 : 0;
@@ -246,6 +248,7 @@ const make = (cls, o = {}) => {
 const pool = f => { if (f.C.shapes) f.resName = f.form === 'cat' ? 'Energy' : f.form === 'bear' ? 'Rage' : 'Mana'; f.gcdLen = f.resName === 'Energy' ? 1 : 1.5; };
 const bank = f => { if (f.C.shapes) f[f.resName.toLowerCase()] = f.res; };
 const start = (a, b, seed = 1) => {
+  for (const f of [a,b]) f.soloField = f.fieldHealer = false;
   a.side = 'a'; b.side = 'b'; const F = {t:0, a, b, s:Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0 || 1, log:[], used:{a:{}, b:{}}, over:null, how:null};
   const d = a.stealth || b.stealth ? 3 : 25; a.z = -d / 2; b.z = d / 2; b.yaw = PI;
   if (b.stealth) { b.z = a.z - 3; b.yaw = 0; } else if (a.stealth) { a.z = b.z + 3; a.yaw = PI; }  // an ambusher starts behind you
@@ -291,6 +294,14 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
   const cold = f.T.hexbreaker && !phys && e.au && ccs(e).some(x => x.ice || x.cc === 'root' && x.by === f.side), sure = f.next && f.next.crit && f.next.by !== 'blessedfavor' && direct && !o.swing;
   const crit = direct && (sure || rnd(F) < .12 + (k === 'pillarfire' ? .05 * rankOf(f,'n_5279') : 0) + (f.R.crit || 0) + add(f, 'crit') + (cold ? f.T.hexbreaker : 0));
   let d = amt * f.p * f.U[1] * mul(f, 'out') * mul(e, 'inp') * (phys ? mul(f, 'outPhys') * mul(e, 'inPhys') * ARMOR[e.cls] : mul(f, 'outMagic') * mul(e, 'inMagic')) * (sch === 'nature' ? mul(e, 'inNature') : 1) * (o.shot ? mul(e, 'inShot') : 1) * (crit ? phys ? 1.8 : 1.6 : 1) * (direct ? .92 + rnd(F) * .16 : 1);
+  if (f.soloField && e.mob) {
+    if (f.fieldHealer && f.cls !== 'paladin') d *= 1.12;
+    if (f.cls === 'hunter' && (o.shot || k === 'arcane')) d *= 1.12;
+    if (k === 'wing') d *= 2;
+    if (f.cls === 'warlock' && f.spec === 1 && k === 'pet') d *= 1.45;
+    if (f.cls === 'warlock' && f.spec === 2 && ['setablaze','burstflame'].includes(k)) d *= .68;
+    if (k === 'sigilauthority') d *= .7;
+  }
   if (sch === 'shadow' && e.au.shadowweave && e.au.shadowweave.by === f.side) d *= 1 + .03 * e.au.shadowweave.n;
   if (sch === 'fire' && e.au.singe && e.au.singe.by === f.side) d *= 1 + .03 * e.au.singe.n;
   if (k === 'arcanefury' || k === 'arcanedarts') d *= 1 + .12 * (f.au.arcanecharge?.n || 0);
@@ -300,6 +311,9 @@ const hurt = (F, f, e, amt, k, o = {}) => { // returns damage done, or -1 if it 
   if (phys && e.au.breakarmor) d *= 1 + .04 * e.au.breakarmor.n; if (e.form === 'bear') d *= phys ? .62 : .85; if (e.form === 'owlform' && phys) d *= .72; if (e.form === 'shadow' && phys) d *= .85; if (e.board) d *= phys ? .8 : .92; if (f.form === 'shadow' && sch === 'shadow') d *= 1.1; if (f.form === 'owlform' && !phys) d *= 1.08; if (e.form === 'defensive') d *= .92; if (f.form === 'defensive') d *= .92;
   if (f.T.lone) d *= 1 + f.T.lone / 100;
   if (a.pet) d *= demonPower(f, a);
+  // Absorb melee pressure inside the minimum shot range. Lone Wolf loses both pet attacks and interception.
+  if (e.soloField && f.mob && e.cls === 'hunter' && ((e.petKind && e.petOff <= F.t) || e.T.lone) &&
+      phys && dist(f,e) <= REACH) d *= e.T.lone ? .7 : .85;
   if (e.petKind === 'bear' && e.petOff <= F.t && phys) d *= .92;
   if (f.mob && !e.mob) d *= toll(e); else if (e.mob && !f.mob) d *= grit(f);
   if (k === 'maim' && Object.values(e.au).some(x => x.kind === 'poison' && x.by === f.side && x.coating)) d *= 1.5;
@@ -375,6 +389,7 @@ const cost = (f, a) => {
   return Math.max(0,value) * mul(f,'costx');
 };
 const recovery = (f, k, a) => {
+  if (f.soloField && k === 'talonstrike') return 3;
   if (k === 'disappearx' || k === 'blind') return a.cd - Math.max(f.T.sly ? 90 : 0,45 * rankOf(f,'n_5164'));
   if (k === 'freedom' || k === 'wardingblessing') return a.cd * (1 - .1 * rankOf(f,'n_5058'));
   if (k === 'disarm') return a.cd - 20 * rankOf(f,'n_5030') / 3;
@@ -391,7 +406,7 @@ const reachOf = (f,a) => {
 // Use exactly the same passive income for a preview and a simulation step.
 // Rage from a future hit, procs and incoming heals are never guaranteed.
 const income = f => (f.C.shapes ? {Mana:1.2, Energy:11, Rage:0}[f.resName] : f.C.regen)
-  * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') : 1);
+  * mul(f, 'regen') * (f.resName === 'Mana' ? mul(f, 'mregen') * (f.fieldHealer ? 1.35 : 1) : 1);
 const why = (F, f, k, soon, on, horizon = null) => { // horizon is only used for Attack planning
   const a = own(A, k) && A[k]; if (!a || !f.kit.includes(k)) return 'unknown';
   if (on != null && (actor(F, on.side) !== on || on.hp <= 0 || !accepts(F, f, a, on))) return 'target';
@@ -541,6 +556,11 @@ const fire = (F, f, k, on) => {
   if (f.shieldEquipped == null && a.shield && !f.T.board) { f.boardTo = F.t + 5; f.board = true; }
   if (a.item) { f.bag[k]--; const u = F.used[hero(F, f) ? 'a' : 'b']; u[k] = (u[k] || 0) + 1; say(F, f, 'item', {ab:k}); }
   const c = cost(f, a); if ((a.pool || f.C.shapes && a.spell) && f.resName !== 'Mana') f.mana = Math.max(0,f.mana-c); else f.res = Math.max(0,f.res-c); if (f.C.shapes && f.resName === 'Mana') f.mana = f.res; if (f.next && f.next.free && a.spell && a.cost) f.next.free = 0;
+  // Prevent two off-GCD verdicts landing on the same swing in solo hunts.
+  if (f.soloField && (k === 'judge' || k === 'swiftverdict')) {
+    const otherVerdict = k === 'judge' ? 'swiftverdict' : 'judge';
+    f.cd[otherVerdict] = Math.max(f.cd[otherVerdict] || 0, F.t + 2);
+  }
   if (a.potion) f.cd.potion = F.t + 120; if (a.bomb) f.cd.bomb = F.t + 60; if (a.cd) f.cd[a.group || k] = F.t + recovery(f,k,a);
   if (!a.off) { const g = f.gcdLen; f.gcd = F.t + g; say(F, f, 'gcd', {ab:k, sec:g}); } if (f.au.wolf && k !== 'wolf' && !a.off) lose(F, f, 'wolf', 'cancel');
   const inst = f.next && f.next.instant && a.spell && a.cast && !a.chan; if (inst) { const by = f.next.by; f.next = null; lose(F, f, by, 'used'); }
@@ -580,6 +600,21 @@ const next = (F, f, end, orders=false, preview=false) => {
     if (a.leap && has(f,'root')) return false;
     return !why(F,f,s.do,false,undefined,left) && worth(F,f,s.do);
   };
+  // Only the stock Attack plan adapts. Direct buttons and edited orders stay literal.
+  if (!orders && f.soloField && f.suggested && e.mob) {
+    const d=dist(f,e), pack=up(F).length>1, hurt=f.hp<f.max*.55;
+    let picks=[];
+    if (f.cls==='hunter') {
+      picks=d<8 ? ['weaselbite','answeringblow','runningkick','talonstrike','firetrapx','wing'] :
+        [f.T.lone && d>=18 && 'dazingshot',pack && 'multi', d>=18 && 'longshot', d>=18 && 'steadyshot','arcane','multi','dazingshot'];
+    } else if (f.cls==='mage' && f.spec===1 && (pack || d<12 || hurt)) {
+      picks=[d<=10 && 'wavefire',d<=10 && pack && 'cone','fireburst','singe','fireball'];
+    } else if (f.fieldHealer && hurt) {
+      picks=['wordwarding','bark','sacredshield'];
+    }
+    const pick=picks.find(k=>k && f.kit.includes(k) && eligible({do:k}));
+    if (pick) return {do:pick,open:f.opener.length};
+  }
   let open=f.open;
   for (;open<f.opener.length;open++) {
     const s=f.opener[open];
@@ -815,6 +850,14 @@ const step = F => {
     if (ready && dist(f, e) <= REACH && F.t >= f.swing && !f.cast && !f.wind && !(f.form && ['travel'].includes(f.form)) && !flag(f, 'noswing') && facing(f, e, 1.3)) { const w = f.C.shapes ? f.form === 'cat' ? [1, 58] : f.form === 'bear' ? [2.4, 105] : [2.5, 45] : f.C.swing, dis = has(f, 'disarm') && !f.C.shapes; f.swing = F.t + w[0] / hst; let r = hurt(F, f, e, w[1] * (dis ? .4 : 1), 'swing', {swing:1}); if (r >= 0 && (f.C.rage || f.form === 'bear')) f.res = Math.min(100, f.res + (f.C.rage || 13)); if (r >= 0) onHit(F, f, e, w[1]); }
     if (f.C.shot && ready && !f.cast && F.t - f.still > .5 && F.t >= f.shot && dist(f, e) >= 8 && dist(f, e) <= 38) weaponShot(F, f, e, hst);
     if (f.petKind && f.petOff <= F.t && !e.stealth && !f.stealth && !f.flee && F.t >= f.pet && !sf) { f.pet = F.t + f.C.pet[0]; hurt(F, f, e, f.C.pet[1] * (f.T.petdmg || 1) * (f.R.petdmg || 1) * mul(f, 'pet') * ({wolf:1, cat:1.25, bear:.75, spellhound:.9, succubus:1.2, voidguard:.7, imp:1}[f.petKind] || 1), 'pet', {direct:false, school:f.petKind === 'imp' ? 'fire' : 'physical'}); }
+    // Intercept the primary on approach, separately from Growl on a second foe.
+    if (f.soloField && f.cls==='hunter' && f.petKind && f.petOff<=F.t && !f.flee &&
+        e.mob && !e.running && !hard(e) && !e.au.growl && !(f.cd.petGuard>F.t) &&
+        dist(f,e)>=10 && dist(f,e)<=21) {
+      f.cd.petGuard=F.t+15;
+      e.mx=e.mz=0;
+      aura(F,e,'growl',{dur:4,bad:1,by:f.side,m:{noswing:1}});
+    }
     if (F.foes && (f.petKind === 'wolf' || f.petKind === 'bear' || f.petKind === 'voidguard') && f.petOff <= F.t && !f.stealth && F.t >= (f.growlAt || 0)) growl(F, f);
     const anchor=F.terrainAnchor,ground=globalThis.WI?.hollows;
     const x0=f.x,z0=f.z;
@@ -842,6 +885,8 @@ const mob = (type, o = {}) => {
 const FULL = 5; // creatures and players against you at once, arrivals included
 const hunt = (a, pack, seed = 1, o = {}) => { // side a is always the player the creatures are after
   const list = pack.slice(0, FULL), F = start(a, list[0], seed); a.z = 0; a.yaw = 0; F.foes = []; F.coming = []; F.past = []; F.cues = (o.cues || []).map(x => ({at:x.at, from:x.from})).sort((p, q) => p.at - q.at); F.qn = 0; F.help = (o.help || []).slice(0, FULL); F.adds = (o.adds || []).map(x => ({...x})).sort((p, q) => p.at - q.at); F.n = 0;
+  a.soloField = !o.ally && pack.every(m=>m.mob);
+  a.fieldHealer = a.soloField && ({paladin:[0], priest:[0,1], druid:[2], shaman:[2]})[a.cls]?.includes(a.spec);
   if (o.ally) {
     if (o.party?.chapter!=='company' && (a.cls !== 'warrior' || o.ally.cls !== 'priest') || pack.some(m => !m.mob)) throw Error('A party hunt needs a warrior, a priest and creatures.');
     const p = F.ally = o.ally;

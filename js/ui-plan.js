@@ -79,9 +79,13 @@ const currentPlan = (c,R) => {
   const p=K.trainedPlan(R,c.lvl), names=steps=>steps.map(s=>e(nm(s.do))).join(' → ');
   const later=K.abilities(R.cls,R.spec).filter(k=>K.unlock(k)>c.lvl && !Loadout.wrongPet(k,R.pet));
   const next=Math.min(...later.map(K.unlock));
+  const advice = R.cls==='hunter' ? 'Hunters switch between shots and close attacks as enemies approach.' :
+    R.cls==='mage' && R.spec===1 ? 'Fire mages favor quick spells at close range or against groups.' :
+    (R.cls==='priest' && R.spec<2 || R.cls==='druid' && R.spec===2) ? 'When hurt, healers try a ready protective spell first.' : '';
   return `<h3>Attack at level ${c.lvl}</h3><div class="list"><div class="row"><span class="m">
     ${p.opener.length?`<small>Opening moves</small><b>${names(p.opener)}</b>`:''}
     <small>Repeating moves</small><b>${names(p.loop)}</b>
+    ${advice && K.make(R.cls,{rotation:R,level:c.lvl}).suggested ? `<small>Solo Attack adapts. ${advice} Edit the rotation to set your own priorities.</small>` : ''}
     ${later.length?`<small>Level ${next} · ${later.filter(k=>K.unlock(k)===next).map(k=>e(nm(k))).join(', ')}</small>`:''}
     </span></div></div>`;
 };

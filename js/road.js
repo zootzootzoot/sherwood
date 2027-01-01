@@ -1827,8 +1827,9 @@ G.road.face = (c, sd) => {
 // Fight the next pull yourself. G.road.pull(c, pack) opens it and returns true, or returns false and the quick maths plays it, at once and without resting first.
 G.road.pull = () => false;
 const FIGHTS = m => (G.LOOKS[m.n] || [])[6], KIND = m => FIGHTS(m) === 'v' ? 'venom' : m.type === 'Beast' ? 'beast' : m.type === 'Undead' ? 'undead' : m.type === 'Humanoid' ? FIGHTS(m) === 'h' ? 'healer' : FIGHTS(m) === 'c' ? 'caster' : 'brute' : 'beast';
-const half = x => clamp(Math.sqrt(x), .8, 1.25);
-const armed = (c, m) => { const r = G.myRate(c), mine = c.lvl < 10 ? 1 : Math.sqrt(half(G.road.power(r) / G.ref('dps', c.lvl)) * half(r.ehp / G.ref('ehp', c.lvl))), {ms, ...src} = m; return [KIND(m), {n:m.n, level:m.lvl, power:Math.round(.82 * 1.06 ** (m.lvl - c.lvl) / mine * Math.min(1, .7 + c.lvl * .03) * (m.trait ? (m.challenge ? [1.2, 1.4, 1.6] : [.85, 1, 1.2])[m.hunt < 2 ? 0 : m.hunt < 5 ? 1 : 2] : 1) * 1000) / 1000, ...(m.trait ? {leader:true} : m.elite ? {elite:1} : {}), kind:m.type.toLowerCase(), model:m.model || m.n, src}]; };
+// Field enemies use relative level and encounter difficulty. Idle dummy DPS
+// and effective health do not describe the live kit or its player.
+const armed = (c, m) => { const {ms, ...src} = m; return [KIND(m), {n:m.n, level:m.lvl, power:Math.round((.82 + .04 * clamp((c.lvl - 10) / 10, 0, 1)) * 1.06 ** (m.lvl - c.lvl) * Math.min(1, .7 + c.lvl * .03) * (m.trait ? (m.challenge ? [1.2, 1.4, 1.6] : [.85, 1, 1.2])[m.hunt < 2 ? 0 : m.hunt < 5 ? 1 : 2] : 1) * 1000) / 1000, ...(m.trait ? {leader:true} : m.elite ? {elite:1} : {}), kind:m.type.toLowerCase(), model:m.model || m.n, src}]; };
 // Reuse the exact same circles during combat. Each fight has its own
 // previous sample. Neither the path nor a requested target comes from a client.
 const lastGround=new WeakMap();

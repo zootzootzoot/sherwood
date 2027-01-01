@@ -492,8 +492,20 @@ G.combatStatus = F => {
     default: return '';
   }
 };
+// Solo road combat only. Keep rating dummies, parties and instances on base values.
+// In spec order, compensate for utility that does little on short, repeated pulls.
+const roadDamage = {
+  warrior:[1,1.12,1], paladin:[1.24,1,1], hunter:[.95,1.08,.76],
+  rogue:[1,1,1.08], priest:[1.28,1.28,1.12], shaman:[1,1,1.1],
+  mage:[1.24,1,1.05], warlock:[1,1.18,1], druid:[1,.87,1,1.38]
+};
 G.startFight = (s, m, c, adds = []) => {
   const F = {s, m, adds:[], dead:[], t:0, cd:c.cds || (c.cds = {}), bx:{}, bufs:[], dots:[], gcd:0, cast:null, cp:Math.min(5, s.b.pullcp || 0), pr:{}, ms:(s.ranged || s.caster ? 4 : .8) + (s.b.approach || 0), mh:s.ranged ? .3 : .3, oh:s.oh ? .9 : 1e9, pet:1.5, dealt:0, healed:0, taken:0, ev:[], last5:-9, opened:0, flur:0, mael:0, ab:0, dm:0};
+  if (c.trip && !c.trip.party && !m.group && !m.dummy && s.lvl >= 12) {
+    F.solo = roadDamage[s.cls]?.[c.spec] || 1;
+    F.cost = s.cls === 'paladin' && c.spec === 1 ? .58 : s.S.role === 'heal' ? .76 : s.cls === 'mage' && !c.spec ? .88 : 1;
+    if (s.cls === 'hunter' && s.ranged && s.petKind) F.ms += c.spec === 1 ? 4 : 1;
+  }
   F.hp = c.hp == null ? s.hp : Math.min(c.hp, s.hp);
   F.r = s.res === 'mana' ? (c.mp == null ? s.mana : Math.min(c.mp, s.mana)) : s.res === 'energy' ? 100 + (s.b.maxenergy || 0) : Math.min(60, (s.b.pullrage || 0) + (s.cls === 'warrior' ? 12 : 10));
   if (s.cls === 'warlock') F.pet = G.talRank(s.c, 'n_5329') ? .1 : 1.5 - .4 * G.talRank(s.c, 'n_5327');
@@ -521,6 +533,7 @@ const note = (F, who, v, x) => { if (F.live) F.ev.push([who, Math.round(v), x ||
 function dealt(F, dmg, a, sch, crit) {
   const m = F.m; let v = dmg * (1 + V(F, 'dmg') / 100) * (1 + V(F, 'vs.' + m.type) / 100);
   if (sch === 'Physical' || sch === 'Bleed') v *= 1 + V(F, 'phys') / 100; else v *= 1 + V(F, 'd.' + sch) / 100;
+  if (F.solo) v *= F.solo;
   if (V(F, 'exec') && m.hp < m.max * .35) v *= 1 + V(F, 'exec') / 100;
   if (sch === 'Fire' && m.singeUntil > F.t) v *= 1 + V(F, 'scorch') * m.singe / 500;
   if (sch === 'Shadow' && m.weaveUntil > F.t) v *= 1 + V(F, 'weave') * m.weave / 500;
@@ -631,7 +644,7 @@ function stackDebuff(F, key) {
 const charmableAdd = F => F.adds.find(m => m.type === 'Humanoid' && !m.elite && !m.leader && m.hp > 0);
 const costOf = (F, a) => {
   const s = F.s, m = 1 - Math.min(90, V(F, 'cost') + V(F, 'cost.' + a.n) + (a.totem ? V(F, 'totemCost') : 0) + (a.k === 'h' ? V(F, 'healcost') : 0)) / 100;
-  if (a.m) return rank(a, s.lvl)[1] * m;
+  if (a.m) return rank(a, s.lvl)[1] * m * (F.cost || 1);
   const e = a.e || 0; return e <= 0 ? e : Math.max(a.k === 'b' ? 0 : 5, e * m - V(F, 'rcost.' + a.n) - (V(F, 'rcostall') || 0));
 };
 function ready(F, a) {
@@ -767,7 +780,7 @@ function recalc(F) { F.bx = {}; for (const b of F.bufs) addFx(F.bx, b.fx); }
 function hitMe(F, m) { // monster swing
   if (F.bx.immune) return note(F, 'p', 0, 'immune');
   const s = F.s, d = m.lvl - s.lvl; let r = R() * 100;
-  if (s.petKind && !m.group && R() < petProfile[s.petKind][m === F.m ? 1 : 2]) return; // the pet has its attention
+  if (s.petKind && !m.group && R() < petProfile[s.petKind][m === F.m ? 1 : 2] + (F.solo && s.ranged && s.c.spec === 1 ? .14 : 0)) return; // the pet has its attention
   if ((r -= 5 - d * .4) < 0) return note(F, 'p', 0, 'miss');
   if ((r -= s.dodge + (F.bx.dodge || 0) - d * .4) < 0) { note(F, 'p', 0, 'dodge'); F.pr.dodge = F.t + 5; if (s.block && s.b.rageavoid) F.r = Math.min(100, F.r + s.b.rageavoid); return; }
   if ((r -= s.parry) < 0) { F.pr.parry = F.t + 5; if (s.block && s.b.rageavoid) F.r = Math.min(100, F.r + s.b.rageavoid); return note(F, 'p', 0, 'parry'); }
@@ -789,7 +802,10 @@ function hitMe(F, m) { // monster swing
     const prayer = F.bufs.find(b => b.n === 'n_5201' && b.left);
     if (prayer) { heal(F, prayer.restore); if (!--prayer.left) prayer.end = F.t; }
   }
-  if (F.cast && !s.b.castkeep) F.cast.end += .3; else if (F.cast && R() * 100 > s.b.castkeep) F.cast.end += .3;
+  if (F.cast && !F.cast.pushed && (!s.b.castkeep || R() * 100 > s.b.castkeep)) {
+    F.cast.end += .3;
+    if (F.solo) F.cast.pushed = true;
+  }
   if (s.res === 'rage') F.r = Math.min(100, F.r + v / rageC(s.lvl) * 2.5);
 }
 // Advance the fight to its next event. Returns seconds used; F.over is set at the end.
