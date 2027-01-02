@@ -251,13 +251,18 @@ function mill(x,z,turn,rate){
     for(let i=0;i<5;i++){
       const a=i*Math.PI*.4,u=-Math.sin(a),v=Math.cos(a);
       part(box,2.66*u,2.66*v,0,.16,5.36,.19,ink,0,0,a);
-      part(box,3.48*u+.51*v,3.48*v-.51*u,0,.98,3.5,.12,i%2?blue:linen,0,0,a);
-      part(box,4.78*u+.51*v,4.78*v-.51*u,.08,1.08,.25,.09,brass,0,0,a);
+      part(box,3.48*u+.51*v,3.48*v-.51*u,0,.98,3.5,.12,i%2?blue:linen,0,0,a,'canvas');
+      part(box,4.78*u+.51*v,4.78*v-.51*u,.08,1.08,.25,.09,brass,0,0,a,'brass');
+      // Each twisted bronze scale seats one sail at its root.
+      part(stone,.86*u+.21*v,.86*v-.21*u,.18,.78,1.91,.66,copper,.18,0,a-.31,'brass');
+      part(gem,1.12*u+.21*v,1.12*v-.21*u,.52,.42,1.21,.34,brass,.22,0,a-.31,'brass');
+      part(box,2.16*u+.5*v,2.16*v-.5*u,.09,.96,.71,.056,blue,0,0,a,'school');
     }
-    part(stone,0,0,.18,1.44,1.44,.68,brass);
-    glow(gem,0,0,.52,.61,.61,.44,0xb0f8ff);
+    part(post,0,0,.38,1.55,.6,1.55,brass,Math.PI/2,0,0,'brass');
+    part(cone,0,0,.93,1.31,.83,1.31,blue,Math.PI/2);
+    glow(gem,0,0,1.26,.48,.48,.74,0xb0f8ff);
     animate(null);
-  });
+  },true);
 }
 mill(-1704,-3100,.37,.52);
 mill(-1672,-3090,-.48,.63);

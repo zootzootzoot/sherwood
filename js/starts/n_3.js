@@ -146,7 +146,7 @@
   }
   const bark=0x422f47,heart=0x684558,cut=0xa56b56,gilt=0xc99057;
   const opal=0x72fff3,peach=0xffbd68,slate=0x5f5577;
-  function at(u,v,r,build){landmarks.push({x:u+ox,z:v+oz,r,build});}
+  function at(u,v,r,build,painted=false){landmarks.push({x:u+ox,z:v+oz,r,build,painted});}
 
   // The tapered timber's local +Y follows the line between joints.
   function limb(part,post,a,b,width,tint){
@@ -154,12 +154,34 @@
     part(post,a[0]+x*.5,a[1]+y*.5,a[2]+z*.5,width,l+width*.35,width,tint,
       Math.atan2(z,y),0,-Math.asin(x/l));
   }
-  function elder(scale,phase,autumn=false){
-    return ({part,glow,post,gem,stone,ground,animate})=>{
+  function elder(scale,phase,autumn=false,graft=0){
+    return ({part,glow,post,gem,stone,ground,animate,sweep})=>{
       const s=scale,woods=autumn?[0x992d58,0xd6626b,0xe9a374]:[0x163f54,0x197273,0x40a49a];
       const trunk=[0,8*s,0],knee=[2*s,14*s,-s],crown=[-s,21*s,s];
       limb(part,post,[0,-3*s,0],trunk,5*s,bark);
-      limb(part,post,trunk,knee,4.4*s,heart);
+      if(graft){
+        // Leave daylight through the eye of the graft. Two live limbs
+        // rejoin above it, with the scar facing the orchard path.
+        const scaled=path=>path.map(([x,y,z])=>[s*x,s*y,s*z]);
+        for(const side of [-1,1]){
+          const d=side*graft;
+          const fork=[[0,7,0],[.46+3.16*d,9.5,.3*d],[1+3.41*d,11.6,-.35],[2,14,-1]];
+          sweep(scaled(fork),[2,1.46,1.25,1.94].map(r=>r*s),side>0?heart:bark,'timber',13,8);
+          const lip=fork.map(([x,y,z],i)=>[x,y,z+[1.91,1.4,1.24,1.91][i]]);
+          sweep(scaled(lip),[.14*s,.31*s,.18*s],0xf9cf98,'bone');
+          const sap=scaled(lip.map(([x,y,z])=>[x,y,z+.24]));
+          for(let i=1;i<sap.length;i++)limb(glow,post,sap[i-1],sap[i],.084*s,opal);
+        }
+        const vein=[[2,14,.91],[3,15.23,.57],[2.53,16.38,.82]];
+        sweep(scaled(vein),[.21*s,.17*s,.02*s],0xe5be97,'bone');
+        sweep(scaled([[0,7.2,2],[1.56*graft,6,1.94],[2.31*graft,4.51,1.1],
+          [3.4*graft,2.24,1.24],[5.21*graft,.43,2.36]]),[.23*s,.16*s,.02*s],0xe5be97,'bone');
+        for(const k of [-1,0,1]){
+          const top=12.86-.7*Math.abs(k),h=1.65-.48*Math.abs(k);
+          part(post,(1.43+k*.53)*s,(top-h/2)*s,-.4*s,.07*s,h*s,.07*s,gilt);
+          glow(gem,(1.43+k*.53)*s,(top-h)*s,-.4*s,.47*s,.93*s,.47*s,k?peach:opal);
+        }
+      }else limb(part,post,trunk,knee,4.4*s,heart);
       limb(part,post,knee,crown,3.5*s,bark);
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4+phase,u=Math.cos(a)*s,v=Math.sin(a)*s;
@@ -177,7 +199,9 @@
         }
         const spread=7+2*Math.cos(i*3),h=13+i*1.5;
         const fork=[u*spread,s*h,v*spread],tip=[fork[0]+u,s*(h+4),fork[2]+v];
-        limb(part,post,i<4?trunk:knee,fork,1.76*s,bark);
+        // Route the low branches out of the sides, clear of the hollow.
+        const base=graft&&i<4?[(.83+Math.sign(u)*3.35)*s,10.48*s,0]:i<4?trunk:knee;
+        limb(part,post,base,fork,1.76*s,bark);
         limb(part,post,fork,tip,1.17*s,heart);
         for(let j=0;j<3;j++)
           part(stone,tip[0]-j*u,tip[1]+j*s,tip[2]-j*v,s*(11-j),s*(5-j*.65),s*(9+j),woods[j],.08,a,.1);
@@ -203,12 +227,14 @@
   }
   // The low orchard frames the first bend. Increasing trunk size toward
   // the next switchback makes the approach to the gate read from afar.
-  for(const [x,z,s,a,red] of [
-    [-56,-51,.62,0,true],[-58,-14,.98,1],[-71,-92,1.14,3],[-38,-104,1.43,2],
+  for(const [x,z,s,a,red,graft] of [
+    [-56,-51,.62,0,true],[-58,-14,.98,1,false,1],[-71,-92,1.14,3],[-38,-104,1.43,2,false,-1],
     [-208,-391,1.36,5],[-241,-430,.91,2],[-872,-868,1.3,2],[-990,-524,1.36,4],
     [252,-20,1.22,2,true],[123,-48,.9,5,true],[167,250,1.1,4],
     [102,953,.94,5],[-355,761,1.32,0],[-158,458,1.58,2],[-583,489,.99,3]
-  ])at(x,z,Math.max(11,10*s),elder(s,a,red));
+  ]){
+    at(x,z,Math.max(11,10*s),elder(s,a,red,graft),!!graft);
+  }
 
   // The gate is woven across the actual path. The hanging bell clears
   // both travellers and the gameplay camera below the central opening.
@@ -245,8 +271,8 @@
   // together again above the hunting ground. The pale line of sap
   // crosses both trunks. The gap between them frames the distant ridge.
   const splitX=-293.5224,splitZ=-512.9784;
-  at(splitX-15,splitZ-34,14,elder(1.26,.31));
-  at(splitX+15,splitZ-34,14,elder(1.04,1.4));
+  at(splitX-15,splitZ-34,14,elder(1.26,.31,false,1),true);
+  at(splitX+15,splitZ-34,14,elder(1.04,1.4,false,-1),true);
   at(splitX,splitZ-34,16,({part,glow,post,stone,gem,ground,animate})=>{
     for(const s of [-1,1]){
       const limbPath=[[15*s,2,0],[11*s,3.8,1.6],[8*s,6,2.6],[4*s,8,1.4],[0,8.3,.35]];

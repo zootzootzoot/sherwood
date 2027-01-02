@@ -140,7 +140,7 @@
   const palette={grass:0x536253,rock:0x62596d,leaves:0x48375e};
   const basalt=0x383546,slate=0x524f62,bone=0xbdb4a2,copper=0x9e6d3f;
   const iron=0x232032,blood=0x9e2434,moss=0x465948,ghost=0x78fbdd,amber=0xffad4c;
-  function place(x,z,r,build){landmarks.push({x,z,r,build});}
+  function place(x,z,r,build,painted=false){landmarks.push({x,z,r,build,painted});}
 
   // The brass sorting bell still turns in the open lancet. The watch at
   // Warren's has lost its spire, the one at Brindle is still in use.
@@ -391,23 +391,45 @@
   // The mourners along the coffin road have lost a wing. An offering
   // of candles gathers at the hem of each stone cloak.
   function mourner(yaw,side){
-    return ({root,part,glow,box,cone,stone,gem,post,ground})=>{
+    return ({root,part,glow,box,cone,stone,gem,post,ground,sweep})=>{
       root.rotation.y=yaw;
-      part(box,0,0,0,5.5,2.8,4.3,basalt);
-      part(box,0,1.4,0,5.9,.58,4.66,slate);
-      part(cone,0,5.83,0,5.1,8.64,4.2,slate);
-      part(stone,0,6.72,0,3.27,3.91,2.5,slate);
-      part(stone,0,8.57,.45,2.31,3.14,2.42,slate);
-      part(stone,0,8.32,1.08,1.64,2.42,1.63,iron);
+      part(box,0,0,0,5.5,2.8,4.3,basalt,0,0,0,'ashlar');
+      part(box,0,1.4,0,5.9,.58,4.66,slate,0,0,0,'stone');
+      part(cone,0,5.83,0,5.1,8.64,4.2,slate,0,0,0,'stone');
+      part(stone,0,6.72,0,3.27,3.91,2.5,slate,.21,0,0,'stone');
+      // Carve the deep cowl around a recessed face, bowed over the flame.
+      part(stone,0,8.49,.75,2.87,3.36,2.75,slate,.49,0,0,'stone');
+      part(stone,0,8.35,1.71,2.15,2.47,1.42,0x181827,.48);
+      sweep([[-1.19,6.62,1.22],[-1.18,8.72,2.15],[0,9.68,2.34],
+        [1.18,8.72,2.15],[1.19,6.62,1.22]],[.23,.36,.45,.38,.23],0x736c83,'stone',17,7);
+      // Asymmetric fluting runs into the plinth, leaving a ragged hem.
+      for(let i=-4;i<=4;i++){
+        const a=i*.49,x=Math.sin(a),z=Math.cos(a);
+        sweep([[1.25*x,6.35,z],[1.42*x+.26*side,4.7,1.33*z],
+          [2.08*x,2.79,1.76*z],[2.48*x-.22*side,1.55,1.96*z]],
+          [.28,.21,.41,.3],i%2?slate:0x625b72,'stone',7,5);
+      }
       for(const s of [-1,1]){
-        part(box,s*.93,6.63,1.32,1,3.45,1.18,slate,-.61,0,-s*.38);
+        sweep([[s*1.07,7.12,.35],[s*1.68,6.42,.98],[s*1.54,5.49,1.52],
+          [s*.82,5.23,2.07]],[.72,.66,.55,.46],slate,'stone');
+        if(s===side){
+          part(stone,s*.61,5.22,2.12,.88,.52,.96,bone,0,0,0,'stone');
+          for(let i=0;i<3;i++)part(post,s*(.37+.18*i),5.39,2.65,.15,.58,.17,bone,.46,0,0,'stone');
+        }else part(gem,s*.84,5.23,2.06,.72,.61,.76,basalt,.32);
         for(let i=0;i<5;i++){
           const h=s===side ? 10-1.21*i : 3+.41*cos(i*5);
           part(gem,s*(1.7+.22*h),5.8+.27*h-.52*i,-1.12+.22*i,1.87,h,1.16,bone,0,0,-s*(.67+.14*i));
         }
       }
-      part(box,0,5.39,2.14,1.56,.38,1.38,copper);
-      glow(gem,0,6.16,2.16,.85,1.45,.88,ghost);
+      // The surviving hand curls over the rim of an offering bowl.
+      part(post,0,5.34,2.14,1.24,.31,1.24,copper,Math.PI,0,0,'brass');
+      part(post,0,5.54,2.14,1.72,.17,1.72,copper,0,0,0,'brass');
+      part(post,0,5.63,2.14,1.42,.06,1.42,iron,0,0,0,'stone');
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        part(gem,.69*sin(a),5.66,2.14+.69*cos(a),.24,.38,.22,bone,0,a);
+      }
+      glow(gem,0,6.31,2.16,.85,1.45,.88,ghost);
       for(let i=0;i<10;i++){
         const u=4.4*sin(i*1.66),z=3+.43*cos(i*3),b=ground(u*cos(yaw)+z*sin(yaw),z*cos(yaw)-u*sin(yaw));
         const h=.57+.28*sin(i*3.84);
@@ -416,8 +438,8 @@
       }
     };
   }
-  place(-1419,-1853,9,mourner(2.81,1));
-  place(-506,-2711,9,mourner(-.1,-1));
+  place(-1419,-1853,9,mourner(2.81,1),true);
+  place(-506,-2711,9,mourner(-.1,-1),true);
   place(-250,-2227,7,graveyard);
   place(163,-1747,7,graveyard);
 

@@ -520,7 +520,10 @@ H.build=root=>{
   // A broken axle on the pass, and a smaller ore cart by the adit.
   function cart(node,x,z,y,tip){
     const frame=group(node,x,y+(tip?1.13:.64),z),b=batch(frame,painted);
-    const wheel=new T.TorusGeometry(.54,.086,5,14);
+    // The same wheelwright has repaired both wagons. One felloe split
+    // near the front spoke and is held together with a leather splice.
+    const wheel=new T.TorusGeometry(.54,.085,5,16);
+    const split=new T.TorusGeometry(.54,.09,5,14,Math.PI*1.83);
     frame.rotation.set(tip?.2:0,tip?-.65:.34,tip?1.95:0);
     b.part(box,0,0,0,1.72,.21,2.62,dark);
     for(const s of [-1,1]){
@@ -531,12 +534,29 @@ H.build=root=>{
       b.part(box,s*.63,-.11,2,.12,.13,3.1,wood);
       for(const c of [-.89,.89]){
         b.part(box,s*.87,.4,c,.14,1,.14,dark);
-        b.part(wheel,s*1.03,-.06,c,1,1,1,0x433e3a,0,Math.PI/2);
+        const broken=c>0&&s===(tip?1:-1);
+        b.part(broken?split:wheel,s*1.03,-.06,c,1,1,1,0x704329,0,Math.PI/2,0,'timber');
         for(let i=0;i<5;i++)b.part(box,s*1.03,-.06,c,.09,1.06,.08,wood,i*Math.PI/5);
-        b.part(post,s*1.05,-.06,c,.24,.32,.24,dark,0,0,Math.PI/2);
+        if(broken){
+          b.part(box,s*1.03,-.20,c-.51,.19,.44,.14,dark,.27);
+          for(const a of [-.33,-.06])b.part(box,s*1.03,a,c-.52-(a+.2)*.27,.22,.075,.21,leather,.27);
+        }
+        b.part(post,s*1.05,-.06,c,.33,.32,.32,dark,0,0,Math.PI/2);
+        b.part(post,s*1.19,-.06,c,.23,.12,.23,gold,0,0,Math.PI/2);
+        b.part(box,s*1.26,-.06,c,.05,.13,.11,grey,.62);
       }
     }
-    wheel.dispose();
+    wheel.dispose();split.dispose();
+    // Hide straps follow the sides of the load and tuck under the bed.
+    for(const c of [-.61,.61]){
+      for(const s of [-1,1]){
+        b.part(box,s*.91,.42,c,.07,1.12,.17,leather);
+        b.part(box,s*.96,.43,c,.06,.24,.24,gold);
+        b.part(box,s,.43,c,.04,.12,.13,dark);
+        b.part(box,s*.46,1.03,c,.97,.064,.17,leather,0,0,-s*.17);
+      }
+    }
+    if(tip)for(const c of [-.63,.58])b.part(box,0,.56,c,1.56,.9,1.07,0xd6a76a);
     if(!tip)for(let i=0;i<15;i++)b.part(stone,.48*Math.sin(i*7),.74+.12*Math.cos(i),.95*Math.cos(i*4),.65,.6,.59,i%4?grey:0xca723a);
     b.done().castShadow=true;
     const tools=batch(node,painted);

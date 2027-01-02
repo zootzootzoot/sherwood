@@ -190,7 +190,13 @@ const landmarks=[],views=[
   ['Stormhorn Pool',215,1668,-1.6,.3]
 ];
 const bark=0x4c2f25,hide=0xd39b53,red=0xac3f24,bone=0xffe3aa,teal=0x277e80,copper=0xb2673b;
-function gate({part,box,post,cone,gem,ground,animate}){
+function binding(part,box,x,y,z,k){
+  // Crossed rawhide strips pinned with a single copper stud.
+  for(const s of [-1,1])part(box,x,y,z+.037*s*k,.21*k,1.43*k,.08*k,
+    hide,0,0,s*.75,'leather');
+  part(box,x,y,z+.1*k,.32*k,.32*k,.13*k,copper,0,0,.785,'brass');
+}
+function gate({part,box,post,stone,gem,ground,animate,sweep}){
   // Paired buffalo horns frame the open trail. No crossbar at camera height.
   for(const s of [-1,1]){
     const x=5*s,y=ground(x,0);
@@ -199,9 +205,16 @@ function gate({part,box,post,cone,gem,ground,animate}){
     part(box,x,y+4,0,1.8,1.8,.86,teal,0,0,.785);
     part(gem,x,y+4,0,1.4,1.9,1.6,hide);
     part(box,x,y+5.5,0,3.1,.36,.56,bark);
-    part(post,x+s*.35,y+6.07,0,.95,1.95,.95,bone,0,0,-s*.97);
-    part(post,x+s*1.48,y+7.06,0,.69,1.65,.69,bone,0,0,-s*.44);
-    part(cone,x+s*1.63,y+8.55,0,.53,1.8,.53,bone,0,0,s*.19);
+    // Broad worn horn saddles with an outer curl and a shorter inner tine.
+    part(stone,x,y+5.63,0,2.62,1.48,1.74,red,0,0,0,'leather');
+    for(const j of [-1,1]){
+      const outer=j===s;
+      const horn=outer?[[.37,5.89],[1.58,6.31],[2.31,7.21],[2.27,8.45],[1.47,9.53]]:
+        [[.33,5.79],[1.21,6.03],[1.84,6.53],[2.02,7.39]];
+      sweep(horn.map(([u,h])=>[x+j*u,y+h,0]),[outer?.64:.5,.36,.16,.012],bone,'bone',12,7);
+      part(post,x+j*1.12,y+6.03,0,1.09,.27,1.09,copper,0,0,-j*1.18,'brass');
+    }
+    for(const j of [-1,1])binding(part,box,x,y+5.61,j*.8,1.12);
     for(const j of [-1,1]){
       part(post,x+j*1.32,y+4.81,0,.07,1.4,.07,bark);
       part(gem,x+j*1.32,y+3.65,0,.42,1.72,.22,red);
@@ -210,13 +223,13 @@ function gate({part,box,post,cone,gem,ground,animate}){
   animate(t=>({x:.09*Math.sin(3*t),z:.16*Math.sin(2*t)}));
   for(const s of [-1,1]){
     const y=ground(5*s,0);
-    part(box,s*6.18,y+6.6,0,.79,.17,.77,red);
-    part(box,s*7.51,y+6.13,0,2.54,.67,.09,red,0,0,-s*.33);
+    part(box,s*6.18,y+6.42,0,.82,.27,.87,red,0,0,0,'leather');
+    part(box,s*7.51,y+6.13,0,2.54,.67,.09,red,0,0,-s*.33,'canvas');
     part(gem,s*8.82,y+5.66,0,1.48,.67,.11,hide,0,0,-s*.33);
   }
   animate(null);
 }
-landmarks.push({x:336,z:2204,r:12,build:gate});
+landmarks.push({x:336,z:2204,r:12,build:gate,painted:true});
 
 // A working copper wind pump references Sula's buried speaking pipes.
 function pump({part,post,box,stone,ground,animate}){
@@ -276,7 +289,7 @@ landmarks.push({x:388,z:2298,r:9,build:barley});
 function drovers({part,glow,box,post,gem,cone,stone,ground,animate}){
   for(const [x,z,k] of [[-5,1,.84],[4,2,1],[0,8,.61]]){
     const y=ground(x,z);
-    part(cone,x,y+2.6*k,z,8.3*k,8*k,8.3*k,hide);
+    part(cone,x,y+2.6*k,z,8.3*k,8*k,8.3*k,hide,0,0,0,'leather');
     part(cone,x,y+4*k,z,5.3*k,5.6*k,5.3*k,red);
     part(cone,x,y+5*k,z,3.6*k,4.2*k,3.6*k,bone);
     part(cone,x,y+5.8*k,z,2.12*k,2.91*k,2.12*k,teal);
@@ -285,6 +298,7 @@ function drovers({part,glow,box,post,gem,cone,stone,ground,animate}){
       part(gem,x+1.76*s*k,y+1.22*k,z-1.56*k,.88*k,2.19*k,.72*k,teal);
     }
     part(cone,x,y+.93*k,z-2.39*k,2.28*k,3.5*k,1.48*k,bark,.29);
+    binding(part,box,x,y+3.13*k,z-1.86*k,.79*k);
   }
   for(let i=0;i<=5;i++){
     const x=1.7*i-3,z=-5+.57*i,h=ground(x,z);
@@ -297,7 +311,7 @@ function drovers({part,glow,box,post,gem,cone,stone,ground,animate}){
   for(let i=0;i<3;i++)part(box,-6.52+i*.92,4.29-.26*i,-3,.96,.87-.18*i,.075,i===1?bone:red,0,0,-.28);
   animate(null);
 }
-landmarks.push({x:552,z:2515,r:12,build:drovers});
+landmarks.push({x:552,z:2515,r:12,build:drovers,painted:true});
 
 // The exposed wheel at Thunderox links the stampede to the pump.
 function treadwheel({part,box,post,stone,ground,animate}){

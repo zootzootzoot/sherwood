@@ -112,7 +112,7 @@ const landmarks=[];
 const ochre=0xc47645,clay=0x9d472d,oxblood=0x8c2420,ivory=0xffda98,
   wood=0x593025,iron=0x35303a,brass=0xe29b41,turquoise=0x239d99;
 // Fossil tusks frame the old trail between Quillmane and the valley.
-function ribs({part,glow,box,post,gem,stone,ground,animate}){
+function ribs({part,glow,box,post,gem,stone,ground,animate,sweep}){
   for(const s of [-1,1]){
     const x=s*7,h=ground(x,0);
     part(stone,x,h+.5,0,5,4.2,4,clay,.15,.23);
@@ -125,6 +125,18 @@ function ribs({part,glow,box,post,gem,stone,ground,animate}){
     glow(box,x,h+4.84,1.14,.46,.46,.08,0xf39131,0,0,.785);
   }
   part(post,0,7.48,0,.46,14,.46,wood,0,0,1.57);
+  // A sun-bleached longhorn skull hangs over the trail on two rawhide ties.
+  part(stone,0,8.69,.26,2.83,2.53,1.46,ivory,0,0,0,'bone');
+  part(stone,0,7.86,.83,1.3,2.38,.91,ivory,-.32,0,0,'bone');
+  for(const s of [-1,1]){
+    const horn=[[.83,9.09,.16],[2.47,9.45,0],[3.51,10.12,-.35],[3.84,11.57,.36]];
+    sweep(horn.map(([x,y,z])=>[s*x,y,z]),[.55,.34,.23,.012],wood,'timber',11,7);
+    part(post,s*1.66,9.27,.08,.98,.32,.98,brass,.08,0,-s*1.35,'brass');
+    part(stone,s*.75,8.71,.84,.72,.86,.38,0x341e21,-.12,0,-s*.31);
+    part(gem,s*.76,9.14,.89,1.52,.48,.58,ivory,0,0,s*.32,'bone');
+    part(stone,s*.22,7.35,1.39,.23,.52,.21,wood,.1,0,s*.26);
+    part(post,s*1.02,7.9,.24,.16,1.42,.16,oxblood,0,0,s*.32,'leather');
+  }
   animate(t=>({rz:.028*Math.sin(t*2)}));
   for(let i=-4;i<=4;i++){
     const x=1.06*i,y=6.8+.06*Math.abs(i);
@@ -133,7 +145,7 @@ function ribs({part,glow,box,post,gem,stone,ground,animate}){
   }
   animate(null);
 }
-landmarks.push({x:3903,z:512,r:13,build:ribs});
+landmarks.push({x:3903,z:512,r:13,build:ribs,painted:true});
 
 // The well, baskets, and kiln are visible clues for Three Knocks for Rain.
 // The paired boards on the spindle turn as the bucket is hauled up.
@@ -180,7 +192,7 @@ landmarks.push({x:4267,z:-314,r:6,build({part,glow,box,post,gem,ground,animate})
 
 // Basket makers shelter beneath a pair of hide sails. Their cargo is
 // loaded into the sling at the strand, far across the dunes.
-function baskets({part,glow,box,stone,gem,post,ground,animate},coast){
+function baskets({part,glow,box,stone,gem,post,ground,animate,sweep},coast){
   for(const s of [-1,1])for(const v of [-1,1]){
     const h=ground(3*s,2*v),top=coast?4.8:3.5-.7*v;
     part(post,3*s,h+(top-h)/2,2*v,.25,top-h+.42,.25,wood);
@@ -206,15 +218,20 @@ function baskets({part,glow,box,stone,gem,post,ground,animate},coast){
   for(let i=0;i<5;i++){
     const x=coast?(i<3?i-1:i-3.5):i*1.04-2.13,z=coast?(i<3?-.42:.42):Math.sin(i*3.8)*1.24,
       y=coast?1.46:ground(x,z);
-    part(post,x,y+.33,z,.95,.72,.95,ochre);
-    for(const dy of [.16,.37,.64])part(post,x,y+dy,z,.99,.06,.99,wood);
+    part(post,x,y+.33,z,.95,.72,.95,ochre,Math.PI,0,0,'wicker');
+    for(const dy of [.12,.38,.68])part(post,x,y+dy,z,1.02,dy===.68?.11:.06,1.02,wood,0,0,0,'leather');
+    for(const s of [-1,1]){
+      const u=x+s*.42;
+      sweep([[u,y+.57,z-.19],[u+s*.11,y+.95,z],[u,y+.57,z+.19]],
+        [.042,.055,.042],ivory,'canvas',6,5);
+    }
     part(stone,x,y+.83,z,.56,.83,.56,turquoise);
-    glow(gem,x+.1,y+1,.22,.14,.18,.08,0x8cf8fc);
+    glow(gem,x+.1,y+1,z+.22,.14,.18,.08,0x8cf8fc);
   }
   if(coast)animate(null);
 }
-landmarks.push({x:4022,z:-115,r:7,build:p=>baskets(p,false)},
-  {x:4816,z:566,r:6,build:p=>baskets(p,true)});
+landmarks.push({x:4022,z:-115,r:7,painted:true,build:p=>baskets(p,false)},
+  {x:4816,z:566,r:6,painted:true,build:p=>baskets(p,true)});
 
 // The kiln is a casing of dark masonry, lit through its open grate.
 landmarks.push({x:3791,z:-776,r:7,build({part,glow,box,post,stone,cone,animate}){

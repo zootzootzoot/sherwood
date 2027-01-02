@@ -142,7 +142,7 @@ function height(x,z,trail,d){
 const frost=0xe2f6ff,ice=0x75cbec,blue=0x4088ab,brass=0xd49751,steel=0x34404e,
   slate=0x616979,roof=0x91423a,coal=0x29232c,fire=0xff922a,light=0xffdd83;
 const landmarks=[];
-function place(x,z,r,build){landmarks.push({x,z,r,build})}
+function place(x,z,r,build,painted=false){landmarks.push({x,z,r,build,painted})}
 
 // Faceted blue seracs catch in the chute between the two summits.
 function glacier({part,stone,gem,ground}){
@@ -272,7 +272,7 @@ place(-454,4698,7,forge);
 
 // The suspended ore bucket has a moving cable, balanced by a counterweight
 // on the other side. The winch rotates on the same rhythm at the headframe.
-function hoist({part,glow,box,post,stone,ground,animate}){
+function hoist({part,glow,box,post,stone,ground,animate,sweep}){
   for(const s of [-1,1]){
     for(const q of [-1,1]){
       const x=2*s,z=2*q;
@@ -288,6 +288,24 @@ function hoist({part,glow,box,post,stone,ground,animate}){
   }
   part(box,0,9.91,0,5.32,.32,5.15,roof);
   part(box,0,10.1,0,5.37,.23,5.21,frost);
+  // Cast ram bearings straddle the drum. The brass bosses stay fixed
+  // while the cable and the spokes turn between the two cheeks.
+  for(const side of [-1,1]){
+    const z=side*1.58;
+    part(post,0,11.41,side*.99,.81,1.33,.81,steel,Math.PI/2,0,0,'brass');
+    part(stone,0,11.46,z,2.47,2.98,1.34,brass,0,0,0,'brass');
+    part(stone,0,11.04,z+side*.59,1.15,1.83,1.02,steel);
+    part(stone,0,10.57,z+side*.99,.99,.62,.55,brass,0,0,0,'brass');
+    part(stone,0,12.7,z,2.12,.64,1.41,frost);
+    for(const s of [-1,1]){
+      const curl=[[.62,12.17,0],[1.79,12.62,.09],[2.37,11.62,.28],
+        [1.89,10.78,.39],[1.28,11.03,.49],[1.56,11.55,.54]];
+      sweep(curl.map(([x,y,d])=>[s*x,y,z+side*d]),[.55,.48,.39,.31,.18,.015],brass,'brass',15,7);
+      part(stone,s*1.63,12.99,z,1.39,.37,1.05,frost,0,0,-s*.15);
+      glow(box,s*.55,11.85,z+side*.62,.61,.17,.25,light,0,0,s*.31);
+      part(post,s*.49,11.72,z+side*.44,.23,.92,.23,brass,0,0,-s*.33,'brass');
+    }
+  }
   const rock=t=>Math.sin(t*.53);
   animate(t=>({y:11.41,rz:-1.61*rock(t)}));
   part(post,0,0,0,2.7,.78,2.7,steel,Math.PI/2);
@@ -311,8 +329,8 @@ function hoist({part,glow,box,post,stone,ground,animate}){
   animate(null);
   for(const s of [-1,1])part(box,s*1.17,9.26,0,.11,4.49,.11,steel);
 }
-place(1445,5270,7,hoist);
-place(1165,4968,7,hoist);
+place(1445,5270,7,hoist,true);
+place(1165,4968,7,hoist,true);
 
 const views=[
   ['Coldcomb icefall',-457.2,5746.09,0,.34],

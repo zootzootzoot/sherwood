@@ -86,7 +86,25 @@ G.buildStarts=(parent,sky)=>{
     const fixed=layer();
     let current=fixed;
     const animate=fn=>{current=fn?layer(fn):fixed;};
-    s.build({T,root,sky,time,box,cone,post,stone,gem,ground,animate,
+    // Sweep a taper through the current layer, so shaped parts share its
+    // draw call and follow its animation. Radius samples run along the arc.
+    function sweep(points,radii,tint,skin,steps=10,sides=6){
+      const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+      const tube=new T.TubeGeometry(path,steps,1,sides);
+      const {position,normal}=tube.attributes;
+      for(let i=0;i<=steps;i++){
+        const k=i*(radii.length-1)/steps,j=Math.min(radii.length-2,Math.floor(k));
+        const offset=T.MathUtils.lerp(radii[j],radii[j+1],k-j)-1;
+        for(let h=0;h<=sides;h++){
+          const n=i*(sides+1)+h;
+          v.fromBufferAttribute(normal,n).multiplyScalar(offset);
+          position.setXYZ(n,position.getX(n)+v.x,position.getY(n)+v.y,position.getZ(n)+v.z);
+        }
+      }
+      current.solid.part(tube,0,0,0,1,1,1,tint,0,0,0,skin);
+      tube.dispose();
+    }
+    s.build({T,root,sky,time,box,cone,post,stone,gem,ground,animate,sweep,
       part:(...args)=>current.solid.part(...args),glow:(...args)=>current.bright.part(...args)});
     for(const {node,solid,bright} of groups){
       for(const [b,m] of [[solid,textured?painted:matte],[bright,lit]]){
