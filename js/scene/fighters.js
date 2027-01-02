@@ -56,7 +56,7 @@
     blade(col, m, w, l, th, curve, pos, rot) { // diamond section along +y
       const n = 9, a = [], f = i => { const u = i / n, ww = w * (u < .75 ? 1 - u * .22 : (1 - u) / .25 * .835); return [ww, u * l, curve * u * u]; };
       for (let i = 0; i < n; i++) { const [w0, y0, c0] = f(i), [w1, y1, c1] = f(i + 1);
-        const A = [[c0 - w0, y0, 0], [c0, y0, th], [c0 + w0, y0, 0], [c0, y0, -th]], B = [[c1 - w1, y1, 0], [c1, y1, th * (1 - (i + 1) / n * .6)], [c1 + w1, y1, 0], [c1, y1, -th * (1 - (i + 1) / n * .6)]];
+        const A = [[c0 - w0, y0, 0], [c0, y0, th * (1 - i / n * .6)], [c0 + w0, y0, 0], [c0, y0, -th * (1 - i / n * .6)]], B = [[c1 - w1, y1, 0], [c1, y1, th * (1 - (i + 1) / n * .6)], [c1 + w1, y1, 0], [c1, y1, -th * (1 - (i + 1) / n * .6)]];
         for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; a.push(...A[q], ...A[k], ...B[k], ...A[q], ...B[k], ...B[q]); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); g.computeVertexNormals(); return this.add(g, col, m, pos, rot); }
     mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
@@ -94,8 +94,8 @@
     const u = { uFloor:{value:0}, uNight:{value:0}, uBlink:{value:0}, uLid:{value:new T.Vector3()}, uPaint:{value:1}, uF: { value: new T.Vector3() }, uR: { value: new T.Vector3(...rim) }, uD: { value: 0 }, uE: { value: new T.Vector3(.42, .07, .5) }, uT: { value: new T.Vector3() } };
     const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMapIntensity: 1.15 });
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { uN: World.noiseTex, uDt: detail });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM,aK;attribute vec2 aT;varying float vM;varying vec3 vO,vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=aM;vO=position;vT=vec3(aT,aK);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray;uniform sampler2DArray uDt;varying float vM;varying vec3 vO,vT;uniform vec3 uF,uR,uE,uT;uniform float uD,uPaint,uBlink,uNight;uniform vec3 uLid;' + World.NOISE)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM,aK;attribute vec2 aT;varying float vM,vHeld;varying vec3 vO,vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=aM;vO=position;vHeld=floor(aK/10.);vT=vec3(aT,aK-10.*vHeld);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision mediump sampler2DArray;uniform sampler2DArray uDt;varying float vM,vHeld;varying vec3 vO,vT;uniform vec3 uF,uR,uE,uT;uniform float uD,uPaint,uBlink,uNight;uniform vec3 uLid;' + World.NOISE)
         .replace('#include <color_fragment>', `#include <color_fragment>
         if(uT.x+uT.y+uT.z>0.&&vT.z>1.5&&vT.z<2.5){float hi=max(vColor.r,max(vColor.g,vColor.b)),lo=min(vColor.r,min(vColor.g,vColor.b));if(hi-lo>hi*.6)diffuseColor.rgb=uT*hi;}
         float dz=1.;if(uD>.001){dz=fbm(vO.xy*7.+vO.zx*5.)*1.05;if(dz<uD*1.25-.05)discard;}
@@ -121,11 +121,43 @@
           base*=1.+(weave+fuzz*.76)*(1.-smoothstep(1.,4.,length(fwidth(thread))));
         }
         base*=mix(vec3(.78,.81,1.09),vec3(1.13,1.04,.94),smoothstep(-.31,.32,vO.y));
+        // Bind-space pigment only. Differentiating a filtered colour to
+        // perturb normals made fine engraving sparkle as the camera moved.
+        float metal=step(.5,vM);
+        float fabric=max(1.-step(.04,vM),step(7.5,vT.z)+step(1.5,vT.z)*step(vT.z,2.5));
+        float tile=metal>.5?5.:mix(6.,7.,fabric);
+        vec2 motif=vec2(vO.x+.16*vO.z,vO.y)*1.48;
+        float strength=mix(.99,.92,metal);
+        float goldTrim=smoothstep(.4,.66,raw.g/max(.01,raw.r))*step(raw.b*1.6+.015,raw.r)*metal;
+        float blade=0.;
+        float family=floor(vHeld+.5);
+        if(family==2.){
+          motif=vO.xy*1.86;
+          strength=1.34;
+        }else if(family>.5){
+          tile=metal>.5?8.:6.;
+          motif=vec2(vO.x+.47*vO.z,vO.y)*vec2(3.4,1.45);
+          strength=.44;
+          if(family==5.){
+            blade=metal;
+            strength=mix(.59,2.05,metal);
+          }else if(family==3.||family==4.){
+            blade=metal*smoothstep(.115,.16,vO.y);
+            strength=mix(.38,family==3.? .37 : .78,blade);
+          }
+        }
+        strength*=1.-.65*goldTrim;
+        vec3 stamp=swatch(tile,motif+.5);
+        float tone=dot(stamp,vec3(.32,.53,.15));
+        float fade=1.-smoothstep(.025,.14,max(length(dFdx(motif)),length(dFdy(motif))));
+        float coverage=forgeReady*paint*(1.-portrait)*fade*step(max(raw.r,max(raw.g,raw.b)),1.01);
+        float mid=tile==7.? .31 : tile==6.? .39 : .51;
+        base*=1.+clamp((tone-mid)*strength,-.56,.84)*coverage;
         diffuseColor.rgb=mix(diffuseColor.rgb,base,paint);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.88,clamp(.25+.39*g0-.1*(dt.b-.4),.23,.66),vM);')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM*.92;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM*mix(.53,.86,blade);roughnessFactor=max(roughnessFactor,mix(.68,.4,blade));')
         .replace('#include <normal_fragment_maps>', `{vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec2 t0=dFdx(tu),t1=dFdy(tu);vec3 p1=cross(sy,normal),p0=cross(normal,sx);vec3 tt=p1*t0.x+p0*t1.x,bb=p1*t0.y+p0*t1.y;float dd=max(dot(tt,tt),dot(bb,bb));
-        if(dd>0.){vec2 dn=(dt.rg*2.-1.)*mix(.55,mix(.32,.95,isMail),vM);float k=inversesqrt(dd)*(gl_FrontFacing?-1.:1.);normal=normalize(normal+(tt*dn.x+bb*dn.y)*k);}}`)
+        if(dd>0.){vec2 dn=(dt.rg*2.-1.)*mix(.55,mix(.32,.95,isMail),vM);float k=inversesqrt(dd)*(gl_FrontFacing?-1.:1.);normal=normalize(normal+(tt*dn.x+bb*dn.y)*k*mix(.48,.17,blade));}}`)
         .replace('#include <opaque_fragment>', `float fr=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);
         vec3 wn=inverseTransformDirection(normal,viewMatrix);float lum=smoothstep(.004,.03,dot(vColor,vec3(.33)));
         // Warm planes, violet half-tones, narrow glints on the bevels.
@@ -140,13 +172,18 @@
         float penumbra=.043+.067*portrait+.44*fwidth(facing);
         float band=.27*smoothstep(-.29,-.29+penumbra,facing)+.58*smoothstep(.22,.22+penumbra,facing)+.15*smoothstep(.78,.78+penumbra,facing);
         vec3 wash=mix(vec3(.135,.072,.32),vec3(1.56,1.16,.82),band);
-        vec3 gouache=base*wash+vec3(1.,.78,.53)*vM*.62*smoothstep(.94,1.,dot(normal,normalize(vec3(-.38,.41,.83))));
+        vec3 gouache=base*wash+vec3(1.,.78,.53)*vM*mix(.075,.34,blade)*smoothstep(.94,1.,dot(normal,normalize(vec3(-.38,.41,.83))));
         // Keep the directional sky and ground fill from the active world
         // as the painted plane turns away from the key.
         vec3 bounce=reflectedLight.indirectDiffuse;
         vec3 lit=mix(outgoingLight,gouache,mix(.79,.77,portrait));
         lit+=bounce*mix(vec3(.30,.15,.085),vec3(.09,.17,.24),wn.y*.5+.5)*(1.-band);
         if(vT.z>7.5)lit+=.19*base*smoothstep(.35,.9,fr);
+        // Reserve the moving reflection for cutting surfaces.
+        vec3 reflection=reflect(-normalize(vViewPosition),normal);
+        float stripe=abs(dot(reflection,normalize(vec3(.32,.92,.24)))-.39);
+        float shine=1.-smoothstep(.015,.095+min(fwidth(stripe),.12),stripe);
+        lit+=vec3(.56,.69,.87)*shine*blade*coverage*.18*visibility;
         lit*=1.-.44*smoothstep(.32,.97,fr);
         // Amber edge from the travelling lantern, cool moon on the other side.
         float rimMask=smoothstep(.06,.57,fr)*smoothstep(-.44,.28,normal.y);
@@ -172,6 +209,7 @@
         outgoingLight+=.55*uR*fr*lum*(.12+.88*clamp(wn.y*.7+.4,0.,1.));outgoingLight+=uF*(.25+fr);
         if(uD>.001)outgoingLight+=uE*smoothstep(.05,0.,dz-(uD*1.25-.05))*2.;
         #include <opaque_fragment>`);
+      WI.fieldPaint.equipment(s);
       actorSurface(s);
     };
     m.userData = u; return m;
@@ -341,7 +379,17 @@
   const LANDS = { heavyblow: .27, valiantblow: .38, disembowel: .09, gutpunch: .1, sin1: .09, sin2: .08, throw: .28, leap: .16, finish: .62 };
   KEYED.hero.stunned = [{ t: .2, p: fromKeys('hero', { tor: [.44, -.1, .1], hd: [.45, .1], hip: [0, .74, 0], LF: [.2, 0, .16], RF: [-.22, 0, -.1], LH: [.4, -.16, .22], RH: [-.42, -.14, .2], ld: [1, -.1, .6], rd: [-.4, -.5, .8] }) }];
   // All parts of a body become one mesh that is drawn in one go; each part stays an object that can be moved
-  function join(B, root, mat) {
+  // Keep the underlying dye kind in the units digit of aK.
+  function heldSurface(item) {
+    switch(item?.slot){
+      case 'sd': return 20;
+      case 'd': return 30;
+      case 's': case 'S': return 40;
+      case 'A': case 'a': case 'P': return 50;
+      default: return 10;
+    }
+  }
+  function join(B, root, mat, main, off) {
     const names = Object.keys(B).filter(k => B[k].isMesh), bones = [], A = {}, sizes = { position: 3, normal: 3, color: 3, aM: 1, aK: 1, aT: 2 }, total = names.reduce((n, k) => n + B[k].geometry.attributes.position.count, 0), si = new Uint8Array(total * 4), sw = new Float32Array(total * 4); let at = 0;
     for (const a in sizes) A[a] = new Float32Array(total * sizes[a]);
     // The mantle has a second influence over the sword arm. Its hem
@@ -350,7 +398,9 @@
     names.forEach((k,i)=>{
       const g=B[k].geometry,n=g.attributes.position.count,b=new T.Bone();
       for(const a in sizes) A[a].set(g.attributes[a].array,at*sizes[a]);
+      const offset=k==='wR'?heldSurface(main):k==='wL'?heldSurface(off):0;
       for(let v=at;v<at+n;v++){
+        A.aK[v]+=offset;
         si[v*4]=i; sw[v*4]=1;
         if(k==='chest'&&A.aK[v]>=8){
           const x=A.position[3*v],y=A.position[3*v+1];
@@ -507,7 +557,7 @@
       }
       this.u.uLid.value.fromArray(skin);
       this.blinkIn=2.9; this.race=c.race; this.L=L; this.B=B; this.root.scale.setScalar(height);
-      this.body=join(B,this.root,this.mat);
+      this.body=join(B,this.root,this.mat,main,off);
       this.demoLean=lean;
       // Build the rig once. Until the skin is bound neither the rig's
       // equipment nor its separate cape may contribute to a render pass.

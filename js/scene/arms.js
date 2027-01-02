@@ -81,9 +81,10 @@
       haftEnd(butt,.09,.019);
       k.add(new T.DodecahedronGeometry(.036),trim,.91,[0,butt-.015,0]);
       // Each station describes both cutting edges, the central ridge and thickness.
-      // An asymmetric tip and a back hook distinguish knives from short swords.
+      // Keep the spine and the inlay continuous through the knife's swept tip.
+      // Stepping backwards along the blade folds the bevel over the fuller.
       const sections = short ?
-        [[0,-1,1],[.16,-1.15,1.08],[.21,-.64,.91],[.48,-.5,1.36],[.45,-.5,1.92],[.72,.11,1.72],[1,2.41,2.41]] :
+        [[0,-1,1],[.14,-1.04,1.05],[.34,-.85,1.15],[.55,-.54,1.31],[.74,-.04,1.46],[.88,.63,1.65],[1,1.96,1.96]] :
         sweep ? [[0,-1,1],[.58,-.72,1.1],[.82,-.41,1.67],[1,1.65,1.65]] :
         large ? [[0,-1.27,1.27],[.12,-.98,.98],[.18,-1.2,1.2],[.23,-.92,.92],[.75,-.84,.84],[.75,-1.06,1.06],[.91,-.92,.92],[1,0,0]] :
         [[0,-1.1,1.1],[.12,-1,1],[.72,-.88,.88],[.88,-.79,.79],[1,0,0]];
@@ -113,7 +114,7 @@
         k.add(new T.DodecahedronGeometry(.028),trim,.9,tip);
       }
       k.box(trim,.95,[.082,.082,.061],[0,.095,0],[0,0,pi/4]);
-      if (fine) crystal([0,.095,0],[.04,.048,.06]);
+      if (fine) for(const face of sides)crystal([0,.095,face*.034],[.031,.035,.021]);
     } else if (slot==='a' || slot==='A' || slot==='P') {
       const pole = slot==='P', bis = slot==='A', head = pole ? .82 : bis ? .84 : .56;
       haftEnd(pole ? -.65 : bis ? -.34 : -.144,head+.074,bis ? .033 : .026);

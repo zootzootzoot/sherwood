@@ -26,7 +26,7 @@
     static shape(v, cls) { return v.cc && v.cc.kind === 'turnsheep' ? 'sheep' : v.auras.some(a => a.id === 'wolf') ? 'wolf' : v.form === 'stealth' ? cls === 'druid' ? 'cat' : null : SHAPE[v.form] ? v.form : null; }
     act(what) { if (this.now) this.now.act(what); }
     // the companion: kind is a key of PET. It stands at its owner's side, or bites the enemy.
-    pet(kind) { this.petKind = PET[kind] ? kind : null; for (const k in this.pets) this.pets[k].root.visible = false; if (this.petKind && !this.pets[kind]) { const [k, c, z] = PET[kind]; this.pets[kind] = new Creature(k, c, this.scene, { size: z }); } this.petAt = null; }
+    pet(kind) { this.petKind = PET[kind] ? kind : null; for (const k in this.pets) this.pets[k].root.visible = false; if (this.petKind && !this.pets[kind]) { const [k, c, z] = PET[kind]; this.pets[kind] = new Creature(k, c, this.scene, { size: z, companion: true }); } this.petAt = null; }
     update(dt, f, v, cls, FX, foePos, petOn) {
       const t = this.t += dt, p = f.root.position, yaw = f.root.rotation.y, au = {}; for (const a of v.auras) au[a.id] = a; const hid = f.dis;
       // shape

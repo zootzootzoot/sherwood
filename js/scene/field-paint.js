@@ -375,5 +375,64 @@ function wildlife(mat,kind){
   return mat;
 }
 
-G.fieldPaint={wildlife,rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road,meadow};
+// Shared by the equipment shader and companion skins. Mirror within each
+// cell, leaving a margin for filtered samples at the fold.
+const forge=pigment('art/field-forge.webp?v=6f2cfab25a8b');
+const atlasGLSL=`
+  uniform sampler2D forgeMap;
+  uniform float forgeReady;
+  vec3 swatch(float tile,vec2 uv){
+    vec2 origin=vec2(mod(tile,3.),2.-floor(tile/3.));
+    vec2 folded=1.-abs(mod(uv,2.)-1.);
+    return texture2D(forgeMap,(origin+.025+.95*folded)/3.).rgb;
+  }
+`;
+function equipment(s){
+  Object.assign(s.uniforms,{forgeMap:forge.map,forgeReady:forge.ready});
+  s.fragmentShader=atlasGLSL+s.fragmentShader;
+}
+
+const companions={cat:0,felhound:1,demon:2,ghost:3,imp:4,wolf:7,bear:2};
+function companion(mat,kind){
+  const cell=companions[kind],fur=kind==='wolf'||kind==='bear';
+  if(!Number.isInteger(cell))return;
+  const sheet=fur?pelts:forge;
+  const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-companion';
+  mat.onBeforeCompile=(s,r)=>{
+    original.call(mat,s,r);
+    Object.assign(s.uniforms,{forgeMap:sheet.map,forgeReady:sheet.ready,
+      coatCell:{value:cell},softFur:{value:fur||kind==='cat'?1:0}});
+    s.vertexShader='attribute vec2 coatRest; varying vec2 animalUV;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nanimalUV=coatRest;');
+    s.fragmentShader=atlasGLSL+'varying vec2 animalUV; uniform float coatCell,softFur;\n'+s.fragmentShader
+      .replace('#include <alphatest_fragment>',`
+        vec2 rest=softFur>.5?animalUV-vec2(0.,.53):vec2(vO.z+.67*vO.x,vO.y+.18*vO.x);
+        vec3 pattern=swatch(coatCell,rest*mix(1.36,.86,softFur)+.5);
+        float mask=forgeReady*(1.-coatData.x)*(1.-step(.001,vG));
+        // Let the original coat show through on dark paws and pale muzzles.
+        if(softFur>.5){
+          float lightness=dot(diffuseColor.rgb,vec3(.33));
+          mask*=smoothstep(.009,.05,lightness)*(1.-smoothstep(.42,.77,lightness));
+          if(coatCell!=0.)mask*=.74;
+        }
+        float detail=dot(pattern,vec3(.35,.5,.15));
+        vec3 stained=diffuseColor.rgb*clamp(detail*detail*4.2,.2,2.35);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(stained,pattern*pattern,.26),mask);
+        #include <alphatest_fragment>`)
+      .replace('#include <opaque_fragment>',`
+        // Backlit fibre sheen, pulsing seams in volcanic hides and
+        // travelling light inside the voidguard's painted wisps.
+        vec3 accent=vec3(.34,.24,.15)*smoothstep(.03,.82,fr)*(.26+detail);
+        if(softFur<.5){
+          float wave=.67+.33*sin(uT*2.7+rest.y*9.+pattern.r*3.);
+          if(coatCell==3.)accent=pattern*pattern*(.53+wave*1.6);
+          else if(coatCell==2.)accent=vec3(.64,.055,.18)*pattern.r*(fr+.12);
+          else accent=vec3(1.55,.33,.04)*smoothstep(.32,.76,pattern.g)*wave;
+        }
+        outgoingLight+=mask*accent;
+        #include <opaque_fragment>`);
+  };
+}
+G.fieldPaint={equipment,companion,wildlife,rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road,meadow};
 }

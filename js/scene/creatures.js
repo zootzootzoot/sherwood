@@ -25,6 +25,17 @@
       this.metals.push([first,this.e.length]);
       return this;
     }
+    // Store a common rest projection so stripes meet at the shoulders
+    // and hips, then stay pinned to each moving limb.
+    coat(g,at){
+      const coords=new Float32Array(this.e.length*2);
+      for(let i=0;i<this.e.length;i++){
+        const x=this.p[i*3]+at[0];
+        coords[2*i]=this.p[i*3+2]+at[2]+.45*x;
+        coords[2*i+1]=this.p[i*3+1]+at[1]+.12*x;
+      }
+      g.setAttribute('coatRest',new T.BufferAttribute(coords,2));
+    }
     surface(g,at,plan) {
       const data=new Uint8Array(this.e.length*2);
       for(let i=0;i<this.e.length;i++){
@@ -422,10 +433,13 @@
   class Creature {
     constructor(kind, colour, scene, opt = {}) {
       const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost });
-      globalThis.WI?.fieldPaint?.wildlife(this.mat,kind);
+      if(opt.companion)globalThis.WI?.fieldPaint?.companion(this.mat,kind);
+      else globalThis.WI?.fieldPaint?.wildlife(this.mat,kind);
       this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
       if(this.size>1.2) leaderGear(plan,kind);
-      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,plan); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
+      for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,plan);
+        if(opt.companion)q.coat(m.geometry,at);
+        m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
       if(this.P.sting){
         this.P.tail.add(this.P.sting);
         this.P.sting.position.sub(this.P.tail.position);
@@ -445,7 +459,7 @@
     at() { return V(this.root.position.x, this.h * .62, this.root.position.z + .1); }
     update(dt) {
       const P = this.P, t = this.t += dt, s = Math.sin, b = s(t * 1.9), tl = this.tilt; this.hit = Math.max(0, this.hit - dt * 2.6); this.hurt = Math.max(0, this.hurt - dt * 4); const u = 1 - this.hit, lunge = attackReach(u), rec = Math.sin(Math.PI*Math.min(1,(1-this.hurt)*1.38))*.6+this.hurt*.4;
-      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 3.5); if (this.dead >= 0) this.dead += dt; const U = this.mat.userData; U.floorY.value=this.root.position.y; U.uF.value.multiplyScalar(Math.exp(-dt * 10)); const fade = this.dead > 1.1 ? Math.min(1, (this.dead - 1.1) * 1.3) : 0; U.uD.value = Math.max(fade, this.dis < .02 ? 0 : this.dis);
+      this.dis += (this.disTo - this.dis) * Math.min(1, dt * 3.5); if (this.dead >= 0) this.dead += dt; const U = this.mat.userData; U.uT.value=t; U.floorY.value=this.root.position.y; U.uF.value.multiplyScalar(Math.exp(-dt * 10)); const fade = this.dead > 1.1 ? Math.min(1, (this.dead - 1.1) * 1.3) : 0; U.uD.value = Math.max(fade, this.dis < .02 ? 0 : this.dis);
       tl.position.set(0, 0, lunge * .55 - rec * .31); tl.rotation.set(0, 0, 0);
       const set = (n, x, y = 0, z = 0) => { if (P[n]) P[n].rotation.set(x, y, z); }, w = this.walk ? t * 8 : 0;
       if (this.gait === 'quad') { tl.position.y = .012 * b + Math.max(0, lunge) * .16; tl.rotation.x = -lunge * .22 - rec * .23;
