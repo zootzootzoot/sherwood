@@ -98,7 +98,7 @@ function travelTime(c,at,to,from,end){
   const now=performance.now()/1000;
   if(!legClock||legClock.hero!==c.id||legClock.from!==from||
       legClock.at!==at||legClock.to!==to||Math.abs(c.t-legClock.sample)>.4){
-    legClock={hero:c.id,from,at,to,sample:c.t,stamp:now,time:c.t,shown:from};
+    legClock={hero:c.id,from,at,to,sample:c.t,stamp:now,time:c.t,shown:Math.min(c.t,from)};
   }else if(c.t!==legClock.sample){
     // Damp small server clock corrections without blending positions
     // across two unrelated segments or cutting a corner at a junction.
@@ -118,7 +118,7 @@ function roadPose(c){
 }
 function zoneOf(c){
   if(c.fly){
-    const p=G.road.flightPose(c);
+    const p=G.road.travelPose(c);
     if(!p)return null;
     const o=G.road.origin(p.at);
     return G.terrain.region(p.at,o.x+p.x,o.z+p.z).key;
@@ -738,7 +738,7 @@ const frustum=new T.Frustum(), clip=new T.Matrix4(), bounds=new T.Sphere();
 S.atlasView=(c,pose,lens,dt,field,combatants=[],engaged,elapsed=0)=>{
   const time=field?(field.time??c.t)+elapsed:c.t;
   const at=field?field.at:pose.air?pose.at:c.trip.at;
-  const site=c?.trip?.at===at;
+  const site=!pose.air&&c?.trip?.at===at;
   const pack=site && (!field||field.spawn>1000) ? G.road.visiblePack(c) : null;
   const primary=pack?.m||[], senses=site?G.road.senses(c,primary):[];
   const seen=new Set(), battles=[], visible=[];
@@ -821,40 +821,49 @@ const leaveField = field => {
   if(!field)others(cur,now);
 };
 let passageView,flightView,flying=false;
+S.deckBattle=(c,leg)=>{
+  const time=travelTime(c,leg.from,leg.to,leg.board,leg.end);
+  const pose=G.road.vesselPose(leg,time);
+  passageView??=G.makePassageView(scene,cam);
+  flightView?.clear();
+  const hull=passageView.battle(pose,time);
+  return {...pose,y:hull.position.y+.61};
+};
 const draw = dt => {
   clock += dt; const c = cur; if (!me || !c) return;
   if(resizePending){resizePending=false;size();}
   const t=c.trip;
   const leg=c.fly&&!c.preview&&G.road.transit(c);
-  if(flying&&leg?.kind!=='flight'){
-    flightView.clear();clearAtlas();frame();
-    flying=false;legClock=null;me.cape.first=true;
+  if(flying&&flying!==leg?.kind){
+    flightView?.clear();passageView?.clear();
+    if(!leg)clearAtlas();
+    frame();flying=false;legClock=null;me.cape.first=true;
   }
   if(leg){
     innCompany(c,dt);
     leaveField();S.modelStatus(me.demo?null:me);canvas.style.visibility='';
     U.dark.value=U.hurt.value=0;
+    flying=leg.kind;
+    const time=travelTime(c,leg.from,leg.to,leg.board??leg.t0,leg.end);
+    const pose=G.road.travelPose(c,time);
+    if(leg.vessel)pose.waiting=c.t<leg.board;
+    W.lantern.intensity=W.burst.intensity=0;
+    me.u.uNight.value=1-W.day;
+    const paint=()=>{
+      S.atlasView(c,pose,cam,dt);
+      W.update(dt,pose.z,cam,false);
+      U.day.value=W.day;U.t.value=clock;
+      post.render(scene,cam);
+    };
     if(leg.kind==='flight'){
-      passageView?.clear();
-      const time=travelTime(c,leg.from,leg.to,leg.t0,leg.end);
-      const pose=G.road.flightPose(c,time);
       flightView??=G.makeFlightView(scene);
-      flying=true;
-      W.lantern.intensity=W.burst.intensity=0;
-      me.u.uNight.value=1-W.day;
-      flightView(pose,me,cam,dt,w/h,S.calm,()=>{
-        S.atlasView(c,pose,cam,dt);
-        W.update(dt,pose.z,cam,false);
-        U.day.value=W.day;U.t.value=clock;
-        post.render(scene,cam);
-      });
-      return;
+      flightView(pose,me,cam,dt,w/h,S.calm,paint);
+    }else{
+      passageView??=G.makePassageView(scene,cam);
+      passageView(c,me,pose,time,dt,w/h,S.calm,paint);
     }
-    passageView??=G.makePassageView();
-    passageView(c,me,(s,lens)=>post.render(s,lens),dt,w/h,S.calm);
     return;
   }
-  passageView?.clear();
   // Settlement and the next server tick can be separate frames. Remain at
   // the recorded position until the expedition resumes accepting input.
   const recovering=t?.fieldPos && t.enterField && t.phase==='work' && !c.preview &&
@@ -1134,7 +1143,7 @@ S.duel = x => { if (!me || !foe) return; const mine = x.who === 'a', f = mine ? 
   else if (x.k === 'hit') { const p = o.at('chest', [0, .4, .1]); if (x.dmg >= 1) num((mine ? '' : '-') + G.ui.n(x.dmg), p, mine ? x.crit ? 'crit' : 'hit' : 'took'); else num('blocked', p, 'miss'); if (x.ab !== 'swing' || x.crit) { o.play(Math.random() < .5 ? 'hitA' : 'hitB', .05); o.push(rnd(-.4, .4), mine ? -.8 : .8); } spark(o.at('chest'), x.crit ? 14 : 6, x.blocked ? [1.6, 1.4, .8] : [1.3, .25, .1]); shake = Math.max(shake, mine ? .2 : .5); if (S.sound) Sound.play(x.blocked ? 'parry' : 'flesh'); }
   else if (x.k === 'heal') num('+' + G.ui.n(x.amt), f.at('chest', [0, .5, .1]), 'heal'); else if (x.k === 'miss') num(x.why === 'dodge' ? 'dodged' : x.why === 'range' ? 'too far' : 'missed', o.at('chest', [0, .4, .1]), 'miss'); else if (x.k === 'guard') f.guarding = x.on; else if (x.k === 'stun') { f.stun = true; setTimeout(() => { f.stun = false; }, x.sec * 1000); } };
 // Hands the world over to a fight (scene/duel.js) and takes it back afterwards: everyone here steps out of the picture
-S.lend = (v,field) => { if(v) leaveField(field); else if(field)clearAtlas(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
+S.lend = (v,field) => { passageView?.clear(); if(v) leaveField(field); else if(field)clearAtlas(); canvas.style.visibility=''; S.modelStatus(null); S.busy = v; if (v) attire?.clear(); const all = [me, foe].filter(Boolean); for (const f of all) { f.root.visible = !v; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; } if (mob) mob.root.visible = !v; for (const o of crowd) if (v) Beast.give(o.b); if (v) { crowd = []; crowdKey = ''; if (cueEl) { cueEl.remove(); cueEl = null; } cueOf = 0; } if (props) props.visible = !v;
   resetBeat(); numbers.reset();
   if (v) return {scene, cam, W, FX, post, R, z, pace:LEVELS}; look = ''; resite = true; if (me) me.cape.first = true; bolts = []; shake = 0; for (const k of ['grey', 'zoom', 'ab', 'hurt']) U[k].value = 0; U.flash.value.set(0, 0, 0); U.dark.value = field ? 0 : 1; W.arena(null); W.storm(0); W.calm(R); W.burst.intensity = 0; W.moon.target.position.x = 0; requestSize(); if (cur) S.look(cur); };
 S.on = true; S.pause = v => { S.paused = !!v; if(v)S.modelStatus(null); }; S.draw = draw; S.debug = {scene, cam, W, get attire() { return attire; }, get me() { return me; }, get mob() { return mob; }, C, SHOT, shot, R, post, portraitPass}; addEventListener('resize', requestSize); size(); requestAnimationFrame(loop);

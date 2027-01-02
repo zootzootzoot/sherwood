@@ -12,8 +12,7 @@ const sx = p => (-p.y - V.x) * V.k + W / 2, sy = p => (-p.x - V.y) * V.k + H / 2
 // rebases, including the five metres between a stop and its field origin.
 const traveler = c => {
   const leg=X.transit(c),t=c.trip;
-  if(leg&&leg.kind!=='flight')return at(c.t<(leg.t0+leg.end)/2?leg.from:leg.to);
-  const pos=leg?X.flightPose(c):t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
+  const pos=leg?X.travelPose(c):t?.phase==='walk' ? X.walkPose(c) : t?.roam || t?.fieldPos;
   if (!pos) return at(t ? t.at : c.at);
   const site=pos.air?pos.at:t.at,o=X.origin(site);
   if(G.hollows?.level(site,pos.x))return {...at(site),x:-(o.z+G.hollows.bySite(site).door.z)/.9144,y:-(o.x+G.hollows.bySite(site).door.x)/.9144};
@@ -175,6 +174,17 @@ const draw = () => {
   g.lineCap = 'round'; g.setLineDash([5, 6]); g.strokeStyle = 'rgba(245,230,190,.42)'; g.lineWidth = 1.6; for (const p of P) for (const [b] of p.to) if (b > p.i && cont(at(b).z) === V.w) { const q = at(b), a = sx(p), d = sy(p), f = sx(q), h = sy(q); if (Math.max(a, f) < -20 || Math.min(a, f) > W + 20 || Math.max(d, h) < -20 || Math.min(d, h) > H + 20) continue; g.beginPath(); g.moveTo(a, d); roadLine(p,q); g.stroke(); } g.setLineDash([]);
   for(const l of c.fly?.legs||[]){
     const a=at(l.from),b=at(l.to);
+    if(l.vessel&&l.end>c.t){
+      g.strokeStyle=l===leg?'#ffdf91':'#a5cae1';g.lineWidth=2.5;
+      g.beginPath();let fresh=true;
+      for(let i=0;i<=160;i++){
+        const p=X.vesselPose(l,l.t0+l.sec*i/160),o=X.origin(p.at);
+        if(String(o.world)!==V.w)continue;
+        g[fresh?'moveTo':'lineTo'](((o.x+p.x)/.9144-V.x)*k+W/2,((o.z+p.z)/.9144-V.y)*k+H/2);
+        fresh=false;
+      }
+      g.stroke();continue;
+    }
     if(l.end<=c.t||cont(a.z)!==V.w||cont(b.z)!==V.w)continue;
     g.strokeStyle=l===leg?'#ffdf91':'#a5cae1';g.lineWidth=2.5;
     g.beginPath();g.moveTo(sx(a),sy(a));g.lineTo(sx(b),sy(b));g.stroke();

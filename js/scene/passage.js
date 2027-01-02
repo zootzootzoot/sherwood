@@ -26,17 +26,22 @@ function rider(){
 // Orbit and distance are local to this journey. Never send a movement order.
 function flightCamera(){
   const pointers=new Map(),clamp=T.MathUtils.clamp;
-  let turn,pitch,zoom;
-  function reset(){turn=.68;pitch=.57;zoom=1;pointers.clear();}
+  let turn,pitch,zoom,drag=0,ignoreClick=0;
+  function reset(){
+    const c=G.ui.c,kind=c?.fly&&G.road.transit(c)?.kind;
+    turn=kind==='zeppelin'?1.22:kind==='boat' ? .95 : .68;
+    pitch=kind==='zeppelin' ? .18 : kind==='boat' ? .35 : .57;
+    zoom=1;pointers.clear();
+  }
   reset();
   const enabled=()=>G.ui.c?.fly&&G.ui.dock()&&!G.ui.sheet&&!G.ui.tailor&&!G.ui.fighting&&
-    G.road.transit(G.ui.c)?.kind==='flight'&&
-    !document.querySelector('dialog[open],#kit.open,#app[hidden]');
+    !G.ui.c.trip?.deck&&!document.hidden&&!document.querySelector('dialog[open],#kit.open,#app[hidden]');
   const overWorld=e=>e.target.matches?.('#app,#main,#view')&&enabled();
   const rotate=(x,y)=>{turn+=x;pitch=clamp(pitch+y,.12,1.43);};
   const scale=k=>{zoom=clamp(zoom*k,.42,1.65);};
   document.addEventListener('pointerdown',e=>{
     if(![0,2].includes(e.button)||pointers.size>=2||!overWorld(e))return;
+    if(!pointers.size)drag=ignoreClick=0;
     e.preventDefault();e.target.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,e);
   });
@@ -49,6 +54,8 @@ function flightCamera(){
     if(!old)return;
     if(!enabled())return pointers.clear();
     const before=pointers.size===2?span():0;
+    drag+=Math.hypot(e.clientX-old.clientX,e.clientY-old.clientY);
+    if(before||drag>5)ignoreClick=performance.now()+450;
     pointers.set(e.pointerId,e);
     if(before)scale(span()/before);
     else rotate((e.clientX-old.clientX)*.006,(e.clientY-old.clientY)*.004);
@@ -77,9 +84,11 @@ function flightCamera(){
     }
     e.preventDefault();
   });
-  return {reset,aim(cam,pose,y,aspect){
+  return {reset,enabled,get turn(){return turn;},get overhead(){return pitch>.45;},
+    tap:e=>overWorld(e)&&performance.now()>=ignoreClick,aim(cam,pose,y,aspect,distance){
     const a=pose.yaw-turn,cover=G.stage.cover;
-    const d=(pose.descent==null?10:12)*Math.max(1,.84/aspect)/zoom,r=d*Math.cos(pitch);
+    const d=(distance??(pose.descent==null?10:12))*Math.max(1,.84/aspect)/zoom,r=d*Math.cos(pitch);
+    cam.near=.1;
     cam.fov=48;
     cam.setViewOffset(aspect*1000,1000,aspect*500*cover.x,cover.y*440,aspect*1000,1000);
     cam.position.set(pose.x-r*Math.sin(a),y+d*Math.sin(pitch),pose.z-r*Math.cos(a));
@@ -134,8 +143,9 @@ function parachute(){
   return rig;
 }
 
+let travelCamera;
 G.makeFlightView=scene=>{
-  const flight=new T.Group(),camera=flightCamera(),mount=rider();
+  const flight=new T.Group(),camera=travelCamera??=flightCamera(),mount=rider();
   flight.name='raven-flight';scene.add(flight);
   const bird=new Creature('raven','#222942',flight);
   bird.dis=0;
@@ -183,13 +193,8 @@ G.makeFlightView=scene=>{
   return draw;
 };
 
-G.makePassageView=()=>{
-  const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,200);
-  scene.background=new T.Color(0xffdea2);
-  scene.fog=new T.FogExp2(0xffd597,.012);
-  scene.add(new T.HemisphereLight(0xfff1d0,0x7f86aa,1.95));
-  const sun=new T.DirectionalLight(0xffd9a5,2.6);sun.position.set(-6,9,-3);scene.add(sun);
-  const rim=new T.DirectionalLight(0xc4efff,1.6);rim.position.set(2,3,7);scene.add(rim);
+G.makePassageView=(scene,cam)=>{
+  const camera=travelCamera??=flightCamera();
   const shape=(parent,geo,col,x,y,z)=>{
     const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col,flatShading:true}));
     m.position.set(x,y,z);parent.add(m);return m;
@@ -198,19 +203,9 @@ G.makePassageView=()=>{
   const round=(p,c,x,y,z,a,b,d)=>{
     const m=shape(p,new T.SphereGeometry(1,20,12),c,x,y,z);m.scale.set(a,b,d);return m;
   };
-  const sky=shape(scene,new T.SphereGeometry(145,24,16),0,0,0,0);
-  sky.material.dispose();
-  sky.material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
-    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 v;void main(){vec3 d=normalize(v);
-      float k=smoothstep(-.25,.42,d.y);
-      vec3 col=mix(vec3(1.,.62,.3),vec3(.095,.32,.6),k);
-      float sun=max(0.,dot(d,normalize(vec3(-.7,.06,.7))));
-      gl_FragColor=vec4(col+vec3(1.,.63,.24)*(pow(sun,42.)*.6+smoothstep(.997,.998,sun)),1.);}`});
-  const water=box(scene,0x236782,0,-.15,0,260,.2,260);
-
   const gold=0xe3ae59,wood=0x603625,red=0x943e32;
   const skyship=new T.Group(),boat=new T.Group(),mount=rider();
+  boat.name='passage-boat';skyship.name='passage-zeppelin';
   scene.add(skyship,boat);
   for(const p of [boat,skyship]){
     const ship=p===boat;
@@ -229,13 +224,16 @@ G.makePassageView=()=>{
       if(!ship)for(const z of [-1,1])box(p,wood,s*.93,2.25,z*1.32,.055,3.15,.055);
     }
   }
-  round(skyship,red,0,4.62,0,1.64,1.52,3.87);
+  const envelope=new T.Group();skyship.add(envelope);
+  round(envelope,red,0,4.62,0,1.64,1.52,3.87);
   for(const z of [-2.8,-1.5,0,1.5,2.8]){
     const r=Math.sqrt(1-(z/3.87)**2);
-    round(skyship,gold,0,4.62,z,1.68*r,1.56*r,.14);
+    round(envelope,gold,0,4.62,z,1.68*r,1.56*r,.14);
   }
-  box(skyship,wood,0,4.6,-3.48,.15,2.35,1.15);
-  box(skyship,red,0,4.6,-3.46,3.3,.15,1.12);
+  box(envelope,wood,0,4.6,-3.48,.15,2.35,1.15);
+  box(envelope,red,0,4.6,-3.46,3.3,.15,1.12);
+  envelope.scale.y=1.92;
+  envelope.position.y=-2.86;
   box(boat,wood,0,2.77,1.1,.11,5.3,.11);
   const rig=new T.Group();boat.add(rig);
   for(const y of [1.7,4.7])box(rig,wood,0,y,1.1,3.45,.1,.1);
@@ -251,12 +249,18 @@ G.makePassageView=()=>{
       round(boat,wood,x+side*.03,.06,z,.05,.079,.079);
     }
     for(const z of [-1.33,1.33])round(skyship,gold,side*.94,1.22,z,.088,.16,.088);
-    box(boat,0xfbe0b1,side*1.48,-.025,-1.69,.11,.065,4.58).rotation.y=-side*.23;
   }
   const dock=new T.Group();scene.add(dock);
   box(dock,wood,0,-.25,0,3,.45,7);
-  for(const side of [-1,1])for(const z of [-2.9,0,2.9])
-    box(dock,wood,side*1.47,-.88,z,.15,3.8,.15);
+  for(const side of [-1,1]){
+    box(dock,wood,side*1.46,.78,0,.13,.12,6.2);
+    for(const z of [-2.9,0,2.9]){
+      box(dock,wood,side*1.47,-15,z,.21,32,.21);
+      box(dock,gold,side*1.47,1,z,.27,.18,.27);
+    }
+    for(let i=0;i<4;i++)
+      box(dock,wood,side*1.46,-3.5-i*7,0,.15,.15,9.1).rotation.x=(i%2?1:-1)*.875;
+  }
   // Scale the hull, keeping the rider and other characters in world metres.
   for(const vessel of [boat,skyship]){
     const parts=new T.Group();
@@ -264,17 +268,57 @@ G.makePassageView=()=>{
     vessel.add(parts);
   }
   const passengers=new Map();
-  let hitDeck,travel=0;
+  const keys=new Set(),U=G.ui;
+  let hitDeck,active,walking,next=0;
+  const editable=el=>el?.closest?.('input,textarea,select,[contenteditable],dialog,.deskTitle');
+  const stop=()=>{
+    keys.clear();
+    const id=walking;walking=null;next=0;
+    if(id&&U.c?.fly&&G.road.crossing(U.c)?.id===id&&!U.c.trip?.deck&&!U.fighting)
+      U.order('roam',{op:'deckStop',id}).catch(()=>{});
+  };
+  function steer(){
+    const c=U.c,run=c?.fly&&G.road.crossing(c);
+    if(!camera.enabled()||!run||run.id!==active||editable(document.activeElement))return stop();
+    const x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+    const z=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+    const now=performance.now();
+    if(!x&&!z)return stop();
+    if(now<next)return;
+    next=now+145;
+    // A short moving destination bounds drift after focus or network loss.
+    const a=U.deckFocus===run.id?0:-camera.turn;
+    const u=Math.cos(a),v=Math.sin(a),k=1.2/Math.hypot(x,z);
+    const p=G.road.deckPosition(c),bounds=G.road.deckBounds(G.road.transit(c).kind);
+    const dx=T.MathUtils.clamp(p.x+k*(z*v-x*u),-bounds.x,bounds.x);
+    const dz=T.MathUtils.clamp(p.z+k*(z*u+x*v),-bounds.z,bounds.z);
+    if(Math.hypot(dx-p.x,dz-p.z)<.01)return;
+    walking=run.id;
+    U.order('roam',{op:'deck',id:run.id,x:dx,z:dz}).catch(err=>{
+      if(walking!==run.id)return;
+      stop();U.toast(err.message);
+    });
+  }
+  window.addEventListener('keydown',e=>{
+    if(!active||e.repeat||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||
+       e.isComposing||editable(e.target)||!/^Key[WASD]$/.test(e.code)||!camera.enabled())return;
+    e.preventDefault();keys.add(e.code);next=0;steer();
+  });
+  window.addEventListener('keyup',e=>{
+    if(keys.delete(e.code)){next=0;steer();}
+  });
+  window.addEventListener('blur',stop);
+  document.addEventListener('visibilitychange',stop);
   const clear=()=>{
-    hitDeck=null;
-    travel=0;
+    hitDeck=active=null;walking=null;keys.clear();
+    boat.visible=skyship.visible=dock.visible=false;
     for(const actor of passengers.values())actor.dispose();
     passengers.clear();
   };
   const pointer=new T.Vector2(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-.61);
   document.addEventListener('click',e=>{
     const U=G.ui,c=U.c;
-    if(!hitDeck||!c?.fly||!U.dock()||U.sheet||U.deckFocus!==hitDeck.id||
+    if(!hitDeck||!camera.tap(e)||!c?.fly||!U.dock()||U.sheet||U.deckFocus!==hitDeck.id||
         G.road.crossing(c)?.id!==hitDeck.id||e.target.closest('button,a,input,#panel,#tabs,#subs,#top'))return;
     const b=document.getElementById('view').getBoundingClientRect();
     pointer.set((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height);
@@ -285,60 +329,51 @@ G.makePassageView=()=>{
     const {x,z}=dest;
     U.order('roam',{op:'deck',x,z,id:hitDeck.id}).catch(err=>U.toast(err.message));
   });
-  const mountains=new T.InstancedMesh(new T.ConeGeometry(1,1,7),new T.MeshStandardMaterial({color:0x345674,flatShading:true}),84);
-  const wisps=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffefda}),72);
-  scene.add(mountains,wisps);
-  const obj=new T.Object3D();
-  let clock=0;
-  const render=(c,hero,renderer,dt,aspect,calm)=>{
-    const leg=G.road.transit(c),sea=leg.kind==='boat';
-    const run=G.road.crossing(c),close=run&&G.ui.deckFocus===run.id;
-    const waiting=leg.vessel&&c.t<leg.board;
-    const ride=waiting?dock:sea?boat:skyship;
-    rig.visible=!close;
-    scene.fog.density=close?.002:.006;
-    dock.visible=!!waiting;
-    for(const p of [boat,skyship])p.visible=p===ride;
-    water.position.y=waiting?-.66:sea?-.12:-13;
+  // The same hull carries the ordinary walk view and the two live fighters.
+  const place=(pose,time,cut,calm)=>{
+    const sea=pose.vessel==='boat',ship=sea?boat:skyship;
+    const y=sea?-.08:altitude(pose);
+    rig.visible=!cut;
+    envelope.visible=!cut&&!camera.overhead;
+    boat.visible=sea;skyship.visible=!sea;
+    ship.position.set(pose.x,y+(calm||cut?0:(sea ? .055 : .12)*Math.sin(time*1.9)),pose.z);
+    ship.rotation.set(0,pose.yaw,calm||cut?0:.025*Math.sin(time*1.6),'YXZ');
+    return ship;
+  };
+  const render=(c,hero,pose,time,dt,aspect,calm,paint)=>{
+    const sea=pose.vessel==='boat',run=G.road.crossing(c);
+    const close=run&&U.deckFocus===run.id;
+    if(active!==run?.id){stop();active=run?.id;camera.reset();}
+    if(keys.size)steer();
     const delta=calm?0:Math.min(.1,dt);
-    clock+=delta;
-    // The rider faces +Z. Scroll the scenery aft on every rendered frame.
-    // The simulation alone decides when we depart and arrive.
-    if(c.t>=leg.t0&&c.t<leg.end)travel+=delta;
-    if(leg.vessel){
-      const ship=sea?boat:skyship;
-      ship.visible=true;
-      ship.position.x=waiting?-3.5:0;
-      ship.position.z=waiting?-Math.min(42,(leg.board-c.t)*2):0;
+    const ship=place(pose,time,close,calm);
+    const ride=pose.waiting?dock:ship;
+    // Wait at the actual departure location. The neutral ferry has a
+    // permanent gangway built by the land renderer.
+    const pier=sea&&G.road.wharf(pose.at)?.id===pose.at;
+    dock.visible=pose.waiting;
+    if(pose.waiting){
+      const side=pier?G.road.wharf(pose.at).side:1;
+      dock.position.set(pose.x-4.6*side*Math.cos(pose.yaw),sea?0:ship.position.y+.61,
+        pose.z+4.6*side*Math.sin(pose.yaw));
+      if(pier)dock.position.set(10*side,0,10);
+      dock.rotation.y=pose.yaw;
+      dock.children.forEach(o=>o.visible=!pier);
+      ship.visible=false;
     }
-    for(let i=0;i<84;i++){
-      const x=(i%2?1:-1)*(11+i*7.3%54);
-      const high=6+i*13.3%24;
-      obj.position.set(x,-14,90-(i*19.57+travel*3)%116);
-      obj.scale.set(10,high,10);obj.updateMatrix();mountains.setMatrixAt(i,obj.matrix);
-      if(i<72){
-        obj.position.set(i*11.3%52-26,sea?.02:-5-i%6,49-(i*31.23+travel*7)%74);
-        obj.scale.set(sea?.06:2.4,sea?.025:.62,sea?1.8:5);obj.updateMatrix();wisps.setMatrixAt(i,obj.matrix);
-      }
-    }
-    mountains.instanceMatrix.needsUpdate=wisps.instanceMatrix.needsUpdate=true;
-    ride.rotation.z=waiting?0:.055*Math.sin(clock*1.6);
-    ride.position.y=waiting?0:(sea?.075:.14)*Math.sin(clock*1.9);
     const cover=G.stage.cover;
-    cam.setViewOffset(aspect*1000,1000,aspect*500*cover.x,(close||waiting?cover.y*.44:Math.min(.17,cover.y*.42))*1000,aspect*1000,1000);
-    const d=(waiting?8:sea?18:22)*Math.max(1,.91/aspect);
-    const angle=(waiting?.18:sea?1.98:1.12)+.25*Math.sin(clock*.17);
-    cam.position.set(Math.sin(angle)*d,d*.23,Math.cos(angle)*d);
-    cam.lookAt(0,waiting?1:sea?1.8:2.95,0);cam.updateProjectionMatrix();
-    const feet=G.road.deckPosition(c);
+    const feet=G.road.deckPosition(c,time);
     hitDeck=close?{id:run.id,ride}:null;
     if(close){
-      // Slice away the overhead envelope, sail and rigging for deck navigation.
-      cam.position.set(0,Math.max((sea?21:14)/Math.max(.35,1-cover.y),6.8/aspect),-.001);
-      cam.up.set(0,0,1);cam.lookAt(0,.61,0);cam.up.set(0,1,0);
-      cam.near=cam.position.y-2.98;
-    }else cam.near=.1;
-    cam.updateProjectionMatrix();cam.updateMatrixWorld();
+      const d=Math.max((sea?18:12)/Math.max(.35,1-cover.y),6.8/aspect);
+      cam.fov=48;cam.near=.1;
+      cam.setViewOffset(aspect*1000,1000,aspect*500*cover.x,cover.y*440,aspect*1000,1000);
+      cam.position.set(pose.x,ship.position.y+d,pose.z);
+      cam.up.set(Math.sin(pose.yaw),0,Math.cos(pose.yaw));
+      cam.lookAt(ship.position);cam.up.set(0,1,0);
+      cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    }else camera.aim(cam,{...pose,x:ride.position.x,z:ride.position.z},ride.position.y+
+      (pose.waiting?1:sea?1.6:4),aspect,pose.waiting?10:sea?19:23);
     const seen=new Set();
     if(run)for(const p of c._nearby||[]){
       if(p.crossing!==run.id||seen.has(p.id)||p.id===c.id)continue;
@@ -350,15 +385,21 @@ G.makePassageView=()=>{
         passengers.set(p.id,actor);
         actor.root.position.set(p.x,.61,p.z);
       }
-      actor.dress(p).dye(G.CLASSES[p.cls].col);
+      actor.root.name='passenger:'+p.id;
+      actor.dress(p).dye(p.f===c.f?G.CLASSES[p.cls].col:'#e45146');
       actor.root.rotation.y=p.yaw||0;
       actor.root.position.lerp(new T.Vector3(p.x,.61,p.z),Math.min(1,dt*14));
       actor.mode=p.moving?'walk':'idle';actor.vel.set(0,0,p.moving?4:0);actor.update(dt);
     }
     for(const [key,actor] of passengers)if(!seen.has(key)){actor.dispose();passengers.delete(key);}
-    mount(hero,ride,waiting?0:.61,feet,delta,()=>renderer(scene,cam));
+    mount(hero,ride,pose.waiting?0:.61,feet,delta,paint);
+  };
+  render.battle=(pose,time)=>{
+    if(active||passengers.size||dock.visible)clear();
+    return place(pose,time,true,true);
   };
   render.clear=clear;
+  clear();
   return render;
 };
 }

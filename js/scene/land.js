@@ -468,6 +468,7 @@
     return { sky, moon, lantern, burst, chunks, mist, wind, feet: feet.value, bolt, site, amb, rain, setLook, flake, get look() { return shown; }, get day() { return cur.sun; },
       intersect(ray,hit) { return exploring ? field.intersect(ray,hit) : null; },
       explore(context) {
+        scene.userData.vessel=!!context?.pose.vessel;
         if (context) {
           field ||= clearing(scene,gm,woods,parts,site.sites.inn,vale);
           clarity=globalThis.WI.terrain.valeWeight(context.id,context.pose.x,context.pose.z);
@@ -519,7 +520,7 @@
         }
         const cx=exploring ? fieldX : 0, cy=exploring ? fieldY : 0;
         moon.target.position.set(cx, cy, cz - 2); moon.position.copy(moon.target.position).addScaledVector(MOON,18); moon.target.updateMatrixWorld();
-        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, cy+m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = scene.userData.cavern?0:.32 * (1-.74*clarity) * (1 - .66 * cur.sun); }
+        for (const m of mist) { const d = m.userData; d.x += d.v * dt; if (Math.abs(d.x) > 6) d.v *= -1; m.position.set(cx + d.x, cy+m.scale.y * .33, cz + 1 + d.dz); m.material.uniforms.a.value = scene.userData.cavern||scene.userData.vessel?0:.32 * (1-.74*clarity) * (1 - .66 * cur.sun); }
       } };
   }
 
@@ -724,7 +725,34 @@
       G.fieldPaint?.meadow(s,sward);
     };
     const sea=new T.Mesh(new T.PlaneGeometry(2*horizon+size,2*horizon+size).rotateX(-Math.PI/2),
-      new T.MeshStandardMaterial({color:0x28627a,roughness:.32}));
+      new T.MeshStandardMaterial({color:0x266980,roughness:.68}));
+    // Sample waves in atlas space so the water stays put as the camera
+    // follows a ship. Only the foam trail is tied to the stern.
+    const tide={value:0},wake={value:new T.Vector3()};
+    sea.material.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{tide,wake});
+      s.vertexShader='varying vec2 waterXZ,relativeXZ;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        relativeXZ=position.xz;
+        waterXZ=position.xz+modelMatrix[3].xz;`);
+      s.fragmentShader='uniform float tide; uniform vec3 wake; varying vec2 waterXZ,relativeXZ;\n'+
+        s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 p=waterXZ;
+        float ridge=sin(p.x*1.8+p.y*3.4+tide+sin(p.x*.59-tide));
+        float crossing=sin(p.y*5.3-p.x*.73-tide*1.3+sin(p.x*2.4+p.y));
+        float swell=sin(p.x*.43+p.y*.22+tide*.6);
+        float detail=1.-smoothstep(18.,68.,length(relativeXZ));
+        diffuseColor.rgb*=.96+.1*swell+detail*(.065*ridge+.07*crossing);
+        float glint=smoothstep(1.81,2.,ridge+crossing);
+        float aft=-dot(relativeXZ,wake.xy);
+        float side=abs(dot(relativeXZ,vec2(wake.y,-wake.x)));
+        float trail=abs(side-2.32-.155*aft-.18*ridge);
+        float foam=wake.z*smoothstep(-4.,2.,aft)*(1.-smoothstep(4.,29.,aft))*
+          (1.-smoothstep(.02,.92,trail))*(.6+.28*crossing);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.86,.89),detail*(foam+.19*glint));
+        `);
+    };
     group.add(sea);
     function distance(x,z,roads){
       let best=100;
@@ -1614,12 +1642,15 @@
         starts.update(id,o.world,x,z,t);
       }
       sea.position.set(x,-.18,z);
+      tide.value=t;
+      wake.value.set(Math.sin(pose.yaw||0),Math.cos(pose.yaw||0),
+        pose.vessel==='boat'&&pose.progress>0&&pose.progress<1?1:0);
       tracks(id,pose,t,x,z);
       focusXZ.value.set(pose.x,pose.z);
       atlasOrigin.value.set(o.x,o.z);
       // The 640 m land discs cover the whole local mesh this far inland.
       // Avoid a false line of water behind the hills in high, clear views.
-      sea.visible=!vale.value||
+      sea.visible=!!pose.vessel||road.inChannel(land.channels,x,z,130)||!vale.value||
         !land.sites.some(s=>Math.abs(x-s.x)+Math.abs(z-s.z)<480);
       const w=road.wharf?.(id);
       if(w&&Math.hypot(x-w.x,z-w.z)<115){
@@ -1628,9 +1659,10 @@
         root.visible=true;root.position.set(w.x,0,w.z);root.scale.x=w.side;
         const until=leg.board-clock,leaving=until>20;
         const age=leaving?40-until:until;
-        ship.position.set(14.6,-.05+.04*Math.sin(clock*1.4),docked?0:-age*1.5);
-        ship.rotation.y=leaving?Math.PI:0;
-        ship.visible=age<19;
+        const approach=road.vesselPose(leg,leg.t0+(docked?0:age));
+        ship.position.set(approach.x*w.side,-.05+.04*Math.sin(clock*1.4),approach.z-10);
+        ship.rotation.y=(approach.yaw+(leaving||docked?0:Math.PI))*w.side;
+        ship.visible=age<19&&(pose.vessel!=='boat'||pose.waiting);
         ramp.visible=docked;
       }else if(harbor)harbor.root.visible=false;
       const i=Math.floor(x/size),j=Math.floor(z/size),key=[o.world,i,j].join('/');
@@ -2268,7 +2300,7 @@
         U.focusDistance.value=focusDistance;
         U.travelBlur.value=travelBlur;
         U.clarity.value=scene.userData.cavern?1.31:scene.userData.elmwood||0;
-        U.airScale.value=camera.userData.airScale || 1;
+        U.airScale.value=scene.userData.vessel ? .44 : camera.userData.airScale || 1;
         U.skyRay.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
         contacts.update(camera,Math.max(1.18,Math.min(2.55,main.height/510)));
         renderer.setRenderTarget(main); renderer.render(scene, camera);

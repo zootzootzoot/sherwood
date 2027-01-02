@@ -57,6 +57,8 @@ document.addEventListener('keydown', ev => {
   if (ev.key === ",") { ev.preventDefault(); U.acts.settings(); return; }
   if (!U.shortcuts) return;
   if(U.desktop?.active&&U.field(U.c))return;
+  // A is also the Market shortcut. Leave movement keys to the deck.
+  if(U.dock()&&U.c.fly&&G.road.crossing(U.c)&&/^Key[WASD]$/.test(ev.code))return;
   const key = TABS.find(t => t[2] === ev.key.toUpperCase());
   if (key) { ev.preventDefault(); U.acts.tab(key[0]); U.paint(1); }
 });

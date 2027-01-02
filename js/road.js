@@ -74,6 +74,9 @@ function network(c){
   link(0,7);link(7,108);link(29,36);link(29,76);link(42,125);link(0,164);link(65,16);
   link(108,65,'boat');link(108,16,'boat');link(164,77,'boat');
   link(42,29,'zeppelin');link(23,0,'boat');link(23,29,'zeppelin');
+  // The capital towers are faction restricted. Both factions can book
+  // the airship between Fusepowder Port and Gearsand.
+  link(176,223,'zeppelin');
   networks.set(c.f,edges);return edges;
 }
 G.road.passage=(c,to,from=c.at)=>{
@@ -678,6 +681,15 @@ G.road.mastery = (c, zone = L[c.trip?.at]?.z) => {
 const manual = c => G.road.mastery(c)?.on === false;
 const PACK = /^(food|potion|elixir|flask|bandage|fire|camp)$/;
 G.road.packable = (c, id) => { const it = G.item(id); return !!(it && it.cons && PACK.test(it.cons.kind)); };
+function supplies(c,bag){
+  for(const [id,n] of Object.entries(c.packed||{[c.set.food]:4,[c.set.elixir]:4,[c.set.potion]:5})){
+    const k=Math.min(n,c.bag[id]||0);
+    if(id&&k>0)bag[id]=k;
+  }
+}
+function debitPack(c,bag){
+  for(const id in bag){c.bag[id]-=bag[id];if(!c.bag[id])delete c.bag[id];}
+}
 // pack: {id:n} of consumables. Without one, the character takes what their settings use.
 G.road.start = (c, {to, pack, orders, party, company} = {}) => {
   if (c.trip||G.road.deployed(c)) return 'You are already out.'; if (c.fly) return 'You are still travelling.'; if (c.grief > c.t) return 'You are being patched up.';
@@ -700,10 +712,10 @@ G.road.start = (c, {to, pack, orders, party, company} = {}) => {
   if (to != null) { duty(c).place = to; if (duty(c).goal === 'quests' && L[to].k !== 'wild') duty(c).place = to; }
   const bag = {}, home = {gold:c.gold, bag:c.bag};
   if (pack) { for (const id in pack) { const n = pack[id]; if (!Object.hasOwn(c.bag, id) || !(n > 0) || !Number.isInteger(n) || c.bag[id] < n) return 'You do not have that to pack.'; if (!G.road.packable(c, id)) return 'Only food, drink, potions and camp supplies can be packed.'; } Object.assign(bag, pack); c.packed = {...pack}; }
-  else if (!stop) for (const [id, n] of Object.entries(c.packed || {[c.set.food]:4, [c.set.elixir]:4, [c.set.potion]:5})) { const k = Math.min(n, c.bag[id] || 0); if (id && k > 0) bag[id] = k; }
+  else if (!stop) supplies(c,bag);
   if(company?.potion&&G.loose(c,company.potion))bag[company.potion]=Math.min(2,G.loose(c,company.potion));
   if(company?.linen&&c.bag.n_4105)bag.n_4105=Math.min(company.linen,c.bag.n_4105);
-  for (const id in bag) { c.bag[id] -= bag[id]; if (!c.bag[id]) delete c.bag[id]; }
+  debitPack(c,bag);
   // Debit the departure pack before calculating what is missing at home.
   // Never deliver finished work into an already packed expedition.
   if(c.stock&&c.stock.maker!==c.id&&c.stock.maker!==company?.mate){
@@ -993,6 +1005,18 @@ const roll = c => {
 };
 const whoIs = foe => `${foe.n}, a level ${foe.lvl} ${G.t(G.RACES[foe.race].n).replace(/ \(.*/, '')} ${G.CLASSES[foe.cls].n}`;
 G.road.engage = (c, foe, until) => { // a hunt both sides know about: yours, or a real player's
+  if(c.fly){
+    const deck=G.road.contestedDeck(c);
+    if(!deck||!foe.pair||c.trip)return false;
+    // Keep banked possessions at home. Only the usual road supplies and
+    // equipment are at stake, even when boarding from the Travel panel.
+    const home={bag:c.bag,gold:c.gold},bag={};
+    supplies(c,bag);debitPack(c,bag);
+    c.bag=bag;c.gold=0;
+    G.road.roam(c,{op:'deckStop',id:deck.id});
+    c.trip={deck,at:deck.leg.from,base:deck.leg.from,phase:'camp',from:c.t,end:c.t,
+      since:c.t,home,start:{...bag},warm:0,wild:0,sup:K.supplies,kills:0};
+  }
   const t = c.trip; if (!t) return false; delete t.enterField; closeField(t); t.hunted = {until, foe, seen:c.t, prey:duty(c).foe === 'hunt' ? 1 : 0}; t.stalk = t.cue = null; t.heat = c.t + 2 * H;
   if (t.hunted.prey) say(c, `You pick up the trail of ${whoIs(foe)}.`, 'pvp'); return true;
 };
@@ -1027,9 +1051,27 @@ G.road.settle = (c, {result, by, hp, used, cd}) => {
     say(c, `You killed ${foe.n}. +${h} Honor`, 'pvp');
     if (foe.sim) { const drop = G.road.fallen(foe); G.road.spoils(c, drop); if (foe.back) c.rivals = c.rivals.filter(r => r !== foe && r.n !== foe.n); }
     c.safe = Math.max(c.safe || 0, duty(c).foe === 'hunt' ? 0 : c.t + 1200);
-  } else if (result === 'away') say(c, `You lost ${foe.n} among the trees.`, 'warn');
+  } else if (result === 'away') say(c, t.deck ? `You escaped ${foe.n} on deck.` : `You lost ${foe.n} among the trees.`, 'warn');
   else if (result === 'dropped') { const h = G.road.haul(c); out = {gold:c.gold, bag:c.bag, worn:[], pick:[]}; c.gold = 0; c.bag = {}; t.start = {}; delete t.finds; delete t.evidence; delete t.proofs; loseRelics(t); t.warm = 0; t.find = t.prize = null; c.safe = c.t + K.protect; if (foe.sim) remember(c, foe, out); say(c, `You dropped your bag to escape ${foe.n}. Lost`, 'bad', Math.round(h.worth)); }
   else { out = G.road.fall(c, {by:foe}); if (foe.sim) { const g = out.pick.length ? [out.pick.sort((a, b) => G.item(b).il * 9 + G.item(b).q * 40 - G.item(a).il * 9 - G.item(a).q * 40)[0]] : []; for (const id of g) G.road.takeWorn(c, id); out.worn.push(...g); out.pick = []; if (g.length) say(c, `${foe.n} took`, 'bad', 0, g[0]); remember(c, foe, out); } }
+  if(t.deck){
+    if(c.trip){
+      merge(t.home.bag,c.bag);
+      c.gold+=t.home.gold;c.bag=t.home.bag;c.trip=null;
+      // A long duel can reach port. Start the onward connection there
+      // instead of crediting a leg the winner never boarded.
+      if(c.t>=t.deck.leg.end){
+        const {to,manual}=c.fly;
+        c.at=t.deck.leg.to;c.fly=null;
+        if(c.at!==to)fly(c,to,manual);
+        else{
+          c.wake=c.t+K.rest;
+          if(manual)G.setAct(c,null);
+        }
+      }
+    }else c.fly=null; // fall() already restored the home inventory and inn.
+    G.road.resume(c);
+  }
   return out;
 };
 const remember = (c, foe, drop) => { const b = {...foe.bag}; merge(b, drop.bag); for (const id of drop.worn) b[id] = (b[id] || 0) + 1; c.rivals = [{...foe, back:0, gold:(foe.gold || 0) + drop.gold, bag:b, wins:(foe.wins || 0) + 1, t:c.t}, ...(c.rivals || []).filter(r => r.n !== foe.n)].slice(0, 5); };
@@ -1300,6 +1342,7 @@ for(const p of L){
 }
 G.road.onLand=(id,x,z)=>{
   const land=G.road.land(id);
+  if(G.road.inChannel?.(land.channels,x,z))return false;
   if(land.sites.some(p=>(x-p.x)**2+(z-p.z)**2<=640**2))return true;
   return land.roads.some(p=>{
     const dx=p.bx-p.x,dz=p.bz-p.z;
@@ -1357,6 +1400,68 @@ const wharves=new Map([164,77].map(id=>{
   return [o.world,{id,side,x:o.x,z:o.z+10,to:id===164?77:164}];
 }));
 G.road.wharf=id=>wharves.get(origins[id]?.world);
+// A chart ends in open water. Each direction traverses exactly the same
+// two approaches, with the change of atlas beyond the visible coastline.
+const ports=new Map();
+for(const [id,x,z,dx,dz] of [
+  [164,-14.6,10,-1,0],[77,14.6,10,.924,.383],
+  [108,-45,5,-1,0],[65,-74,5,-1,0],[16,78,5,1,0],
+  [23,0,86,0,1],[0,0,-98,0,-1]
+]){
+  const o=origins[id],land=G.road.land(id),pier=id===164||id===77;
+  const points=[{x,z,d:0}];
+  // Turn out of the two walkable slips before opening onto the estuary.
+  if(pier)for(let i=1;i<=12;i++){
+    const a=i*Math.acos(-dz)/12;
+    points.push({x:x+Math.sign(dx)*32*(1-Math.cos(a)),z:z-32*Math.sin(a)});
+  }
+  const last=points.at(-1);
+  points.push({x:last.x+dx*905,z:last.z+dz*905});
+  land.channels??=[];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],length=Math.hypot(b.x-a.x,b.z-a.z);
+    a.yaw=Math.atan2(b.x-a.x,b.z-a.z);
+    b.d=a.d+length;
+    const width=pier&&i<points.length-1?(i<4?3:7):9,flare=i===points.length-1 ? .105 : 0;
+    const reach=width+length*flare;
+    land.channels.push({x:o.x+a.x,z:o.z+a.z,dx:b.x-a.x,dz:b.z-a.z,length,width,flare,
+      left:o.x+Math.min(a.x,b.x)-reach,right:o.x+Math.max(a.x,b.x)+reach,
+      top:o.z+Math.min(a.z,b.z)-reach,bottom:o.z+Math.max(a.z,b.z)+reach});
+  }
+  ports.set(id,points);
+}
+G.road.inChannel=(channels,x,z,pad=0)=>{
+  if(!channels)return false;
+  for(const s of channels){
+    if(x<s.left-pad||x>s.right+pad||z<s.top-pad||z>s.bottom+pad)continue;
+    const a=x-s.x,b=z-s.z,u=clamp((a*s.dx+b*s.dz)/(s.length*s.length),0,1);
+    if((a-s.dx*u)**2+(b-s.dz*u)**2<(s.width+s.flare*u*s.length+pad)**2)return true;
+  }
+  return false;
+};
+const towers={23:[900,0],29:[920,0],42:[-1340,-1340],176:[920,0],223:[920,0]};
+G.road.vesselPose=(leg,time)=>{
+  const u=clamp((time-leg.t0)/(leg.end-leg.t0),0,1),arrival=u>=.5;
+  const at=arrival?leg.to:leg.from,frac=2*Math.min(u,1-u),flip=arrival?Math.PI:0;
+  const common={air:true,vessel:leg.kind,at,progress:u,waiting:time<leg.board};
+  if(leg.kind==='zeppelin'){
+    const [dx,dz]=towers[at]||[900,0];
+    return {...common,x:dx*frac,z:5+dz*frac,yaw:Math.atan2(dx,dz)+flip};
+  }
+  const points=ports.get(at);
+  if(!points)return {...common,x:0,z:5,yaw:flip};
+  // Ease out through the harbor before reaching cruising speed.
+  const d=points.at(-1).d*frac*(.12+.88*frac*(2-frac));
+  let i=1;
+  while(i<points.length-1&&points[i].d<d)i++;
+  const a=points[i-1],b=points[i],v=(d-a.d)/(b.d-a.d);
+  const yaw=a.yaw+((b.yaw??a.yaw)-a.yaw)*v;
+  return {...common,x:a.x+(b.x-a.x)*v,z:a.z+(b.z-a.z)*v,yaw:yaw+flip};
+};
+G.road.travelPose=(c,time=c.t)=>{
+  const leg=G.road.transit(c);
+  return leg&&leg.kind!=='flight'?G.road.vesselPose(leg,time):G.road.flightPose(c,time);
+};
 G.road.pier=(c,pos=c.trip?.roam)=>{
   if(!pos)return null;
   const o=origins[c.trip.at],w=wharves.get(o.world);
@@ -1373,6 +1478,7 @@ G.road.dryStep=(id,a,b,x,z)=>{
   if(G.hollows&&!G.hollows.step(id,a,b,x,z))return false;
   const o=origins[id],w=wharves.get(o.world);
   if(G.startWater&&!G.startWater.clear(o.world,o.x+a,o.z+b,o.x+x,o.z+z))return false;
+  if(G.road.inChannel(G.road.land(id).channels,o.x+x,o.z+z))return false;
   if(!w)return true;
   const u=(o.x+x-w.x)*w.side,v=o.z+z-w.z;
   if(u<0||u>32||v< -44||v>18)return true;
@@ -1639,8 +1745,16 @@ G.road.roam = (c, a) => {
   const invalid = 'Invalid exploration request.';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return invalid;
   const {op,x,z,place} = a, t = c.trip, r = t?.roam;
+  if(t?.deck)return 'Finish the encounter first.';
   if(op==='jump')return Object.keys(a).length===1?jump(c):invalid;
   if(op==='deck')return stepDeck(c,a);
+  if(op==='deckStop'&&Object.keys(a).length===2){
+    const run=G.road.crossing(c);
+    if(!run||run.id!==a.id)return 'Board this crossing first.';
+    const {x,z,yaw}=G.road.deckPosition(c);
+    c.fly.deck={id:run.id,x,z,yaw,start:c.t,end:c.t,toX:x,toZ:z};
+    return '';
+  }
   if(op==='disembark'&&Object.keys(a).length===1){
     const leg=G.road.transit(c);
     if(!leg?.vessel||c.t>=leg.t0||!c.fly.manual)return 'Wait until the next stop.';
@@ -1990,6 +2104,14 @@ G.road.crossing=c=>{
   return {id:leg.vessel+'/'+leg.t0,vessel:leg.vessel,depart:leg.t0,arrive:leg.end,
     underway:c.t>=leg.t0,progress:clamp((c.t-leg.t0)/leg.sec,0,1)};
 };
+G.road.contestedLine=leg=>!!leg?.vessel&&[leg.from,leg.to].every(i=>L[i].f==='B'&&!G.homeLand(L[i].z));
+G.road.contestedDeck=c=>{
+  if(!c?.fly||c.act?.t!=='road'||c.safe>c.t||c.stealth||c.hidden)return null;
+  const run=G.road.crossing(c);
+  if(!run?.underway)return null;
+  const leg=G.road.transit(c);
+  return G.road.contestedLine(leg)?{id:run.id,leg}:null;
+};
 // Deck coordinates are local metres. A move is one short segment, evaluated
 // on demand from the same clock as the carrier, including after reconnect.
 G.road.deckPosition=(c,time=c.t)=>{
@@ -2001,7 +2123,7 @@ G.road.deckPosition=(c,time=c.t)=>{
     for(const ch of String(c.id))h=Math.imul(h,31)+ch.charCodeAt(0)>>>0;
     return {x:(h%3-1)*.93,z:((h>>>4)%3-1)*.93,yaw:0,moving:false};
   }
-  const u=clamp((time-m.start)/(m.end-m.start),0,1);
+  const u=m.end>m.start?clamp((time-m.start)/(m.end-m.start),0,1):1;
   return {x:m.x+(m.toX-m.x)*u,z:m.z+(m.toZ-m.z)*u,yaw:m.yaw,moving:u<1};
 };
 G.road.deckBounds=kind=>({x:1.66,z:kind==='boat'?4.68:2.78});
@@ -2033,6 +2155,7 @@ const fly = (c,to,manual=false) => {
 G.road.transit=c=>{
   const f=c.fly;
   if(!f)return null;
+  if(c.trip?.deck)return c.trip.deck.leg;
   if(f.drop)return f;
   return f.legs?.find(l=>l.end>c.t)||f.legs?.at(-1)||{...f,kind:G.CONT[L[f.from].z]===G.CONT[L[f.to].z]?'flight':'boat'};
 };
@@ -2157,6 +2280,12 @@ G.road.departAt = c => Math.max(c.wake || 0, c.grief || 0, c.job ? c.job.t0 + c.
 G.sim.RUN.road = (c, a, max) => {
   if (c.trip?.party) return partyStep(c, max);
   const o = duty(c);
+  if(c.trip?.deck){
+    const t=c.trip;
+    if(t.phase==='fight')return max;
+    if(t.hunted.until>c.t+1e-6)return Math.min(max,t.hunted.until-c.t);
+    t.cue=null;meet(c);return 0;
+  }
   if(c.fly){
     const {end,to,manual}=c.fly,left=end-c.t;
     if(left>max)return max;

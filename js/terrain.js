@@ -157,6 +157,7 @@ function segment(r,x,z){
 // The nearest site can change by at most twice the radius relative to any other.
 function sampler(id,cx,cz){
   const land=G.road.land(id),dock=G.road.wharf(id),world=G.road.origin(id).world;
+  const channels=land.channels?.filter(s=>cx>s.left-32&&cx<s.right+32&&cz>s.top-32&&cz<s.bottom+32);
   let closest=Infinity;
   for(const a of land.sites)closest=Math.min(closest,Math.hypot(cx-a.x,cz-a.z));
   const sites=land.sites.filter(a=>Math.hypot(cx-a.x,cz-a.z)<closest+240);
@@ -176,7 +177,7 @@ function sampler(id,cx,cz){
     }
     for(const r of roads)trail=Math.min(trail,segment(r,x,z));
     const shore=Math.max(640-d,330-trail);
-    if(shore<0)return -.6;
+    if(shore<0||channels?.length&&G.road.inChannel(channels,x,z))return -.6;
     if(dock){
       const u=(x-dock.x)*dock.side,v=z-dock.z;
       if(u>5&&u<26&&v> -38&&v<12)return -.6;

@@ -962,7 +962,7 @@ U.updateExplore = (c,pos) => {
       near='board';
       const b=hud.querySelector('[data-site=board]');
       b.disabled=!pier.docked;
-      fieldText(b.firstElementChild,(pier.docked?'Board · ':'Waiting · ')+name+' · '+seconds+'s');
+      fieldText(b.firstElementChild,(pier.docked?'Board · ':'Waiting · ')+name+' · '+seconds+'s'+(G.online?' · Deck PvP':''));
     }
   }
   const district=G.cities?.local(c,pos),directory=hud.querySelector('[data-v=district]');
@@ -1287,7 +1287,8 @@ U.sheets.fly = c => {
     c.bag[G.PARACHUTE]?'Equip in either trinket slot to jump from a raven.':
     c.st.skyfall?'Equip this trinket to jump from a raven.':'Defeat a raid boss at level 60 to earn this reusable parachute.';
   const row=({p,path})=>`<div class="row"><div class="m"><b>${pn(p)}</b><small>${zone(p.z)} · ${U.dur(path.sec)}</small>
-    <small>${path.legs.length===1?travelName[path.legs[0].kind]:e(itinerary(path.legs))}</small></div>
+    <small>${path.legs.length===1?travelName[path.legs[0].kind]:e(itinerary(path.legs))}</small>
+    ${G.online&&path.legs.some(X.contestedLine)?'<small class="bad">Deck PvP · Packed supplies and worn gear at risk</small>':''}</div>
     ${U.btn('flyto',p.i,path.legs[0].vessel?'Book · '+Math.ceil(path.legs[0].t0-c.t)+'s':'Board','alt')}</div>`;
   return U.head('Flight paths & crossings','From '+G.t(at(c.at).n))+
     (harness?'<p class="lead">'+U.link(G.PARACHUTE)+' · '+harness+'</p>':'')+
@@ -1313,7 +1314,9 @@ U.jumpSite=c=>{
 };
 const aboard=c=>{
   const run=X.crossing(c),l=X.transit(c),waiting=l.vessel&&c.t<l.t0,later=c.fly.legs?.filter(q=>q.t0>=l.end)||[];
-  const lens=l.kind==='flight'&&G.stage?.on?'<small id="flightCamera">Drag to rotate · Scroll or pinch to zoom<span> · Home to reset</span></small>':'';
+  const close=run&&U.deckFocus===run.id;
+  const lens=G.stage?.on?'<small id="flightCamera">'+(run?'<span>WASD to walk · </span>':'')+
+    (close?'Tap the deck to move':'Drag to rotate · Scroll or pinch to zoom<span> · Home to reset</span>')+'</small>':'';
   if(l.drop)return `<div class="at"><div><small>${G.PARACHUTE} · Parachuting</small>
     <h2>${zone(at(l.to).z)}</h2><small>Near ${pn(at(l.to))} · ${G.risky(c,at(l.to).z)?'PvP territory':'Home territory'}</small></div></div>`+
     way('way','Touchdown')+lens;
@@ -1321,9 +1324,11 @@ const aboard=c=>{
   return `<div class="at"><div><small>${travelName[l.kind]} · ${pn(at(l.from))}</small><h2>${pn(at(l.to))}</h2>
   <small>${later.length>1&&innerWidth<900?later.length+' more legs to '+pn(at(c.fly.to)):later.length?'Then '+e(itinerary(later)):'Final stop · '+zone(at(l.to).z)}</small>
   ${l.vessel?`<p class="lead">${c.t<l.board?'At the dock · Boarding in '+U.dur(l.board-c.t):waiting?'Aboard · Departing in '+U.dur(l.t0-c.t):'Underway · Arriving in '+U.dur(l.end-c.t)}</p>`:''}
-  ${run?U.btn('deckView','',U.deckFocus===run.id?'Overview · Tap deck to move':'Walk the deck','alt'):''}
+  ${G.online&&X.contestedLine(l)?'<small class="bad">Deck PvP while underway</small>':''}
+  ${run&&!c.trip?.deck?U.btn('deckView','',close?'Overview':'Walk the deck','alt'):''}
   ${waiting&&c.fly.manual?U.btn('roam','disembark','Stay at '+pn(at(l.from)),'alt'):''}</div></div>`+
     way('way','Total time left')+
+    (c.trip?.hunted?.prey&&c.trip.phase!=='fight'?hunted(c):'')+
     (jump?`<div class="btns fill">${U.btn('roam','jump','Parachute','cta')}</div>
       <small id="jumpSite"></small>
       <small>Jumping ends the flight. Normal ground dangers apply on landing.</small>`:'')+lens;

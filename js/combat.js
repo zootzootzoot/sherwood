@@ -247,11 +247,37 @@ const make = (cls, o = {}) => {
 };
 const pool = f => { if (f.C.shapes) f.resName = f.form === 'cat' ? 'Energy' : f.form === 'bear' ? 'Rage' : 'Mana'; f.gcdLen = f.resName === 'Energy' ? 1 : 1.5; };
 const bank = f => { if (f.C.shapes) f[f.resName.toLowerCase()] = f.res; };
-const start = (a, b, seed = 1) => {
+// A deck encounter uses the same abilities, charges, control effects and
+// combat clock. Inputs and replay positions stay relative to the hull.
+const deckLimit = (deck,f) => {
+  const {x,z}=deck.bounds;
+  f.x=Math.max(-x,Math.min(x,f.x*.9144));
+  f.z=Math.max(-z,Math.min(z,f.z*.9144));
+  if(deck.leg.kind==='boat'){
+    const d=hypot(f.x,f.z-2.42);
+    if(d<.36){
+      f.x=d?f.x*.36/d:.36;
+      f.z=2.42+(d?(f.z-2.42)*.36/d:0);
+    }
+  }
+  f.x/=.9144;f.z/=.9144;
+};
+const start = (a, b, seed = 1, deck) => {
   for (const f of [a,b]) f.soloField = f.fieldHealer = false;
   a.side = 'a'; b.side = 'b'; const F = {t:0, a, b, s:Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0 || 1, log:[], used:{a:{}, b:{}}, over:null, how:null};
   const d = a.stealth || b.stealth ? 3 : 25; a.z = -d / 2; b.z = d / 2; b.yaw = PI;
   if (b.stealth) { b.z = a.z - 3; b.yaw = 0; } else if (a.stealth) { a.z = b.z + 3; a.yaw = PI; }  // an ambusher starts behind you
+  if(deck){
+    F.deck=deck;
+    for(const f of [a,b]){
+      const p=deck[f.side];
+      f.x=p.x/.9144;f.z=p.z/.9144;f.yaw=p.yaw;
+    }
+    if(dist(a,b)<.1){
+      b.x+=b.x>0?-BODY:BODY;
+      deckLimit(deck,b);
+    }
+  }
   return F;
 };
 
@@ -862,6 +888,12 @@ const step = F => {
     const anchor=F.terrainAnchor,ground=globalThis.WI?.hollows;
     const x0=f.x,z0=f.z;
     walk(F, f, e);
+    if(F.deck){
+      // Rails stop the body. Count actual running effort against the rail
+      // for escape, since neither ship has a 45-yard straightaway.
+      if(f.flee&&!f.push&&!hard(f))f.retreat=(f.retreat||0)+Math.min(hypot(f.x-x0,f.z-z0),runSpeed(f)*STEP*1.3);
+      deckLimit(F.deck,f);
+    }
     if(anchor&&ground&&(x0!==f.x||z0!==f.z)&&
       !ground.step(anchor.at,anchor.x+x0*.9144,anchor.z+z0*.9144,anchor.x+f.x*.9144,anchor.z+f.z*.9144)){
       f.x=x0;f.z=z0;
@@ -869,7 +901,7 @@ const step = F => {
   }
   if (F.foes) return settle(F);
   if (F.a.hp <= 0 || F.b.hp <= 0) { F.over = F.a.hp <= 0 && F.b.hp <= 0 ? 'both' : F.a.hp <= 0 ? 'b' : 'a'; F.how = 'death'; say(F, F.a.hp <= 0 ? F.a : F.b, 'death', {}); }
-  else { for (const f of Q) if (f.flee && dist(F.a, F.b) > ESCAPE) { F.over = f === F.a ? 'b' : 'a'; F.how = 'escaped'; say(F, f, 'escaped', {}); return F; } if (F.t > 180) { F.over = 'both'; F.how = 'time'; } }
+  else { for (const f of Q) if (f.flee && (F.deck?f.retreat:dist(F.a, F.b)) > ESCAPE) { F.over = f === F.a ? 'b' : 'a'; F.how = 'escaped'; say(F, f, 'escaped', {}); return F; } if (F.t > 180) { F.over = 'both'; F.how = 'time'; } }
   return F;
 };
 // ---------------------------------------------------------------- creatures and packs

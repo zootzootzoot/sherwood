@@ -37,6 +37,7 @@ const live = (o, send) => {
   const c = G.ui && G.ui.c, h = c && c.trip && c.trip.hunted; let base = null; try { if (h && h.foe) base = G.road.spec(c); } catch (x) {}
   const who = (v, b) => ({id:'', lvl:c ? c.lvl : 1, spec:0, gear:{}, bag:{}, ...b, name:b && b.name || v.n, cls:v.cls, race:v.race, body:v.body || b?.body, appearance:v.appearance || b?.appearance, hp:v.hp, maxHp:b && b.maxHp || v.max}), R = globalThis.FightPlayback(o, send);
   const spec = {seed:h ? Math.floor(h.until) >>> 0 : 1, kind:'ambush', place:'', look:'forest', hour:new Date().getHours(), ...base, first:o.foe.stealth ? 'foe' : 'me', me:{...who(o.you, base && base.me), spec:o.you.spec}, foe:who(o.foe, base && base.foe)};
+  if(o.vessel)spec.vessel=o.vessel;
   if (o.running) spec.running = true; // already under way: no opening scene
   if (o.you.foes) Object.assign(spec, {mobs:[], rival:spec.foe, only:o.side === 'b'}); // creatures are in it too, but whoever broke in came for the player alone
   const over = open(spec, () => o.you.foes ? chase(R.M, spec) : R.M); return {picture:R.picture, end:m => { R.end(m); return over; }, close:R.close};
@@ -86,13 +87,14 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const calm = S.calm;
   // The field uses real atlas metres. The ordinary duel keeps its legacy
   // staging scale. Both map actors, cues and thrown items through this frame.
-  const field=spec.mobs && spec.field, YD=field ? .9144 : 1.12;
+  const field=spec.mobs && spec.field,vessel=spec.vessel,YD=field||vessel ? .9144 : 1.12;
   const fieldCamera=field&&G.explore.sharedCamera(G.ui.c);
   let freeCamera=null, mouse=null, zoom=1;
   const desktopFight=matchMedia('(min-width:1100px) and (min-height:650px)');
   if(matchMedia('(pointer:fine)').matches)$('thumb').textContent='Drag to look · WASD to move';
   if(field)root.classList.add('fieldDuel');
   S.pause(true); const {scene, W, FX, post, R, z:roadZ, pace:LEVELS} = S.lend(true,field), U = post.U, cam = new T.PerspectiveCamera(50, 1, .05, 120);
+  let deck=vessel&&S.deckBattle(G.ui.c,vessel);
   const me = body('me', spec.me, scene), M = make(spec), pack = !!M.pack; me.dis = me.disTo = 0; const wearA = made.wearA || (made.wearA = new Wear(scene, true)); me.dye(G.CLASSES[spec.me.cls].col);
   // Everybody you fight has a record. The plain names (foe, fp, pf, wearB) always mean the one you are aiming at. A duel has just one.
   // Keep claimed residents excluded after their death animation is
@@ -100,9 +102,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   const engaged=new Set(), arriving=new WeakMap();
   // Keep combat distances and server positions planar. Apply height only
   // to rig roots, effect anchors and the camera at their rendered positions.
-  const floorY=(x,z)=>field ? G.terrain.local(field.at,x,z) : 0;
-  const gy=p=>field ? floorY(p.x,p.z) : Math.abs(p.x)>2.6 ? Land.hills(p.x,p.z) : 0;
+  const floorY=(x,z)=>deck?deck.y:field ? G.terrain.local(field.at,x,z) : 0;
+  const gy=p=>deck||field ? floorY(p.x,p.z) : Math.abs(p.x)>2.6 ? Land.hills(p.x,p.z) : 0;
   const eventPoint=(x,h,z)=>V(x,floorY(x,z)+h,z);
+  const deckPoint=(p,x,z)=>{
+    const a=Math.sin(deck.yaw),b=Math.cos(deck.yaw);
+    return p.set(deck.x+x*b+z*a,deck.y,deck.z+z*b-x*a);
+  };
+  const effect=(x,h,z)=>deck?deckPoint(V(),x*YD,z*YD).setY(deck.y+h):
+    eventPoint(ox+x*YD,h,spot+(z+1.5)*YD);
   const resident=v=>field && v.spawnId>1000;
   let foe, wearB, pf, fp; const recs = [], wears = made.wears || (made.wears = []), lookOf = v => v.look || G.monsterLook(v.n, TYPES[v.type]), bodyOf = (v,i) => {
     if(field){
@@ -123,7 +131,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   };
   const record = (id, v, f) => { let i = 0; while (recs.some(r => r.slot === i)) i++; const r = {id, slot:i, f, wear:wears[i] || (wears[i] = new Wear(scene)), p:{x:v.x || 0, z:v.z || 0, yaw:v.yaw || 0, px:v.x || 0, pz:v.z || 0, py:v.yaw || 0}, at:V(), last:V(), V:v, show:v.hp / v.max, dead:0, chip:null}; r.wear.clear(); syncPet(r.wear, v); recs.push(r); return r; }, aim = r => { foe = r.f; wearB = r.wear; pf = r.p; fp = r.at; aimed = r; }; let aimed = null;
   if (pack) { const vs = M.foes(); for (const [i,v] of vs.entries()) record(v.id, v, bodyOf(v,i)); aim(recs.find(r => r.id === M.view('b')?.id) || recs[0]); } else { aim(record('b', M.view('b'), body('foe', spec.foe, scene))); foe.dis = foe.disTo = 1; foe.dye(G.CLASSES[spec.foe.cls].col, spec.me.cls === spec.foe.cls); }
-  const wet = !field && /forest|night|jungle|swamp|gloom/.test(spec.look) && spec.seed % 5 < 2, day = () => W.day; W.setLook(spec.look, S.hour == null ? spec.hour : S.hour, true, field ? G.PLACE[field.at].z : null); W.settle(roadZ, null); W.storm(wet ? 1 : 0); W.update(0, roadZ, cam, true);
+  const wet = !vessel && !field && /forest|night|jungle|swamp|gloom/.test(spec.look) && spec.seed % 5 < 2, day = () => W.day; W.setLook(spec.look, S.hour == null ? spec.hour : S.hour, true, field ? G.PLACE[field.at].z : null); W.settle(roadZ, null); W.storm(wet ? 1 : 0); W.update(0, roadZ, cam, true);
   const site = W.amb; let wagon = false;
 
   // ---------- the rules ----------
@@ -312,7 +320,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'cast': { const t = e.end - M.t; if (e.ab === 'mcrush') { call0(name, 'Interrupt it, stun it or step away', false); snd('warnDodge', t); snd('roar'); A.flash.set(.7, .1, .03); ringOut(A.root.position, [1.5, .25, .08], 3.4, 40); if (R1.chip) buzz([20, 40, 20]); } motion(A, a.me && !a.spell ? 'drink' : 'throw', e.chan ? .3 : t, {after:e.chan ? .02 : 1}); A.charm = glow(e.ab); A.beam = e.chan ? e.ab : null; snd(e.chan && a.dmg ? 'dread' : 'disappearx'); if (!mineE) { snd('warnBlock'); const s = active().slots.find(x => x && x.can && x.lit && (info(x.id).kick || info(x.id).cc && !info(x.id).cast)); if (main && s && t > .8 && a.spell) teach('kck', `They’re casting ${name}`, `${Slots.name(s.id)} stops it`, s.id); } break; }
       case 'castEnd': { const was = A.beam; A.charm = A.beam = null; if (!mineE) unwarn(); if (was) { A.stop(); break; } if (info(e.ab).shot) { snd('bow1'); flying.push({t:0, a:A.at('wR', [0, .1, .2]), D, c:[1, .8, .4], arrow:1}); break; } cast(e.ab, A, D); if (a.pet) wear(A).snap(); break; }
       case 'windup': {
-        const t = e.end - M.t; if (a.thrown) { motion(A, 'throw', .26); later(.24, () => { const to = own.raw && own.raw.wind ? own.raw.wind.spot : {x:mineE ? pf.x : pm.x, z:mineE ? pf.z : pm.z}; fly = {t:0, d:Math.max(.1, t - .24), a:A.at('fR', [0, -.3, 0]), b:eventPoint(ox + to.x * YD, .1, spot + (to.z + 1.5) * YD)}; nade.visible = true; }); if (mineE) { taught('hid'); } else warn(name, t); }
+        const t = e.end - M.t; if (a.thrown) { motion(A, 'throw', .26); later(.24, () => { const to = own.raw && own.raw.wind ? own.raw.wind.spot : {x:mineE ? pf.x : pm.x, z:mineE ? pf.z : pm.z}; fly = {t:0, d:Math.max(.1, t - .24), a:A.at('fR', [0, -.3, 0]), b:effect(to.x,.1,to.z)}; nade.visible = true; }); if (mineE) { taught('hid'); } else warn(name, t); }
         break; }
       case 'windStop': case 'castStop': A.charm = A.beam = null; A.stop(); if (a.thrown) { nade.visible = false; fly = null; } if (!mineE) unwarn(); else if (e.why === 'moved') num('Cancelled', up(A), '#cfd8d2', 22); break;
       case 'hit': if (e.ab === 'pet') wear(A).snap(); // fall through
@@ -334,7 +342,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       case 'shieldBroke': num('Shield broken', up(A, .5), '#bfe9ff', 20); snd('snuff'); sparks(mid(A), 16, [.6, .85, 1.1], 4); break;
       case 'stealthIn': A.disTo = mineE ? .3 : 1; smoke(mid(A), 24, [.045, .03, .07], .9, .5); snd('disappearx'); if (!mineE) { hidT = 0; unwarn(); play(foe, 'crouch'); heat(.2); darkTo = .75; boltIn = 1.7; const g = M.slots.find(k => k && (info(k).thrown || info(k).sees)); if (!know.hid && g && M.t > 3) teach('hid', 'They’re gone', `${wet ? 'Watch the puddles' : 'Watch the dust'}. ${Slots.name(g)} flushes them out`, g); else call('They’re gone'); } break;
       case 'stealthOut': A.disTo = 0; if (!mineE) { foe.dis = Math.min(foe.dis, .6); darkTo = 0; heat(1); if (M.t > 3) { play(foe, 'leap', .06); foe.trR.on = .4; snd('ambush'); zoomFx = .09; } if (tip === 'hid') taught('hid'); } break;
-      case 'boom': { nade.visible = false; fly = null; if (!mineE) unwarn(); const p = eventPoint(ox + e.x * YD, .5, spot + (e.z + 1.5) * YD); snd('bomb'); flash(1.1, .65, .28); burst(p, 0xff8a35, 48); sparks(p, 60, [1, .5, .16], 10); smoke(p, 16, [.14, .11, .09], 1.1, .4); kickup(p, 26, 2.4); hit(.9, .08); zoomFx = .1; break; }
+      case 'boom': { nade.visible = false; fly = null; if (!mineE) unwarn(); const p = effect(e.x,.5,e.z); snd('bomb'); flash(1.1, .65, .28); burst(p, 0xff8a35, 48); sparks(p, 60, [1, .5, .16], 10); smoke(p, 16, [.14, .11, .09], 1.1, .4); kickup(p, 26, 2.4); hit(.9, .08); zoomFx = .1; break; }
       case 'heal': { const big = e.amt * scale[e.who] > spec.me.maxHp * .07; later(a.potion ? .45 : 0, () => { if (big) { snd(a.potion || e.ab === 'stone' ? 'potion' : 'holy'); burst(mid(A), 0x67ff6a, 16); pillar(A.root.position, [.35, 1, .32], 26); } if (e.amt > 4) num('+' + amt(e.amt, e.who), up(A), '#8bec77', big ? 38 : 19); if (friend) ally.show = e.hp / own.max; else if (mineE) show.a = e.hp / own.max; else R1.show = e.hp / own.max; bars(); }); break; }
       case 'flee': if (mineE) { me.stop(); call(ally ? 'Fall back together' : 'Run!', ally ? 'Make it to the road' : 'They’re after the bag now'); } else call('They’re running'); break;
       case 'cue': notice(e); break;
@@ -425,15 +433,28 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       if (o === pm && pos) v.set(ox + pos.x * YD, 0, spot + (pos.z + 1.5) * YD);
       else v.set(ox + (o.px + (o.x - o.px) * k + (o.sx || 0)) * YD, 0, spot + (o.pz + (o.z - o.pz) * k + 1.5 + (o.sz || 0)) * YD); if (o.sx || o.sz) { const f = Math.exp(-dt * 9); o.sx = Math.abs(o.sx) < .02 ? 0 : o.sx * f; o.sz = Math.abs(o.sz) < .02 ? 0 : o.sz * f; }
       // Blend only the initial turn off patrol, then follow combat yaw directly.
-      const yaw=lerpA(o.py,o.yaw,k);
+      if(deck){
+        // Derive animation velocity from steps on the planks. The speed of
+        // the vessel itself must never drive the run cycle.
+        const bounds=G.road.deckBounds(deck.vessel);
+        const x=T.MathUtils.clamp(v.x,-bounds.x,bounds.x);
+        const z=T.MathUtils.clamp(v.z-spot-1.5*YD,-bounds.z,bounds.z);
+        if(dt>0){
+          const a=lerpA(o.py,o.yaw,k),dx=(x-was.x)/dt,dz=(z-was.z)/dt;
+          f.vel.set(Math.cos(a)*dx-Math.sin(a)*dz,0,Math.sin(a)*dx+Math.cos(a)*dz).clampLength(0,7);
+        }
+        was.set(x,0,z);
+        deckPoint(v,x,z);
+      }
+      const yaw=lerpA(o.py,o.yaw,k)+(deck?.yaw||0);
       if(arriving.has(f)){
         const left=.16-arriving.get(f);
         f.root.rotation.y=lerpA(f.root.rotation.y,yaw,Math.min(1,dt/left));
         if(dt>=left)arriving.delete(f);
         else arriving.set(f,arriving.get(f)+dt);
       }else f.root.rotation.y=yaw;
-      if (dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
-    if (field || freeCamera || ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
+      if (!deck&&dt > 0) { const dx = (v.x - was.x) / dt, dz = (v.z - was.z) / dt, y = f.root.rotation.y; f.vel.set(Math.cos(y) * dx - Math.sin(y) * dz, 0, Math.sin(y) * dx + Math.cos(y) * dz).clampLength(0, 7); was.copy(v); } }
+    if (deck || field || freeCamera || ally || cue && cue.faced) return; if (hidden()) return; if (!pack) { viewTo = Math.atan2(mp.x - fp.x, mp.z - fp.z); return; }
     // With several, look at the one you aim at but lean towards the others who are close
     let x = 0, z = 0; for (const r of recs) { if (r.dead) continue; const dx = r.at.x - mp.x, dz = r.at.z - mp.z, l = Math.hypot(dx, dz) || 1, w = (r === aimed ? 2.2 : l < 14 ? 1 : .2) / l; x += dx * w; z += dz * w; } if (Math.hypot(x, z) > .3) viewTo = Math.atan2(-x, -z); };
   // Frame the entire pair and their threats along the road. The pilot and
@@ -476,7 +497,13 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     S.atlasCamera(cam,{x:mp.x,z:mp.z,...fieldCamera},focus,framing,dt,field.at);
     S.atlasView(G.ui.c,mp,cam,dt,field,recs.filter(r=>!r.dead&&r.f.dis<.97).map(r=>r.at),engaged,M.t||0);
   };
-  if(field){
+  if(deck){
+    dark=0;size();
+    me.dis=me.disTo=A0.stealth?.3:0;
+    foe.dis=foe.disTo=hidden()?1:0;
+    fight(false);
+    if(!spec.running)snd('ambush');
+  }else if(field){
     dark=0;
     for(const r of recs)r.f.dis=r.f.disTo=0;
     fight(false);
@@ -522,7 +549,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     else { wait = 3.8; play(me, 'die', 0, {speed:.9}); snd('lose'); slow = slowTo = .4; later(.6, () => { slowTo = 1; }); darkTo = .35; foe.stop(); later(.5, () => play(foe, 'gloat')); later(1.3, () => { snd('thud'); kickup(mp, 26, 1.6); call('You fell', '', true); }); shot([1.5, 1.7, 2.3], [.25, -.25, -1.7], 56, 1.1); }
     later(wait, leave); ended = 2; }); };
   const leave = () => { if (ended === 3) return; ended = 3; root.classList.add('out'); setTimeout(close, field ? 140 : 430); };
-  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false,field); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
+  const close = () => { if (dead) return; dead = true; for (const f of offs) f(); for (const f of [me, ...(ally ? [ally.f] : []), ...recs.map(r => r.f)]) { f.root.visible = false; f.cape.mesh.visible = f.trR.mesh.visible = f.trL.mesh.visible = false; f.stop(); } scene.remove(nade); if (ally) { ally.wear.clear(); scene.remove(ally.ring); } while (props.length) unprop(0); wearA.clear(); for (const r of recs) { r.wear.clear(); if (r.f.wild) Beast.give(r.f); } for (const b of ready) Beast.give(b); if (pack) Beast.trim(); scene.remove(mark, shade); Sound.muffle(false); heat(0); G.fights.now = null; document.documentElement.classList.remove('fighting'); S.lend(false,field||vessel); S.pause(false); root.remove(); if (M.close) M.close(); done(M.result()); };
   on(root, 'pointerdown', () => { if (ended === 2 && mode === 'cine' && endAt > 1.4) leave(); }); let endAt = 0;
 
   // ---------- touch and keys ----------
@@ -835,9 +862,9 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
   function steerStick(){
     const running=mouse?.buttons===3;
     const manual=M.live && (stick.id!==null || held.size>0 || running);
-    if(!ally&&!field&&!freeCamera&&!running)return M.move(-stick.x,-stick.y,manual);
+    if(!ally&&!field&&!deck&&!freeCamera&&!running)return M.move(-stick.x,-stick.y,manual);
     const v=active();
-    const heading=mouse?.buttons===1?mouse.heading:view;
+    const heading=(mouse?.buttons===1?mouse.heading:view)-(deck?.yaw||0);
     const yaw=(B0.x===undefined?v.yaw:Math.atan2(B0.x-v.x,B0.z-v.z))-heading;
     if(running)return M.move(Math.sin(yaw),-Math.cos(yaw),manual);
     return M.move(stick.x*Math.cos(yaw)-stick.y*Math.sin(yaw),
@@ -866,6 +893,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     real = Math.min(real, .05); clock += real; let dt; slow += (slowTo - slow) * Math.min(1, real * 9); if (stop > 0) { stop -= real; dt = real * .02; } else dt = real * slow; if (M.live && mode === 'fight' && !over) { dt = real; slow = 1; } if (ended === 2) endAt += real;
     for (let i = 0; i < q.length; i++) if ((q[i].t -= dt) <= 0) { const f = q.splice(i--, 1)[0].f; f(); if (dead) return; }
     if (tip && clock - tipAt > (tip === 'atk' ? (know.atk ? 4 : 8) : 3.2)) drop(); // the moment has passed
+    if(deck&&live())deck=S.deckBattle(G.ui.c,vessel);
     if (live()) { rules(dt); if (live()) hud(real); }
     for (const [button, p] of pending) if (M.ack >= p.n || clock >= p.until || !live()) {
       delete button.dataset.pending;
@@ -895,7 +923,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
       for(const r of recs)S.groundPet(r.wear,field.at);
     }
     for (const [i, f, k] of [[0, me, 'oL'], [1, me, 'oR'], [2, foe, 'oL'], [3, foe, 'oR']]) { W.feet[i].setFromMatrixPosition(f.B[k].matrixWorld); if (f.dis > .9) W.feet[i].y = 9; }
-    const lp = me.at('pelvis', [.3, .12, .3]); W.lantern.position.set(lp.x + (walking ? .95 : -.1), 1.5 + (field?me.root.position.y:0), mp.z + (walking ? -1.25 : .9)); W.lantern.intensity = (mode === 'fight' ? 2 : 2.8) * (1 - day() * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)) * (1 - dark * .8);
+    const lp = me.at('pelvis', [.3, .12, .3]); W.lantern.position.set(lp.x + (walking ? .95 : -.1), 1.5 + (field||deck?me.root.position.y:0), mp.z + (walking ? -1.25 : .9)); W.lantern.intensity = (mode === 'fight' ? 2 : 2.8) * (1 - day() * .85) * (1 + .09 * Math.sin(clock * 11) + .06 * Math.sin(clock * 23.7)) * (1 - dark * .8);
     if (wet) { boltIn -= dt; if (boltIn < 0 && mode === 'fight') { boltIn = rnd(9, 20); strike(rnd(.5, 1.8)); } } bolt = Math.max(0, bolt - real * 1.9); W.bolt.value = calm ? 0 : bolt * bolt * (bolt > .82 || bolt < .66 ? 1 : .15);
     if (wagon && Math.random() < dt * 34) { const a = rnd(-1.3, 1.3), z = site.group.position.z + site.z; FX.add(site.x + a, rnd(.8, 1.9), z + rnd(-.5, .5), rnd(-.2, .7), rnd(.9, 2.4), rnd(-.3, .3), {l:rnd(.8, 2.4), c:[1, .42, .1], s:rnd(.015, .04), glow:2.2, w:2.5, dr:.5}); if (Math.random() < .3) FX.add(site.x + a, 2.4, z, rnd(.1, .6), rnd(.7, 1.2), 0, {l:3, c:[.03, .028, .028], s:rnd(.5, .9), a:.32, gr:2.4}); }
     W.burst.intensity *= Math.exp(-real * 9); const cz = walking || !M.t ? mp.z : (mp.z + fp.z) / 2 + 2, cx = (mp.x + fp.x) / 2; if(field)fieldTerrain(dt); W.update(dt, field?mp.z:cz, cam, true); W.flake(FX, field?mp.z:cz, dt,field?mp.x:0); scene.fog.density = Math.min(scene.fog.density, .034 * (cam.userData.airScale || 1)); W.moon.intensity = W.moon.intensity * (1 - dark * .55) + W.bolt.value * 5; W.moon.target.position.x = cx; W.moon.position.x = cx+18*Land.MOON.x; W.moon.target.updateMatrixWorld();
@@ -908,7 +936,15 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     }
     trauma=Math.max(0,trauma-real*1.9);
     const tr=calm?0:trauma*trauma;
-    if(!field&&freeCamera&&live()){
+    if(deck){
+      const orbit=freeCamera||{cameraYaw:Math.PI-deck.yaw,cameraPitch:.68};
+      view=viewTo=-orbit.cameraYaw;
+      const target=hidden()?null:fp;
+      S.atlasCamera(cam,{x:mp.x,z:mp.z,...orbit},target,target?1:0,real);
+      cam.position.y+=deck.y;
+      cam.updateMatrixWorld();
+      S.atlasView(G.ui.c,deck,cam,dt);
+    }else if(!field&&freeCamera&&live()){
       S.atlasCamera(cam,{x:mp.x,z:mp.z,...freeCamera},null,0,real);
     }else if(!field){
     const k = 1 - Math.exp(-real * C.k); C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; if (live()) { const o = Math.abs(lerpA(view, viewTo, 1) - view); view = lerpA(view, viewTo, 1 - Math.exp(-real * (4 + Math.min(14, o * 12)))); } // swings faster the further they get round you
@@ -947,7 +983,7 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     syncPilot(); partyHud();
   }
   const api = G.fights.now = {get F() { return M.F; }, M, recs, frame, use, el, wearA, wearB, ally, select:selectPilot, get active() { return active(); }, get a() { return A0; }, get b() { return B0; }, stick, spec, get mode() { return mode; }, get ended() { return ended; }, get cue() { return cue; }, get view() { return view; }, set hands(v) { hands = v; }, me, foe, mp, fp, cam, R, W, close}; // for tests
-  if(!field){ const l = level; level = 0; size(); const hid = [nade, me.trR.mesh, me.trL.mesh, foe.trR.mesh, foe.trL.mesh], d = [me.dis, foe.dis]; hid.push(shade); hid.forEach(o => { o.visible = true; }); foe.dis = .5; foe.update(0); for (const b of ready) { b.root.visible = true; b.root.position.copy(fp); } U.zoom.value = .1; wearA.warm(true); wearB.warm(true); if (wet) W.reflect(R, cam); post.render(scene, cam); hid.forEach(o => { o.visible = false; }); U.zoom.value = 0; wearA.warm(false); wearB.warm(false); [me.dis, foe.dis] = d; for (const b of ready) Beast.give(b); level = l; size(); } // draw everything once, so nothing has to be prepared mid-fight
+  if(!field&&!deck){ const l = level; level = 0; size(); const hid = [nade, me.trR.mesh, me.trL.mesh, foe.trR.mesh, foe.trL.mesh], d = [me.dis, foe.dis]; hid.push(shade); hid.forEach(o => { o.visible = true; }); foe.dis = .5; foe.update(0); for (const b of ready) { b.root.visible = true; b.root.position.copy(fp); } U.zoom.value = .1; wearA.warm(true); wearB.warm(true); if (wet) W.reflect(R, cam); post.render(scene, cam); hid.forEach(o => { o.visible = false; }); U.zoom.value = 0; wearA.warm(false); wearB.warm(false); [me.dis, foe.dis] = d; for (const b of ready) Beast.give(b); level = l; size(); } // draw everything once, so nothing has to be prepared mid-fight
   else frame(0);
   let then = 0, soft = 1 / 60, rest = 0; const ts = [], pace = Pace(LEVELS, level, l => { level = l; resizePending=true; rest = 15; });
   const loop = t => { if (dead) return; requestAnimationFrame(loop); if (G.fights.step) return; const d = (t - then) / 1000; then = t; if (d > .5 && !M.live || d <= 0) return; soft += (Math.min(d, .05) - soft) * .2; frame(Math.abs(d - soft) < .006 ? soft : d); // steady steps hide small timing wobble
