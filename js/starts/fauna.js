@@ -4,7 +4,7 @@
 const G=globalThis.WI,{sin,cos,PI}=Math;
 const fauna=G.startFauna=[];
 function clearing(zone,x,z,name,build,r,yaw,distance=5,pitch=.34){
-  fauna.push({zone,world:G.CONT[zone],x,z,r,build,
+  fauna.push({fauna:true,zone,world:G.CONT[zone],x,z,r,build,
     view:[name,x-distance*sin(yaw),z+distance*cos(yaw),yaw,pitch]});
 }
 
@@ -22,7 +22,7 @@ function hares({part,stone,gem,cone,ground,animate}){
   for(const [x,z,k,d] of [[-1.1,0,1.23,1],[1.2,-.7,.97,-1],[2.1,.64,.71,-1]]){
     const h=ground(x,z);
     function shape(g,u,v,w,a,b,c,color,rz=0){
-      part(g,x+u*k*d,h+v*k,z+w*k,a*k,b*k,c*k,color,0,0,rz*d);
+      part(g,x+u*k*d,h+v*k,z+w*k,a*k,b*k,c*k,color,0,0,rz*d,color===fur||color===shadow?'hare':null);
     }
     shape(stone,-.18,.39,0,.93,.75,.58,fur);
     shape(stone,-.63,.46,0,.33,.32,.34,fur);
@@ -68,8 +68,9 @@ function moths({part,glow,post,stone,gem,ground,animate}){
       return {x:2.8*cos(a),y:2.45+.57*sin(a*3+i),z:1.45*sin(2*a),
         ry:.46*sin(a*3),rz:s*(.42+.86*sin(t*12+i))};
     });
-    part(gem,.39*s,0,-.15,.83,.1,.7,0x45d3ca,0,.44*s);
-    glow(gem,.43*s,.018,-.17,.55,.1,.47,0xa3fff6,0,.44*s);
+    part(gem,.39*s,0,-.15,.99,.11,.86,0x45d3ca,0,.44*s,0,'moth');
+    part(stone,.038*s,0,0,.09,.15,.63,0x35263a);
+    glow(gem,.057*s,.05,-.29,.062,.063,.11,0xffd675);
     part(gem,.27*s,0,.26,.35,.105,.73,0x698bd5,0,.24*s);
     glow(gem,.35*s,0,.61,.085,.088,.61,0x9ddcff,0,.24*s);
   }
@@ -107,8 +108,13 @@ function flight(bats){
       if(bats)for(const s of [-1,1])part(gem,.13*k*s,.21*k,.48*k,.13*k,.33*k,.11*k,dark);
       for(const s of [-1,1]){
         animate(t=>path(t,s));
-        part(gem,.63*k*s,.12*k,0,1.62*k,.21*k,.91*k,pale,0,-s*.13,s*.19);
-        part(gem,1.44*k*s,.12*k,-.18*k,1.19*k,.15*k,.57*k,dark,0,s*.48,-s*.18);
+        part(gem,.63*k*s,.12*k,0,1.62*k,.21*k,.91*k,pale,0,-s*.13,s*.19,bats?'bat':'gull');
+        for(let j=0;j<3;j++){
+          const span=(1.72-j*.19)*s;
+          part(gem,span*k,.064*k,(-.28-j*.087)*k,.71*k,.08*k,.25*k,
+            bats?0x613952:0x537598,0,s*(.54+j*.19),-s*.19,bats?'bat':'gull');
+        }
+        part(gem,1.44*k*s,.12*k,-.18*k,1.19*k,.15*k,.57*k,dark,0,s*.48,-s*.18,bats?'bat':'gull');
         if(bats)part(gem,.89*k*s,.09*k,-.32*k,.51*k,.13*k,.73*k,dark,0,-s*.3);
       }
     }
@@ -120,18 +126,18 @@ function sailback({part,stone,gem,cone,post,ground,animate}){
   const rock=0xaa6440,scale=0x385f56;
   part(stone,0,0,0,5.1,1.86,3.4,rock);
   part(stone,-.4,.74,0,3.7,.66,2.35,0xca8653);
-  part(stone,0,1.27,0,2.24,.73,.85,scale);
-  part(gem,-1.59,1.05,0,2.54,.53,.46,scale,0,.19,.24);
+  part(stone,0,1.27,0,2.24,.73,.85,scale,0,0,0,'scale');
+  part(gem,-1.59,1.05,0,2.54,.53,.46,scale,0,.19,.24,'scale');
   for(let i=0;i<8;i++){
     const x=i*.24-.85,h=.63+.47*cos(x*3);
-    part(cone,x,1.56+h*.39,0,.32,h,.19,i%2?0xf49134:0xb94129,0,0,.31);
+    part(cone,x,1.56+h*.39,0,.48,h*1.18,.19,i%2?0xf49134:0xb94129,0,0,.31);
   }
   for(const s of [-1,1])for(const d of [-1,1]){
-    part(stone,d*.61,1.2,s*.48,.52,.35,.67,scale,0,-s*d*.45);
+    part(stone,d*.61,1.2,s*.48,.52,.35,.67,scale,0,-s*d*.45,0,'scale');
     part(gem,d*.52,1.04,s*.81,.44,.21,.34,0x83a060);
   }
   swivel(animate,.85,1.38,t=>.07+.14*sin(t*1.86)+.05*sin(t*6));
-  part(stone,1.12,1.48,0,1.07,.58,.65,0x477f67);
+  part(stone,1.12,1.48,0,1.07,.58,.65,0x477f67,0,0,0,'scale');
   for(const s of [-1,1]){
     part(stone,1.28,1.59,s*.26,.16,.16,.13,0xffcc4d);
     part(gem,1.3,1.59,s*.31,.067,.12,.08,0x24233a);
@@ -148,7 +154,7 @@ function herd({part,stone,gem,post,cone,ground,animate}){
   for(const [x,z,k,d] of [[-2.4,-1,1.12,1],[2.2,.7,.83,-1],[3.1,-2.15,.6,-1]]){
     const h=ground(x,z),wool=k<.7?0xb96833:0x754225,mane=k<.7?0x864525:0x3e2925;
     function shape(g,u,v,w,a,b,c,color,rz=0){
-      part(g,x+u*k*d,h+v*k,z+w*k,a*k,b*k,c*k,color,0,0,rz*d);
+      part(g,x+u*k*d,h+v*k,z+w*k,a*k,b*k,c*k,color,0,0,rz*d,color===wool||color===mane?'bison':null);
     }
     shape(stone,-.27,1.23,0,2.97,1.62,1.49,wool);
     shape(stone,.59,1.6,0,1.92,2.12,1.76,mane);

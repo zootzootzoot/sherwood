@@ -10,6 +10,7 @@ H.build=root=>{
     cone=new T.ConeGeometry(.5,1,6),post=new T.CylinderGeometry(.46,.5,1,8);
   const obj=new T.Object3D(),v=V(),color=new T.Color();
   const matte=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const hideMat=G.fieldPaint?.wildlife(matte.clone())??matte;
   const painted=G.fieldPaint?.props(matte.clone())??matte;
   let cavern;
   // Column, row (from the bottom), and gain for the shared wall atlas.
@@ -34,7 +35,9 @@ H.build=root=>{
         v.applyMatrix4(obj.matrix);
         vertex(v.x,v.y,v.z,c,wear,shape===stone?.85:0);
       }
-      if(material===painted){
+      if(material===hideMat&&G.fieldPaint){
+        G.fieldPaint.appendUV(finishUV,shape,surface);
+      }else if(material===painted){
         const finish=c===gold?'brass':c===leather?'leather':c===0xd6a76a?'canvas':shape===stone?'stone':
           c===wood||c===dark||c===0xa27047||c===0xa67549||c===0x855939?'timber':null;
         G.fieldPaint?.appendUV(finishUV,shape,surface??finish,shape===box&&h<Math.max(w,d),-Math.sign(rz));
@@ -843,12 +846,13 @@ H.build=root=>{
   function deer(node,x,z,angle,young){
     const body=group(node,x,ground(x,z),z),neck=group(body,0,.98,.58);
     body.rotation.y=angle;body.scale.setScalar(young?.74:1.08);
-    const b=batch(body),n=batch(neck),hide=young?0xc88043:0x93552e;
-    b.part(stone,0,.93,0,.69,.76,1.82,hide);
+    const b=batch(body,hideMat),n=batch(neck,hideMat),hide=young?0xc88043:0x93552e;
+    b.part(stone,0,.93,0,.69,.76,1.82,hide,0,0,0,'deer');
+    b.part(stone,0,1.03,-.46,.76,.85,.92,hide,0,0,0,'deer');
     b.part(stone,0,.85,-.23,.64,.53,1.29,0xe2b880);
     b.part(gem,0,1.09,-.8,.25,.46,.21,0xffefc7,.45);
-    n.part(post,0,.34,.17,.39,.93,.38,hide,.46);
-    n.part(stone,0,.77,.48,.45,.49,.73,hide);
+    n.part(post,0,.34,.17,.39,.93,.38,hide,.46,0,0,'deer');
+    n.part(stone,0,.77,.48,.45,.49,.73,hide,0,0,0,'deer');
     n.part(stone,0,.68,.83,.22,.18,.16,dark);
     for(const s of [-1,1]){
       for(const c of [-1,1]){
@@ -861,6 +865,7 @@ H.build=root=>{
       n.part(gem,s*.23,.95,.37,.23,.47,.16,hide,0,0,-s*.96);
       n.part(stone,s*.185,.82,.62,.09,.084,.09,dark);
       if(!young){
+        n.part(post,s*.36,1.54,.04,.052,.4,.052,0xe3c68f,-.26,0,-s*.52);
         n.part(post,s*.19,1.2,.29,.07,.72,.07,0xe3c68f,-.54,0,-s*.4);
         n.part(post,s*.29,1.36,.31,.056,.42,.056,0xe3c68f,.34);
       }

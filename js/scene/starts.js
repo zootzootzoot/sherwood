@@ -39,6 +39,9 @@ G.buildStarts=(parent,sky)=>{
   const painted=matte.clone();
   painted.onBeforeCompile=matte.onBeforeCompile;
   G.fieldPaint?.props(painted);
+  const fur=matte.clone();
+  fur.onBeforeCompile=matte.onBeforeCompile;
+  G.fieldPaint?.wildlife(fur);
   const anchors=[];
   for(const [zone,data] of Object.entries(G.startingZones))
     for(const item of data.landmarks)anchors.push({...item,world:G.CONT[zone],zone});
@@ -77,7 +80,7 @@ G.buildStarts=(parent,sky)=>{
     const ground=(u,z)=>G.terrain.height(id,s.x+u,s.z+z)-height;
     root.position.set(s.x,height,s.z);parent.add(root);
     s.motion=[];
-    const groups=[],textured=!!s.shore||s.painted;
+    const groups=[],textured=!!s.shore||s.painted||s.fauna;
     function layer(fn){
       const node=fn?new T.Group():root;
       if(fn){root.add(node);s.motion.push({node,fn});}
@@ -107,7 +110,7 @@ G.buildStarts=(parent,sky)=>{
     s.build({T,root,sky,time,box,cone,post,stone,gem,ground,animate,sweep,
       part:(...args)=>current.solid.part(...args),glow:(...args)=>current.bright.part(...args)});
     for(const {node,solid,bright} of groups){
-      for(const [b,m] of [[solid,textured?painted:matte],[bright,lit]]){
+      for(const [b,m] of [[solid,s.fauna?fur:textured?painted:matte],[bright,lit]]){
         const g=b.geometry();if(!g)continue;
         const mesh=new T.Mesh(g,m);
         mesh.receiveShadow=m!==lit;

@@ -103,13 +103,18 @@ function cavern(mat,deposit){
 const surfaces={stone:1,timber:2,canvas:3,bone:4,brass:5,leather:6,shingle:7,
   ashlar:8,plaster:9,paving:10,thatch:11,
   spire:12,forge:13,grove:14,school:15,crag:16,bluff:17,crypt:18,stripe:19,wicker:20,
-  roadBadge:21,herb:22,rush:23};
+  roadBadge:21,herb:22,rush:23,deer:24,hare:25,bison:26,moth:27,gull:28,scale:29,bat:30};
 function appendUV(out,shape,finish,horizontal=false,roofSide=0){
   const {position,uv}=shape.attributes,index=shape.index;
   const id=surfaces[finish]||0;
   for(let i=0,n=index?index.count:position.count;i<n;i++){
     const j=index?index.getX(i):i;
     let u=uv?.getX(j)??0,v=uv?.getY(j)??0;
+    if(id>=24){
+      u=.5+(id===24?position.getZ(j):position.getX(j));
+      v=.5+([27,28,30].includes(id)?position.getZ(j):position.getY(j));
+      if(id===27)u*=.5;
+    }
     if(id===3){u=position.getZ(j)+.5;v=.5-roofSide*position.getX(j);}
     if(id===2&&horizontal)[u,v]=[v,u];
     // Inset each quadrant to keep bilinear samples off the neighbouring skin.
@@ -329,5 +334,46 @@ function road(s){
       diffuseColor.rgb*=mix(vec3(1.),clamp(pigment*pigment*pigment,.42,1.82),clayReady*(1.-verge));
       float damp=`);
 }
-G.fieldPaint={rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road,meadow};
+// Project each part before batching so patterns move with the joint.
+// Enemies already expose local positions, emission and metal masks.
+const pelts=pigment('art/field-fauna.webp?v=1146f17efb19');
+const enemies={wolf:7,spider:8,boar:2,bear:2,raptor:5,dragon:5};
+function wildlife(mat,kind){
+  const enemy=kind!==undefined,cell=enemies[kind];
+  if(enemy&&!Number.isInteger(cell))return mat;
+  const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-fauna-'+enemy;
+  mat.onBeforeCompile=(s,r)=>{
+    original.call(mat,s,r);
+    Object.assign(s.uniforms,{peltMap:pelts.map,peltReady:pelts.ready});
+    if(enemy)s.uniforms.speciesCell={value:cell};
+    else s.vertexShader='attribute vec3 finishUV; varying vec3 coatUV;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\ncoatUV=finishUV;');
+    s.fragmentShader=(enemy?'uniform float speciesCell;':'varying vec3 coatUV;')+
+      'uniform sampler2D peltMap; uniform float peltReady;\n'+s.fragmentShader.replace(
+      '#include <alphatest_fragment>',`
+      {
+        ${enemy?`
+          float tile=speciesCell;
+          vec2 st=1.-abs(mod(vec2(vO.z+.53*vO.x,vO.y)*.89+.5,2.)-1.);
+          float gain=(1.-coatData.x)*(1.-step(.001,vG));
+        `:`
+          float tile=max(0.,coatUV.z-24.);
+          vec2 st=clamp(coatUV.xy,0.,1.);
+          float gain=step(23.5,coatUV.z);
+        `}
+        vec2 origin=vec2(mod(tile,3.),2.-floor(tile/3.));
+        vec3 dye=texture2D(peltMap,(origin+.025+.95*st)/3.).rgb;
+        vec3 base=diffuseColor.rgb;
+        vec3 painted=base*clamp(dye*dye*4.,.26,2.6);
+        ${enemy?'painted=mix(base,painted,tile==2.? .47 : .72);':'painted=mix(painted,dye*dye,tile==3.? .94 : .48);'}
+        ${enemy?'':'if(tile==4. || tile==1.)painted=mix(dye*dye,base,.29);'}
+        diffuseColor.rgb=mix(base,painted,gain*peltReady);
+      }
+      #include <alphatest_fragment>`);
+  };
+  return mat;
+}
+
+G.fieldPaint={wildlife,rockShader,rockMaterial,cavern,appendUV,props,weeds,trunk,crown,road,meadow};
 }

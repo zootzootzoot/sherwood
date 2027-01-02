@@ -421,7 +421,9 @@
 
   class Creature {
     constructor(kind, colour, scene, opt = {}) {
-      const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost }); this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
+      const plan = (PLAN[kind] || PLAN.wolf)(hex(colour || '#7a6a55'), opt.cloth && hex(opt.cloth)); this.kind = kind; this.mat = skin({ ...(ROUGH[kind] || {}), ghost: plan.ghost });
+      globalThis.WI?.fieldPaint?.wildlife(this.mat,kind);
+      this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); this.P = {}; this.gait = plan.gait; this.size = opt.size || 1; this.h = plan.h * this.size;
       if(this.size>1.2) leaderGear(plan,kind);
       for (const n in plan.parts) { const [q, at] = plan.parts[n], m = q.mesh(this.mat,at,plan); m.position.set(...at); m.userData.at = at; this.tilt.add(m); this.P[n] = m; }
       if(this.P.sting){
