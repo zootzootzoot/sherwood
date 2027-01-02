@@ -99,12 +99,12 @@
         .replace('#include <color_fragment>', `#include <color_fragment>
         if(uT.x+uT.y+uT.z>0.&&vT.z>1.5&&vT.z<2.5){float hi=max(vColor.r,max(vColor.g,vColor.b)),lo=min(vColor.r,min(vColor.g,vColor.b));if(hi-lo>hi*.6)diffuseColor.rgb=uT*hi;}
         float dz=1.;if(uD>.001){dz=fbm(vO.xy*7.+vO.zx*5.)*1.05;if(dz<uD*1.25-.05)discard;}
-        vec2 tu=vT.xy*(vT.z<.5?3.2:vT.z<1.5?9.:vT.z<2.5?6.:5.);vec4 dt=vT.z>3.5?vec4(.5,.5,.76,1.):texture(uDt,vec3(tu,floor(vT.z+.5)));float g0=fbm(vO.xy*4.+vO.z*3.);
+        vec2 tu=vT.xy*(vT.z<.5?3.2:vT.z<1.5?6.:vT.z<2.5?6.:5.);vec4 dt=vT.z>3.5?vec4(.5,.5,.76,1.):texture(uDt,vec3(tu,floor(vT.z+.5)));float g0=fbm(vO.xy*4.+vO.z*3.);
         float isMail=step(.5,vT.z)*step(vT.z,1.5);
         float portrait=step(3.5,vT.z)*step(vT.z,7.5);
         float paint=clamp(uPaint,0.,1.);
         vec3 raw=diffuseColor.rgb;
-        diffuseColor.rgb*=mix(.5+.9*g0,.42+1.15*g0,vM)*mix(1.,.25+1.15*dt.b,isMail)*mix(1.,.62+.5*dt.b,step(1.5,vT.z));
+        diffuseColor.rgb*=mix(.5+.9*g0,.42+1.15*g0,vM)*mix(1.,.56+.72*dt.b,isMail)*mix(1.,.62+.5*dt.b,step(1.5,vT.z));
         // Brush marks in local bind space stay fixed to each moving part.
         vec2 grainUV=vec2(13.*vO.x+7.*vO.z,37.*vO.y-16.*vO.x);
         float stroke=fbm(grainUV+g0*1.4)-.48;
@@ -127,7 +127,7 @@
         float fabric=max(1.-step(.04,vM),step(7.5,vT.z)+step(1.5,vT.z)*step(vT.z,2.5));
         float tile=metal>.5?5.:mix(6.,7.,fabric);
         vec2 motif=vec2(vO.x+.16*vO.z,vO.y)*1.48;
-        float strength=mix(.99,.92,metal);
+        float strength=mix(.99,.92,metal)*(1.-.84*isMail);
         float goldTrim=smoothstep(.4,.66,raw.g/max(.01,raw.r))*step(raw.b*1.6+.015,raw.r)*metal;
         float blade=0.;
         float family=floor(vHeld+.5);
@@ -153,6 +153,12 @@
         float coverage=forgeReady*paint*(1.-portrait)*fade*step(max(raw.r,max(raw.g,raw.b)),1.01);
         float mid=tile==7.? .31 : tile==6.? .39 : .51;
         base*=1.+clamp((tone-mid)*strength,-.56,.84)*coverage;
+        // Run the timber along long nonmetal shafts, leaving wraps intact.
+        if(family>.5&&family!=2.&&metal<.5&&abs(vO.y)>.12&&vM<.16&&max(raw.r,max(raw.g,raw.b))<1.){
+          vec2 grain=vec2((vO.x+.6*vO.z)*3.1,vO.y*.74);
+          vec3 wood=texture2D(shaftWood,grain).rgb;
+          base*=mix(1.,clamp(wood.r*wood.r*3.35,.48,1.64),paint*woodReady*.76);
+        }
         diffuseColor.rgb=mix(diffuseColor.rgb,base,paint);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.88,clamp(.25+.39*g0-.1*(dt.b-.4),.23,.66),vM);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM*mix(.53,.86,blade);roughnessFactor=max(roughnessFactor,mix(.68,.4,blade));')
@@ -395,6 +401,7 @@
     // The mantle has a second influence over the sword arm. Its hem
     // stitching shares the same weights, including in the shadow pass.
     let drape=false;
+    const string=main?.slot==='ra';
     names.forEach((k,i)=>{
       const g=B[k].geometry,n=g.attributes.position.count,b=new T.Bone();
       for(const a in sizes) A[a].set(g.attributes[a].array,at*sizes[a]);
@@ -402,10 +409,13 @@
       for(let v=at;v<at+n;v++){
         A.aK[v]+=offset;
         si[v*4]=i; sw[v*4]=1;
+        // Only the two inner rings move. The outer ends stay on the limbs.
+        if(string&&k==='wR'&&v-at>=g.userData.stringStart&&Math.abs(A.position[3*v+1])<.01)
+          si[v*4]=names.length;
         if(k==='chest'&&A.aK[v]>=8){
           const x=A.position[3*v],y=A.position[3*v+1];
           const weight=T.MathUtils.smoothstep(-x,.08,.32)*(1-T.MathUtils.smoothstep(y,.21,.53));
-          si[v*4+1]=names.length; sw[v*4+1]=weight; sw[v*4]=1-weight;
+          si[v*4+1]=names.length+Number(string); sw[v*4+1]=weight; sw[v*4]=1-weight;
           drape=true;
         }
       }
@@ -413,12 +423,13 @@
       while(B[k].children.length)b.add(B[k].children[0]);
       g.dispose();root.add(b);bones.push(b);B[k]=b;
     });
+    if(string){B.nock=new T.Bone();root.add(B.nock);bones.push(B.nock);}
     if(drape){B.drape=new T.Bone();root.add(B.drape);bones.push(B.drape);}
     const g = new T.BufferGeometry(); for (const a in sizes) g.setAttribute(a, new T.BufferAttribute(A[a], sizes[a])); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
     const m = new T.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); m.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4()); return m; }
   // Bind carry points to the actual grips. The rotation, shaft and secondary
   // hand all follow the same transform during wind-up, impact and recovery.
-  const support = {S:-.15, M:-.233, A:-.252, T:-.358, P:-.394, gu:.312};
+  const support = {S:-.15, M:-.233, A:-.252, T:-.358, P:-.394, gu:.265};
   const tips = {T:.89, P:1.24, S:1.24, M:.87, A:.89, s:.95, m:.61, a:.64, d:.49, gu:.805, ra:.73};
   function carriage(f,lean) {
     const slot=f.main?.slot, staff=slot==='T', bow=slot==='ra', rifle=slot==='gu', pole=slot==='P';
@@ -478,12 +489,39 @@
       stance.RH=[-.171,-.018,.323];
       stance.rd=[.752,.486,.557];
     }
+    // Broader frames brace lower, but width must not also fan the
+    // weapon out. Use the shoulder as the anchor and factor in arm reach.
+    const axe=slot==='a', reach=f.L.ua+f.L.fa;
+    const brace=T.MathUtils.smoothstep(hx,.25,.37);
+    if(axe){
+      stance.hip=[-.035*brace,.93-.115*brace,-.02];
+      stance.LF=[spread+.11*brace,0,.175+.085*brace];
+      stance.RF=[-spread-.023-.105*brace,0,-.164-.046*brace];
+      stance.tor=[lean+.055+.19*brace,-.065,-.04];
+      stance.hd=[-lean-.055-.19*brace,.065];
+      stance.RH=[-hx-.14,.22-reach*(.88-.17*brace),.105+.115*brace];
+      stance.rd=[-.19,-.21+.12*brace,1];
+      if(!dual&&!shield)stance.LH=[hand+.05*brace,-.26,.12+.13*brace];
+    }
+    if(staff){
+      stance.tor=[lean+.018,.105,0];stance.hd=[-.05-lean,-.105];
+      stance.RH=[-hand-.085,.02,.33];stance.rd=[0,1,.02];
+      stance.LH=[hand-.04,-.30,.08];
+    }
     const pose = changes=>{
       const keys={...stance,...changes};
       const stride=(f.L.th+f.L.sh)/.92;
       keys.hip=keys.hip.map((v,i)=>i===1 ? .09+(v-.09)*stride : v);
       for(const name of ['LF','RF']) keys[name]=keys[name].map((v,i)=>i===2?v*stride:v);
       const p=fromKeys(f.kind,keys,f.L);
+      if(axe){
+        // Author the low carry in the actor's frame. A forward torso lean
+        // should not drive the blade into the ground.
+        const torso=new T.Quaternion().fromArray(p,7);
+        const grip=basis(V(...keys.rd).normalize(),V(-1,0,.24));
+        grip.multiply(new T.Quaternion().setFromAxisAngle(V(0,1,0),-.48));
+        grip.premultiply(torso.invert()).toArray(p,31);
+      }
       if(bow || rifle) {
         const yaw=bow ? changes.hd ? -.50 : -1.28 : 1.57;
         new T.Quaternion().fromArray(p,31).multiply(new T.Quaternion().setFromAxisAngle(V(0,1,0),yaw)).toArray(p,31);
@@ -491,7 +529,7 @@
       return p;
     };
     f.ready=pose({});
-    f.carry=pose(staff?{RH:[-.174,.118,.365],rd:[-.454,.776,.415]}:
+    f.carry=pose(axe?{}:staff?{RH:[-hand-.09,.11,.36],rd:[-.11,.95,.29]}:
       heavy?{RH:[-.114,.025,.354],rd:[-.536,.318,.782]}:
       bow||rifle?{}:{RH:[-hand,-.152,.16],rd:[-.284,-.422,.90]});
     // The right hand drives the focus forward. A bow instead extends the
@@ -505,7 +543,7 @@
       {hip:[.021,.876,.076],tor:[.173,.281,.042],hd:[-.116,-.269],RH:[-.145,.245,.532],
         rd:[-.278,.508,.84],LH:[.36,.011,.163]};
     f.castKeys=[{t:.175,p:pose(wind)},{t:.28,p:pose(release),fast:true},{t:.368,p:pose(release)},{t:.748,p:f.ready}];
-    f.grip=bow?V(0,0,-.26):support[slot]?V(0,support[slot],0):null;
+    f.grip=bow?V(0,0,-.26):support[slot]?V(slot==='gu'?-.062:0,support[slot],0):null;
     f.tipHeight=tips[slot]||.12;
   }
 
@@ -592,6 +630,7 @@
       this.main=main; this.off=off; this.lookKey=key;
       this.robe=!!eq.ch && WI.item(eq.ch)?.arm==='c';
       carriage(this,lean);
+      this.restWeight=1;
       this.cur.set(this.ready);
       for(const trail of [this.trL,this.trR]){
         trail.h=[]; trail.a.value=trail.on=0; trail.mesh.visible=false;
@@ -642,7 +681,7 @@
         const stride=this.root.scale.x*(this.L.th+this.L.sh)/.92;
         this.gait += dt / (1.23*Math.max(.65,Math.sqrt(stride))); this.walk = this.gait * Math.PI * 2;
         sample(o, SHIELD.stride, this.gait * 1.23, true);
-        if (this.grip || this.off || this.main?.slot==='d') {
+        if (this.grip || this.off || ['a','d'].includes(this.main?.slot)) {
           mix(o,o,this.carry,this.grip ? .93 : .77,15,35);
           o[26]+=.022*Math.cos(this.walk*2-.5);
         }
@@ -670,7 +709,7 @@
         qb.fromArray(o,11).multiply(qa).toArray(o,11);
       }
       return o; }
-    update(dt) {
+    update(dt,groundAt) {
       this.u.uFloor.value=this.root.position.y;
       this.blinkIn=(this.blinkIn??3)-dt;
       if(this.blinkIn<0) this.blinkIn=3.8+1.5*Math.sin(this.clock*1.32);
@@ -703,14 +742,16 @@
           this.cur.set([-side*.05,-.56,.64,side*.4,-.69,.25],side>0?15:25);
         }
       }
-      this.solve();
+      const resting=!this.act&&!this.riding&&this.mode!=='walk'&&this.v.lengthSq()<.01;
+      this.restWeight+=((resting?1:0)-this.restWeight)*(1-Math.exp(-dt*(resting?10:28)));
+      this.solve(groundAt);
       this.dis += (this.disTo - this.dis) * Math.min(1, dt * 5); this.u.uD.value = this.dis < .01 ? 0 : this.dis; const vis = !!this.demo && this.dis < .97; this.body.visible = this.B.head.visible = vis; this.cape.mesh.visible = vis && this.cloaked; if (this.B.eyes) this.B.eyes.opacity = this.dis > .4 ? 0 : 1;
       this.flash.multiplyScalar(Math.exp(-dt * 11)); this.u.uF.value.copy(this.flash);
       this.root.updateMatrixWorld(true); if (this.cloaked) this.cape.update(dt, this.B.chest, this.root, this.clock, this.gust);
       if (!vis || !this.off?.mel) this.trL.on=0; if (!vis || !this.main?.mel) this.trR.on=0;
       const bl = this.tipHeight, tb = V(0, .2, 0).applyMatrix4(this.B.wR.matrixWorld), tt = V(0, bl, 0).applyMatrix4(this.B.wR.matrixWorld); this.trR.update(dt, tb, tt); this.tip = tt;
       if (!this.hero) this.trL.update(dt, V(0, .1, 0).applyMatrix4(this.B.wL.matrixWorld), V(0, .5, 0).applyMatrix4(this.B.wL.matrixWorld)); }
-    solve() {
+    solve(groundAt) {
       const c = this.cur, L = this.L, B = this.B, leg = L.th + L.sh, arm = L.ua + L.fa, Qp = new T.Quaternion().fromArray(c, 3), Q = new T.Quaternion().fromArray(c, 7), Qh = new T.Quaternion().fromArray(c, 11);
       const kq = qa.setFromEuler(new T.Euler(this.kick.z, this.kick.y, -this.kick.x)).clone(); Q.premultiply(kq); Qh.premultiply(kq);
       const far = this.free ? 9 : .34, cl = v => Math.max(-far, Math.min(far, v)), hip = V(cl(c[0] * leg), (c[1] - .08) * leg + ANKLE + .04, cl(c[2] * leg)); if (!this.free && hip.y > 1.0) hip.y = 1.0 + (hip.y - 1.0) * .4;
@@ -728,7 +769,39 @@
       const right=cp(V(-L.sx,L.sy,0)), left=cp(V(L.sx,L.sy,0));
       const wrist=cp(V(c[25]*arm-L.sx,c[26]*arm+L.sy,c[27]*arm));
       const rotation=B.wR.quaternion.fromArray(c,31).premultiply(Q).normalize();
-      const offset=this.grip?.clone().applyQuaternion(rotation);
+      const draw=B.nock&&this.name==='throw'&&this.act
+        ? .24*T.MathUtils.smoothstep(this.act.t,0,.17)*(1-T.MathUtils.smoothstep(this.act.t,.255,.29)):0;
+      // A staff plants beside the caster at rest. Release it smoothly on
+      // the first step or cast, keeping the free hand available for spells.
+      const staff=this.main?.slot==='T';
+      let footHeight;
+      if(staff){
+        const weight=this.restWeight;
+        wrist.lerp(V(-L.sx-.215,L.staffLength+.022,.31),weight);
+        rotation.slerp(new T.Quaternion(),weight);
+        if(!this.act&&!this.riding){
+          // Transform the ferrule into the same terrain frame as the feet.
+          // The shaft's end band extends 22 mm below the wooden core.
+          const tip=V(0,-L.staffLength-.022,0).applyQuaternion(rotation);
+          const sample=wrist.clone().add(tip).multiply(this.root.scale)
+            .applyQuaternion(this.root.quaternion).add(this.root.position);
+          const ground=groundAt?groundAt(sample.x,sample.z):this.root.position.y;
+          footHeight=(ground-this.root.position.y)/this.root.scale.y-tip.y;
+          wrist.y=Math.max(footHeight,T.MathUtils.lerp(wrist.y,footHeight,weight));
+          if(weight>.999){
+            // Constrain reach along the shaft. Clamping radially toward
+            // the shoulder would move the sampled point on steep slopes.
+            const dx=wrist.x-right.x,dz=wrist.z-right.z;
+            const rise=Math.sqrt(Math.max(0,(arm*.995)**2-dx*dx-dz*dz));
+            wrist.y=T.MathUtils.clamp(wrist.y,right.y-rise,right.y+rise);
+          }
+        }
+      }
+      const offset=staff?null:this.grip?.clone();
+      if(offset){
+        offset.z-=draw;
+        offset.applyQuaternion(rotation);
+      }
       if (offset) {
         const front=V(0,0,1).applyQuaternion(Q);
         const clearance=Math.max(0,.262-Math.min(0,offset.dot(front))-wrist.clone().sub(right).dot(front));
@@ -744,6 +817,14 @@
         const sj=s>0 ? left : right;
         const target=s<0 ? wrist.clone() : offset ? wrist.clone().add(offset) :
           cp(V(c[at]*arm+L.sx,c[at+1]*arm+L.sy,c[at+2]*arm));
+        // Apply the same lateral limits to both hands after torso rotation.
+        // Preserve authored attacks and the shared two-hand reach solution.
+        const item=s>0?this.off:this.main;
+        const carry=!offset&&!staff&&item?.mel&&!this.riding?this.restWeight:0;
+        if(carry){
+          const side=s*(target.x-hip.x);
+          target.x+=s*carry*(T.MathUtils.clamp(side,L.sx+.055,L.sx+.26*arm)-side);
+        }
         const elbow=V(c[at+3],c[at+4],c[at+5]).add(V(s*.05,-.05,-.04));
         if(offset) elbow.lerp(V(s*.49,-.48,-.36),.72);
         const hand=limb(sj,target,elbow.applyQuaternion(Q),L.ua,L.fa,B['u'+k],B['f'+k],V(0,0,1).applyQuaternion(Q));
@@ -752,9 +833,37 @@
           held.quaternion.fromArray(c,21).premultiply(Q);
           if (this.off?.slot==='sd') {
             if(!this.hero) held.quaternion.copy(Q);
-            held.position.add(V(0,-.03,.075).applyQuaternion(held.quaternion));
+            held.position.add(V(0,0,.091).applyQuaternion(held.quaternion));
           } else if (this.hero && this.off?.mel) held.quaternion.multiply(qa.setFromAxisAngle(V(1,0,0),Math.PI*.5));
         }
+        if(carry){
+          const axis=V(0,1,0).applyQuaternion(held.quaternion);
+          const length=tips[item.slot]||.7;
+          const limit=T.MathUtils.clamp(.26*arm/length,.12,.42);
+          const aim=axis.clone();
+          const lateral=s*T.MathUtils.clamp(s*axis.x,-.055,limit);
+          aim.x=0;
+          if(aim.lengthSq()<1e-6)aim.z=1;
+          aim.setLength(Math.sqrt(1-lateral*lateral));
+          aim.x=lateral;
+          if(aim.lengthSq()>.01){
+            const delta=new T.Quaternion().setFromUnitVectors(axis,aim.normalize());
+            held.quaternion.premultiply(new T.Quaternion().slerp(delta,carry));
+          }
+        }
+        // On steep banks the arm can reach its limit. Let the staff slide
+        // through the closed hand instead of stretching the skeleton.
+        if(s<0&&footHeight!==undefined&&this.restWeight>.999)
+          held.position.y=footHeight;
+        const fist=B['hand'+k];
+        fist.position.copy(hand);
+        if(s>0&&offset)fist.quaternion.copy(rotation);
+        else if(s>0?this.off:this.main)fist.quaternion.copy(held.quaternion);
+        else fist.quaternion.copy(B['f'+k].quaternion).multiply(qa.setFromAxisAngle(V(0,0,1),-s*Math.PI/2));
+      }
+      if(B.nock){
+        B.nock.quaternion.copy(rotation);
+        B.nock.position.set(0,0,-draw).applyQuaternion(rotation).add(B.wR.position);
       }
       if(B.drape){
         const pull=B.fR.position.clone().sub(right).applyQuaternion(Q.clone().invert());

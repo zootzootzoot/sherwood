@@ -372,6 +372,7 @@ const placeMark = () => {
 // A field uses local coordinates. The scrolling Road's z anchor stays frozen
 // until the hero rejoins it. Pick the visible atlas triangles after rebasing.
 let inField=false, fieldSite=null;
+const fieldGround=(x,z)=>G.terrain.local(fieldSite,x,z);
 const ray=new T.Raycaster(), hit=V();
 S.groundPoint = (x,y) => {
   if(!inField || S.busy) return null;
@@ -656,7 +657,7 @@ function drawTravellers(c,dt,battles,lens,at,pose){
     placeActor(at,pos,pos.x+dx*u,pos.z+dz*u);
     actor.vel.set(0,0,d>.06&&!jump?5:0);
     actor.u.uNight.value=1-W.day;
-    actor.update(dt);
+    actor.update(dt,fieldGround);
     tag.position.copy(actor.at('head',[0,.55,0]));
     tag.visible=!!actor.demo;
     hpLabel(tag,p,true);
@@ -929,7 +930,7 @@ const draw = dt => {
   } else {
     me.root.position.z = z-reach; me.root.rotation.y += ((c.preview ? (c.closeup?0:.1)+(c.turn||0) : now === 'camp' ? Math.PI + .55 : Math.PI) - me.root.rotation.y) * Math.min(1, dt * (c.preview?12:3));
   }
-  me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
+  me.gust = moving ? 1.2 : .7; me.u.uNight.value = c.preview ? 0 : 1 - W.day; me.update(stepTime,pose?fieldGround:null); drawClass(stepTime); if (foe && (foe.dis < .98 || foe.disTo < 1)) foe.update(dt); if (mob) mob.update(stepTime); mill(dt);
   kick*=Math.exp(-dt*12);
   if(pending && (pending.wait-=stepTime)<=0){
     contact(pending);pending=null;

@@ -7,8 +7,9 @@
   const amethyst = [1.45,.18,3.8], ice = [.15,1.45,3.8], ember = [3.8,.39,.055];
   const moss = [.21,2.7,.73], gold = [3.2,1.74,.22], red = [.42,.027,.019], blue = [.022,.065,.24];
   const sides = [-1,1], pi = Math.PI;
-  window.forgeArm = (Kit, mat, it) => {
+  window.forgeArm = (Kit, mat, it, staffLength=1.18) => {
     const k = new Kit();
+    let stringStart;
     if (!it) return k.mesh(mat);
     const T = THREE, slot = it.slot, n = WI.hint(it), fine = it.q >= 2, rare = it.q >= 3, epic = it.q >= 4;
     const fiery = /fire|flame|magma|burn|sear|forge|blood|smolder|torch|sun/i.test(n);
@@ -116,11 +117,11 @@
       k.box(trim,.95,[.082,.082,.061],[0,.095,0],[0,0,pi/4]);
       if (fine) for(const face of sides)crystal([0,.095,face*.034],[.031,.035,.021]);
     } else if (slot==='a' || slot==='A' || slot==='P') {
-      const pole = slot==='P', bis = slot==='A', head = pole ? .82 : bis ? .84 : .56;
-      haftEnd(pole ? -.65 : bis ? -.34 : -.144,head+.074,bis ? .033 : .026);
+      const pole = slot==='P', bis = slot==='A', head = pole ? .82 : bis ? .84 : .63;
+      haftEnd(pole ? -.65 : bis ? -.34 : -.21,head+.074,bis ? .033 : .026);
       const wings = pole ? /halberd|glaive|axe/i.test(n) ? [1] : [] : bis ? sides : [1];
       for (const s of wings) {
-        const a = bis ? 1.24 : pole ? .76 : 1;
+        const a = bis ? 1.24 : pole ? .76 : 1.31;
         const wing = (c,pts,d)=>plate(c,pts.map(([x,y])=>[x*s*a,y*a]),d,[0,head,0]);
         wing(edge,[[0,.052],[.12,.1],[.184,.185],[.226,.083],[.231,-.036],[.188,-.148],[.095,-.21],[.111,-.097],[0,-.053]],.014);
         wing(bis || epic ? fiery || !wild && !night && !cold ? red : dye : steel,[[0,.052],[.123,.1],[.179,.17],[.193,.063],[.198,-.021],[.161,-.126],[.1,-.197],[.108,-.095],[0,-.055]],.036);
@@ -163,7 +164,8 @@
     } else if(slot==='T') {
       // A fork of thornwood curls round a suspended shard. Old staves grow a
       // second spur and a broken brass halo on a different plane.
-      haftEnd(-.68,.63,.027);
+      haftEnd(-staffLength,.63,.027);
+      band(-staffLength+.018,.037,.067,iron);
       for (const s of sides) {
         stem(s===1 ? oak : haft,[[0,.55,0,.034],[s*.054,.692,s*.017,.038],[s*.123,.78,0,.031],
           [s*.135,.905,-s*.022,.024],[s*.102,.965,-s*.024,.019],[s*.088,1.045+s*.062,0,.002]]);
@@ -191,7 +193,8 @@
         if(rare) k.blade(trim,.82,.026,.162,.016,0,[0,s*.32*span,0],[s*.62,0,s===1 ? 0 : pi]);
       }
       grip(-.121,.121);
-      rod(bone,[0,-.933*span,-.26],[0,.933*span,-.26],.004);
+      stringStart=k.k.length;
+      for(const s of sides)rod(bone,[0,0,-.26],[0,s*.933*span,-.26],.004);
     } else if(slot==='gu') {
       plate(haft,[[-.049,.468],[.049,.468],[.049,.02],[.124,-.172],[.143,-.326],[-.031,-.326],[-.051,-.05]],.062,[0,0,0],.009);
       k.box(trim,.9,[.194,.031,.091],[.052,-.322,0]);
@@ -220,7 +223,8 @@
       }
       k.add(new T.OctahedronGeometry(1),edge,.83,[0,-.064,.068],[0,0,0],[.086,.144,.058]);
       if(rare) crystal([0,-.036,.118],[.029,.058,.023]);
-      for(const y of [-.12,.12]) k.box(hide,.1,[.269,.043,.052],[0,y,-.037]);
+      rod(hide,[0,-.105,-.091],[0,.105,-.091],.021);
+      for(const y of [-.105,.105])k.box(iron,.72,[.046,.035,.09],[0,y,-.055]);
     } else if(slot==='of') {
       if(/book|tome|grimoire|codex/i.test(n)) {
         k.box(bone,.03,[.205,.276,.077],[0,0,0]);
@@ -264,6 +268,8 @@
         if(rare) k.ring(trim,.93,.139,.008,[0,.15,0],[1.34,.05,.64]);
       }
     }
-    return k.mesh(mat);
+    const mesh=k.mesh(mat);
+    if(stringStart!==undefined)mesh.geometry.userData.stringStart=stringStart;
+    return mesh;
   };
 })();

@@ -28,7 +28,17 @@
     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     g.setIndex(faces); g.computeVertexNormals();
+    const first=k.k.length;
     k.add(g,color,metal,pos,rot);
+    // Panel UVs are already measured along the surface. Keep the rings
+    // the same size across narrow cuffs, long sleeves and broad chests.
+    if(metal===.65){
+      k.k.fill(1,first);
+      for(let i=0;i<faces.length;i++){
+        k.t[2*(first+i)]=uv[2*faces[i]];
+        k.t[2*(first+i)+1]=uv[2*faces[i]+1];
+      }
+    }
   }
   // The warden's half-cloak pins at the right breast. Each station describes
   // a cut from the heavy outer hem, over the shoulder, to the nape.
@@ -431,14 +441,26 @@
         for(const [y,r] of [[-.25,.062],[-.079,.079]])panel(fore,rim,.83,[[y,r+.003],[y+.012,r+.004]],limb);
         panel(fore,tint(fabric,.38),.13,[[-.25,.062],[-.246,.043]],limb);
       }
-      // Fingers curve around the hilt. The thumb overlaps the first two.
-      const handStart=fore.k.length;
-      ball(fore,glove,metal(ha),[0,-.293,-.009],[.052,.059,.046]);
-      for(let j=0;j<4;j++) {
-        const x=(j-1.5)*.023;
-        ball(fore,tint(glove,.96-j*.046),metal(ha),[x,-.316+Math.abs(x)*.31,.022],[.013,.034,.031],[.58,0,x*2]);
+      // A separate fist in grip coordinates. Local Y follows the shaft.
+      const fist=new K(), handStart=fore.k.length;
+      const free=side==='L'&&!slots.oh&&(!slots.mh?.two||slots.mh.slot==='T')&&!(c.cls==='hunter'&&rg);
+      const size=Math.min(1.2,Math.max(.92,Math.sqrt(girth)));
+      ball(fore,glove,metal(ha),[0,-.268,0],[.042,.039,.042]);
+      ball(fist,glove,metal(ha),[0,0,-.029],[.054,.061,.032]);
+      for(let j=0;j<4;j++){
+        const y=.036-j*.024,shade=tint(glove,1-j*.048);
+        if(free){
+          const tip=.067-.006*Math.abs(j-1);
+          ball(fist,shade,metal(ha),[s*tip,y*1.18,-.017],[.037,.013,.014],[0,-s*.25,y*3]);
+          ball(fist,shade,metal(ha),[s*(tip+.028),y*1.26,.005],[.022,.012,.013],[0,-s*.94,y*3]);
+          continue;
+        }
+        ball(fist,shade,metal(ha),[s*.034,y,.004],[.021,.014,.041]);
+        ball(fist,shade,metal(ha),[0,y,.035],[.043,.014,.018],[0,s*.11,0]);
       }
-      ball(fore,glove,metal(ha),[-s*.035,-.282,.026],[.021,.037,.023],[-.68,0,-s*.68]);
+      ball(fist,glove,metal(ha),[-s*.039,.021,.015],[.021,.024,.045],[.45,-s*.21,0]);
+      if(!ha)fist.k.fill(4);
+      fit('hand'+side,fist,size,size);
       if(!ha){
         panel(fore,skin,0,[[-.29,.038],[-.265,.042],[-.236,.036]],limb);
         fore.k.fill(4,handStart);

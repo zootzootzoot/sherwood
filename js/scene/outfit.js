@@ -264,7 +264,8 @@
     B.head=skull.mesh(mat);
     B.head.geometry.scale(head,head,head).translate(0,0,lean);
     const ranged=c.cls==='hunter'&&G.spec(c).auto==='ranged'&&rg, main=ranged||mh, off=ranged||main?.two?null:oh;
-    B.wR=window.forgeArm(K,mat,main); B.wL=window.forgeArm(K,mat,off);
+    L.staffLength=L.th+L.sh+L.sy-.21;
+    B.wR=window.forgeArm(K,mat,main,L.staffLength); B.wL=window.forgeArm(K,mat,off);
     return {B,L,skin,pants:pigment(slots.le),height:height*(female?.958:1),cloak:ba&&pigment(ba),edge:trim(ba),main,off,lean};
   };
 })();

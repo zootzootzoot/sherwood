@@ -389,7 +389,8 @@ const atlasGLSL=`
 `;
 function equipment(s){
   Object.assign(s.uniforms,{forgeMap:forge.map,forgeReady:forge.ready});
-  s.fragmentShader=atlasGLSL+s.fragmentShader;
+  Object.assign(s.uniforms,{shaftWood:timber.map,woodReady:timber.ready});
+  s.fragmentShader='uniform sampler2D shaftWood; uniform float woodReady;\n'+atlasGLSL+s.fragmentShader;
 }
 
 const companions={cat:0,felhound:1,demon:2,ghost:3,imp:4,wolf:7,bear:2};

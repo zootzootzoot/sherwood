@@ -909,14 +909,14 @@ const open = (spec, make = local) => S.manual && !spec.mobs ? plain(spec) : new 
     if (ally) {
       const f = ally.f;
       f.root.position.set(ally.at.x,gy(ally.at),ally.at.z);
-      f.gust = me.gust; f.update(dt);
+      f.gust = me.gust; f.update(dt,floorY);
       ally.wear.update(dt,f,ally.V,spec.ally.cls,FX,ended ? null : foe.root.position,false);
       ally.ring.visible = live() && controls();
       ally.ring.position.copy(active() === A0 ? me.root.position : f.root.position);
       ally.ring.position.y += .055;
       if(ally.ring.visible)G.terrain.groundRing(field?.at,ally.ring);
     }
-    for (const r of recs) { r.f.root.position.set(r.at.x, gy(r.at), r.at.z); if (r.dead) r.dead += dt; } me.gust = foe.gust = .9 + .5 * Math.sin(clock * .7) + (walking ? 1.1 : 0); me.update(dt); for (const r of recs) r.f.update(dt); if (mode === 'fight' || ended) { const kept = pack && !ended && recs.find(r => !r.dead && growled(r.V)); if (kept) wearA.bite = Math.max(wearA.bite || 0, .3); /* the pet stands on the one it keeps busy */ wearA.update(dt, me, A0, spec.me.cls, FX, ended ? null : (kept ? kept.f : foe).root.position, A0.pet !== false && !ended); if (pack) { for (const r of recs) if (!r.dead) { r.wear.update(dt, r.f, r.V, r.V.cls || '', FX, ended ? null : me.root.position, !!r.wear.petKind && !ended); } else r.wear.clear(); tags(); } else wearB.update(dt, foe, B0.auras ? B0 : BLANK, spec.foe.cls, FX, ended ? null : me.root.position, B0.pet !== false && !hidden() && !ended); } if (eyesT) { foe.B.head.visible = true; if (foe.B.eyes) foe.B.eyes.opacity = 1; }
+    for (const r of recs) { r.f.root.position.set(r.at.x, gy(r.at), r.at.z); if (r.dead) r.dead += dt; } me.gust = foe.gust = .9 + .5 * Math.sin(clock * .7) + (walking ? 1.1 : 0); me.update(dt,floorY); for (const r of recs) r.f.update(dt,floorY); if (mode === 'fight' || ended) { const kept = pack && !ended && recs.find(r => !r.dead && growled(r.V)); if (kept) wearA.bite = Math.max(wearA.bite || 0, .3); /* the pet stands on the one it keeps busy */ wearA.update(dt, me, A0, spec.me.cls, FX, ended ? null : (kept ? kept.f : foe).root.position, A0.pet !== false && !ended); if (pack) { for (const r of recs) if (!r.dead) { r.wear.update(dt, r.f, r.V, r.V.cls || '', FX, ended ? null : me.root.position, !!r.wear.petKind && !ended); } else r.wear.clear(); tags(); } else wearB.update(dt, foe, B0.auras ? B0 : BLANK, spec.foe.cls, FX, ended ? null : me.root.position, B0.pet !== false && !hidden() && !ended); } if (eyesT) { foe.B.head.visible = true; if (foe.B.eyes) foe.B.eyes.opacity = 1; }
     if(field){
       S.groundPet(wearA,field.at);
       if(ally)S.groundPet(ally.wear,field.at);
