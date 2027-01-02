@@ -61,21 +61,39 @@ function rockMaterial(mat){
   return mat;
 }
 
-// Cave surfaces span whole rooms. Break up mirrored seams with two oblique
-// projections at different scales, anchored in the chamber's local frame.
-function cavern(mat){
+// The mine renderer shares a material across both floors. Request the atlas
+// on first entry only. Its last square supplies loose gravel for every floor.
+let strata;
+function cavern(mat,deposit){
+  strata??=pigment('art/field-strata.webp?v=b11b300824d3');
   mat.onBeforeCompile=s=>{
-    rockShader(s);
+    Object.assign(s.uniforms,{caveMap:strata.map,caveReady:strata.ready,deposit:{value:deposit}});
     const varying='varying vec3 rockPoint,rockFace; varying float rockAmount;\n';
     s.vertexShader='attribute float bedrock;\n'+varying+s.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rockPoint=position;rockFace=normal;rockAmount=bedrock;`);
-    s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec3 p=rockPoint*.125+.082*sin(rockPoint.zxy*.67+rockPoint*.25);
-      vec3 grain=rockPaint(p,rockFace);
-      vec2 crossCut=mat2(.78,-.63,.63,.78)*(rockPoint.xz+rockPoint.y*vec2(.4,-.8))*.29;
-      vec3 chips=texture2D(fieldStone,crossCut).rgb;
-      diffuseColor.rgb*=mix(vec3(1.),grain*.64+chips*chips*1.62,rockAmount*stoneReady);`);
+    s.fragmentShader=varying+`
+      uniform sampler2D caveMap;
+      uniform float caveReady;
+      uniform vec4 deposit;
+      vec3 strataAt(vec2 p,vec2 cell){
+        vec2 uv=1.-abs(mod(p,2.)-1.);
+        return texture2D(caveMap,(cell+.022+uv*.956)*vec2(.25,.5)).rgb;
+      }
+    `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      // Warp the bands across room boundaries without any per-frame motion.
+      vec3 p=rockPoint*.139+.072*sin(rockPoint.zxy*.58+rockPoint*.32);
+      vec3 w=rockFace*rockFace; w*=w;
+      w/=max(dot(w,vec3(1.)),.0001);
+      vec3 grain=strataAt(p.zy,deposit.xy)*w.x+strataAt(p.xz,deposit.xy)*w.y
+                +strataAt(p.xy,deposit.xy)*w.z;
+      vec2 cut=mat2(.78,-.63,.63,.78)*(rockPoint.xz+rockPoint.y*vec2(.4,-.8))*.24;
+      vec3 chips=strataAt(cut,vec2(3.,0.));
+      vec3 paint=mix(grain*deposit.z,chips*2.85,.08+.41*w.y);
+      float amount=rockAmount*caveReady;
+      diffuseColor.rgb*=mix(vec3(1.),clamp(paint*paint,.24,3.2),amount);
+      float fire=smoothstep(.62,.95,grain.r)*max(0.,grain.r-grain.b);
+      totalEmissiveRadiance+=vec3(.89,.19,.018)*fire*amount*deposit.w;`);
   };
   return mat;
 }

@@ -710,13 +710,28 @@ S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0,at=null)=>{
   const center=foe&&at!=null?ground+u*.48*(G.terrain.local(at,foe.x,foe.z)-ground):ground;
   lens.position.set(x+offset*sx,center+.58+dist*Math.sin(tilt),z+offset*sz);
   const cavern=G.hollows?.level(at,pose.x);
+  let aimHeight=.58;
   if(cavern){
-    // Keep the eye inside the same gallery as the player when orbiting.
-    const eye=lens.position;
-    let f=1;
-    while(f>.13&&!G.hollows.clear(cavern,pose.x,pose.z,pose.x+(eye.x-pose.x)*f,pose.z+(eye.z-pose.z)*f,.26))f-=.05;
-    eye.x=pose.x+(eye.x-pose.x)*f;eye.z=pose.z+(eye.z-pose.z)*f;
+    // Walk the sightline once. The rendered wall bulges past the walking
+    // contour, and wall props extend further. Ease the margin in so heroes
+    // standing against a wall can still turn the lens toward open ground.
+    const eye=lens.position,dx=eye.x-pose.x,dz=eye.z-pose.z;
+    const distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.22));
+    let f=1,previous;
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,pad=Math.min(1.67,.32+distance*t*.43);
+      const room=G.hollows.clearance(cavern,pose.x-cavern.base+t*dx,pose.z+t*dz)-pad;
+      if(room<0){
+        f=i?(i-1+previous/(previous-room))/steps:0;
+        break;
+      }
+      previous=room;
+    }
+    eye.x=pose.x+dx*f;eye.z=pose.z+dz*f;
     eye.y=Math.min(ground+6.3,ground+1.85+(eye.y-ground-1.85)*f);
+    // Framing the feet at arm's length hides the exit ahead. Lift the
+    // target towards eye height as the camera retracts into a short bend.
+    aimHeight+=Math.max(0,1-distance*f/10)*1.38;
   }
   if(at!=null){
     clearSight(lens,at,pose.x,ground+.48,pose.z);
@@ -728,7 +743,7 @@ S.atlasCamera=(lens,pose,foe=null,blend=0,dt=0,at=null)=>{
       lens.position.y=start+u*(lens.position.y-start);
     }
   }
-  lens.lookAt(x+ahead*sx,center+.58,z+ahead*sz);
+  lens.lookAt(x+ahead*sx,center+aimHeight,z+ahead*sz);
   lens.updateProjectionMatrix();
   lens.updateMatrixWorld();
 };

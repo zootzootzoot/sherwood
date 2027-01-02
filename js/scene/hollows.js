@@ -11,7 +11,12 @@ H.build=root=>{
   const obj=new T.Object3D(),v=V(),color=new T.Color();
   const matte=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
   const painted=G.fieldPaint?.props(matte.clone())??matte;
-  const cavern=G.fieldPaint?.cavern(matte.clone())??matte;
+  let cavern;
+  // Column, row (from the bottom), and gain for the shared wall atlas.
+  const deposit=new T.Vector4(),strata={
+    limestone:[0,1,1.58],ice:[1,1,1.66],root:[2,1,3.48],wind:[3,1,2.08],
+    ember:[0,0,3.61],copper:[1,0,2.63],silk:[2,0,2.92]
+  };
   const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   // Batch static triangles. Keep the lid, lights and moving water separate.
   function batch(parent,material=matte){
@@ -51,10 +56,108 @@ H.build=root=>{
     glow.part(box,x,y+1.7,z,.31,.44,.31,0xffc365);
     for(const i of [-1,1])for(const j of [-1,1])b.part(box,x+i*.17,y+1.7,z+j*.17,.04,.5,.04,dark);
   }
-  function entrance(b,g,x,y,z,yaw,seam){
+  // Use the same silhouette on the mountainside and at the return portals.
+  // Everything stays on or above the cap beam, in the existing gate batches.
+  const ring=new T.TorusGeometry(.5,.061,5,20);
+  const bell=new T.LatheGeometry([[.43,0],[.5,0],[.49,.08],[.36,.22],
+    [.28,.68],[.21,.78],[.08,.83],[0,.84]].map(([r,y])=>new T.Vector2(r,y)),10);
+  function crown(theme,fit,light){
+    const iron=0x323040,bronze=0xbb713d;
+    if(!theme){
+      // Lamplight's old wheel and the beacon hung from its axle.
+      fit(ring,0,5.2,1.14,2.8,2.8,2.8,dark);
+      for(let i=0;i<6;i++)fit(box,0,5.2,1.13,.14,2.73,.13,wood,i*Math.PI/6);
+      for(const s of [-1,1]){
+        fit(box,1.55*s,4.76,1.17,.16,2.35,.21,wood,-s*.89);
+        fit(gem,2.39*s,5.46,1.18,1.67,.42,.5,iron,-s*.68);
+        fit(box,s*.54,4.96,1.46,.14,1.44,.17,dark);
+      }
+      for(const h of [4.26,5.61])fit(box,0,h,1.43,1.52,.19,.96,gold);
+      fit(cone,0,6.02,1.44,2.13,.79,1.5,bronze);
+      light(box,0,4.96,1.43,1,1.24,.71,0xffba49);
+      fit(box,0,4.96,1.84,.09,1.24,.12,dark);
+    }else if(theme==='ice'){
+      // A pressure ridge of split blue ice with a comb of uneven teeth.
+      for(let j=-3;j<=3;j++){
+        const rise=4.21-.72*Math.abs(j);
+        fit(gem,j*.75,5.14,.49,.99,rise,1.53,0x90cee8,-j*.21);
+        light(gem,j*.75,5.14,.98,.28,rise*.76,.54,0x68e9ff,-j*.21);
+        fit(stone,j*.71,4.65,1.18,1.46,.67+.3*Math.cos(j*2),1.08,0xd7f5ff,.18*j);
+        fit(gem,j*.71,4.25,1.48,.38,1.34+.67*Math.sin(j*3.65),.42,0x94d5ff);
+      }
+    }else if(theme==='root'){
+      // Growth rings frame a pearl, with shelves of luminous mushrooms.
+      for(let j=0;j<3;j++)fit(ring,0,5.15,1.2+j*.09,2.7-j*.43,3.21-j*.44,2.5,
+        j===1?0xbf7c52:0x49332f,.37*j,'timber');
+      for(const s of [-1,1]){
+        fit(post,s*1.93,4.72,1.06,.47,3.28,.49,0x5e352e,-s*.86,'timber');
+        for(let j=0;j<3;j++){
+          const u=s*(1.31+.41*j),v=4.41+j*.37;
+          light(stone,u,v,1.54,1.28,.17,.91,0x5effce);
+          fit(stone,u,v+.14,1.54,1.41,.41,1.12,0x1d766e);
+        }
+      }
+      light(gem,0,5.14,1.52,.91,1.54,.88,0x6affdb);
+    }else if(theme==='wind'){
+      // Twin ranks of organ pipes, rising towards the outside of the arch.
+      for(const s of [-1,1])for(let j=0;j<5;j++){
+        const u=s*(.5+j*.43),height=1.15+.45*j;
+        fit(post,u,4.09+height*.5,.95,.37,height,.37,gold);
+        fit(post,u,4.09+height,.95,.49,.16,.49,bronze,0,'brass');
+        fit(post,u,4.17+height,.95,.31,.06,.31,iron);
+        fit(box,u,3.74+height,1.15,.14,.29,.06,iron);
+        light(box,u,4.33,1.16,.18,.15,.06,0x9deaff);
+      }
+      fit(ring,0,4.86,1.32,1.94,1.94,1.94,gold);
+      light(gem,0,4.86,1.34,.51,1.48,.58,0x94ceff);
+    }else if(theme==='ember'){
+      // Clinker and iron teeth around a recessed furnace.
+      for(let i=-2;i<=2;i++){
+        const h=2.74-.38*Math.abs(i);
+        fit(stone,i*1.07,4.52,.35,1.64,h*1.58,1.8,iron,-.21*i);
+        light(gem,i*1.07,4.91,1.09,.21,h,.35,0xff6924,-.21*i);
+      }
+      fit(ring,0,5.01,1.35,2.4,2.4,2.4,bronze,0,'brass');
+      light(stone,0,4.98,1.34,2.32,2.32,.32,0xff6a16);
+      for(let j=-2;j<=2;j++)fit(box,.42*j,4.98,1.55,.16,2.32-.22*j*j,.19,iron);
+    }else if(theme==='copper'){
+      // A verdigris bull's head mounted on a riveted flywheel.
+      fit(ring,0,5.06,1.12,2.61,2.61,2.61,bronze,0,'brass');
+      for(let i=0;i<5;i++)fit(box,0,5.06,1.09,.17,2.51,.18,iron,i*.628);
+      fit(stone,0,4.91,1.39,2.31,2.12,.85,0x297977);
+      fit(stone,0,4.36,1.73,1.25,.85,.73,bronze,0,'brass');
+      for(const s of [-1,1]){
+        fit(post,1.58*s,5.34,1.24,.54,1.96,.54,bronze,-1.25*s,'brass');
+        fit(cone,2.52*s,6.06,1.24,.56,1.52,.57,0xffdc86,-.33*s);
+        light(gem,.55*s,5.12,1.86,.62,.26,.29,0x9affdf,.22*s);
+      }
+    }else if(theme==='silk'){
+      // The same moth as the town banners, picked out in stained glass.
+      for(const s of [-1,1]){
+        for(const j of [0,1]){
+          const u=(1.27-.3*j)*s,h=5.43-j*1.17,a=s*(j?.99:-.99);
+          fit(gem,u,h,1.09,1.79,3.37-.93*j,.73,0x716483,a);
+          light(gem,u,h,1.35,1.14,2.72-.93*j,.41,j?0x7c68d7:0xd59cff,a);
+          fit(gem,u,h,1.56,.63,.87,.12,iron,a);
+        }
+        fit(post,s*.41,6.03,1.49,.084,1.46,.084,0xefe6de,-.54*s);
+      }
+      fit(gem,0,5.04,1.39,.82,2.58,.78,0x282433);
+      light(gem,0,5.32,1.82,.38,.85,.32,0xbaffd7);
+      for(const s of [-1,1])for(let j=0;j<3;j++){
+        const u=s*(1.69+.27*j),h=1.34+j*.46;
+        fit(post,u,4.23-h*.5,1.33,.049,h,.049,0xded7fa);
+        light(gem,u,4.23-h,1.33,.22,.51,.22,0xc0acef);
+      }
+    }
+  }
+  function entrance(b,g,x,y,z,yaw,theme){
+    const seam=seams[theme];
     const rock=seam?.walls[1]??grey,beam=seam?.beam??wood;
     const c=Math.cos(yaw),s=Math.sin(yaw);
-    const add=(shape,u,h,f,w,a,d,col,angle=0)=>b.part(shape,x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle,col===beam?'timber':undefined);
+    const layer=batch=>(shape,u,h,f,w,a,d,col,angle=0,skin)=>batch.part(shape,
+      x+u*c+f*s,y+h,z-u*s+f*c,w,a,d,col,0,yaw,angle,skin??(col===beam?'timber':undefined));
+    const add=layer(b);
     add(box,0,1.85,-.74,4.4,4.5,.35,0x0d0c15);
     for(const side of [-1,1]){
       for(let j=0;j<4;j++)add(stone,side*(2.7-.13*j),.55+j*1.25,-.55,2.4,2.45,3.6,j%2?rock:seam?.walls[0]??0x585563,.21*j);
@@ -68,6 +171,7 @@ H.build=root=>{
     }
     for(let j=-1;j<=1;j++)add(stone,j*1.62,4.75-.28*Math.abs(j),-.7,2.8,2.5,3.2,rock,.18*j);
     add(box,0,3.94,.55,4.65,.45,.66,beam,.025);
+    crown(theme,add,layer(g));
     for(let j=0;j<4;j++)add(box,0,.04+j*.085,1.9-j*.55,2.7,.14,.54,0x75645a);
   }
   // Keep each outcrop, gate, gallery and light keyed to the same stone.
@@ -80,6 +184,102 @@ H.build=root=>{
     copper: {walls:[0x36595b,0x705545,0x9a6b53],floor:0x946745,beam:0x844935,light:0x5aebcf},
     silk:   {walls:[0x423349,0x393952,0x59576c],floor:0x52526d,beam:0x342331,light:0xb996ff}
   };
+  // Lower galleries open under a hanging formation. Face the incoming
+  // tunnel and anchor both ends in the ceiling, clear of the floor routes.
+  function vault(l,i,b,g){
+    const [x,z,r]=l.rooms[i],[px,pz]=l.rooms[i-1],y=H.floor(l,x,z);
+    const yaw=Math.atan2(px-x,pz-z),c=Math.cos(yaw),s=Math.sin(yaw);
+    const layer=target=>(shape,u,h,v,w,a,d,col,tilt=0)=>target.part(shape,
+      x+c*u+s*v,y+h,z-s*u+c*v,w,a,d,col,0,yaw,tilt);
+    const solid=layer(b),shine=layer(g),span=Math.min(4.2,r*.59);
+    const iron=0x383142,brass=0xba7635,glow=seams[l.theme]?.light??0xffae4b;
+    const brace=(shape,u,h,w,a,col,tilt=0)=>solid(shape,u,h,0,w,a,w,col,tilt);
+    if(!l.theme){
+      // An abandoned cage hoist. Lanterns still burn under the webbing.
+      solid(box,0,6.49,0,span*2+.9,.45,.69,wood);
+      for(const side of [-1,1]){
+        brace(post,side*span,8.27,.39,4.42,dark);
+        brace(box,side*(span-.81),7.34,.29,2.77,wood,-side*.77);
+      }
+      for(let j=-1;j<=1;j++){
+        const u=j*span*.83,h=5.35-Math.abs(j)*1.25;
+        brace(post,u,(6.55+h)/2,.08,6.55-h,iron);
+        for(const sign of [-1,1]){
+          brace(post,u,h+.61*sign,1.17,.18,brass);
+          solid(box,u+sign*.41,h,.28,.084,1.15,.084,iron);
+        }
+        shine(post,u,h,0,.8,1.13,.8,glow);
+      }
+    }else if(l.theme==='ice'){
+      for(let j=-5;j<=5;j++){
+        const u=j*span/5,h=5.46+.45*Math.sin(7*j+i)-.42*Math.abs(j);
+        const width=.83+.52*Math.abs(Math.sin(3.57*j+i));
+        brace(gem,u,h+2.73,width,6.51,0x659bc9,j*.072);
+        shine(gem,u,h+1.48,.36,.34,3.91,.46,j%2?glow:0xb9e5ff,j*.072);
+        solid(stone,u,8.52,-.46,2.19,3.41,2.7,0xaddfe7);
+      }
+    }else if(l.theme==='root'){
+      // Bound roots and fruiting bodies, in the colours of the elders.
+      for(const side of [-1,1]){
+        brace(post,side*2.23,8.04,1.38,6.93,0x533444,-side*.85);
+        for(let j=0;j<5;j++){
+          const u=side*(.62+j*.84),v=.3+.42*Math.cos(i+j);
+          const h=5.48+j*.73,drop=1.27+.85*Math.sin(j*7.1+side*i);
+          solid(stone,u,h,v,2.72,.81,2.31,0x266a61);
+          shine(stone,u,h-.31,v,2.64,.39,2.16,glow);
+          solid(post,u,h-.5*drop,v,.09,drop,.09,0x377665);
+          shine(gem,u,h-drop,v,.45,.98,.45,j%2?0xffb061:0xbb8bff);
+        }
+      }
+    }else if(l.theme==='wind'){
+      // Hanging bronze bells echo the mill school and exterior pipe rank.
+      for(let j=-2;j<=2;j++){
+        const u=j*span*.46,h=5.61-.72*Math.abs(j),w=j===0?2.3:1.36;
+        brace(post,u,(h+11)/2,.13,11-h,brass);
+        brace(bell,u,h,w,w,brass);
+        brace(post,u,h+.21*w,.78*w,.13,iron);
+        shine(post,u,h+.07,0,w,.12,w,glow);
+        shine(gem,u,h-.24,0,.41,.7,.41,0xfbdf9a);
+      }
+    }else if(l.theme==='ember'){
+      // Broken basalt fans expose a scorching seam between the columns.
+      for(let j=-4;j<=4;j++){
+        const u=j*span*.26,h=5.36+.38*Math.cos(i+j*1.5)-.45*Math.abs(j);
+        const tilt=j*.063;
+        brace(post,u,(10.87+h)/2,1.37,10.87-h,0x3a2631,tilt);
+        const foot=u+Math.sin(tilt)*(10.87-h)*.5;
+        shine(gem,foot-1.64*Math.sin(tilt),h+1.64,.53,.31,3.95,.41,glow,tilt);
+        shine(gem,foot-.12,h+.33,.6,.15,1.13,.25,0xffcb42);
+      }
+    }else if(l.theme==='copper'){
+      // Long belts over a high ore crusher, flanked by counterweights.
+      solid(box,0,7.21,0,span*2+.73,.52,.69,iron);
+      for(const side of [-1,1]){
+        const u=side*span,h=4.15+side*.36;
+        brace(post,u,(10.5+h)/2,.21,10.5-h,iron);
+        brace(post,u,h,1.13,2.04,0x477974);
+        for(const d of [-.8,.8])brace(post,u,h+d,1.27,.18,brass);
+      }
+      solid(ring,0,6.27,.46,4.33,4.33,3.12,brass);
+      for(let j=0;j<6;j++)solid(box,0,6.27,.46,.23,4.41,.21,0x865235,j*Math.PI/6);
+      for(let j=0;j<16;j++){
+        const a=j*Math.PI/8;
+        solid(box,2.29*Math.sin(a),6.27+2.29*Math.cos(a),.46,.42,.52,.36,brass,-a);
+      }
+      brace(post,0,6.77,.32,1.19,iron);
+      shine(gem,0,6.27,.68,1.26,1.26,.62,glow);
+    }else if(l.theme==='silk'){
+      for(const side of [-1,1]){
+        for(let j=0;j<3;j++){
+          const u=side*(2+j*.92),h=5.22-j*.67+.27*Math.sin(i+j);
+          brace(post,u,(10.3+h)/2,.078,10.3-h,0xc1b7cd);
+          brace(stone,u,h,.92,2.18,0x9794b4,.19*side);
+          for(let k=-1;k<=1;k++)brace(post,u,h+k*.29,1.02,.14,0xefe5ff,.3*side);
+          shine(gem,u,h+.11,.49,.29,.62,.13,glow);
+        }
+      }
+    }
+  }
   // Each motif sits at a wall or threshold. The central path stays clear.
   function motif(theme,b,g,x,y,z,side,deep){
     const {light,beam,walls}=seams[theme],s=side;
@@ -166,15 +366,13 @@ H.build=root=>{
         node.rotation.y=c.yaw;
         node.position.y=G.terrain.local(c.site,c.door.x,c.door.z);
         // Pin the deep end of the frame into the hillside.
-        entrance(b,g,0,0,-2,0,seam);
+        entrance(b,g,0,0,-2,0,c.theme);
         for(const s of [-1,1]){
           for(let i=0;i<4;i++)b.part(stone,s*(3.3+i*.86),.72,-4.2-i*.48,
             4.3,7.4-i,7.1,seam.walls[i%3],0,.32*s,.18*s);
           motif(c.theme,b,g,s*3.83,0,-.72,s,false);
         }
         b.part(stone,0,3.64,-5.63,10,6.43,5.6,seam.walls[2]);
-        b.part(gem,0,4,-.86,.86,1.73,.95,seam.light);
-        g.part(gem,0,4,-.61,.56,1.3,.77,seam.light);
         b.done().castShadow=true;g.done();
       }
       if(!mouth.node)continue;
@@ -190,6 +388,7 @@ H.build=root=>{
     }
   }
   function chamber(l){
+    cavern??=G.fieldPaint?.cavern(matte.clone(),deposit)??matte;
     const group=new T.Group();group.position.x=l.base;root.add(group);
     const ground=batch(group,cavern),b=batch(group,cavern),g=batch(group,lit),lights=[];
     const h=(x,z)=>H.floor(l,x,z),deep=l.deep,seam=seams[l.theme];
@@ -287,6 +486,7 @@ H.build=root=>{
     }
     for(const [i,[x,z,r]] of l.rooms.entries()){
       const y=h(x,z),u=x+r*.64;
+      if(deep&&(i===1||i===4||i===9||i===12))vault(l,i,b,g);
       if(seam){
         const left=wallSpot(x,z,r,-1),right=wallSpot(x,z,r,1);
         if(left)motif(l.theme,b,g,...left,-1,deep);
@@ -350,7 +550,7 @@ H.build=root=>{
     }
     const gates=l.portals.map(([x,z])=>{
       const gate=new T.Group(),frame=batch(gate,painted),glow=batch(gate,lit);
-      entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0,seam);
+      entrance(frame,glow,x,h(x,z),z,z>0?Math.PI:0,l.theme);
       frame.done();glow.done();group.add(gate);
       return {gate,x,z};
     });
@@ -829,6 +1029,12 @@ H.build=root=>{
           rooms.delete(floor);
         }
         rooms.set(l,chamber(l));
+      }
+      // The texture rows follow the seven named strata and one gravel
+      // square. Only the visible floor drives the shared material.
+      if(active!==rooms.get(l)){
+        const [u,v,gain]=strata[l.theme??'limestone'];
+        deposit.set(u,v,gain,l.theme==='ember'?(l.deep?1.4:.76):0);
       }
       active=rooms.get(l);active.group.visible=true;
       for(const {gate,x,z} of active.gates){
